@@ -303,6 +303,12 @@ every 15 minutes, only when it changed) the app saves `widget/reef.svg` (a self-
 private sync repo. The downloaded `reef.widget` folder fetches it every 10 minutes with a **read-only** token you
 put in its `token.txt` (steps in its README). Mac only (iPhone widgets can't animate).
 
+A second widget, **🎯 daily target** (`src/widgets/target-widget.jsx.txt`), shows today's target: both modules'
+rings, which to start with, overall progress and the target streak; click it to open the app. The app saves
+`widget/target.json` after each sync (at most every 2 minutes, only when it changed) and the widget refreshes
+every 2 minutes. After midnight it asks you to open the app so the new day's target can be set. The same
+read-only token works for both widgets.
+
 ## The learning engine
 
 | Principle | Where it lives |

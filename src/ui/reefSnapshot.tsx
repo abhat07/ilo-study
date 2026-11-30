@@ -10,6 +10,8 @@ import { loadReef } from '../reef/state';
 import { db, sha256 } from '../db';
 import type { GitHubRemote } from '../sync/remote';
 import { ReefTank } from './Reef';
+import { loadTarget, TARGET_XP } from '../plan/target';
+import TARGET_JSX from '../widgets/target-widget.jsx.txt?raw';
 
 export const WIDGET_PATH = 'widget/reef.svg';
 const STATE_KEY = 'local:widget';
@@ -73,6 +75,79 @@ export async function publishWidget(remote: GitHubRemote): Promise<boolean> {
   await d.put('kv', { at: Date.now(), hash, sha }, STATE_KEY);
   return true;
 }
+
+// ---------------- daily-target widget ----------------
+
+export const TARGET_PATH = 'widget/target.json';
+const TARGET_STATE = 'local:widget-target';
+const TARGET_GAP = 2 * 60_000;
+
+/** Today's target as the small JSON file the desktop widget shows (null before any module is set up). */
+export async function targetJson(): Promise<string | null> {
+  const t = await loadTarget();
+  if (!t) return null;
+  return JSON.stringify({
+    day: t.day,
+    goal: t.goal,
+    doneToday: t.modules.reduce((s, m) => s + m.doneToday, 0),
+    hit: t.hit,
+    xp: TARGET_XP,
+    streak: t.streak,
+    best: t.best,
+    left: t.modules.reduce((s, m) => s + m.left, 0),
+    daysLeft: t.daysLeft,
+    learnBy: new Date(t.learnBy).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+    modules: t.modules.map((m) => ({ short: m.short, goal: m.goal, doneToday: m.doneToday, hit: m.hit, next: m.next?.label ?? '' })),
+    updated: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+  });
+}
+
+/** Save today's target for the widget if it changed (called after a successful sync; at most every 2 minutes). */
+export async function publishTarget(remote: GitHubRemote): Promise<boolean> {
+  const d = await db();
+  const st = ((await d.get('kv', TARGET_STATE)) as { at: number; hash: string; sha: string } | undefined) ?? { at: 0, hash: '', sha: '' };
+  if (Date.now() - st.at < TARGET_GAP) return false;
+  const json = await targetJson();
+  if (!json) return false;
+  // the "updated" time alone doesn't count as a change
+  const hash = await sha256(json.replace(/"updated":"[^"]*"/, ''));
+  if (hash === st.hash) { await d.put('kv', { ...st, at: Date.now() }, TARGET_STATE); return false; }
+  const bytes = new TextEncoder().encode(json);
+  let sha = st.sha || (await remote.get(TARGET_PATH))?.sha || null;
+  try {
+    sha = await remote.put(TARGET_PATH, bytes, sha, 'Daily target widget');
+  } catch {
+    sha = await remote.put(TARGET_PATH, bytes, (await remote.get(TARGET_PATH))?.sha ?? null, 'Daily target widget');
+  }
+  await d.put('kv', { at: Date.now(), hash, sha }, TARGET_STATE);
+  return true;
+}
+
+/** The Übersicht folder for the daily-target widget, zipped, with your sync repo and the app's address filled in. */
+export async function targetWidgetZip(repo: string, app: string): Promise<Blob> {
+  const zip = new JSZip();
+  const dir = zip.folder('target.widget')!;
+  dir.file('index.jsx', TARGET_JSX.replace('__REPO__', repo).replace('__APP__', app));
+  dir.file('token.txt', 'PASTE-A-READ-ONLY-TOKEN-HERE\n');
+  dir.file('README.txt', TARGET_README.replace(/__REPO__/g, repo));
+  return zip.generateAsync({ type: 'blob' });
+}
+
+const TARGET_README = `Daily-target widget for the Mac desktop
+=======================================
+
+Shows today's target (both modules, which to start with, progress rings and your target streak).
+
+1. Install Übersicht (free): https://tracesof.net/uebersicht/ and open it.
+2. Put a READ-ONLY GitHub token for __REPO__ in token.txt (Contents: Read-only). You can reuse the
+   reef widget's token: GitHub → Settings → Developer settings → Fine-grained tokens.
+3. Übersicht menu-bar icon → Open Widgets Folder, and move this whole "target.widget" folder into it.
+
+It sits above the reef widget and refreshes every 2 minutes. The study app updates it as you study (after
+each sync, at most every 2 minutes). Click it to open the app. At midnight it asks you to open the app so the
+new day's target can be set. To move or resize it, edit left/bottom/width in index.jsx.
+Keep the token private: it can read your study data (and nothing else).
+`;
 
 /** The Übersicht widget folder (reef.widget), zipped, with your sync repo filled in. The token is yours to add. */
 export async function widgetZip(repo: string): Promise<Blob> {
@@ -139,36 +214,40 @@ Keep the token private: it can read your study data (and nothing else).
 
 /** Settings: get the Mac desktop widget. */
 export function WidgetCard({ repo, connected }: { repo: string; connected: boolean }) {
-  const download = async () => {
-    const url = URL.createObjectURL(await widgetZip(repo));
+  const save = (blob: Blob, name: string) => {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'reef.widget.zip';
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
+  const download = async () => save(await widgetZip(repo), 'reef.widget.zip');
+  const downloadTarget = async () => save(await targetWidgetZip(repo, location.origin + location.pathname), 'target.widget.zip');
   const preview = async () => {
     const w = window.open('', '_blank');
     if (w) w.document.body.innerHTML = `<div style="max-width:480px">${await reefSvg()}</div>`;
   };
   return (
     <div class="card">
-      <h2>🖥 Reef on your Mac desktop</h2>
+      <h2>🖥 Mac desktop widgets</h2>
       <p class="small">
-        An animated reef widget for the Mac desktop, using the free app Übersicht. After each sync this app saves a picture
-        of your reef to your private sync repo; the widget shows it and refreshes every 10 minutes.
+        Two widgets for the Mac desktop, using the free app Übersicht: your <b>animated reef</b> (refreshes every 10 minutes)
+        and <b>today's target</b> (both modules' rings, which to start with and your target streak, refreshing every 2 minutes;
+        click it to open the app). After each sync this app saves them to your private sync repo, and the widgets read them from there.
       </p>
       {connected ? (
         <>
           <ol class="small">
             <li>Install <a href="https://tracesof.net/uebersicht/" target="_blank" rel="noopener">Übersicht</a> on your Mac.</li>
-            <li>Download the widget below and unzip it.</li>
-            <li>Make a <b>read-only</b> GitHub token for {repo} (Contents: Read-only) and paste it into <code>token.txt</code>. Full steps are in README.txt.</li>
-            <li>Move the <code>reef.widget</code> folder into Übersicht's widgets folder (menu-bar icon → Open Widgets Folder).</li>
+            <li>Download one or both widgets below and unzip them.</li>
+            <li>Make a <b>read-only</b> GitHub token for {repo} (Contents: Read-only) and paste it into each widget's <code>token.txt</code> (the same token works for both). Full steps are in README.txt.</li>
+            <li>Move the <code>reef.widget</code> and <code>target.widget</code> folders into Übersicht's widgets folder (menu-bar icon → Open Widgets Folder).</li>
           </ol>
           <div class="row">
-            <button class="btn primary" onClick={() => void download()}>Download the widget</button>
-            <button class="btn" onClick={() => void preview()}>Preview the picture</button>
+            <button class="btn primary" onClick={() => void download()}>🪸 Reef widget</button>
+            <button class="btn primary" onClick={() => void downloadTarget()}>🎯 Daily-target widget</button>
+            <button class="btn" onClick={() => void preview()}>Preview the reef</button>
           </div>
         </>
       ) : (

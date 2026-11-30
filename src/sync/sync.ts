@@ -345,7 +345,10 @@ export function syncNow(reason = 'manual'): Promise<void> {
       // pictures went up: sync again soon so other devices learn they're there, and send the next batch
       if (r.imagesUp) setTimeout(() => void syncNow('slide pictures'), 20_000);
       // the reef picture for the Mac desktop widget (only when it changed, at most every 15 minutes)
-      void import('../ui/reefSnapshot').then((m) => m.publishWidget(remote)).catch((e) => console.warn('widget', e));
+      // and today's target for the daily-target widget (only when it changed, at most every 2 minutes)
+      void import('../ui/reefSnapshot')
+        .then(async (m) => { await m.publishTarget(remote); await m.publishWidget(remote); })
+        .catch((e) => console.warn('widget', e));
       const now = new Date().toISOString();
       localStorage.setItem(K.last, now);
       localStorage.removeItem(K.error);

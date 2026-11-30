@@ -1,0 +1,111 @@
+// Today's study target from the ILO Study app, on the Mac desktop (Übersicht: https://tracesof.net/uebersicht/).
+// It shows widget/target.json from your private sync repo, which the app updates as you study.
+// Put a read-only GitHub token in token.txt next to this file (see README.txt). Click the widget to open the app.
+import { run } from 'uebersicht';
+
+const REPO = '__REPO__';
+const APP = '__APP__';
+
+export const command = `TOKEN=$(tr -d '[:space:]' < target.widget/token.txt); curl -sf -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${REPO}/contents/widget/target.json" || echo "ERROR"`;
+
+export const refreshFrequency = 2 * 60 * 1000; // every 2 minutes
+
+// Where it sits: above the reef widget by default. Change left/bottom/width to move or resize it.
+export const className = `
+  left: 28px;
+  bottom: 290px;
+  width: 440px;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #f5f5f4;
+  cursor: pointer;
+`;
+
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+const fmt = (x) => String(Math.round(x * 100) / 100);
+const lec = (x) => `${fmt(x)} lecture${Math.abs(x - 1) < 1e-9 ? '' : 's'}`;
+
+const box = (hit) => ({
+  padding: '16px 18px',
+  borderRadius: '22px',
+  background: hit ? 'linear-gradient(160deg, rgba(22, 101, 52, 0.92), rgba(12, 30, 24, 0.92))' : 'linear-gradient(160deg, rgba(30, 64, 120, 0.92), rgba(12, 18, 32, 0.92))',
+  boxShadow: '0 14px 40px rgba(0, 0, 0, 0.35)',
+  border: `1px solid ${hit ? 'rgba(74, 222, 128, 0.6)' : 'rgba(255, 255, 255, 0.15)'}`,
+  backdropFilter: 'blur(10px)',
+});
+
+function Ring({ value, size = 58, color }) {
+  const r = (size - 8) / 2;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(1, value));
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flex: 'none' }}>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="7" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="7" strokeLinecap="round"
+        strokeDasharray={c} strokeDashoffset={c * (1 - v)} transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        style={{ transition: 'stroke-dashoffset 1s ease' }} />
+      <text x="50%" y="54%" textAnchor="middle" dominantBaseline="middle" fill="#fff" fontSize="13" fontWeight="800">{v >= 1 ? '✓' : `${Math.round(v * 100)}%`}</text>
+    </svg>
+  );
+}
+
+export const render = ({ output, error }) => {
+  let t = null;
+  try { t = JSON.parse(output); } catch (e) { t = null; }
+  const open = () => run(`open "${APP}"`);
+  if (error || !t) {
+    return (
+      <div style={box(false)} onClick={open}>
+        🎯 Can't load today's target yet. Check token.txt (a read-only token for {REPO}), and open the study app once so it saves it.
+      </div>
+    );
+  }
+  if (t.day !== todayKey()) {
+    return (
+      <div style={box(false)} onClick={open}>
+        <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', opacity: 0.7 }}>🎯 TODAY'S TARGET</div>
+        <div style={{ fontSize: '18px', fontWeight: 800, margin: '4px 0' }}>Open the app to set today's target</div>
+        <div style={{ fontSize: '13px', opacity: 0.8 }}>🎯 {t.streak} day{t.streak === 1 ? '' : 's'} on target · click to open</div>
+      </div>
+    );
+  }
+  const frac = t.goal > 0 ? Math.min(1, t.doneToday / t.goal) : 1;
+  return (
+    <div style={box(t.hit)} onClick={open}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', opacity: 0.7 }}>🎯 TODAY'S TARGET</div>
+          <div style={{ fontSize: '28px', fontWeight: 900, lineHeight: 1.1 }}>{t.goal > 0 ? lec(t.goal) : 'All caught up'}</div>
+          <div style={{ fontSize: '13px', opacity: 0.85 }}>
+            {t.hit ? `✅ Hit! +${t.xp} XP` : `${fmt(t.doneToday)} of ${fmt(t.goal)} done · ${Math.round(frac * 100)}%`}
+          </div>
+        </div>
+        <div style={{ textAlign: 'center', background: 'rgba(255,255,255,0.1)', borderRadius: '14px', padding: '6px 10px' }}>
+          <div style={{ fontSize: '20px', fontWeight: 900 }}>🎯 {t.streak}</div>
+          <div style={{ fontSize: '10px', opacity: 0.75 }}>day{t.streak === 1 ? '' : 's'} on target</div>
+        </div>
+      </div>
+      <div style={{ height: '8px', borderRadius: '99px', background: 'rgba(255,255,255,0.15)', margin: '10px 0', overflow: 'hidden' }}>
+        <div style={{ width: `${frac * 100}%`, height: '100%', borderRadius: '99px', background: 'linear-gradient(90deg, #60a5fa, #4ade80)', transition: 'width 1s ease' }} />
+      </div>
+      <div style={{ display: 'flex', gap: '10px' }}>
+        {t.modules.map((m, i) => (
+          <div key={m.short} style={{ flex: 1, display: 'flex', gap: '10px', alignItems: 'center', background: 'rgba(255,255,255,0.08)', borderRadius: '14px', padding: '8px', outline: m.hit ? '2px solid #4ade80' : 'none' }}>
+            <Ring value={m.goal > 0 ? m.doneToday / m.goal : 1} color={i === 0 ? '#fbbf24' : '#60a5fa'} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '10px', opacity: 0.7 }}>{i === 0 ? '① START WITH' : '② THEN'}</div>
+              <div style={{ fontSize: '15px', fontWeight: 800 }}>{m.short}{m.hit ? ' ✓' : ''}</div>
+              <div style={{ fontSize: '12px', opacity: 0.85 }}>{fmt(m.doneToday)} / {lec(m.goal)}</div>
+              {m.next && <div style={{ fontSize: '11px', opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.next}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: '11px', opacity: 0.6, marginTop: '8px' }}>
+        {fmt(t.left)} lectures to go by {t.learnBy} ({t.daysLeft} day{t.daysLeft === 1 ? '' : 's'}) · updated {t.updated}
+      </div>
+    </div>
+  );
+};
