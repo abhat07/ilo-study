@@ -5,7 +5,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
-import { explainMore, markShortAI, selfMark } from '../engine/marking';
+import { markShortAI, reviewAnswer, selfMark } from '../engine/marking';
+import { aiStatus } from '../ai/client';
+import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
 import { disputeMark, markCloze, markMcq, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
 import { Spinner } from './common';
@@ -78,7 +80,20 @@ export function QuestionCard(props: {
     if (resp === null) return;
     if (skipped) return finishAttempt('', 1, { by: 'auto', score: 0, reasoning: "You chose \"I don't know\" — trying first still helps you learn the answer." });
     if (item.type === 'mcq') return finishAttempt(item.options[Number(resp)], conf, markMcq(item, Number(resp)));
-    if (item.type === 'cloze') return finishAttempt(resp, conf, markCloze(item, resp));
+    if (item.type === 'cloze') {
+      const local = markCloze(item, resp);
+      if (local.score >= 1 || !(await aiStatus()).ready) return finishAttempt(resp, conf, local);
+      // not the expected word: a tutor checks whether it's a correct synonym (and explains if not)
+      setPhase('marking');
+      try {
+        const r = await reviewAnswer(item, resp, item.answer);
+        return finishAttempt(resp, conf, r.acceptable
+          ? { by: 'ai', score: 1, reasoning: `Accepted: ${r.explanation}` }
+          : local);
+      } catch {
+        return finishAttempt(resp, conf, local);
+      }
+    }
     if (item.type === 'order') return finishAttempt(resp, conf, markOrder(item, order));
     setPhase('marking');
     try {
@@ -123,7 +138,7 @@ export function QuestionCard(props: {
           </>
         )}
 
-        {phase === 'marking' && <div class="center muted small"><Spinner />Marking against the rubric…</div>}
+        {phase === 'marking' && <div class="center muted small"><Spinner />{item.type === 'cloze' ? 'Checking whether your word means the same…' : 'Marking your answer…'}</div>}
 
         {phase === 'selfmark' && (
           <SelfMark item={item} answer={text} note={markNote} ticks={ticks} setTicks={setTicks}
@@ -182,9 +197,10 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState('');
   const [disputed, setDisputed] = useState(false);
-  const [more, setMore] = useState<{ explanation: string; beyond_materials: string } | null>(null);
-  const [moreErr, setMoreErr] = useState('');
-  const [moreBusy, setMoreBusy] = useState(false);
+  // anything not fully right gets a detailed explanation automatically (written answers get it from the marker)
+  const needDetail = mark.score < 0.99 && item.type !== 'short';
+  const [detail, setDetail] = useState<ReviewOut | null>(null);
+  const [detailBusy, setDetailBusy] = useState(needDetail);
   const [elab, setElab] = useState('');
   const [elabShown, setElabShown] = useState(false);
   const [elabDone, setElabDone] = useState(false);
@@ -193,17 +209,15 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   const correctText =
     item.type === 'mcq' ? item.options[item.correctIndex] : item.type === 'order' ? item.steps.join(' → ') : item.answer;
 
-  const askMore = async () => {
-    setMoreBusy(true);
-    setMoreErr('');
-    try {
-      setMore(await explainMore(item, attempt.response, correctText));
-    } catch (e) {
-      setMoreErr(e instanceof AiUnavailableError ? e.message : 'Could not get an explanation.');
-    } finally {
-      setMoreBusy(false);
-    }
-  };
+  useEffect(() => {
+    if (!needDetail) return;
+    let alive = true;
+    void reviewAnswer(item, attempt.response, correctText)
+      .then((r) => alive && setDetail(r))
+      .catch(() => {}) // offline or over the limit: the question's own explanation stays
+      .finally(() => alive && setDetailBusy(false));
+    return () => { alive = false; };
+  }, [item.id, attempt.id]);
 
   return (
     <div class="stack">
@@ -229,7 +243,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         </div>
       )}
       {item.type === 'cloze' && (
-        <div class="small">You wrote: <b>{attempt.response || '—'}</b> · Lecture term: <b>{item.answer}</b>{mark.reasoning && <div class="muted">{mark.reasoning}</div>}</div>
+        <div class="small">You wrote: <b>{attempt.response || '—'}</b> · Expected: <b>{item.answer}</b>{mark.reasoning && <div class="muted">{mark.reasoning}</div>}</div>
       )}
       {item.type === 'order' && (
         <div>
@@ -242,7 +256,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       {item.type === 'short' && (
         <div class="small stack">
           <div><b>Your answer:</b> {attempt.response || '—'}</div>
-          <div><b>Rubric</b> {mark.by === 'ai' && <span class="tag">AI-marked · confidence {mark.confidence}</span>}{mark.by === 'self' && <span class="tag warn">self-marked</span>}</div>
+          <div><b>What the marker looked for</b> {mark.by === 'ai' && <span class="tag">tutor-marked · confidence {mark.confidence}</span>}{mark.by === 'self' && <span class="tag warn">self-marked</span>}</div>
           <ul class="rubric">
             {(mark.points ?? item.rubric.map((r) => ({ point: r.point, awarded: false, reasoning: '' }))).map((p, i) => (
               <li key={i}>
@@ -251,30 +265,25 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
               </li>
             ))}
           </ul>
-          {mark.reasoning && mark.by === 'ai' && <div class="muted"><b>Marker's reasoning:</b> {mark.reasoning}</div>}
-          {mark.feedback && <div>{mark.feedback}</div>}
+          {mark.reasoning && mark.by === 'ai' && <div class="muted">{mark.reasoning}</div>}
           <div><b>Model answer:</b> {item.answer}</div>
         </div>
       )}
 
-      <div><b>Why:</b> {item.explanation}</div>
+      {item.type === 'short' && mark.feedback ? (
+        <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}</div>
+      ) : detail ? (
+        <div class="detail-why"><b>Why:</b> {detail.explanation}</div>
+      ) : (
+        <div><b>Why:</b> {item.explanation}{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}</div>
+      )}
+      {detail?.beyond_materials && <div class="beyond"><b>Beyond course materials:</b> {detail.beyond_materials}</div>}
       <SourceView item={item} />
 
       {item.beyondMaterials && (
         <div class="beyond"><b>Beyond course materials:</b> {item.beyondMaterials}</div>
       )}
 
-      {more ? (
-        <div class="small">
-          <div>{more.explanation}</div>
-          {more.beyond_materials && <div class="beyond" style={{ marginTop: '6px' }}><b>Beyond course materials:</b> {more.beyond_materials}</div>}
-        </div>
-      ) : (
-        <div>
-          <button class="btn sm" onClick={askMore} disabled={moreBusy}>{moreBusy ? 'Thinking…' : 'Explain this more (≈1p)'}</button>
-          {moreErr && <div class="err small" style={{ marginTop: '6px' }}>{moreErr}</div>}
-        </div>
-      )}
 
       {showElab && !elabDone && (
         <div class="think">

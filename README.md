@@ -238,11 +238,30 @@ Cost: one cheap-model call per ILO section, about 0.5p each with the finer steps
 Sections are written on first open (the first is awaited, the rest continue in the background) and then synced
 like everything else.
 
+## Daily target (`src/plan/target.ts`, top of the home screen)
+
+A daily target in **lecture progress** (the same rings as the lectures: 1.0 = one whole lecture), aimed at
+finishing every lecture of both modules by **31 Dec** (editable on the plan page), so January is free for review
+and past papers.
+
+* **Both modules every day**, each as its own block, starting with a different one each day. Spacing research
+  favours short gaps (each module every day); new material sticks better studied in one block before switching.
+* **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)
+  spread evenly over the days to the deadline. It's fixed when you first open the app each day and worked out
+  again tomorrow, so a missed or light day is caught up automatically. Ticking "all uploaded" updates today's
+  goal straight away.
+* **Rewards:** +100 XP when hit, confetti and a notification (allow them on the card), a 🎯 target streak, and
+  reef visitors for 3, 7, 14 and 21 days in a row (banded coral shrimp, harlequin shrimp, mimic octopus,
+  tasselled wobbegong).
+* Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
+  removed by "Start again".
+
 ## Exam plan (`src/plan/`, `#/plan`)
 
 Exam dates (AMB 12 Jan 2027, Genetics 14 Jan 2027 to start with; change them on the plan page, synced as
 `plan:exam:<module>:<time>`) drive a **rolling plan** worked out afresh from what's left each time, so a missed day
-just spreads over the days remaining:
+just spreads over the days remaining. Until a module's uploading is marked complete (tick at the bottom of its upload
+page), it assumes 20 lectures, using the average length of your uploaded ones for the rest:
 
 * Each module's unfinished lectures, in order, are spread evenly over the days before its **review days** (about a
   fifth of the time left, 1–5 days), with at least 25 minutes per study day so a light load isn't sliced into
@@ -252,6 +271,37 @@ just spreads over the days remaining:
 * **Home** shows a countdown card with today's tasks (each with a Go button); **#/plan** has the countdown, minutes
   a day needed, today's list, weak spots (taught ILOs under 60%), the dates, write-ahead buttons, and a day-by-day
   calendar.
+
+## Questions and marking
+
+* **Questions test the science, not the wording** (`QUESTION_QUALITY` in `src/ai/prompts.ts`): prompts are
+  clean written English (never copied transcript speech); fill-the-gap blanks the conceptual part (never a filler
+  word like "speculate"), with every acceptable synonym listed; rubrics list the scientific ideas, as many as the
+  question needs. Questions with spoken filler or a filler-word blank are rejected on the device, and older ones
+  like that are retired on start (your answers are kept).
+* **Marking like a tutor** (Sonnet 5.5, low effort; `src/engine/marking.ts`): judged on the science and the ILO,
+  synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
+  detailed tutor feedback in the same call.
+* **Fill-the-gap synonyms:** an answer that isn't the expected word is checked by the cheap model; a correct
+  synonym is accepted.
+* **Detailed feedback automatically** for anything not fully right (cheap model, saved per question and answer so
+  it's never paid for twice). There is no "explain more" button any more.
+* **Study helper on every lesson step**, not just questions.
+
+## Costs
+
+* Written answers are marked with Sonnet (about a tenth of Opus); everything else uses Haiku.
+* Mixed-review questions are only written when you start a mixed review and its pool runs low, not in the
+  background (lessons have their own).
+* Prompt caching and half-price write-ahead batches (above).
+* Settings → Spend this month breaks the spend down by feature.
+
+## Reef widget for the Mac desktop
+
+Settings → **Reef on your Mac desktop**: an animated reef widget for Übersicht (free). After each sync (at most
+every 15 minutes, only when it changed) the app saves `widget/reef.svg` (a self-contained animated SVG) to your
+private sync repo. The downloaded `reef.widget` folder fetches it every 10 minutes with a **read-only** token you
+put in its `token.txt` (steps in its README). Mac only (iPhone widgets can't animate).
 
 ## The learning engine
 

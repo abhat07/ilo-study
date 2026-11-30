@@ -6,13 +6,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Ilo, Item } from '../types';
 import { AiUnavailableError } from '../ai/client';
-import { askTutor, type ChatTurn } from '../engine/tutor';
+import { askTutor, type ChatTurn, type StepCtx } from '../engine/tutor';
 
 const BEFORE = ['Give me a hint', 'What does the question mean?', 'Which part of the lecture is this?'];
 const AFTER = ['Why was my answer wrong?', 'Explain it simply', 'How does this link to the ILO?', 'Give me an example'];
+const READING = ['Explain this more simply', 'Give me an example', 'Why does this matter for the ILO?', 'How does this link to the step before?'];
 
 export function HelpChat(props: {
-  item: Item;
+  /** the question being answered, or… */
+  item?: Item;
+  /** …the lesson step being read */
+  step?: StepCtx;
   ilo?: Ilo;
   answered: boolean;
   studentAnswer: string;
@@ -30,7 +34,7 @@ export function HelpChat(props: {
   useEffect(() => {
     setTurns([]);
     setText('');
-  }, [props.item.id]);
+  }, [props.item?.id ?? props.step?.chunkId + (props.step?.label ?? '')]);
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
   }, [turns, busy]);
@@ -41,14 +45,14 @@ export function HelpChat(props: {
   const send = async (msg: string) => {
     const m = msg.trim();
     if (!m || busy) return;
-    if (!props.answered) props.onUsedBeforeAnswer();
+    if (!props.answered && props.item) props.onUsedBeforeAnswer();
     const history = turns;
     setTurns([...history, { role: 'student', text: m }]);
     setText('');
     setBusy(true);
     try {
       const out = await askTutor({
-        item: props.item, ilo: props.ilo, answered: props.answered, studentAnswer: props.studentAnswer,
+        item: props.item, step: props.step, ilo: props.ilo, answered: props.answered, studentAnswer: props.studentAnswer,
         correctAnswer: props.correctAnswer, history, message: m,
       });
       setTurns((t) => [...t, { role: 'helper', text: out.reply, beyond: out.beyond_materials || undefined }]);
@@ -60,7 +64,7 @@ export function HelpChat(props: {
     }
   };
 
-  const chips = props.answered ? AFTER : BEFORE;
+  const chips = props.step ? READING : props.answered ? AFTER : BEFORE;
 
   return (
     <>
@@ -76,7 +80,7 @@ export function HelpChat(props: {
             <div>
               <b>Study helper</b>
               <div class="small muted">
-                {props.answered ? 'Ask anything about this question.' : 'Hints only until you answer.'}
+                {props.step ? 'Ask anything about this step.' : props.answered ? 'Ask anything about this question.' : 'Hints only until you answer.'}
               </div>
             </div>
             <button class="btn sm ghost" onClick={() => setOpen(false)} aria-label="Close helper">✕</button>
@@ -84,8 +88,8 @@ export function HelpChat(props: {
           <div class="help-list" ref={listRef}>
             {turns.length === 0 && (
               <div class="small muted help-empty">
-                Ask about this question or the slide it came from.
-                {!props.answered && <> Using the helper before answering marks your answer as <b>hinted</b>: it counts as half evidence and comes back sooner.</>}
+                {props.step ? 'Ask about this step or the slide and recording it comes from.' : 'Ask about this question or the slide it came from.'}
+                {!props.answered && props.item && <> Using the helper before answering marks your answer as <b>hinted</b>: it counts as half evidence and comes back sooner.</>}
               </div>
             )}
             {turns.map((t, i) => (
@@ -100,10 +104,10 @@ export function HelpChat(props: {
             {chips.map((c) => <button key={c} class="chip-btn" disabled={busy} onClick={() => send(c)}>{c}</button>)}
           </div>
           <form class="help-input" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-            <input ref={inputRef} type="text" placeholder="Ask about this question…" value={text} maxLength={600} onInput={(e) => setText(e.currentTarget.value)} />
+            <input ref={inputRef} type="text" placeholder={props.step ? 'Ask about this step…' : 'Ask about this question…'} value={text} maxLength={600} onInput={(e) => setText(e.currentTarget.value)} />
             <button class="btn primary sm" type="submit" disabled={busy || !text.trim()}>Send</button>
           </form>
-          <div class="help-foot">Uses only this question's slide · cheapest model · ≈0.03p per message</div>
+          <div class="help-foot">Uses only this {props.step ? 'step' : "question"}'s source · cheapest model · ≈0.03p per message</div>
         </div>
       )}
     </>

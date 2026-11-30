@@ -10,7 +10,7 @@
  */
 
 export type Zone = 'swim' | 'drift' | 'sand' | 'plant' | 'big' | 'far';
-export type Source = 'pick' | 'lecture' | 'school' | 'streak' | 'season';
+export type Source = 'pick' | 'lecture' | 'school' | 'streak' | 'season' | 'target';
 
 export type Pattern =
   | { t: 'band'; x: number; w: number; c: string } // vertical band; x from -0.5 (tail) to 0.5 (nose)
@@ -347,7 +347,31 @@ export const PICKS: Organism[] = [
     draw: { kind: 'mushroom', c: '#c084fc' } },
 ];
 
-export const ALL_ORGANISMS: Organism[] = [...SCHOOLS, ...LECTURE_SPECIALS, ...STREAK_VISITORS, ...PICKS];
+/** Daily-target streaks: hit your target this many days in a row (streakAt) and they join for good. */
+export const TARGET_VISITORS: Organism[] = [
+  {
+    id: 'banded-coral-shrimp', name: 'Banded coral shrimp', latin: 'Stenopus hispidus', zone: 'sand', source: 'target', streakAt: 3,
+    fact: 'A cleaner: reef fish visit it to have parasites and dead skin picked off, and pairs often share the same crevice for years.',
+    draw: { kind: 'shrimp', c: '#f8fafc', c2: '#dc2626', claw: true },
+  },
+  {
+    id: 'harlequin-shrimp', name: 'Harlequin shrimp', latin: 'Hymenocera picta', zone: 'sand', source: 'target', streakAt: 7,
+    fact: 'It eats almost nothing but sea stars, sometimes flipping one over and feeding on its tube feet for days.',
+    draw: { kind: 'shrimp', c: '#fdf2f8', c2: '#c026d3' },
+  },
+  {
+    id: 'mimic-octopus', name: 'Mimic octopus', latin: 'Thaumoctopus mimicus', zone: 'sand', source: 'target', streakAt: 14,
+    fact: 'It impersonates dangerous animals such as lionfish, sea snakes and flatfish by changing its shape, colour and the way it swims.',
+    draw: { kind: 'octopus', c: '#a16207' },
+  },
+  {
+    id: 'tasselled-wobbegong', name: 'Tasselled wobbegong', latin: 'Eucrossorhinus dasypogon', zone: 'big', source: 'target', streakAt: 21,
+    fact: 'A flat ambush shark: the fringe of skin flaps around its head breaks up its outline, so prey swim right up to its mouth.',
+    draw: { kind: 'shark', c: '#a8875f', tip: '#6b4f2d' },
+  },
+];
+
+export const ALL_ORGANISMS: Organism[] = [...SCHOOLS, ...LECTURE_SPECIALS, ...STREAK_VISITORS, ...TARGET_VISITORS, ...PICKS];
 export const ORG = new Map(ALL_ORGANISMS.map((o) => [o.id, o]));
 
 // ---------------------------------------------------------------- corals (one species per module, in module order)

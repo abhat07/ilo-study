@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { byModule } from '../db';
 import { loadPlan } from '../plan/load';
 import type { DayTask, Plan } from '../plan/plan';
-import { examDate, moduleAims, setExamDate } from '../plan/store';
+import { examDate, learnByIso, moduleAims, setExamDate, setLearnBy } from '../plan/store';
 import { batches, cancelBatch, planWriteAhead, writeAhead, type BatchRec } from '../learn/batch';
 import { AiUnavailableError } from '../ai/client';
 import { fmtMin } from '../learn/progress';
@@ -14,6 +14,7 @@ import { toast } from './fun';
 const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opts);
 
 function taskPath(t: DayTask): string {
+  if (t.placeholder) return `/m/${t.moduleId}/upload`;
   if (t.kind === 'learn' && t.lectureId) return `/m/${t.moduleId}/l/${t.lectureId}`;
   return `/m/${t.moduleId}/study`;
 }
@@ -24,7 +25,7 @@ function TaskRow({ t }: { t: DayTask }) {
     <li class={'task ' + t.kind}>
       <span>{t.kind === 'learn' ? '📖' : '🔁'} {t.label}</span>
       <span class="small muted">{t.minutes ? `≈ ${fmtMin(t.minutes)}` : ''}</span>
-      <button class="btn sm" onClick={() => go(taskPath(t))}>Go</button>
+      <button class="btn sm" onClick={() => go(taskPath(t))}>{t.placeholder ? 'Upload' : 'Go'}</button>
     </li>
   );
 }
@@ -67,6 +68,7 @@ export function ExamCard() {
 export function PlanPage() {
   const plan = useLive(() => loadPlan());
   const mods = useLive(async () => Promise.all((await sortedModules()).map(async (m) => ({ m, date: await examDate(m.id) }))));
+  const learnBy = useLive(() => learnByIso());
   return (
     <>
       <TopBar title="🗓 Exam plan" back="/" />
@@ -81,7 +83,11 @@ export function PlanPage() {
               <input type="date" value={date} onChange={(e) => void setExamDate(m.id, e.currentTarget.value).then(() => toast(`📅 ${m.short} exam date saved`))} />
             </label>
           ))}
-          <p class="small muted">Saved and synced to your other devices. Clear a date to leave a module out of the plan.</p>
+          <label class="row spread exam-date">
+            <span><b>Finish all lectures by</b> <span class="small muted">the daily target's deadline; January is for review</span></span>
+            <input type="date" value={learnBy ?? ''} onChange={(e) => void setLearnBy(e.currentTarget.value).then(() => toast('📅 Saved: the daily target updates tomorrow'))} />
+          </label>
+          <p class="small muted">Saved and synced to your other devices. Clear an exam date to leave a module out of the plan.</p>
         </div>
         {mods?.map(({ m }) => <WriteAheadCard key={m.id} moduleId={m.id} title={`✍️ Write ${m.short} lessons ahead`} />)}
         {plan && <Calendar plan={plan} />}

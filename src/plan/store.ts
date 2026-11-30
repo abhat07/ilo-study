@@ -64,3 +64,33 @@ export async function setModuleAims(moduleId: string, short: string, texts: stri
   await put(`plan:aims:${moduleId}:${at}`, { moduleId, list, at } satisfies AimsRec);
   return list;
 }
+
+/** Lectures assumed per module until you mark its uploading complete. */
+export const ESTIMATED_LECTURES = 20;
+interface CompleteRec { moduleId: string; complete: boolean; at: number }
+
+/** True once you've ticked "all this module's lectures are uploaded" (synced). */
+export async function uploadsComplete(moduleId: string): Promise<boolean> {
+  return (await latest<CompleteRec>(`plan:complete:${moduleId}:`))?.complete ?? false;
+}
+
+export async function setUploadsComplete(moduleId: string, complete: boolean): Promise<void> {
+  const at = Date.now();
+  await put(`plan:complete:${moduleId}:${at}`, { moduleId, complete, at } satisfies CompleteRec);
+}
+
+/** Finish learning every lecture by this date (January is kept for review and past papers). */
+export const DEFAULT_LEARN_BY = '2026-12-31';
+interface LearnByRec { date: string; at: number }
+
+export async function learnByIso(): Promise<string> {
+  return (await latest<LearnByRec>('plan:learnby:'))?.date || DEFAULT_LEARN_BY;
+}
+export async function learnByDate(): Promise<number> {
+  const [y, m, d] = (await learnByIso()).split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+export async function setLearnBy(date: string): Promise<void> {
+  const at = Date.now();
+  await put(`plan:learnby:${at}`, { date, at } satisfies LearnByRec);
+}

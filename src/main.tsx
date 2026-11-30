@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { registerSW } from 'virtual:pwa-register';
 import './styles.css';
-import { ensureModules } from './db';
+import { ensureModules, onDataChange } from './db';
 import { Home } from './ui/Home';
 import { Settings } from './ui/Settings';
 import { Upload } from './ui/Upload';
@@ -14,9 +14,10 @@ import { LectureEdit } from './ui/LectureEdit';
 import { ReefPage } from './ui/ReefPage';
 import { PlanPage } from './ui/PlanPage';
 import { checkBatches } from './learn/batch';
-import { toast } from './ui/fun';
-import { topUpPool } from './engine/generate';
+import { checkTarget } from './plan/target';
+import { confetti, toast } from './ui/fun';
 import { mapModule, scrubRemovedFiles } from './ingest/pipeline';
+import { retireBadQuestions } from './engine/generate';
 import { applyTheme } from './settings';
 import { applyReefMotion } from './ui/motion';
 import { startAutoSync } from './sync/sync';
@@ -25,6 +26,7 @@ import { isDemo } from './mode';
 
 applyTheme();
 void scrubRemovedFiles().finally(startAutoSync);
+void retireBadQuestions().catch(console.warn);
 
 // Installed apps keep a cached copy. Check for a new version when the app is opened, every time it comes back
 // to the foreground, and every 30 minutes; with autoUpdate the page reloads itself once the new version is ready.
@@ -53,6 +55,17 @@ addEventListener('reef-news', (e) => ((e as CustomEvent<string[]>).detail ?? [])
 const collectBatches = () => void checkBatches().then((news) => news.length && dispatchEvent(new CustomEvent('reef-news', { detail: news }))).catch(console.warn);
 setTimeout(collectBatches, 4000);
 setInterval(collectBatches, 2 * 60_000);
+// Daily target: check after changes (debounced); celebrate the moment it's hit.
+let targetTimer: ReturnType<typeof setTimeout> | undefined;
+onDataChange(() => { clearTimeout(targetTimer); targetTimer = setTimeout(() => void checkTarget().catch(console.warn), 3000); });
+setTimeout(() => void checkTarget().catch(console.warn), 5000);
+addEventListener('target-hit', () => {
+  toast('🎯 <b>Daily target hit!</b> +100 XP', 4200);
+  confetti(window.innerWidth / 2, 160, 120);
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try { new Notification('🎯 Daily target hit!', { body: '+100 XP, and your target streak grows. Nice work.', icon: 'icon-192.png' }); } catch { /* some browsers only allow this from a service worker */ }
+  }
+});
 // Ask the browser not to evict our data under storage pressure.
 navigator.storage?.persist?.();
 
@@ -69,12 +82,12 @@ function useRoute(): string {
 function Screen() {
   const route = useRoute();
   useEffect(() => {
-    // Warm the question pool for every confirmed module so a session can start instantly.
-    // Passages matched offline (no key at the time) are re-matched with AI first.
+    // Passages matched offline (no key at the time) are re-matched with AI. (Mixed-review questions are only
+    // written when you start a mixed review and its pool is low, not in the background: lessons have their own.)
     ensureModules().then((mods) =>
       mods
         .filter((m) => m.iloStatus === 'confirmed')
-        .forEach((m) => mapModule(m.id, () => {}).catch(console.warn).finally(() => topUpPool(m.id, 2))),
+        .forEach((m) => mapModule(m.id, () => {}).catch(console.warn)),
     );
   }, []);
   const parts = route.split('/').filter(Boolean).map(decodeURIComponent);

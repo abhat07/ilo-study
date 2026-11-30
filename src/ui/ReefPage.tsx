@@ -5,7 +5,7 @@ import { ReefNotice, ReefTank, PickModal, SeasonNote } from './Reef';
 import { WeekSoFar } from './WeekReport';
 import { SEASONAL } from '../reef/seasons';
 import { CreatureIcon } from '../reef/art';
-import { LECTURE_SPECIALS, PICKS, SCHOOLS, STREAK_VISITORS, type Organism } from '../reef/catalogue';
+import { LECTURE_SPECIALS, PICKS, SCHOOLS, STREAK_VISITORS, TARGET_VISITORS, type Organism } from '../reef/catalogue';
 import { loadReef, POLYP_XP, type ReefState } from '../reef/state';
 import { chooseRestDay } from '../engine/game';
 import { DAILY_GOAL, MAX_FREEZES, REPAIR_GOAL, TIERS, type DayInfo } from '../engine/streak';
@@ -41,7 +41,7 @@ export function ReefPage() {
           <div class="reef-stats">
             <div><b>{reef.polyps}</b><span>polyps</span></div>
             <div><b>{reef.creatures}</b><span>creatures</span></div>
-            <div><b>{reef.owned.length}</b><span>of {SCHOOLS.length + LECTURE_SPECIALS.length + STREAK_VISITORS.length + SEASONAL.length + PICKS.length} species</span></div>
+            <div><b>{reef.owned.length}</b><span>of {SCHOOLS.length + LECTURE_SPECIALS.length + STREAK_VISITORS.length + TARGET_VISITORS.length + SEASONAL.length + PICKS.length} species</span></div>
             <div><b>🔥 {g.streak}</b><span>day streak</span></div>
             <div><b>{si.longest}</b><span>longest</span></div>
             <div><b>❄️ {si.freezes}</b><span>freezes</span></div>
@@ -74,6 +74,7 @@ export function ReefPage() {
         <Collection reef={reef} title="🐟 Schools" sub="+3 fish for every lecture you finish in that module" list={SCHOOLS.slice(0, Math.max(1, reef.modules.length))} how={(o) => `Finish lectures in ${reef.modules[SCHOOLS.indexOf(o)]?.short ?? 'a module'}`} />
         <Collection reef={reef} title="✨ Lecture creatures" sub="Every 3rd lecture of a module brings one of these" list={LECTURE_SPECIALS} how={() => 'Finish every 3rd lecture of a module'} />
         <Collection reef={reef} title="🌊 Streak visitors" sub="Arrive when your streak reaches their length, and stay" list={STREAK_VISITORS} how={(o) => `Reach a ${o.streakAt}-day streak`} />
+        <Collection reef={reef} title="🎯 Target visitors" sub="Hit your daily target this many days in a row" list={TARGET_VISITORS} how={(o) => `Hit your daily target ${o.streakAt} days in a row`} />
         <Collection reef={reef} title="🗓 Seasonal visitors" sub="Reach your daily goal on enough days during a seasonal event" list={SEASONAL} how={(o) => seasonHow(reef, o)} />
         <Collection reef={reef} title="🎁 Level-up creatures" sub="Choose one of three at every level-up" list={PICKS} how={() => 'Choose at a level-up'} />
       </div>

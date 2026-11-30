@@ -13,6 +13,7 @@ import { endSession, startSession, type SessionCtx } from '../engine/session';
 import { buildLectures } from '../learn/lectures';
 import { ensureSections, isGeneratingLecture, isTranscript } from '../learn/sections';
 import { TranscriptButton } from './Transcript';
+import { HelpChat } from './HelpChat';
 import { moduleAims } from '../plan/store';
 import { CORRECT, fmtMin, latestScores, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, sectionState } from '../learn/progress';
 import { renderStoredPdfPage } from '../ingest/extract';
@@ -423,6 +424,7 @@ function StepCard({ section, index, ilo, questions, onNext }: { section: LearnSe
       <button class="btn primary big" style={{ marginTop: '12px' }} onClick={onNext}>
         {questions ? `Got it: question on ${label} →` : nextLabel ? `Next: ${nextLabel} →` : 'Finish this section →'}
       </button>
+      <HelpChat step={{ chunkId: p.chunkId, label, text: p.text, quote: p.quote }} ilo={ilo} answered studentAnswer="" correctAnswer="" onUsedBeforeAnswer={() => {}} />
     </div>
   );
 }

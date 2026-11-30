@@ -26,9 +26,19 @@ export function levelFor(mastery: number): 1 | 2 | 3 {
   return mastery < 0.4 ? 1 : mastery < 0.75 ? 2 : 3;
 }
 
+/** Spoken filler or asides that should never appear in a question (they come from copying a transcript). */
+// Whole words only, and only unambiguous ones: "ER" (endoplasmic reticulum) or "sort of" can be legitimate.
+export const SPOKEN = /\b(uh+|um+|erm+|you know|i'll let you|i will let you|as i said|okay so)\b/i;
+/** Words that are never the point of a fill-the-gap question. */
+export const GENERIC_BLANKS = new Set(('speculate speculating consider considering discuss discussing mention mentioned think thinking say saying said talk talking ' +
+  'look looking see seeing know knowing guess imagine suggest suggests important importantly basically actually really ' +
+  'thing things stuff way ways different various several process processes example examples okay going get got lot lots ' +
+  'probably maybe likely essentially obviously interesting interestingly particular particularly certain certainly').split(' '));
+
 /** Validate one generated item. Returns a reason string if rejected. */
 export function validateItem(g: GenItemOut, passage: string): string | null {
   if (!g.prompt?.trim()) return 'empty prompt';
+  if (SPOKEN.test(g.prompt) || (g.options ?? []).some((o) => SPOKEN.test(o))) return 'spoken filler copied into the question';
   if (!quoteInPassage(g.source_quote ?? '', passage)) return 'source quote not found in passage';
   switch (g.type) {
     case 'mcq':
@@ -39,7 +49,8 @@ export function validateItem(g: GenItemOut, passage: string): string | null {
     case 'cloze':
       if (!g.prompt.includes('____')) return 'cloze has no blank';
       if (!g.answer.trim()) return 'cloze has no answer';
-      if (!normalise(passage).includes(normalise(g.answer))) return 'cloze answer not in passage';
+      if (g.answer.trim().split(/\s+/).every((w) => GENERIC_BLANKS.has(w.toLowerCase().replace(/[^a-z]/g, '')))) return 'cloze blanks a filler word, not the concept';
+      if (![g.answer, ...(g.accepted_answers ?? [])].some((a) => a.trim() && normalise(passage).includes(normalise(a)))) return 'cloze answer not in passage';
       break;
     case 'short':
       if (!g.rubric.length) return 'short answer has no rubric';
@@ -204,4 +215,22 @@ export function topUpPool(moduleId: string, maxCalls = 4): Promise<number> {
 
 export function isGenerating(moduleId: string): boolean {
   return running.has(moduleId);
+}
+
+/**
+ * Questions written before the quality rules that blank a filler word or copy spoken filler are retired
+ * (your answers to them are kept). Cheap and idempotent; run on start.
+ */
+export async function retireBadQuestions(): Promise<number> {
+  const d = await db();
+  let n = 0;
+  for (const it of await d.getAll('items')) {
+    if (it.status !== 'active') continue;
+    const fillerBlank = it.type === 'cloze' && it.answer.trim().split(/\s+/).every((w) => GENERIC_BLANKS.has(w.toLowerCase().replace(/[^a-z]/g, '')));
+    if (fillerBlank || SPOKEN.test(it.prompt)) {
+      await d.put('items', { ...it, status: 'retired', flagReason: 'Badly written (tested wording, not content)' });
+      n++;
+    }
+  }
+  return n;
 }

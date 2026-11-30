@@ -2,7 +2,6 @@ import { useEffect, useState } from 'preact/hooks';
 import { byModule, db, kvGet, kvSet } from '../db';
 import { aiFindIlos, coverage, mapModule, saveConfirmedIlos, type Coverage } from '../ingest/pipeline';
 import type { IloCandidate } from '../ingest/ilo';
-import { topUpPool } from '../engine/generate';
 import { AiUnavailableError } from '../ai/client';
 import { pendingKey } from './Upload';
 import { moduleAims, setModuleAims } from '../plan/store';
@@ -18,7 +17,7 @@ interface Row extends IloCandidate {
 }
 
 /** Labels that mark an ILO as module-wide, e.g. "Module", "Overall", "Course aims". */
-const WIDE_LABEL = /(module|overall|overarching|course|programme|general|aims?)/i;
+const WIDE_LABEL = /\b(module|overall|overarching|course|programme|general|aims?)\b/i;
 
 let keySeq = 1;
 
@@ -38,7 +37,7 @@ export function IloConfirm({ moduleId }: { moduleId: string }) {
       setRows([
         ...aims.map((a) => ({ text: a.text, lecture: '', isNew: false, key: keySeq++, wide: true })),
         ...existing.map((i) => ({ text: i.text, lecture: i.lecture, chunkId: i.sourceChunkId, isNew: false, key: keySeq++ })),
-        ...pending.map((p) => ({ ...p, isNew: true, key: keySeq++, wide: WIDE_LABEL.test(p.lecture) && !/d/.test(p.lecture) })),
+        ...pending.map((p) => ({ ...p, isNew: true, key: keySeq++, wide: WIDE_LABEL.test(p.lecture) && !/\d/.test(p.lecture) })),
       ]);
     })();
   }, [moduleId]);
@@ -93,7 +92,6 @@ export function IloConfirm({ moduleId }: { moduleId: string }) {
     const r = await mapModule(moduleId, (m) => setBusy(m));
     setDone({ cov: await coverage(moduleId), note: r.by === 'lexical' ? r.note : undefined });
     setBusy('');
-    topUpPool(moduleId, 6); // start making questions in the background
   };
 
   if (done) {

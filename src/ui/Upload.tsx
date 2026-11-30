@@ -1,10 +1,10 @@
 import { useState } from 'preact/hooks';
+import { ESTIMATED_LECTURES, setUploadsComplete, uploadsComplete } from '../plan/store';
 import { byModule, db, kvGet, kvSet } from '../db';
 import { ingestFiles, mapModule, markIlosPending, type IngestResult } from '../ingest/pipeline';
 import type { IloCandidate } from '../ingest/ilo';
 import { normalise } from '../ingest/text';
 import { fileKind } from '../ingest/extract';
-import { topUpPool } from '../engine/generate';
 import { settings } from '../settings';
 import { TopBar, go, useAi, useLive } from './common';
 import { Doodles } from './Doodles';
@@ -62,7 +62,6 @@ export function Upload({ moduleId }: { moduleId: string }) {
         add('Matching new passages to your ILOs…');
         const r = await mapModule(moduleId, add);
         add(r.by === 'ai' ? `Matched ${r.mapped} passages.` : `Matched ${r.mapped} passages locally (${r.note ?? 'AI unavailable'}).`);
-        topUpPool(moduleId);
         setAfter('ready');
       }
     } finally {
@@ -180,7 +179,27 @@ export function Upload({ moduleId }: { moduleId: string }) {
             )}
           </div>
         )}
+        <UploadsComplete moduleId={moduleId} />
       </div>
+    </div>
+  );
+}
+
+/** "All lectures uploaded": until ticked, the plan and daily target assume 20 lectures (ESTIMATED_LECTURES). */
+function UploadsComplete({ moduleId }: { moduleId: string }) {
+  const done = useLive(() => uploadsComplete(moduleId), [moduleId]);
+  if (done === undefined) return null;
+  return (
+    <div class="card">
+      <label class="row complete-tick">
+        <input type="checkbox" checked={done} onChange={(e) => void setUploadsComplete(moduleId, e.currentTarget.checked)} />
+        <span><b>✅ All of this module's lectures are uploaded</b></span>
+      </label>
+      <p class="small muted" style={{ margin: '6px 0 0' }}>
+        {done
+          ? 'The exam plan and daily target now use exactly the lectures you have uploaded.'
+          : `Until you tick this, the exam plan and daily target assume ${ESTIMATED_LECTURES} lectures for this module, so the pace is right before everything is uploaded.`}
+      </p>
     </div>
   );
 }

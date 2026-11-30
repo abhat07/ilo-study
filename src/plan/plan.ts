@@ -18,6 +18,11 @@ export interface PlanLecture {
   /** minutes still needed to finish the lesson */
   left: number;
   done: boolean;
+  /** total minutes for the whole lecture, and how far through it you are (0..1) */
+  total?: number;
+  frac?: number;
+  /** a lecture not uploaded yet (assumed until uploading is marked complete) */
+  placeholder?: boolean;
 }
 
 export interface PlanModuleIn {
@@ -35,6 +40,7 @@ export interface DayTask {
   short: string;
   kind: 'learn' | 'review' | 'exam';
   lectureId?: string;
+  placeholder?: boolean;
   label: string;
   minutes: number;
 }
@@ -81,10 +87,15 @@ export const MIN_SESSION = 25;
 /** Days kept for review before an exam: about a fifth of the time left, between 1 and 5. */
 export const reviewDaysFor = (daysLeft: number) => Math.max(1, Math.min(5, Math.floor(daysLeft / 5)));
 
-export function computePlan(mods: PlanModuleIn[], now = Date.now()): Plan {
+/**
+ * @param learnBy finish every lesson by this date (the daily target's deadline); the days after it, up to the
+ *   review days, are for review and past papers.
+ */
+export function computePlan(mods: PlanModuleIn[], now = Date.now(), learnBy?: number): Plan {
   const today = midnight(now);
   const modules: ModulePlan[] = [];
   const queues = new Map<string, { lec: PlanLecture; left: number }[]>();
+  const learnUntilOf = new Map<string, number>();
   for (const m of mods) {
     const todo = m.lectures.filter((l) => !l.done).sort((a, b) => (a.number || 999) - (b.number || 999));
     const learnLeft = todo.reduce((s, l) => s + l.left, 0);
@@ -94,7 +105,9 @@ export function computePlan(mods: PlanModuleIn[], now = Date.now()): Plan {
     const daysLeft = daysBetween(today, examAt);
     if (daysLeft <= 0) { modules.push({ ...base, examAt, daysLeft, reviewDays: 0, perDay: 0, phase: 'past', learnEnds: 0 }); continue; }
     const reviewDays = daysLeft > 1 ? reviewDaysFor(daysLeft) : 0;
-    const learnDays = Math.max(1, daysLeft - reviewDays);
+    const learnUntil = Math.min(examAt - reviewDays * DAY, learnBy ? midnight(learnBy) + DAY : Infinity);
+    learnUntilOf.set(m.id, learnUntil);
+    const learnDays = Math.max(1, daysBetween(today, learnUntil));
     const perDay = Math.max(Math.ceil(learnLeft / learnDays), Math.min(MIN_SESSION, Math.ceil(learnLeft)));
     modules.push({ ...base, examAt, daysLeft, reviewDays, perDay, phase: daysLeft <= reviewDays ? 'review' : 'learn', learnEnds: 0 });
     queues.set(m.id, todo.map((lec) => ({ lec, left: lec.left })));
@@ -110,24 +123,27 @@ export function computePlan(mods: PlanModuleIn[], now = Date.now()): Plan {
       if (t === midnight(m.examAt)) { tasks.push({ moduleId: m.id, short: m.short, kind: 'exam', label: `${m.short} exam`, minutes: 0 }); continue; }
       const daysToExam = daysBetween(t, m.examAt);
       const q = queues.get(m.id) ?? [];
-      const learning = daysToExam > m.reviewDays || (q.length > 0 && daysToExam > 0);
+      const learnUntil = learnUntilOf.get(m.id) ?? m.examAt;
+      const toDeadline = daysBetween(t, learnUntil);
+      const learning = toDeadline > 0 || (q.length > 0 && daysToExam > 0);
       if (learning && q.length) {
         // even share of what's left over the learning days left (catching up if the review phase has begun)
-        const learnDaysLeft = Math.max(1, daysToExam - m.reviewDays);
+        const learnDaysLeft = Math.max(1, toDeadline);
         const rest = q.reduce((s, x) => s + x.left, 0);
         let budget = Math.max(Math.ceil(rest / learnDaysLeft), Math.min(MIN_SESSION, Math.ceil(rest)));
         m.learnEnds = t;
         while (budget > 0 && q.length) {
           const head = q[0];
           const take = Math.min(head.left, budget);
-          tasks.push({ moduleId: m.id, short: m.short, kind: 'learn', lectureId: head.lec.id, label: `${m.short} L${head.lec.number || '?'} · ${head.lec.title}`, minutes: Math.max(1, Math.round(take)) });
+          tasks.push({ moduleId: m.id, short: m.short, kind: 'learn', lectureId: head.lec.id, placeholder: head.lec.placeholder, label: `${m.short} L${head.lec.number || '?'} · ${head.lec.title}`, minutes: Math.max(1, Math.round(take)) });
           head.left -= take;
           budget -= take;
           if (head.left <= 0.5) q.shift();
         }
       } else if (daysToExam > m.reviewDays) {
         // lessons done early: keep it fresh until the review days
-        tasks.push({ moduleId: m.id, short: m.short, kind: 'review', label: `${m.short} keep-up: recap and weak spots`, minutes: 15 });
+        const afterDeadline = learnBy && t > midnight(learnBy);
+        tasks.push({ moduleId: m.id, short: m.short, kind: 'review', label: afterDeadline ? `${m.short} review and past papers` : `${m.short} keep-up: recap and weak spots`, minutes: afterDeadline ? 40 : 15 });
       } else {
         tasks.push({ moduleId: m.id, short: m.short, kind: 'review', label: `${m.short} review: weak spots, recap and exam-style questions`, minutes: 40 });
       }

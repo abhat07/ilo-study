@@ -157,8 +157,8 @@ export function requestParams(call: JsonCall, opts: { batch?: boolean } = {}) {
         : call.user,
     }],
     output_config: { effort: call.effort ?? ('medium' as const), format: { type: 'json_schema' as const, schema: call.schema } },
-    // Opus can hand a refused request to another model server-side instead of failing (not offered for batches).
-    ...(call.tier === 'PRECISE' && !opts.batch
+    // Sonnet/Opus can hand a refused request to another model server-side instead of failing (not offered for batches).
+    ...(call.tier !== 'BULK' && !opts.batch
       ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
       : {}),
   };

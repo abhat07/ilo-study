@@ -1,37 +1,51 @@
-/** Model-backed marking and explanations (PRECISE tier). */
+/**
+ * Model-backed marking and feedback.
+ *  - Written answers are marked like a tutor (MARK tier, Sonnet, low effort): judged on the science and the
+ *    ILO, synonyms and paraphrase credited, marks to suit the question, detailed feedback in the same call.
+ *  - Anything else not answered fully right gets a detailed explanation automatically (BULK tier, Haiku),
+ *    saved per question and answer so it is only paid for once. A fill-the-gap answer that is a correct
+ *    synonym is accepted by the same call.
+ */
 import { db, kvGet, kvSet, sha256 } from '../db';
 import type { Item, MarkDetail } from '../types';
 import { callJSON } from '../ai/client';
-import {
-  EXPLAIN_SCHEMA, EXPLAIN_SYSTEM, MARK_SCHEMA, MARK_SYSTEM, explainUser, markUser, type ExplainOut, type MarkOut,
-} from '../ai/prompts';
+import { MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
 
 export async function passageFor(it: Item): Promise<string> {
   const c = await (await db()).get('chunks', it.source.chunkId);
   return c?.text ?? it.source.quote;
 }
 
-/** Marks a free-text answer against the item's rubric. Throws AiUnavailableError when AI can't be used. */
+async function iloText(it: Item): Promise<string> {
+  const ilo = it.iloIds[0] ? await (await db()).get('ilos', it.iloIds[0]) : undefined;
+  return ilo ? `${ilo.id}: ${ilo.text}` : '';
+}
+
+/** Marks a written answer like a tutor. Throws AiUnavailableError when AI can't be used. */
 export async function markShortAI(it: Item, response: string): Promise<MarkDetail> {
-  const passage = await passageFor(it);
   const out = await callJSON<MarkOut>({
     purpose: 'mark short answer',
-    tier: 'PRECISE',
+    tier: 'MARK',
     system: MARK_SYSTEM,
-    user: markUser(it.prompt, it.rubric, it.answer, passage, response),
+    user: markUser(it.prompt, it.rubric, it.answer, await passageFor(it), response, await iloText(it)),
     schema: MARK_SCHEMA,
     maxTokens: 6000,
-    expectedOutputTokens: 900,
-    effort: 'medium',
+    expectedOutputTokens: 700,
+    effort: 'low',
   });
-  const total = it.rubric.reduce((s, r) => s + (r.marks || 1), 0) || 1;
-  const points = out.points.slice(0, it.rubric.length);
-  const got = points.reduce((s, p, i) => s + (p.awarded ? it.rubric[i].marks || 1 : 0), 0);
+  return markFrom(out);
+}
+
+/** Score from the tutor's marks (half marks allowed); falls back to the points if the totals are missing. */
+export function markFrom(out: MarkOut): MarkDetail {
+  const avail = Math.max(1, Math.round(out.marks_available || out.points.length || 1));
+  const got = Number.isFinite(out.marks_awarded) ? out.marks_awarded : out.points.filter((p) => p.awarded).length;
+  const score = Math.max(0, Math.min(1, got / avail));
   return {
     by: 'ai',
-    score: Math.min(1, got / total),
-    points,
-    reasoning: out.overall_reasoning,
+    score: Math.round(score * 100) / 100,
+    points: out.points,
+    reasoning: `${Math.round(got * 2) / 2} of ${avail} marks. ${out.overall_reasoning}`.trim(),
     confidence: out.confidence,
     feedback: out.feedback,
   };
@@ -49,21 +63,27 @@ export function selfMark(it: Item, ticked: boolean[]): MarkDetail {
   };
 }
 
-/** Deeper explanation on request, cached per item and answer so it is only paid for once. */
-export async function explainMore(it: Item, studentAnswer: string, correct: string): Promise<ExplainOut> {
+const TYPE_NAME: Record<Item['type'], string> = { mcq: 'multiple choice', cloze: 'fill-the-gap', short: 'written answer', order: 'put in order' };
+
+/**
+ * Detailed explanation for an answer that wasn't fully right (and, for fill-the-gap, whether the student's
+ * word is an acceptable synonym). Cached per question and answer.
+ */
+export async function reviewAnswer(it: Item, studentAnswer: string, correct: string): Promise<ReviewOut> {
   const key = `explain:${it.id}:${(await sha256(studentAnswer.trim().toLowerCase())).slice(0, 12)}`;
-  const cached = await kvGet<ExplainOut | null>(key, null);
-  if (cached) return cached;
-  const out = await callJSON<ExplainOut>({
-    purpose: 'explain more',
-    tier: 'PRECISE',
-    system: EXPLAIN_SYSTEM,
-    user: explainUser(it.prompt, correct, studentAnswer, await passageFor(it)),
-    schema: EXPLAIN_SCHEMA,
-    maxTokens: 4000,
-    expectedOutputTokens: 600,
+  const cached = await kvGet<ReviewOut | null>(key, null);
+  if (cached && 'acceptable' in cached) return cached;
+  const out = await callJSON<ReviewOut>({
+    purpose: 'feedback',
+    tier: 'BULK',
+    system: REVIEW_SYSTEM,
+    user: reviewUser(TYPE_NAME[it.type], it.prompt, correct, studentAnswer, await passageFor(it), await iloText(it)),
+    schema: REVIEW_SCHEMA,
+    maxTokens: 3000,
+    expectedOutputTokens: 350,
     effort: 'low',
   });
+  if (it.type !== 'cloze' || !studentAnswer.trim()) out.acceptable = false;
   await kvSet(key, out);
   return out;
 }

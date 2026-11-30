@@ -863,3 +863,25 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .wk-arrivals { margin-top: 8px; }
 .wk-arrival { display: inline-flex; flex-direction: column; align-items: center; width: 64px; text-align: center; }
 .wk-arrival small { font-size: 0.66rem; line-height: 1.1; color: var(--muted); }
+
+/* ============ Daily target ============ */
+.target-card { border: 2px solid rgba(var(--brand-rgb), 0.45); background: linear-gradient(160deg, rgba(var(--brand-rgb), 0.16), var(--card) 55%); }
+.target-card.hit { border-color: var(--ok); background: linear-gradient(160deg, var(--ok-bg), var(--card) 60%); }
+.tc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tc-k { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.tc-big { font-size: 2rem; font-weight: 900; line-height: 1.1; margin: 2px 0; }
+.tc-sub { font-size: 0.9rem; }
+.tc-streak { text-align: center; background: var(--card-2); border-radius: 14px; padding: 8px 12px; flex: none; }
+.tc-streak b { display: block; font-size: 1.4rem; font-weight: 900; }
+.tc-streak small { font-size: 0.7rem; color: var(--muted); }
+.tc-bar { height: 10px; border-radius: 999px; background: var(--card-2); overflow: hidden; margin: 12px 0; }
+.tc-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--brand), var(--ok)); border-radius: inherit; transition: width 0.8s ease; }
+.tc-mods { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.tc-mod { display: flex; gap: 12px; align-items: center; background: var(--card-2); border-radius: 14px; padding: 10px; }
+.tc-mod.hit { outline: 2px solid var(--ok); }
+.tc-mod-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tc-mod-main .btn { margin-top: 4px; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-foot { margin: 10px 0 4px; }
+.detail-why { background: var(--card-2); border-left: 4px solid var(--brand-2); border-radius: 0 12px 12px 0; padding: 10px 12px; }
+.complete-tick { gap: 10px; align-items: center; cursor: pointer; }
+.complete-tick input { width: 22px; height: 22px; margin: 0; }

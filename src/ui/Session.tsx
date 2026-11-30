@@ -86,7 +86,6 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
       }
       setItem(it);
       setPhase('question');
-      if (!lectureId) topUpPool(moduleId); // keep the pool stocked in the background
     })();
   }, [moduleId, lectureId]);
 
@@ -100,7 +99,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
     celebrate();
     if (!lectureId) {
       const unseen = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && i.seenCount === 0).length;
-      if (unseen < 6) topUpPool(moduleId);
+      if (unseen < 6) topUpPool(moduleId); // only while you're doing a mixed review and it's running low
     }
   };
 

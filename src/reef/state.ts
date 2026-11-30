@@ -8,9 +8,10 @@
 import { db, ensureModules, notifyChange } from '../db';
 import type { Module } from '../types';
 import { loadGame, xpForAttempt, type GameState } from '../engine/game';
-import { CORALS, LECTURE_SPECIALS, ORG, PICKS, SCHOOLS, STREAK_VISITORS, type CoralSpecies, type Organism } from './catalogue';
+import { CORALS, LECTURE_SPECIALS, ORG, PICKS, SCHOOLS, STREAK_VISITORS, TARGET_VISITORS, type CoralSpecies, type Organism } from './catalogue';
 import { rng } from './art';
 import { seasonStatus, type SeasonStatus } from './seasons';
+import { doneDays, targetStreak } from '../plan/target';
 import { examDate } from '../plan/store';
 
 export const PICK_PREFIX = 'reef:pick:';
@@ -120,6 +121,9 @@ export async function loadReef(game?: GameState): Promise<ReefState> {
     add(ORG.get(v.id), 1, `Chosen at level ${level}`);
   }
   for (const v of STREAK_VISITORS) if (g.streakInfo.longest >= v.streakAt!) add(v, 1, `${v.streakAt}-day streak`);
+  // daily-target streaks
+  const { best: bestTarget } = targetStreak(await doneDays(), Date.now());
+  for (const v of TARGET_VISITORS) if (bestTarget >= v.streakAt!) add(v, 1, `${v.streakAt} days in a row on target`);
 
   // seasonal visitors: reach your daily goal on enough days while an event runs
   const exams = (await Promise.all(mods.map(async (m) => ({ short: m.short, date: await examDate(m.id) }))))

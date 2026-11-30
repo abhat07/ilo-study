@@ -77,7 +77,7 @@ function scrub(s: Snapshot['stores'], R: number): Snapshot['stores'] {
     sessions: s.sessions.filter((x) => x.startedAt >= R),
     disputes: s.disputes.filter((x) => x.at >= R),
     // reef records come from answering, so they go too (rest-day choices are settings and stay)
-    kv: s.kv.filter((k) => !k.key.startsWith('reef:') || Number((k.value as { at?: number } | null)?.at ?? 0) >= R),
+    kv: s.kv.filter((k) => !(k.key.startsWith('reef:') || k.key.startsWith('target:')) || Number((k.value as { at?: number } | null)?.at ?? 0) >= R),
     sections: s.sections.map((x) => {
       if (x.updatedAt >= R || (!x.seenAt && !x.readTo)) return x;
       const { seenAt, readTo, ...rest } = x;
@@ -120,7 +120,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   const spend = unionBy(A.spend, B.spend, (s) => s.id);
   const genlog = unionBy(A.genlog, B.genlog, (g) => g.cacheKey, (x, y) => (y.accepted > x.accepted ? y : x));
   const events = unionBy(A.events, B.events, (e) => e.id);
-  const synced = (k: { key: string }) => k.key.startsWith('explain:') || k.key.startsWith('reef:') || k.key.startsWith('streak:') || k.key.startsWith('plan:');
+  const synced = (k: { key: string }) => k.key.startsWith('explain:') || k.key.startsWith('reef:') || k.key.startsWith('streak:') || k.key.startsWith('plan:') || k.key.startsWith('target:');
   const kv = unionBy(A.kv.filter(synced), B.kv.filter(synced), (k) => k.key);
   if (R) kv.push({ key: RESET_KEY, value: R });
 

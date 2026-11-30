@@ -1,4 +1,6 @@
 import { useState } from 'preact/hooks';
+import { syncSettings } from '../sync/sync';
+import { WidgetCard } from './reefSnapshot';
 import { db, notifyChange } from '../db';
 import { monthKey } from '../ai/client';
 import { MODELS, USD_TO_GBP } from '../ai/pricing';
@@ -89,6 +91,7 @@ export function Settings() {
       <TopBar title="Settings" back="/" />
       <div class="wrap">
         <SyncCard />
+        <WidgetCard repo={syncSettings.repo()} connected={syncSettings.configured()} />
         <DemoCard />
         <LookCard />
         <NameCard />

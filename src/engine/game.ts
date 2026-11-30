@@ -12,6 +12,7 @@ import type { Attempt, SessionRecord } from '../types';
 import { db } from '../db';
 import { CONF_PROB } from './mastery';
 import { computeStreak, dayKey, DAILY_GOAL, type RestChoice, type StreakState } from './streak';
+import { DONE_PREFIX, TARGET_XP } from '../plan/target';
 
 export { dayKey, DAILY_GOAL };
 const DAY = 86_400_000;
@@ -169,7 +170,7 @@ export interface GameState {
   badges: Badge[];
 }
 
-export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now = Date.now(), rest: RestChoice[] = []): GameState {
+export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now = Date.now(), rest: RestChoice[] = [], targetDays: string[] = []): GameState {
   const today = dayKey(now);
   const byDay = new Map<string, Attempt[]>();
   for (const a of attempts) {
@@ -214,6 +215,12 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
       todayXp = dayXp;
       quests = qs;
     }
+  }
+
+  // daily target hit: +TARGET_XP that day
+  for (const k of targetDays) {
+    xp += TARGET_XP;
+    if (k === today) todayXp += TARGET_XP;
   }
 
   const { streak, longest, studiedToday } = streakInfo;
@@ -282,7 +289,8 @@ export async function loadGame(): Promise<GameState> {
   const [attempts, sessions, keys] = await Promise.all([d.getAll('attempts'), d.getAll('sessions'), d.getAllKeys('kv')]);
   const restKeys = keys.map(String).filter((k) => k.startsWith(REST_PREFIX));
   const rest = (await Promise.all(restKeys.map((k) => d.get('kv', k)))) as RestChoice[];
-  return computeGame(attempts, sessions, Date.now(), rest.filter(Boolean));
+  const targetDays = keys.map(String).filter((k) => k.startsWith(DONE_PREFIX)).map((k) => k.slice(DONE_PREFIX.length));
+  return computeGame(attempts, sessions, Date.now(), rest.filter(Boolean), targetDays);
 }
 
 /** kv keys holding your rest-day choices (one per change, so devices merge cleanly) */

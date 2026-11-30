@@ -12,11 +12,11 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, LearnPoint, LearnSection, Lecture, SourceFile, Visual } from '../types';
 import { AiUnavailableError, callJSON, type JsonCall } from '../ai/client';
 import { MODELS } from '../ai/pricing';
-import { GEN_SCHEMA, type GenItemOut } from '../ai/prompts';
+import { GEN_SCHEMA, QUESTION_QUALITY, type GenItemOut } from '../ai/prompts';
 import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { tokens } from '../ingest/lexical';
 import { newCard } from '../engine/scheduler';
-import { validateItem } from '../engine/generate';
+import { GENERIC_BLANKS, validateItem } from '../engine/generate';
 import { moduleAims, type Aim } from '../plan/store';
 
 /** Lesson format version: 3 = slides + transcript + module-wide ILOs. Unstarted older sections are rewritten. */
@@ -65,7 +65,7 @@ SOURCES
 - type="slide" passages are the lecture slides. type="spoken" passages are the lecturer's own words from the recording transcript (automatic captions, so expect the odd mis-heard word).
 - When both exist, build the section from BOTH: slides give the structure, key terms and diagrams; the spoken passages give the lecturer's reasoning, examples, analogies and emphasis. Where the lecturer explains a point more fully than the slide, base the point on (and quote) the spoken passage. A good section usually quotes both kinds.
 - Anything the lecturer stresses ("this is important", "you need to know", "this comes up in the exam", repeated points) must be included; set stressed = true on that point.
-- Spoken quotes are copied verbatim from the transcript even if a caption word is wrong; write the point text itself with the correct scientific terms.
+- Spoken quotes are copied verbatim from the transcript even if a caption word is wrong; write the point text, and every question, in clean written English with the correct scientific terms (never the lecturer's spoken phrasing).
 - Start from the passages listed as matched to this ILO, but use any passage of the lecture that teaches it.
 
 MODULE-WIDE OUTCOMES
@@ -84,12 +84,14 @@ EXPLANATION
   compare = columns holds 2-3 headings and each item is a row (label = row name, detail = the cells for each column joined with " | ").
   Labels at most 5 words, details at most 14 words, only content from the points.
 
+${QUESTION_QUALITY}
+
 QUESTIONS
 - For EVERY point, write 1-2 questions that test it (point_index = that point's 0-based index; passage_id = the point's passage; link_points = []). Vary types: cloze for key terms, mcq for concepts and common misconceptions, short for mechanisms ("explain why/how"), order when the point describes a sequence. source_quote must be verbatim from that passage.
 - For EVERY point after the first, also write 1 LINK-BACK question asked straight after it, connecting it to an earlier step of this section (e.g. after annealing: "Why must denaturation happen before the primers can anneal?"; or "Put the steps so far in order"). point_index = the new point, link_points = ["S" + the earlier point's index], type mcq, short (2-3 point rubric) or order, source_quote from the new point's passage.
 - Then write 1-3 END-OF-SECTION LINK questions (point_index = -1, type short) that make the student connect this ILO to the EARLIER POINTS listed (from earlier in this lecture or previous lectures), e.g. "Explain how X relates to Y", "Predict what happens to Y if X fails", "Compare X and Y". Give a 2-4 point rubric drawing on both. link_points lists the earlier point ids used (e.g. "E3"). If no earlier points are given, link between points of this section and use "S" + index. passage_id = the passage of this section most used.
 - If module_aims is not empty, one END-OF-SECTION question must be synoptic: the student uses this section in part of an answer to that module-wide outcome, like planning an exam essay paragraph (3-4 point rubric; link_points includes the module-wide id, e.g. "AMB-M2").
-- Item field rules: mcq has 4 options, one correct, plausible distractors, option_explanations for each; cloze replaces one key term with "____"; short has a model answer and rubric; order lists 3-7 steps in correct order. Fill unused fields with "", [], 0 or false. beyond_materials only for short context not in the passages (never graded), else "".
+- Item field rules: mcq has 4 options, one correct, plausible distractors, option_explanations for each; cloze is a clean statement with its key concept replaced by "____" (all acceptable forms in accepted_answers); short has a model answer and a rubric of the scientific ideas it needs; order lists 3-7 steps in correct order. Fill unused fields with "", [], 0 or false. beyond_materials only for short context not in the passages (never graded), else "".
 - Use UK spelling and the lecture's terminology.`;
 
 // ---------------- lecture material (the cached prefix) ----------------
@@ -178,17 +180,27 @@ ${ep}`;
 
 // ---------------- generation ----------------
 
-const STOP = new Set('which their there these those about would could should being between through during because'.split(' '));
-/** Free fallback so every point is tested: blank the most specific word of the point's quote. */
-function localCloze(point: LearnPoint): { prompt: string; answer: string } | null {
-  const words = point.quote.split(/\s+/);
-  let best = -1;
+const STOP = new Set('which their there these those about would could should being between through during because where while other'.split(' '));
+/**
+ * Free fallback so every point is tested: a fill-the-gap made from the point's own clean sentence (not the
+ * lecturer's spoken words), blanking its key concept: a word from the step's name or the ILO, else the most
+ * specific non-generic word. Returns null rather than blank something that isn't the point.
+ */
+export function localCloze(point: Pick<LearnPoint, 'text' | 'label'>, iloText = ''): { prompt: string; answer: string } | null {
+  const words = point.text.split(/\s+/);
+  const clean = (w: string) => w.replace(/[^\w-]/g, '');
+  const usable = (w: string) => clean(w).length >= 4 && !STOP.has(clean(w).toLowerCase()) && !GENERIC_BLANKS.has(clean(w).toLowerCase());
+  const keyWords = new Set([...tokens(point.label ?? ''), ...tokens(iloText)].map((t) => t.toLowerCase()));
+  const stem = (w: string) => clean(w).toLowerCase().replace(/(ing|ed|es|s)$/, '');
+  const keyStems = new Set([...keyWords].map(stem));
+  let best = -1, bestScore = 0;
   words.forEach((w, i) => {
-    const clean = w.replace(/[^\w-]/g, '');
-    if (clean.length >= 5 && !STOP.has(clean.toLowerCase()) && (best < 0 || clean.length > words[best].replace(/[^\w-]/g, '').length)) best = i;
+    if (i === 0 || !usable(w)) return; // the first word is rarely the concept and leaves a dangling sentence
+    const score = (keyStems.has(stem(w)) ? 100 : 0) + (/\d|[A-Z].*[A-Z]|-/.test(clean(w)) ? 20 : 0) + clean(w).length;
+    if (score > bestScore) { best = i; bestScore = score; }
   });
-  if (best < 0) return null;
-  const answer = words[best].replace(/[^\w-]/g, '');
+  if (best < 0 || bestScore < 7) return null;
+  const answer = clean(words[best]);
   return { prompt: words.map((w, i) => (i === best ? w.replace(answer, '____') : w)).join(' '), answer };
 }
 
@@ -331,7 +343,7 @@ export async function finishSection(job: Omit<SectionJob, 'call'>, out: LearnOut
   // every point must be questioned: add a local fill-the-gap where the model missed one
   points.forEach((pt, k) => {
     if (tested.has(k)) return;
-    const cz = localCloze(pt);
+    const cz = localCloze(pt, ilo.text);
     if (!cz) return;
     const c = chunkById.get(pt.chunkId)!;
     items.push(make({

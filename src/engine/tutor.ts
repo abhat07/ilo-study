@@ -1,5 +1,6 @@
 /** Help chat during a session: cheapest model, grounded in the question's own slide. */
 import type { Ilo, Item } from '../types';
+import { db } from '../db';
 import { callJSON } from '../ai/client';
 import { TUTOR_SCHEMA, TUTOR_SYSTEM, tutorUser, type TutorOut } from '../ai/prompts';
 import { passageFor } from './marking';
@@ -12,8 +13,12 @@ export interface ChatTurn {
   error?: boolean;
 }
 
+/** A lesson step the student is reading (the helper explains it freely). */
+export interface StepCtx { chunkId: string; label: string; text: string; quote: string }
+
 export async function askTutor(args: {
-  item: Item;
+  item?: Item;
+  step?: StepCtx;
   ilo?: Ilo;
   answered: boolean;
   studentAnswer: string;
@@ -21,18 +26,21 @@ export async function askTutor(args: {
   history: ChatTurn[];
   message: string;
 }): Promise<TutorOut> {
-  const { item } = args;
+  const { item, step } = args;
+  const d = await db();
+  const chunk = step ? await d.get('chunks', step.chunkId) : undefined;
   return callJSON<TutorOut>({
     purpose: 'tutor chat',
     tier: 'BULK',
     system: TUTOR_SYSTEM,
     user: tutorUser({
-      ilo: args.ilo ? `${args.ilo.id}: ${args.ilo.text}` : item.iloIds.join(', '),
-      passage: await passageFor(item),
-      where: `${item.source.fileName}, ${locatorLabel(item.source.locator)}`,
-      question: item.prompt,
+      ilo: args.ilo ? `${args.ilo.id}: ${args.ilo.text}` : item?.iloIds.join(', ') ?? '',
+      passage: item ? await passageFor(item) : chunk?.text ?? step?.quote ?? '',
+      where: item ? `${item.source.fileName}, ${locatorLabel(item.source.locator)}` : chunk ? `${chunk.fileName}, ${locatorLabel(chunk.locator)}` : '',
+      question: item ? item.prompt : `Lesson step "${step?.label}": ${step?.text}`,
       // ordering questions: show the steps alphabetically so the order isn't leaked before answering
-      options: item.type === 'mcq' ? item.options : item.type === 'order' ? [...item.steps].sort() : [],
+      options: !item ? [] : item.type === 'mcq' ? item.options : item.type === 'order' ? [...item.steps].sort() : [],
+      reading: !item,
       answered: args.answered,
       studentAnswer: args.studentAnswer,
       correctAnswer: args.correctAnswer,

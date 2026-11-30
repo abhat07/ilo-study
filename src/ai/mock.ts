@@ -5,7 +5,7 @@
  */
 import type { JsonCall } from './client';
 import { DEMO_LABELS, DEMO_VISUALS } from '../demo/content';
-import type { GenItemOut, GenOut, MapOut, MarkOut, ExplainOut, IloOut } from './prompts';
+import type { GenItemOut, GenOut, MapOut, MarkOut, ReviewOut, IloOut } from './prompts';
 
 const words = (s: string) => s.toLowerCase().match(/[a-z0-9']{4,}/g) ?? [];
 
@@ -68,12 +68,15 @@ export function mockRespond(call: JsonCall): unknown {
     // Marks by how many key words of the model answer the student used (a stand-in, not a judgement).
     const ans = (u.match(/<answer>\n([\s\S]*?)\n<\/answer>/) ?? [])[1] ?? '';
     const model = (u.match(/MODEL ANSWER: (.*)/) ?? [])[1] ?? '';
-    const rubricBlock = (u.match(/RUBRIC:\n([\s\S]*?)\n\n/) ?? [])[1] ?? '';
+    const rubricBlock = (u.match(/RUBRIC[^\n]*:\n([\s\S]*?)\n\n/) ?? [])[1] ?? '';
     const rubric = [...rubricBlock.matchAll(/^\d+\. (.*)$/gm)].map((m) => m[1]);
     const mw = new Set(words(model).filter((w) => w.length >= 5));
     const hit = [...new Set(words(ans))].filter((w) => mw.has(w)).length;
+    const points = rubric.map((pt, i) => ({ point: pt, awarded: hit >= 2 + 2 * i, reasoning: `(demo marker: ${hit} key words from the model answer)` }));
     return {
-      points: rubric.map((pt, i) => ({ point: pt, awarded: hit >= 2 + 2 * i, reasoning: `(demo marker: ${hit} key words from the model answer)` })),
+      marks_available: Math.max(1, rubric.length),
+      marks_awarded: points.filter((p) => p.awarded).length,
+      points,
       overall_reasoning: 'Demo marker: counts key words from the model answer. The real marker judges meaning against the rubric.',
       confidence: 'low',
       feedback: hit >= 2 ? 'Good: you used the key terms. Check the model answer for anything you left out.' : 'Use the key terms from the slide: compare your answer with the model answer below.',
@@ -173,7 +176,7 @@ export function mockRespond(call: JsonCall): unknown {
     };
   }
   if (call.purpose.startsWith('tutor')) {
-    const answered = u.includes('STATUS: the student has answered');
+    const answered = u.includes('STATUS: the student has answered') || u.includes('reading this lesson step');
     const passage = ((u.match(/<passage>\n([\s\S]*?)\n<\/passage>/) ?? [])[1] ?? '').split(/(?<=[.!?])\s+/)[0] ?? '';
     return {
       reply: answered
@@ -182,9 +185,19 @@ export function mockRespond(call: JsonCall): unknown {
       beyond_materials: '',
     };
   }
-  if (call.purpose.startsWith('explain')) {
+  if (call.purpose.startsWith('feedback')) {
     const passage = (u.match(/<passage>\n([\s\S]*?)\n<\/passage>/) ?? [])[1] ?? '';
-    return { explanation: `(Demo explanation) The lecture says: ${passage.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')}`, beyond_materials: '' } satisfies ExplainOut;
+    const correct = ((u.match(/^CORRECT ANSWER: (.*)$/m) ?? [])[1] ?? '').toLowerCase();
+    const said = ((u.match(/^STUDENT ANSWERED: (.*)$/m) ?? [])[1] ?? '').toLowerCase();
+    // demo: a fill-the-gap answer sharing its first 4 letters with the term counts as a synonym
+    const acceptable = /fill-the-gap/.test(u) && said.length >= 4 && correct.slice(0, 4) === said.slice(0, 4);
+    return {
+      acceptable,
+      explanation: acceptable
+        ? `(Demo) "${said}" means the same as "${correct}" here, so it's accepted.`
+        : `(Demo detailed feedback) The answer is "${correct}". The lecture says: ${passage.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')}`,
+      beyond_materials: '',
+    } satisfies ReviewOut;
   }
   throw new Error('mock: unknown purpose ' + call.purpose);
 }

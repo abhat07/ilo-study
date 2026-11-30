@@ -16,6 +16,7 @@ import { lectureOverview, nextLecture, type LectureRow } from '../learn/overview
 import { loadReef, type ReefState } from '../reef/state';
 import { ReefCard } from './Reef';
 import { ExamCard } from './PlanPage';
+import { TargetCard } from './TargetCard';
 import { WeekReportHome } from './WeekReport';
 
 interface CardInfo {
@@ -64,6 +65,7 @@ export function Home() {
       <Doodles />
       <TopBar title="ILO Study" />
       <div class="wrap">
+        <TargetCard />
         {data && <ReefCard reef={data.reef} />}
         <div class="hero">
           <h2>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''} 👋</h2>

@@ -14,7 +14,9 @@ import { replayCard } from '../engine/scheduler';
 export const RESET_KEY = 'progressResetAt';
 
 /** kv records that sync between devices: reef picks and lectures, rest-day choices, exam dates and module-wide ILOs */
-export const isSyncedGameKey = (k: string) => k.startsWith('reef:') || k.startsWith('streak:') || k.startsWith('plan:');
+export const isSyncedGameKey = (k: string) => k.startsWith('reef:') || k.startsWith('streak:') || k.startsWith('plan:') || k.startsWith('target:');
+/** kv records that come from answering, so "Start again" removes the ones from before it */
+export const isProgressKey = (k: string) => k.startsWith('reef:') || k.startsWith('target:');
 
 export async function progressResetAt(): Promise<number> {
   return kvGet<number>(RESET_KEY, 0);
@@ -55,7 +57,7 @@ export async function enforceReset(at: number): Promise<number> {
   }
   // reef picks and finished-lecture records from before the reset
   for (const k of await tx.objectStore('kv').getAllKeys()) {
-    if (!String(k).startsWith('reef:')) continue;
+    if (!isProgressKey(String(k))) continue;
     const v = (await tx.objectStore('kv').get(k)) as { at?: number } | undefined;
     if (Number(v?.at ?? 0) < at) { await tx.objectStore('kv').delete(k); changed++; }
   }
