@@ -51,7 +51,7 @@ function Cycle({ v, on }: { v: V; on?: number }) {
       <svg viewBox="0 0 320 280" role="img" aria-label={v.items.map((i) => i.label).join(' → ')}>
         <circle cx={cx} cy={cy} r={R} class="ring" />
         <circle cx={cx} cy={cy} r={R} class="spin" />
-        {v.items.map((it, k) => {
+        {v.items.map((_it, k) => {
           const [x, y] = pos(k);
           return (
             <g key={k} class={'node' + (on === k ? ' on' : '')} style={{ '--i': k }}>

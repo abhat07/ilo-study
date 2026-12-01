@@ -885,3 +885,4 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .detail-why { background: var(--card-2); border-left: 4px solid var(--brand-2); border-radius: 0 12px 12px 0; padding: 10px 12px; }
 .complete-tick { gap: 10px; align-items: center; cursor: pointer; }
 .complete-tick input { width: 22px; height: 22px; margin: 0; }
+kbd { font: inherit; font-size: 0.78em; font-weight: 700; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--card-2); }

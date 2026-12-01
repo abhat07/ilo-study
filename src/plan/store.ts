@@ -7,8 +7,6 @@
  */
 import { db, notifyChange } from '../db';
 
-export const PLAN_PREFIX = 'plan:';
-
 /** Module-wide ("overarching") learning outcome. Ids look like AMB-M1. */
 export interface Aim { id: string; text: string }
 interface ExamRec { moduleId: string; date: string; at: number }

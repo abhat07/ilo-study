@@ -183,14 +183,6 @@ export async function recordAttempt(
   return attempt;
 }
 
-/** Replace the mark on an attempt (e.g. AI marking finished after a self-mark fallback). */
-export async function updateAttemptMark(attemptId: string, mark: MarkDetail): Promise<void> {
-  const d = await db();
-  const a = await d.get('attempts', attemptId);
-  if (a) await d.put('attempts', { ...a, mark, score: mark.score });
-  notifyChange();
-}
-
 export async function recordElaboration(ctx: SessionCtx, it: Item, response: string, selfScore: number): Promise<void> {
   const d = await db();
   await d.put('attempts', {

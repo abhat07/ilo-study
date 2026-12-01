@@ -129,8 +129,8 @@ export function Settings() {
             </table>
           </details>
           <p class="muted small">
-            Models: {MODELS.BULK} for reading ILOs, matching passages and writing questions; {MODELS.PRECISE} for marking
-            written answers and deeper explanations.
+            Models: {MODELS.BULK} for reading ILOs, matching passages, writing lessons and questions, feedback and the helper;
+            {MODELS.MARK} for marking written answers.
           </p>
         </div>
 

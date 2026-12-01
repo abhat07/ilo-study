@@ -176,7 +176,7 @@ export function ReefTank({ reef, H = 230, onClick }: { reef: ReefState; H?: numb
       {water}
       {spawn && (
         <g fill="#ffd1e8">
-          {Array.from({ length: fx.has('spawn') ? 46 : 14 }, (_, i) => <circle class="rf-rise" cx={f(20 + r() * (W - 40))} cy={sandY} r={f(0.8 + r() * 1.2)} style={{ animationDelay: `${f(-r() * 9)}s`, animationDuration: `${f(7 + r() * 5)}s` }} />)}
+          {Array.from({ length: fx.has('spawn') ? 46 : 14 }, () => <circle class="rf-rise" cx={f(20 + r() * (W - 40))} cy={sandY} r={f(0.8 + r() * 1.2)} style={{ animationDelay: `${f(-r() * 9)}s`, animationDuration: `${f(7 + r() * 5)}s` }} />)}
         </g>
       )}
       {glow && (

@@ -381,6 +381,21 @@ function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lect
 /** One step of the lesson: a single idea, its place in the diagram, and its slide. */
 function StepCard({ section, index, ilo, questions, onNext }: { section: LearnSection; index: number; ilo?: Ilo; questions: number; onNext: () => void }) {
   const [quote, setQuote] = useState(false);
+  // Enter moves on (after a short pause, so the Enter that answered the last question doesn't skip this step)
+  const next = useRef(onNext);
+  next.current = onNext;
+  useEffect(() => {
+    const shown = Date.now();
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== 'Enter' || e.repeat || e.shiftKey || Date.now() - shown < 600) return;
+      if (el?.closest('.help-panel') || el?.tagName === 'TEXTAREA' || el?.tagName === 'INPUT' || el?.tagName === 'BUTTON') return;
+      e.preventDefault();
+      next.current();
+    };
+    addEventListener('keydown', on);
+    return () => removeEventListener('keydown', on);
+  }, [section.id, index]);
   const n = section.points.length;
   const p = section.points[index];
   if (!p) {

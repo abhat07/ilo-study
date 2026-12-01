@@ -1,7 +1,8 @@
 import { byModule, db, notifyChange, sha256, uid } from '../db';
+import { terminateOcr } from './ocr';
 import type { Chunk, Ilo, Item, SourceFile } from '../types';
 import { AiUnavailableError, aiStatus, callJSON } from '../ai/client';
-import { ILO_SCHEMA, ILO_SYSTEM, MAP_SCHEMA, MAP_SYSTEM, iloUser, mapUser, type IloOut, type MapOut } from '../ai/prompts';
+import { ILO_SCHEMA, ILO_SYSTEM, MAP_SCHEMA, MAP_SYSTEM, iloUser, mapPrefix, mapUser, type IloOut, type MapOut } from '../ai/prompts';
 import { extract, fileKind, type Progress } from './extract';
 import { detectIlos, looksLikeIloDoc, type IloCandidate } from './ilo';
 import { lexicalMap } from './lexical';
@@ -34,6 +35,7 @@ export async function ingestFiles(moduleId: string, files: File[], progress: Pro
     }
   }
   notifyChange();
+  void terminateOcr().catch(() => {}); // free the OCR engine's memory until the next upload
   return { results, iloCandidates };
 }
 
@@ -202,9 +204,15 @@ export async function saveConfirmedIlos(moduleId: string, list: { text: string; 
     const live = it.iloIds.filter((x) => keep.has(x));
     if (live.length === 0 && it.status !== 'retired') await d.put('items', { ...it, status: 'retired', flagReason: 'ILO removed' });
   }
-  // Remap everything when the ILO list changes.
-  const chunks = await byModule('chunks', moduleId);
-  for (const c of chunks) if (c.mappedBy !== 'none') await d.put('chunks', { ...c, mappedBy: 'none', updatedAt: Date.now() });
+  // Remap everything only when the outcomes themselves changed (an ILO added, removed or reworded). Confirming
+  // the same list again, reordering it, relabelling lectures or editing module-wide ILOs costs nothing.
+  const before = new Set(existing.map((i) => normalise(i.text)));
+  const after = new Set(list.map((c) => normalise(c.text)));
+  const changed = before.size !== after.size || [...after].some((t) => !before.has(t));
+  if (changed) {
+    const chunks = await byModule('chunks', moduleId);
+    for (const c of chunks) if (c.mappedBy !== 'none') await d.put('chunks', { ...c, mappedBy: 'none', updatedAt: Date.now() });
+  }
   notifyChange();
 }
 
@@ -266,7 +274,8 @@ export async function mapModule(moduleId: string, progress: Progress): Promise<{
       try {
         const out = await callJSON<MapOut>({
           purpose: 'map-ilos', tier: 'BULK', system: MAP_SYSTEM,
-          user: mapUser(ilos, batch.map((c) => ({ id: c.id, text: c.text.slice(0, 900) }))),
+          prefix: mapPrefix(ilos),
+          user: mapUser(batch.map((c) => ({ id: c.id, text: c.text.slice(0, 900) }))),
           schema: MAP_SCHEMA, maxTokens: 6000, expectedOutputTokens: 1200, effort: 'low',
         });
         const m = new Map(out.mappings.map((x) => [x.chunk_id, x.ilo_ids.filter((id) => validIds.has(id))]));

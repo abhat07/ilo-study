@@ -23,6 +23,10 @@ async function iloText(it: Item): Promise<string> {
 
 /** Marks a written answer like a tutor. Throws AiUnavailableError when AI can't be used. */
 export async function markShortAI(it: Item, response: string): Promise<MarkDetail> {
+  // the same answer to the same question (e.g. retyped on a repeat) is marked once
+  const key = `mark:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' '))).slice(0, 16)}`;
+  const cached = await kvGet<MarkOut | null>(key, null);
+  if (cached) return markFrom(cached);
   const out = await callJSON<MarkOut>({
     purpose: 'mark short answer',
     tier: 'MARK',
@@ -33,6 +37,7 @@ export async function markShortAI(it: Item, response: string): Promise<MarkDetai
     expectedOutputTokens: 700,
     effort: 'low',
   });
+  await kvSet(key, out);
   return markFrom(out);
 }
 

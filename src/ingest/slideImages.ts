@@ -3,7 +3,7 @@
  * Pictures repeated across many slides (logos, template backgrounds) are skipped; the rest are shrunk to
  * JPEG (max 1100 px wide) to stay light on a phone.
  */
-import { byModule, db, notifyChange, sha256 } from '../db';
+import { db, notifyChange, sha256 } from '../db';
 import type { SlideImage } from '../types';
 import { pptxSlideImages } from './extract';
 
@@ -94,6 +94,3 @@ export async function removeImagesForFile(fileId: string): Promise<void> {
   }
 }
 
-export async function moduleImages(moduleId: string): Promise<SlideImage[]> {
-  return byModule('images', moduleId);
-}

@@ -287,13 +287,20 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 * **Detailed feedback automatically** for anything not fully right (cheap model, saved per question and answer so
   it's never paid for twice). There is no "explain more" button any more.
 * **Study helper on every lesson step**, not just questions.
+* **Keyboard:** Enter submits an answer as "Certain" (Shift+Enter for a new line in a written answer), A–D or 1–4
+  pick a multiple-choice option, and Enter moves on after the feedback and from a lesson step.
 
 ## Costs
 
 * Written answers are marked with Sonnet (about a tenth of Opus); everything else uses Haiku.
 * Mixed-review questions are only written when you start a mixed review and its pool runs low, not in the
   background (lessons have their own).
-* Prompt caching and half-price write-ahead batches (above).
+* Prompt caching and half-price write-ahead batches (above). Matching passages to ILOs sends the ILO list as a
+  cached prefix too.
+* Passages are only re-matched when the ILOs themselves change (added, removed or reworded); confirming the same
+  list again, reordering it, relabelling lectures or editing module-wide ILOs costs nothing.
+* A written answer resubmitted word for word to the same question reuses its mark.
+* The OCR engine is shut down after an upload to free memory.
 * Settings → Spend this month breaks the spend down by feature.
 
 ## Reef widget for the Mac desktop

@@ -3,7 +3,6 @@
  *
  * BULK    = cheap, fast work: ILO parsing, mapping passages to ILOs, generating question items.
  * MARK    = marking written answers like a tutor, with detailed feedback (Sonnet: about a tenth of Opus's cost).
- * PRECISE = the most judgement-heavy work (currently unused; kept for anything that needs Opus).
  *
  * To change models, edit these two constants. Prices for unknown models fall back to the
  * most expensive row so the spending cap errs on the safe side.
@@ -11,7 +10,6 @@
 export const MODELS = {
   BULK: 'claude-haiku-5-5',
   MARK: 'claude-sonnet-5-5',
-  PRECISE: 'claude-opus-5-5',
 } as const;
 
 export type Tier = keyof typeof MODELS;

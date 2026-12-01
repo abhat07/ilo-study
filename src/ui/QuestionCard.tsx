@@ -104,6 +104,43 @@ export function QuestionCard(props: {
     }
   };
 
+  // Keyboard: Enter submits as "Certain" (Shift+Enter is a new line in a written answer); A–D or 1–4 pick a
+  // multiple-choice option; after the feedback, Enter goes on to the next question.
+  const shownFeedbackAt = useRef(0);
+  useEffect(() => {
+    if (phase === 'feedback') shownFeedbackAt.current = Date.now();
+  }, [phase]);
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement | null;
+    if (el?.closest('.help-panel') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
+    if (phase === 'answer') {
+      if (e.key === 'Enter' && !e.shiftKey && !e.repeat) {
+        if (el?.tagName === 'TEXTAREA' && el !== document.querySelector('.q-card textarea')) return;
+        if (responseString() === null) return;
+        e.preventDefault(); // also stops a focused button (e.g. the option you just clicked) clicking again
+
+        void submit(4);
+        return;
+      }
+      if (item.type === 'mcq' && !typing) {
+        const k = /^[1-4]$/.test(e.key) ? Number(e.key) - 1 : /^[a-dA-D]$/.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1;
+        if (k >= 0 && k < item.options.length) setChoice(seededOrder(item.options.length, item.id)[k]);
+      }
+    } else if (phase === 'feedback' && e.key === 'Enter' && !e.repeat && !typing && Date.now() - shownFeedbackAt.current > 500) {
+      // a focused button (e.g. "Dispute this mark") keeps its own Enter; the Next button is handled here, once
+      if (el?.tagName === 'BUTTON' && !el.classList.contains('big')) return;
+      e.preventDefault();
+      props.onNext();
+    }
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    addEventListener('keydown', on);
+    return () => removeEventListener('keydown', on);
+  }, []);
+
   return (
     <>
       <div class="card q-card paper">
@@ -124,7 +161,7 @@ export function QuestionCard(props: {
             {item.type === 'cloze' && <ClozeInput value={text} onChange={setText} onEnter={() => {}} />}
             {item.type === 'short' && <ShortInput value={text} onChange={setText} />}
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
-            <div class="conf-label">How sure are you? Tap to submit.</div>
+            <div class="conf-label">How sure are you? Tap to submit, or press <kbd>Enter</kbd> for “Certain”{item.type === 'short' ? ' (Shift+Enter for a new line)' : item.type === 'mcq' ? ' (A–D picks an option)' : ''}.</div>
             <div class="conf">
               {([1, 2, 3, 4] as Confidence[]).map((c) => (
                 <button key={c} class={`btn primary c${c}`} disabled={responseString() === null} onClick={() => submit(c)}>

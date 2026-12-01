@@ -142,10 +142,6 @@ function pickLecture(ilo: Ilo, chunks: Chunk[], fileLectures: Map<string, number
   return topN;
 }
 
-export async function lecturesFor(moduleId: string): Promise<Lecture[]> {
-  return (await byModule('lectures', moduleId)).sort((a, b) => (a.number || 999) - (b.number || 999));
-}
-
 /** Save your manual changes to a lecture (title, files, ILOs). */
 export async function saveLecture(l: Lecture): Promise<void> {
   await (await db()).put('lectures', { ...l, userEdited: true, updatedAt: Date.now() });

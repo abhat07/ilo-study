@@ -88,7 +88,7 @@ describe('prompt caching', () => {
     expect(content[1].cache_control).toBeUndefined();
   });
   it('sends no fallback beta in a batch', () => {
-    const p = requestParams({ purpose: 'mark', tier: 'PRECISE', system: 'S', user: 'U', schema: {}, maxTokens: 10, expectedOutputTokens: 5 }, { batch: true });
+    const p = requestParams({ purpose: 'mark', tier: 'MARK', system: 'S', user: 'U', schema: {}, maxTokens: 10, expectedOutputTokens: 5 }, { batch: true });
     expect('fallbacks' in p).toBe(false);
   });
 });

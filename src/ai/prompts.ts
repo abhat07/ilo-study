@@ -41,10 +41,13 @@ export const MAP_SYSTEM = `You map lecture passages to a module's Intended Learn
 For each passage, list the ids of ILOs that the passage directly teaches or provides evidence for.
 Use [] for passages that teach none (title slides, admin, references, "questions?" slides).
 Only use ILO ids from the list. Prefer precision over recall.`;
-export function mapUser(ilos: Ilo[], chunks: { id: string; text: string }[]): string {
-  const iloList = ilos.map((i) => `${i.id}: ${i.text}`).join('\n');
+/** The module's ILO list: the same for every batch, so it is sent as a cached prefix. */
+export function mapPrefix(ilos: Ilo[]): string {
+  return `<ilos>\n${ilos.map((i) => `${i.id}: ${i.text}`).join('\n')}\n</ilos>`;
+}
+export function mapUser(chunks: { id: string; text: string }[]): string {
   const passages = chunks.map((c) => `<passage id="${c.id}">\n${c.text}\n</passage>`).join('\n');
-  return `<ilos>\n${iloList}\n</ilos>\n\n${passages}\n\nReturn one mapping per passage id.`;
+  return `${passages}\n\nReturn one mapping per passage id.`;
 }
 
 /**
