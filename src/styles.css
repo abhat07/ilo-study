@@ -751,7 +751,6 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .rf-bob { animation: rfBob 3.2s ease-in-out infinite alternate; }
 .rf-drift { animation: rfDrift 6s ease-in-out infinite alternate; }
 .rf-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: rfSway 5s ease-in-out infinite alternate; }
-.rf-idle { animation: rfBob 6s ease-in-out infinite alternate; animation-name: rfIdle; }
 .rf-grow { animation: rfAppear 0.9s ease both; }
 .rf-rays path { animation: rfRay 7s ease-in-out infinite alternate; }
 .rf-rise { animation: rfRise 9s linear infinite; }
@@ -760,7 +759,6 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 @keyframes rfSwim { from { transform: translateX(0); } to { transform: translateX(var(--dx, 100px)); } }
 @keyframes rfFlip { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } 100% { transform: scaleX(-1); } }
 @keyframes rfBob { from { transform: translateY(-1.5px); } to { transform: translateY(1.5px); } }
-@keyframes rfIdle { from { transform: translateY(0); } to { transform: translateY(-0.6px); } }
 @keyframes rfDrift { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
 @keyframes rfSway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
 @keyframes rfRay { from { opacity: 0.4; } to { opacity: 1; } }

@@ -16,6 +16,9 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 interface Placed { y: number; el: JSX.Element }
 
+/** Sand creatures that stay in one spot (they sway instead of crawling). */
+const ROOTED = new Set(['giant-clam', 'mushroom', 'garden-eels']);
+
 function Swimmer(p: { x: number; y: number; dx: number; dur: number; delay: number; scale: number; opacity?: number; children: JSX.Element; bob?: boolean }) {
   return (
     <g transform={`translate(${f(p.x)} ${f(p.y)})`} opacity={p.opacity}>
@@ -108,12 +111,20 @@ function scene(reef: ReefState, H: number) {
         case 'plant': {
           const x = 14 + r() * (W - 28);
           const y = sandY + 6 + r() * 20;
-          const sway = org.zone === 'plant';
+          const sx = 1.3 * size * (0.85 + r() * 0.25) * (r() < 0.5 ? -1 : 1);
+          const delay = -r() * 5;
+          // plants and animals fixed to one spot sway; everything else on the sand creeps to and fro, towards the middle
+          const sway = org.zone === 'plant' || ROOTED.has(org.id);
+          const crawl = { '--dx': `${f((x < W / 2 ? 1 : -1) * Math.sign(sx) * (6 + r() * 12))}px`, animationDuration: `${f(9 + r() * 10)}s`, animationDelay: `${f(-r() * 20)}s` };
           ground.push({
             y,
             el: (
-              <g transform={`translate(${f(x)} ${f(y)}) scale(${f(1.3 * size * (0.85 + r() * 0.25) * (r() < 0.5 ? -1 : 1))} ${f(1.3 * size * 0.95)})`}>
-                <g class={sway ? 'rf-sway' : 'rf-idle'} style={{ animationDelay: `${f(-r() * 5)}s` }}><Creature org={org} b={b} /></g>
+              <g transform={`translate(${f(x)} ${f(y)}) scale(${f(sx)} ${f(1.3 * size * 0.95)})`}>
+                {sway ? (
+                  <g class="rf-sway" style={{ animationDelay: `${f(delay)}s` }}><Creature org={org} b={b} /></g>
+                ) : (
+                  <g class="rf-swim" style={crawl}><g class="rf-bob" style={{ animationDelay: `${f(delay)}s` }}><Creature org={org} b={b} /></g></g>
+                )}
               </g>
             ),
           });
