@@ -186,7 +186,10 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    the model missed gets an on-device fill-the-gap from its quote, so nothing goes untested.
 3. **Link it back.** From the second step on, a question ties the new step to an earlier one ("Why must
    denaturation happen before the primers can anneal?", or put the steps so far in order).
-4. **Arrow on.** The button names the next step ("Next: Annealing →"). Before moving on, anything you got wrong
+4. **Arrow on.** The button names the next step ("Next: Annealing →"). **◀ Back** walks back through the steps
+   you've already read (into earlier sections too), with their slides; **Forward ▶** and **Return** bring you back.
+   From a question, **◀ Back to the steps** opens the step it's about and keeps your half-typed answer; looking back
+   before answering counts like using the helper (half evidence, comes back a little sooner). Before moving on, anything you got wrong
    a little earlier comes back for another try. Every 5th question in a row is a **spaced review** from an
    earlier section or the previous lecture.
 5. **End of section.** Link questions to earlier sections and the previous lecture (essay building blocks), then

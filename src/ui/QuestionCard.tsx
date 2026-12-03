@@ -37,6 +37,8 @@ export function QuestionCard(props: {
   onXp: () => void;
   /** label for the button after feedback, e.g. "Next: Annealing →" */
   nextLabel?: string;
+  /** you looked back at the lesson steps: before answering, that counts like a hint */
+  looked?: boolean;
 }) {
   const { item, ilos } = props;
   const [phase, setPhase] = useState<QPhase>('answer');
@@ -67,7 +69,7 @@ export function QuestionCard(props: {
   };
 
   const finishAttempt = async (resp: string, conf: Confidence, m: MarkDetail) => {
-    const a = await recordAttempt(props.ctx, item, resp, conf, m, Date.now() - shownAt.current, hintedRef.current);
+    const a = await recordAttempt(props.ctx, item, resp, conf, m, Date.now() - shownAt.current, hintedRef.current || !!props.looked);
     setAttempt(a);
     setMark(m);
     setPhase('feedback');
@@ -113,7 +115,8 @@ export function QuestionCard(props: {
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null;
-    if (el?.closest('.help-panel') || e.ctrlKey || e.metaKey || e.altKey) return;
+    // keys belong to the help chat, shortcuts, or the lesson steps you went back to (this card is hidden then)
+    if (el?.closest('.help-panel') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     if (phase === 'answer') {
       if (e.key === 'Enter' && !e.shiftKey && !e.repeat) {
@@ -259,7 +262,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   return (
     <div class="stack">
       <div class={'verdict ' + v.cls}><span class="big-emoji">{v.emoji}</span>{v.txt}<span class="xp-chip">+{xp.total} XP</span></div>
-      {attempt.hinted && <div class="small muted">💬 You used the helper before answering, so this counts as half evidence and comes back a little sooner.</div>}
+      {attempt.hinted && <div class="small muted">💬 You used the helper or looked back at the lesson before answering, so this counts as half evidence and comes back a little sooner.</div>}
       <div class="xp-parts">{xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}</div>
 
       {attempt.confidence >= 3 && mark.score < 0.5 && (

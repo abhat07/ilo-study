@@ -73,6 +73,9 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const [nextLabel, setNextLabel] = useState<string | undefined>(undefined);
   const [reread, setReread] = useState<LearnSection | null>(null);
   const [doneSection, setDoneSection] = useState<LearnSection | null>(null);
+  /** going back over steps already read: position in the trail of read steps (null = not looking back) */
+  const [peekAt, setPeekAt] = useState<number | null>(null);
+  const [looked, setLooked] = useState(false);
   const asked = useRef<string[]>([]);
   const ctxRef = useRef<SessionCtx | null>(null);
   const gameRef = useRef<GameState | null>(null);
@@ -159,6 +162,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       if (next.kind === 'read') {
         setItem(null);
         setStep({ secId: sec.id, index: next.index });
+        setPeekAt(null);
         setMode('step');
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -167,6 +171,8 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       asked.current.push(next.item.id);
       setStep(null);
       setNextLabel(undefined);
+      setLooked(false);
+      setPeekAt(null);
       setItem({ it: next.item, review: next.review });
       setMode('quiz');
     } finally {
@@ -218,6 +224,26 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const title = `${lecture.number ? `L${lecture.number} · ` : ''}${lecture.title}`;
   const stepSec = step ? data.sections.find((s) => s.id === step.secId) ?? null : null;
   const qPoint = item && !item.review && current && (item.it.pointIndex ?? -1) >= 0 ? item.it.pointIndex! : null;
+  // every step already read in this lecture, in order: what "◀ Back" walks through
+  const trail = data.sections.flatMap((s) => s.points.slice(0, readToOf(s)).map((_, k) => ({ sec: s, k })));
+  const at = (secId: string, k: number) => trail.findIndex((t) => t.sec.id === secId && t.k === k);
+  /** from a step: the read step just before it. From a question: the step it is about (or the last one read). */
+  const back = (): void => {
+    let i = trail.length - 1;
+    if (mode === 'step' && step) {
+      const order = data.sections.findIndex((s) => s.id === step.secId);
+      i = trail.map((t, j) => ({ t, j })).filter(({ t }) => data.sections.indexOf(t.sec) < order || (t.sec.id === step.secId && t.k < step.index)).pop()?.j ?? -1;
+    } else if (item?.it.sectionId && (item.it.pointIndex ?? -1) >= 0) {
+      const j = at(item.it.sectionId, item.it.pointIndex!);
+      if (j >= 0) i = j;
+    }
+    if (i < 0) return;
+    if (mode === 'quiz') setLooked(true);
+    setPeekAt(i);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const canBack = trail.length > 0 && (mode !== 'step' || !step || trail.some((t) => data.sections.indexOf(t.sec) < data.sections.findIndex((s) => s.id === step.secId) || (t.sec.id === step.secId && t.k < step.index)));
+  const peek = peekAt !== null ? trail[peekAt] : undefined;
 
   return (
     <div class="has-doodles learn-page">
@@ -245,7 +271,26 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
           </div>
         )}
 
-        {mode === 'step' && stepSec && step && (
+        {peek && (mode === 'step' || mode === 'quiz') && (
+          <div class="lesson-peek">
+            <StepCard
+              key={`peek-${peek.sec.id}-${peek.k}`}
+              section={peek.sec}
+              index={peek.k}
+              ilo={data.ilos.get(peek.sec.iloId)}
+              questions={0}
+              review={{
+                back: peekAt! > 0 ? () => setPeekAt(peekAt! - 1) : undefined,
+                forward: peekAt! + 1 < trail.length ? () => setPeekAt(peekAt! + 1) : undefined,
+                close: () => setPeekAt(null),
+                to: mode === 'quiz' ? 'Return to the question' : 'Return to where you were',
+              }}
+              onNext={() => (peekAt! + 1 < trail.length ? setPeekAt(peekAt! + 1) : setPeekAt(null))}
+            />
+          </div>
+        )}
+
+        {mode === 'step' && stepSec && step && !peek && (
           <StepCard
             key={`${stepSec.id}-${step.index}`}
             section={stepSec}
@@ -253,6 +298,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             ilo={data.ilos.get(stepSec.iloId)}
             questions={liveItems(stepSec, data.items).filter((i) => i.pointIndex === step.index).length}
             onNext={() => (stepSec.points.length ? readStep(stepSec, step.index) : skipEmpty(stepSec))}
+            onBack={canBack ? back : undefined}
           />
         )}
 
@@ -260,7 +306,11 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
           <ExplainCard section={reread} ilo={data.ilos.get(reread.iloId)} onDone={() => { setReread(null); setMode('loading'); void askNext(); }} />
         )}
 
+        {mode === 'quiz' && item && ctxRef.current && canBack && !peek && (
+          <button class="btn sm ghost back-steps" onClick={back} title="Look back at the steps you've read. Before you answer, this counts like a hint.">◀ Back to the steps</button>
+        )}
         {mode === 'quiz' && item && ctxRef.current && (
+          <div hidden={!!peek}>
           <QuestionCard
             key={`${item.it.id}-${asked.current.length}`}
             ctx={ctxRef.current}
@@ -276,7 +326,9 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             onNext={() => void askNext()}
             onXp={() => {}}
             nextLabel={nextLabel}
+            looked={looked}
           />
+          </div>
         )}
         {mode === 'quiz' && !item && <div class="center muted"><Spinner /></div>}
 
@@ -379,7 +431,13 @@ function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lect
 }
 
 /** One step of the lesson: a single idea, its place in the diagram, and its slide. */
-function StepCard({ section, index, ilo, questions, onNext }: { section: LearnSection; index: number; ilo?: Ilo; questions: number; onNext: () => void }) {
+function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
+  section: LearnSection; index: number; ilo?: Ilo; questions: number; onNext: () => void;
+  /** "◀ Back" to the step read before this one */
+  onBack?: () => void;
+  /** looking back at a step already read: move between steps instead of answering */
+  review?: { back?: () => void; forward?: () => void; close: () => void; to: string };
+}) {
   const [quote, setQuote] = useState(false);
   // Enter moves on (after a short pause, so the Enter that answered the last question doesn't skip this step)
   const next = useRef(onNext);
@@ -412,7 +470,7 @@ function StepCard({ section, index, ilo, questions, onNext }: { section: LearnSe
   const nextLabel = index + 1 < n ? section.points[index + 1].label || `Step ${index + 2}` : null;
   return (
     <div class="card paper explain step-card">
-      <div class="row small"><span class="tag">📖 Learn</span>{ilo && <span class="tag ok">🎯 {ilo.id}</span>}</div>
+      <div class="row small"><span class="tag">{review ? '◀ Looking back' : '📖 Learn'}</span>{ilo && <span class="tag ok">🎯 {ilo.id}</span>}</div>
       {index === 0 && (
         <>
           <h2 class="ex-title">{section.title}</h2>
@@ -436,9 +494,20 @@ function StepCard({ section, index, ilo, questions, onNext }: { section: LearnSe
           <ol>{section.points.slice(0, index).map((q, k) => <li key={k}><b>{q.label || `Step ${k + 1}`}:</b> {q.text}</li>)}</ol>
         </details>
       )}
-      <button class="btn primary big" style={{ marginTop: '12px' }} onClick={onNext}>
-        {questions ? `Got it: question on ${label} →` : nextLabel ? `Next: ${nextLabel} →` : 'Finish this section →'}
-      </button>
+      {review ? (
+        <div class="row step-nav">
+          <button class="btn" disabled={!review.back} onClick={review.back}>◀ Back</button>
+          {review.forward && <button class="btn" onClick={review.forward}>Forward ▶</button>}
+          <button class="btn primary" onClick={review.close}>{review.to} →</button>
+        </div>
+      ) : (
+        <div class="row step-nav">
+          {onBack && <button class="btn" onClick={onBack} aria-label="Back to the previous step">◀ Back</button>}
+          <button class="btn primary big" onClick={onNext}>
+            {questions ? `Got it: question on ${label} →` : nextLabel ? `Next: ${nextLabel} →` : 'Finish this section →'}
+          </button>
+        </div>
+      )}
       <HelpChat step={{ chunkId: p.chunkId, label, text: p.text, quote: p.quote }} ilo={ilo} answered studentAnswer="" correctAnswer="" onUsedBeforeAnswer={() => {}} />
     </div>
   );

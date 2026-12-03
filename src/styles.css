@@ -892,3 +892,6 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .split-pt { text-align: left; font: inherit; font-size: 0.88em; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: none; color: inherit; cursor: pointer; }
 .split-pt:hover { background: var(--card-2); }
 .split-pt.on { border-color: var(--brand-2); background: var(--card-2); }
+.step-nav { gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: stretch; }
+.step-nav .btn.big { flex: 1; }
+.back-steps { margin-bottom: 8px; }
