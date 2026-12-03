@@ -300,6 +300,10 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   word like "speculate"), with every acceptable synonym listed; rubrics list the scientific ideas, as many as the
   question needs. Questions with spoken filler or a filler-word blank are rejected on the device, and older ones
   like that are retired on start (your answers are kept).
+* **Multiple-choice options are the same length.** The right answer must not stand out as the longest or most
+  detailed option: the model is told to write all four alike, and on the device a question whose right answer is
+  noticeably longer (over 25% and 8+ characters longer than every other option) is rejected. Unseen mixed-review
+  questions like that are retired on start and rewritten when needed; lesson questions you already have stay.
 * **Marking like a tutor** (Sonnet 5.5, low effort; `src/engine/marking.ts`): judged on the science and the ILO,
   synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
   detailed tutor feedback in the same call.

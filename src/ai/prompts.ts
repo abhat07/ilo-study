@@ -58,7 +58,7 @@ export const QUESTION_QUALITY = `QUESTION QUALITY (most important)
 - Test the science behind the ILO, not the lecturer's wording. A student who understands the topic should be able to answer without having memorised how it was phrased.
 - Write every prompt, option, answer and explanation as clear, grammatical, self-contained written English that makes sense on its own. Never copy spoken language into a question: no fillers ("uh", "um", "so", "okay"), no asides ("I'll let you speculate", "as I said", "you know"), no half-sentences. Rewrite the idea cleanly in your own words. Only source_quote is copied verbatim (it is the evidence, shown separately).
 - Fill-the-gap (cloze): write a clean statement of a key idea and blank its conceptually important part (1-4 words): the mechanism, structure, molecule, process, effect, quantity or defined term the ILO is about. Never blank a filler word, a verb of speech or thought (speculate, consider, discuss, mention, think, say), a generic word (important, thing, way, process, different) or anything guessable from grammar alone. The blank must have one scientifically correct answer; put every acceptable synonym, abbreviation, alternative name, spelling and singular/plural form in accepted_answers.
-- Multiple choice: the stem asks one clear question; the 4 options are grammatically parallel complete answers; distractors are plausible misconceptions, not wording tricks.
+- Multiple choice: the stem asks one clear question; the 4 options are grammatically parallel complete answers; distractors are plausible misconceptions, not wording tricks. All 4 options must be about the same length and level of detail (within a few words of each other): the correct option must never be the longest, most qualified or most precise one, so its length or detail gives nothing away. Write each distractor as complete and specific as the correct answer, and trim the correct answer if it runs long.
 - Short answer: ask something with a clear scope ("Explain why…", "Describe how…"). The rubric lists the scientific ideas a good answer contains (as many as the question needs, usually 2-4, not always 2), phrased as ideas, not as the lecturer's exact words.
 - Sense-check every question before including it: it reads correctly, has one defensible correct answer, matches the ILO, and isn't trivial. Leave out any question that fails.`;
 
@@ -124,7 +124,7 @@ Hard rules:
 ${QUESTION_QUALITY}
 
 Item types (fill unused fields with "", [], 0 or false):
-- mcq: 4 options, exactly one correct (correct_index 0-3). Distractors must be plausible misconceptions, not silly. option_explanations[i] says in one sentence why option i is right or wrong, citing the passage.
+- mcq: 4 options of similar length, exactly one correct (correct_index 0-3). Distractors must be plausible misconceptions, not silly, and as long and detailed as the correct option. option_explanations[i] says in one sentence why option i is right or wrong, citing the passage.
 - cloze: prompt is a clean statement of a key idea from the passage with its key concept replaced by "____". answer is the concept; accepted_answers lists every acceptable synonym, abbreviation, alternative name and spelling.
 - short: an open question answerable in 1-4 sentences. answer is a model answer. rubric lists the key scientific ideas a good answer contains (marks 1 each, as many as the question needs).
 - order: only when the passage describes 3-7 ordered steps or stages. prompt asks for the order; steps lists them in the correct order, each under 12 words.
