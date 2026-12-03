@@ -1,9 +1,12 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { saveConfirmedIlos } from '../src/ingest/pipeline';
-import type { Chunk, Module } from '../src/types';
+import { monthKey, reserveSpend } from '../src/ai/client';
+import { markShortAI } from '../src/engine/marking';
+import { newCard } from '../src/engine/scheduler';
+import type { Chunk, Item, Module } from '../src/types';
 
 const mod: Module = { id: 'M', short: 'AMB', name: 'Test', createdAt: 1, updatedAt: 1, iloStatus: 'confirmed' };
 const chunk = (id: string): Chunk => ({
@@ -37,5 +40,51 @@ describe('matching passages to ILOs is only paid for when the ILOs change', () =
     for (const c of await d.getAll('chunks')) await d.put('chunks', { ...c, mappedBy: 'ai' });
     await saveConfirmedIlos('M', [...list, { text: 'Compare cloning vectors', lecture: '' }]);
     expect(await mapped()).toEqual(['none', 'none']);
+  });
+});
+
+/** The fake model (demo mode) and an online browser, with this test's own storage. */
+function fakeBrowser(store: Record<string, string>) {
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = String(v)), removeItem: (k: string) => void delete store[k],
+  });
+  vi.stubGlobal('navigator', { onLine: true });
+}
+
+describe('the monthly spending limit', () => {
+  beforeEach(() => fakeBrowser({ 'ilo.demo': '1', 'ilo.capGBP': '1' }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('counts what was spent and what is in flight, and refuses a call that would go over', async () => {
+    await (await db()).put('spend', {
+      id: 'sp1', at: Date.now(), month: monthKey(), model: 'm', purpose: 'p', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costGBP: 0.9,
+    });
+    await expect(reserveSpend(0.11)).rejects.toMatchObject({ reason: 'cap-reached' });
+    const release = await reserveSpend(0.05); // £0.95 with this call in flight
+    await expect(reserveSpend(0.06)).rejects.toMatchObject({ reason: 'cap-reached' });
+    release();
+    (await reserveSpend(0.06))();
+  });
+});
+
+describe('marking a written answer', () => {
+  beforeEach(() => fakeBrowser({ 'ilo.demo': '1' }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  const q: Item = {
+    id: 'q1', moduleId: 'M', iloIds: ['AMB-01'], type: 'short', level: 2, transfer: false, prompt: 'Why does PCR need a heat-stable polymerase?',
+    options: [], correctIndex: 0, distractorWhy: [], answer: 'Denaturation at 95 C would destroy a normal polymerase.', acceptedAnswers: [], steps: [],
+    explanation: '', rubric: [{ point: 'survives 95 C denaturation', marks: 1 }], elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
+    source: { chunkId: 'c1', fileName: 'L1.pdf', locator: { kind: 'page', page: 1 }, quote: '', chunkHash: 'c1' },
+    cacheKey: 'k', model: 'm', createdAt: 1, status: 'active', card: newCard(new Date(1)), seenCount: 0,
+  };
+
+  it('pays once for the same answer, even retyped with other spacing and capitals', async () => {
+    const first = await markShortAI(q, 'Taq survives the 95 C denaturation step');
+    const again = await markShortAI(q, '  taq survives  the 95 c DENATURATION step ');
+    expect(again).toEqual(first);
+    expect(await (await db()).count('spend')).toBe(1);
+    await markShortAI(q, 'Because it is from a hot spring bacterium');
+    expect(await (await db()).count('spend')).toBe(2);
   });
 });

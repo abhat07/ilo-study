@@ -13,7 +13,6 @@ import { Learn } from './ui/Learn';
 import { LectureEdit } from './ui/LectureEdit';
 import { ReefPage } from './ui/ReefPage';
 import { PlanPage } from './ui/PlanPage';
-import { checkBatches } from './learn/batch';
 import { checkTarget } from './plan/target';
 import { confetti, toast } from './ui/fun';
 import { mapModule, scrubRemovedFiles } from './ingest/pipeline';
@@ -51,10 +50,6 @@ document.body.dataset.stage = 'home';
 if (isDemo()) document.body.classList.add('demo');
 // New reef creatures from finished lectures (announced wherever you are)
 addEventListener('reef-news', (e) => ((e as CustomEvent<string[]>).detail ?? []).forEach((m, i) => setTimeout(() => toast(m, 3200), 400 + i * 900)));
-// Lessons written ahead in a half-price batch: collect them when ready (on open, then every 2 minutes).
-const collectBatches = () => void checkBatches().then((news) => news.length && dispatchEvent(new CustomEvent('reef-news', { detail: news }))).catch(console.warn);
-setTimeout(collectBatches, 4000);
-setInterval(collectBatches, 2 * 60_000);
 // Daily target: check after changes (debounced); celebrate the moment it's hit.
 let targetTimer: ReturnType<typeof setTimeout> | undefined;
 onDataChange(() => { clearTimeout(targetTimer); targetTimer = setTimeout(() => void checkTarget().catch(console.warn), 3000); });

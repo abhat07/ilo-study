@@ -886,3 +886,11 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .complete-tick { gap: 10px; align-items: center; cursor: pointer; }
 .complete-tick input { width: 22px; height: 22px; margin: 0; }
 kbd { font: inherit; font-size: 0.78em; font-weight: 700; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--card-2); }
+button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font: inherit; }
+.split-ctx blockquote { margin: 4px 0 10px; padding: 8px 12px; border-left: 4px solid var(--brand-2); background: var(--card-2); border-radius: 0 10px 10px 0; font-size: 0.92em; }
+.split-nudge, .split-lecs { gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.split-lecs input { width: 64px; margin-left: 4px; }
+.split-list { max-height: 320px; overflow-y: auto; display: grid; gap: 4px; margin: 8px 0; padding: 4px; border: 1px solid var(--line); border-radius: 12px; }
+.split-pt { text-align: left; font: inherit; font-size: 0.88em; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: none; color: inherit; cursor: pointer; }
+.split-pt:hover { background: var(--card-2); }
+.split-pt.on { border-color: var(--brand-2); background: var(--card-2); }

@@ -9,6 +9,8 @@ import { settings } from '../settings';
 import { TopBar, go, useAi, useLive } from './common';
 import { Doodles } from './Doodles';
 import { DataNotice, KeyAndCap } from './Setup';
+import { SplitCards } from './Split';
+import { checkNewTranscripts } from '../learn/split';
 
 export const pendingKey = (moduleId: string) => `pendingIlos:${moduleId}`;
 
@@ -44,6 +46,8 @@ export function Upload({ moduleId }: { moduleId: string }) {
       add(`Reading ${usable.length} file${usable.length === 1 ? '' : 's'}…`);
       const { results, iloCandidates } = await ingestFiles(moduleId, usable, add);
       setResults(results);
+      // a transcript holding two lectures gets a split proposal to approve (shown below the results)
+      await checkNewTranscripts(moduleId, results).catch(console.warn);
       // Collect ILO candidates that aren't already confirmed or pending
       const confirmed = new Set((await byModule('ilos', moduleId)).map((i) => normalise(i.text)));
       const pending = await kvGet<IloCandidate[]>(pendingKey(moduleId), []);
@@ -150,6 +154,7 @@ export function Upload({ moduleId }: { moduleId: string }) {
           </div>
         )}
 
+        {results && <SplitCards moduleId={moduleId} />}
         {results && (
           <div class="card">
             <h2>Results</h2>

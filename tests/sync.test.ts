@@ -325,4 +325,33 @@ describe('starting again (progress reset)', () => {
     expect((await (await db()).get('items', 'q2'))!.seenCount).toBe(1);
     expect(await enforceReset(0)).toBe(0);
   });
+
+  it('settles a record both devices wrote differently, and passes on later edits', async () => {
+    const key = 'target:day:2026-11-20';
+    const kvOf = async () => (await db()).get('kv', key);
+    use('mac');
+    await (await db()).put('kv', { at: T0 + 2, goal: { AMB: 1 } }, key);
+    use('phone');
+    await (await db()).put('kv', { at: T0 + 1, goal: { AMB: 0.5 } }, key); // set first, while offline
+    use('mac');
+    await syncOnce(remote, 'mac');
+    use('phone');
+    await syncOnce(remote, 'phone');
+    use('mac');
+    await syncOnce(remote, 'mac');
+    expect(await kvOf()).toEqual({ at: T0 + 1, goal: { AMB: 0.5 } }); // the first one written, on both
+    use('phone');
+    expect(await kvOf()).toEqual({ at: T0 + 1, goal: { AMB: 0.5 } });
+    // nothing left to upload: neither device keeps re-sending its own copy
+    expect((await syncOnce(remote, 'phone')).pushed).toBe(false);
+    use('mac');
+    expect((await syncOnce(remote, 'mac')).pushed).toBe(false);
+
+    // an edit of the agreed record (e.g. "all lectures uploaded" ticked) reaches the other device
+    await (await db()).put('kv', { at: T0 + 1, upd: T0 + 9, goal: { AMB: 0.8 } }, key);
+    await syncOnce(remote, 'mac');
+    use('phone');
+    await syncOnce(remote, 'phone');
+    expect(await kvOf()).toEqual({ at: T0 + 1, upd: T0 + 9, goal: { AMB: 0.8 } });
+  });
 });

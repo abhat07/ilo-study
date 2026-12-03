@@ -1,6 +1,5 @@
 /** Visual flair: module themes, mastery rings, confetti, streaks. Kept out of the question content itself. */
-import { byModule } from '../db';
-import type { Module, SessionRecord } from '../types';
+import type { Module } from '../types';
 
 export interface Theme {
   accent: string;
@@ -88,45 +87,6 @@ export function confetti(x = window.innerWidth / 2, y = window.innerHeight / 3, 
   }
   document.body.appendChild(host);
   setTimeout(() => host.remove(), 1300);
-}
-
-function dayKey(t: number): string {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
-
-export interface StudyStats {
-  streak: number;
-  studiedToday: boolean;
-  answeredToday: number;
-  answeredWeek: number;
-}
-
-/** Days in a row with at least one answered question (today counts if done, otherwise the streak runs to yesterday). */
-export function computeStats(sessions: SessionRecord[], now = Date.now()): StudyStats {
-  const days = new Set<string>();
-  let answeredToday = 0;
-  let answeredWeek = 0;
-  const today = dayKey(now);
-  for (const s of sessions) {
-    if (!s.attemptIds.length) continue;
-    days.add(dayKey(s.startedAt));
-    if (dayKey(s.startedAt) === today) answeredToday += s.attemptIds.length;
-    if (now - s.startedAt < 7 * 86_400_000) answeredWeek += s.attemptIds.length;
-  }
-  const studiedToday = days.has(today);
-  let streak = 0;
-  const d = new Date(now);
-  if (!studiedToday) d.setDate(d.getDate() - 1);
-  while (days.has(dayKey(d.getTime()))) {
-    streak++;
-    d.setDate(d.getDate() - 1);
-  }
-  return { streak, studiedToday, answeredToday, answeredWeek };
-}
-
-export async function allSessions(moduleIds: string[]): Promise<SessionRecord[]> {
-  return (await Promise.all(moduleIds.map((id) => byModule('sessions', id)))).flat();
 }
 
 export function greeting(now = new Date()): string {

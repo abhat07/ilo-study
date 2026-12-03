@@ -218,4 +218,3 @@ export const ramachandran: Art = (() => {
   };
 })();
 
-export const GENETICS_ARTS: Art[] = [pedigree, hardyWeinberg, crossingOver, linkageMap, secondary, ramachandran];

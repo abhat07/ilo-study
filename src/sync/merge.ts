@@ -18,6 +18,7 @@
  */
 import type { Attempt, Chunk, Dispute, GenLog, Ilo, IngestEvent, Item, LearnSection, Lecture, Module, SessionRecord, SlideImage, SourceFile, SpendRecord } from '../types';
 import { replayCard } from '../engine/scheduler';
+import { isSyncedGameKey, RESET_KEY } from './reset';
 
 export type SyncFile = Omit<SourceFile, 'blob'>;
 export type SyncImage = Omit<SlideImage, 'blob'>;
@@ -65,7 +66,6 @@ function unionBy<T>(a: T[], b: T[], key: (x: T) => string, pick: (x: T, y: T) =>
 
 const SEVERITY: Record<Item['status'], number> = { active: 0, flagged: 1, retired: 2 };
 
-const RESET_KEY = 'progressResetAt';
 const resetOf = (s: Snapshot['stores']) => Number(s.kv.find((k) => k.key === RESET_KEY)?.value ?? 0);
 
 /** Remove progress from before a reset (see sync/reset.ts). */
@@ -86,6 +86,20 @@ function scrub(s: Snapshot['stores'], R: number): Snapshot['stores'] {
       return rest;
     }),
   };
+}
+
+type KvRow = { key: string; value: unknown };
+/**
+ * The same key written differently on two devices (e.g. today's target set on both before they synced).
+ * Every device must pick the same one, or each would keep uploading its own: the first one written wins
+ * (earliest `at`), an edit of it (later `upd`) beats the original, and otherwise the text decides.
+ */
+export function kvWinner(x: KvRow, y: KvRow): KvRow {
+  const t = (r: KvRow) => (r.value ?? {}) as { at?: number; upd?: number };
+  const [a, b] = [t(x), t(y)];
+  if ((a.at ?? 0) !== (b.at ?? 0)) return (a.at ?? 0) < (b.at ?? 0) ? x : y;
+  if ((a.upd ?? 0) !== (b.upd ?? 0)) return (a.upd ?? 0) > (b.upd ?? 0) ? x : y;
+  return JSON.stringify(x.value) >= JSON.stringify(y.value) ? x : y;
 }
 
 export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
@@ -120,8 +134,8 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   const spend = unionBy(A.spend, B.spend, (s) => s.id);
   const genlog = unionBy(A.genlog, B.genlog, (g) => g.cacheKey, (x, y) => (y.accepted > x.accepted ? y : x));
   const events = unionBy(A.events, B.events, (e) => e.id);
-  const synced = (k: { key: string }) => k.key.startsWith('explain:') || k.key.startsWith('reef:') || k.key.startsWith('streak:') || k.key.startsWith('plan:') || k.key.startsWith('target:');
-  const kv = unionBy(A.kv.filter(synced), B.kv.filter(synced), (k) => k.key);
+  const synced = (k: { key: string }) => k.key.startsWith('explain:') || isSyncedGameKey(k.key);
+  const kv = unionBy(A.kv.filter(synced), B.kv.filter(synced), (k) => k.key, kvWinner);
   if (R) kv.push({ key: RESET_KEY, value: R });
 
   // Items: union, strictest status, then make the schedule consistent with the merged answers.

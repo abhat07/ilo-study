@@ -162,7 +162,8 @@ export async function applySnapshot(m: Snapshot): Promise<number> {
   for (const x of S.spend) if (!(await tx.objectStore('spend').get(x.id))) await put('spend', x);
   for (const x of S.genlog) if (!(await tx.objectStore('genlog').get(x.cacheKey))) await put('genlog', x);
   for (const x of S.events) if (!(await tx.objectStore('events').get(x.id))) await put('events', x);
-  for (const x of S.kv) if ((await tx.objectStore('kv').get(x.key)) === undefined) await put('kv', x.value, x.key);
+  // kv: take the merged value whenever it differs, so an edit (or the copy every device agreed on) arrives
+  for (const x of S.kv) if (JSON.stringify(await tx.objectStore('kv').get(x.key)) !== JSON.stringify(x.value)) await put('kv', x.value, x.key);
   for (const l of S.lectures ?? []) {
     const cur = await tx.objectStore('lectures').get(l.id);
     if (!cur || l.updatedAt > cur.updatedAt) await put('lectures', l);

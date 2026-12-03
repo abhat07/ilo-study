@@ -20,22 +20,30 @@ export interface IngestBatchResult {
   iloCandidates: IloCandidate[];
 }
 
+/** Uploads in progress: the shared OCR engine is only shut down when the last one ends. */
+let uploading = 0;
+
 /** Upload one or more files into a module. Never deletes learning history. */
 export async function ingestFiles(moduleId: string, files: File[], progress: Progress): Promise<IngestBatchResult> {
   const results: IngestResult[] = [];
   const iloCandidates: IloCandidate[] = [];
-  for (const f of files) {
-    try {
-      const r = await ingestOne(moduleId, f, (m) => progress(`${f.name}: ${m}`));
-      results.push(r.result);
-      iloCandidates.push(...r.ilos);
-    } catch (e) {
-      console.error(e);
-      results.push({ fileName: f.name, outcome: 'error', detail: String((e as Error).message ?? e) });
+  uploading++;
+  try {
+    for (const f of files) {
+      try {
+        const r = await ingestOne(moduleId, f, (m) => progress(`${f.name}: ${m}`));
+        results.push(r.result);
+        iloCandidates.push(...r.ilos);
+      } catch (e) {
+        console.error(e);
+        results.push({ fileName: f.name, outcome: 'error', detail: String((e as Error).message ?? e) });
+      }
     }
+  } finally {
+    // free the OCR engine's memory until the next upload, unless another upload is still using it
+    if (--uploading === 0) void terminateOcr().catch(() => {});
   }
   notifyChange();
-  void terminateOcr().catch(() => {}); // free the OCR engine's memory until the next upload
   return { results, iloCandidates };
 }
 

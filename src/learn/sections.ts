@@ -393,14 +393,14 @@ export async function sectionsFor(lectureId: string): Promise<LearnSection[]> {
  * The ILOs of a lecture that still need a section written: missing ones, and ones written in an older
  * format (or before the lecture had material) that you haven't started, which are rewritten.
  */
-export async function sectionsToWrite(lecture: Lecture, pendingInBatch: Set<string> = new Set()): Promise<string[]> {
+export async function sectionsToWrite(lecture: Lecture): Promise<string[]> {
   const ilos = new Set((await byModule('ilos', lecture.moduleId)).map((i) => i.id));
   const existing = await sectionsFor(lecture.id);
   const answered = new Set((await byModule('attempts', lecture.moduleId)).map((a) => a.itemId));
   const started = (s: LearnSection) => !!s.seenAt || !!s.readTo || s.itemIds.some((id) => answered.has(id));
   const fresh = (s: LearnSection) => (s.v ?? 1) >= SECTION_V || started(s);
   const have = new Set(existing.filter(fresh).map((s) => s.iloId));
-  return lecture.iloIds.filter((id) => ilos.has(id) && !have.has(id) && !pendingInBatch.has(`${lecture.id}|${id}`));
+  return lecture.iloIds.filter((id) => ilos.has(id) && !have.has(id));
 }
 
 const generating = new Map<string, Promise<void>>();
@@ -408,16 +408,11 @@ const generating = new Map<string, Promise<void>>();
 /**
  * Make sure every ILO of the lecture has a section. The first missing one is awaited (so the lesson can
  * start); the rest are written in the background. Stops quietly if AI is unavailable or over the cap.
- * Sections already queued in a half-price batch are left to it.
  */
 export async function ensureSections(lecture: Lecture): Promise<{ error?: string }> {
   if (generating.has(lecture.id)) return {};
-  const { pendingSectionIds } = await import('./batch');
-  const all = await sectionsToWrite(lecture);
-  if (!all.length) return {};
-  // the section you're about to read is written now even if it's queued in a batch (the batch then skips it)
-  const queued = await pendingSectionIds();
-  const todo = [all[0], ...all.slice(1).filter((id) => !queued.has(`${lecture.id}|${id}`))];
+  const todo = await sectionsToWrite(lecture);
+  if (!todo.length) return {};
   const ilos = new Map((await byModule('ilos', lecture.moduleId)).map((i) => [i.id, i]));
   let resolveFirst!: (e?: string) => void;
   const first = new Promise<string | undefined>((r) => (resolveFirst = r));
@@ -436,6 +431,13 @@ export async function ensureSections(lecture: Lecture): Promise<{ error?: string
   generating.set(lecture.id, job);
   const error = await first;
   return error ? { error } : {};
+}
+
+/** Write every section the lecture still needs and wait for all of them (or the first error). */
+export async function writeLecture(lecture: Lecture): Promise<string | undefined> {
+  const { error } = await ensureSections(lecture);
+  await generating.get(lecture.id);
+  return error;
 }
 
 export function isGeneratingLecture(lectureId: string): boolean {

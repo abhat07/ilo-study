@@ -10,6 +10,7 @@ import { Bar, TopBar, go, masteryColor, useLive } from './common';
 import { Doodles } from './Doodles';
 import { LectureList } from './LectureList';
 import { AimsCard, WriteAheadCard } from './PlanPage';
+import { SplitCards } from './Split';
 
 async function load(moduleId: string) {
   const d = await db();
@@ -74,6 +75,7 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
           {isGenerating(moduleId) && <p class="small muted">Writing new questions in the background…</p>}
         </div>
 
+        <SplitCards moduleId={moduleId} />
         <LectureList moduleId={moduleId} />
 
         <WriteAheadCard moduleId={moduleId} />

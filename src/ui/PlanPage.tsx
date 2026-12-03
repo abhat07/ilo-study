@@ -4,8 +4,7 @@ import { byModule } from '../db';
 import { loadPlan } from '../plan/load';
 import type { DayTask, Plan } from '../plan/plan';
 import { examDate, learnByIso, moduleAims, setExamDate, setLearnBy } from '../plan/store';
-import { batches, cancelBatch, planWriteAhead, writeAhead, type BatchRec } from '../learn/batch';
-import { AiUnavailableError } from '../ai/client';
+import { planWriteAhead, writeAhead, writeAheadProgress } from '../learn/writeAhead';
 import { fmtMin } from '../learn/progress';
 import { sortedModules } from '../reef/state';
 import { Bar, TopBar, go, useLive } from './common';
@@ -177,59 +176,40 @@ function Calendar({ plan }: { plan: Plan }) {
   );
 }
 
-/** Write every lesson the module still needs as one half-price batch. */
+/** Write every lesson the module still needs now, in the background. */
 export function WriteAheadCard({ moduleId, title = '✍️ Write lessons ahead' }: { moduleId: string; title?: string }) {
   const info = useLive(async () => {
-    const all = (await batches()).filter((b) => b.moduleId === moduleId);
-    const running = all.find((b) => b.status === 'running');
-    const last = all.find((b) => b.status === 'done');
     const mod = (await sortedModules()).find((m) => m.id === moduleId);
     const ready = mod?.iloStatus === 'confirmed' && (await byModule('ilos', moduleId)).length > 0;
-    const todo = ready && !running ? await planWriteAhead(moduleId) : null;
-    return { running, last, todo, ready };
+    const progress = writeAheadProgress(moduleId);
+    const todo = ready && !progress ? await planWriteAhead(moduleId) : null;
+    return { ready, progress, todo };
   }, [moduleId]);
-  const [busy, setBusy] = useState(false);
   if (!info?.ready) return null;
-  const { running, last, todo } = info;
+  const { progress, todo } = info;
   const send = async () => {
-    setBusy(true);
-    try {
-      const rec = await writeAhead(moduleId);
-      toast(rec ? `✍️ ${rec.jobs.length} lessons sent to be written at half price` : 'Nothing left to write');
-    } catch (e) {
-      toast(e instanceof AiUnavailableError ? e.message : `Couldn't send them: ${(e as Error).message}`, 5000);
-    } finally {
-      setBusy(false);
-    }
+    const r = await writeAhead(moduleId);
+    if (r.error) toast(`✍️ Stopped after ${r.lectures} lecture${r.lectures === 1 ? '' : 's'}: ${r.error}`, 6000);
+    else toast(r.lectures ? `✍️ Lessons written for ${r.lectures} lecture${r.lectures === 1 ? '' : 's'}` : 'Nothing left to write');
   };
   return (
     <div class="card">
       <h2>{title}</h2>
-      {running ? (
-        <RunningBatch rec={running} />
-      ) : todo && todo.jobs.length ? (
+      {progress ? (
+        <p class="small">⏳ Writing lessons: {progress.done} of {progress.of} lecture{progress.of === 1 ? '' : 's'} done. Keep the app open; you can use it meanwhile.</p>
+      ) : todo && todo.sections ? (
         <>
           <p class="small">
-            {todo.jobs.length} lesson section{todo.jobs.length === 1 ? '' : 's'} across {todo.lectures} lecture{todo.lectures === 1 ? '' : 's'} still need writing.
-            Send them all now as one batch at <b>half price</b> (≈ £{todo.estimate.toFixed(3)}): usually ready within an hour, at most 24 hours,
-            and you can close the app meanwhile.
+            {todo.sections} lesson section{todo.sections === 1 ? '' : 's'} across {todo.lectures} lecture{todo.lectures === 1 ? '' : 's'} still need writing.
+            Write them all now (≈ £{todo.estimate.toFixed(2)}, usually less: each lecture's material is cached after its first section), so lessons open instantly later.
+            It takes a few minutes; keep the app open.
           </p>
-          <button class="btn primary" disabled={busy} onClick={send}>{busy ? 'Sending…' : `Write ${todo.jobs.length} ahead (≈ £${todo.estimate.toFixed(3)})`}</button>
+          <button class="btn primary" onClick={() => void send()}>Write {todo.sections} ahead (≈ £{todo.estimate.toFixed(2)})</button>
         </>
       ) : (
-        <p class="small muted">Every lesson in this module is written{last ? ` (last batch: ${last.written} written ${fmtDate(last.endedAt ?? last.createdAt)})` : ''}.</p>
+        <p class="small muted">Every lesson in this module is written.</p>
       )}
     </div>
-  );
-}
-
-function RunningBatch({ rec }: { rec: BatchRec }) {
-  const mins = Math.max(1, Math.round((Date.now() - rec.createdAt) / 60_000));
-  return (
-    <>
-      <p class="small">⏳ {rec.jobs.length} lessons are being written at half price (sent {mins} min ago). They appear by themselves when ready; the app checks every couple of minutes while it's open.</p>
-      <button class="btn sm ghost" onClick={() => confirm('Cancel the batch? Lessons already finished are still collected.') && void cancelBatch(rec).catch((e) => toast(String((e as Error).message)))}>Cancel</button>
-    </>
   );
 }
 

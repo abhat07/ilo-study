@@ -32,9 +32,8 @@ export async function ocrImage(img: Blob | HTMLCanvasElement): Promise<string> {
 }
 
 export async function terminateOcr(): Promise<void> {
-  if (workerP) {
-    const w = await workerP;
-    await w.terminate();
-    workerP = null;
-  }
+  // forget the engine first, so an upload starting during the shutdown makes a fresh one
+  const p = workerP;
+  workerP = null;
+  if (p) await (await p).terminate();
 }

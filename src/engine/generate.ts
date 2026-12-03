@@ -35,6 +35,11 @@ export const GENERIC_BLANKS = new Set(('speculate speculating consider consideri
   'thing things stuff way ways different various several process processes example examples okay going get got lot lots ' +
   'probably maybe likely essentially obviously interesting interestingly particular particularly certain certainly').split(' '));
 
+/** True when every word of a fill-the-gap answer is filler ("speculate", "process"), not the concept. */
+export function blanksFiller(answer: string): boolean {
+  return answer.trim().split(/\s+/).every((w) => GENERIC_BLANKS.has(w.toLowerCase().replace(/[^a-z]/g, '')));
+}
+
 /** Validate one generated item. Returns a reason string if rejected. */
 export function validateItem(g: GenItemOut, passage: string): string | null {
   if (!g.prompt?.trim()) return 'empty prompt';
@@ -49,7 +54,7 @@ export function validateItem(g: GenItemOut, passage: string): string | null {
     case 'cloze':
       if (!g.prompt.includes('____')) return 'cloze has no blank';
       if (!g.answer.trim()) return 'cloze has no answer';
-      if (g.answer.trim().split(/\s+/).every((w) => GENERIC_BLANKS.has(w.toLowerCase().replace(/[^a-z]/g, '')))) return 'cloze blanks a filler word, not the concept';
+      if (blanksFiller(g.answer)) return 'cloze blanks a filler word, not the concept';
       if (![g.answer, ...(g.accepted_answers ?? [])].some((a) => a.trim() && normalise(passage).includes(normalise(a)))) return 'cloze answer not in passage';
       break;
     case 'short':
@@ -153,7 +158,6 @@ interface Target {
 
 /** Pick the next (ILO, passage, level) combinations worth generating, neediest ILO first. */
 export async function pickTargets(moduleId: string, max: number): Promise<Target[]> {
-  const d = await db();
   const [ilos, chunks, items, attempts, logs] = await Promise.all([
     byModule('ilos', moduleId),
     byModule('chunks', moduleId),
@@ -161,7 +165,6 @@ export async function pickTargets(moduleId: string, max: number): Promise<Target
     byModule('attempts', moduleId),
     byModule('genlog', moduleId),
   ]);
-  void d;
   const liveKeys = new Set(items.filter((i) => i.status !== 'retired').map((i) => i.cacheKey));
   const done = new Set(logs.filter((l) => l.accepted === 0 || liveKeys.has(l.cacheKey)).map((l) => l.cacheKey));
   const itemMap = new Map(items.map((i) => [i.id, i]));
@@ -226,7 +229,7 @@ export async function retireBadQuestions(): Promise<number> {
   let n = 0;
   for (const it of await d.getAll('items')) {
     if (it.status !== 'active') continue;
-    const fillerBlank = it.type === 'cloze' && it.answer.trim().split(/\s+/).every((w) => GENERIC_BLANKS.has(w.toLowerCase().replace(/[^a-z]/g, '')));
+    const fillerBlank = it.type === 'cloze' && blanksFiller(it.answer);
     if (fillerBlank || SPOKEN.test(it.prompt)) {
       await d.put('items', { ...it, status: 'retired', flagReason: 'Badly written (tested wording, not content)' });
       n++;

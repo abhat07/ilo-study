@@ -84,10 +84,13 @@ if anything changed. If another device pushed in the meantime, it merges again.
 * A module's ILO list is taken whole from the device that confirmed it most recently, so deletions propagate.
   Passages: the newest edit wins. Questions keep their strictest status (retired > flagged > active).
 * Duplicate questions generated for the same passage on two devices: the unanswered copies are retired.
+* Small records (today's target, target-hit days, reef picks, exam dates…) written differently on two devices:
+  every device keeps the same one (the first written; an edit of it beats the original), so they agree and stop
+  re-uploading. Edits of an existing record reach the other devices too.
 * Applying a merge only ever adds or updates records. It never wipes, so work done during a sync is kept and
   goes up next time.
 
-The repository's commit history doubles as a versioned backup. Six two-device scenarios are covered by
+The repository's commit history doubles as a versioned backup. Two-device scenarios are covered by
 `tests/sync.test.ts`.
 
 ## API key and spending cap
@@ -212,18 +215,33 @@ comes up in the exam") are tagged **⭐ Lecturer stressed this**.
   the name).
 * Adding a transcript rewrites that lecture's sections you haven't started, so they use it.
 
+**Two lectures in one transcript** (`src/learn/split.ts`, `src/ui/Split.tsx`). A double session often comes as one
+recording. Every transcript you upload is checked, free and on the device, at each gap between its passages: a long
+pause in the recording (the break), words that open a lecture ("welcome back", "in today's lecture") or close one
+("see you next time", "take a five-minute break"), and how much the topic words change, with a small bonus near the
+middle. When it finds a clear break (or the file is named for two lectures, e.g. `Transcript_Lectures_07-08`), a
+**✂️ Two lectures in one transcript?** card appears on the module page (and under the upload results). It shows the
+words either side of the suggested point and why it was picked. **✓ Split here** approves it; **◀ Earlier / Later ▶**
+move it one passage; **Pick a different point** lists every point (⭐ marks the likely ones); the two lecture numbers
+can be changed; **Not two lectures** dismisses it. Nothing is split until you approve.
+
+Splitting makes two transcript files (`L7 transcript - … (first part)`, `L8 transcript - … (second part)`) with the
+original times, uploads them the normal way, then removes the original: questions built on it are retired (answers
+kept) and unstarted lessons in both lectures are rewritten with their own half. For a transcript already uploaded,
+use **✂️ split** next to its 🎙 on the lecture list (or in the lesson's side panel).
+
 **Module-wide ILOs.** On the ILO page, tick **🧭 Module-wide ILO** for the module's overarching outcomes (or paste
 them with "Add as module-wide"). They don't get lessons of their own. Every lesson section says which of them it
 feeds into (shown under the ILO), and one end-of-section question is synoptic, like planning part of an exam essay
 on the module-wide outcome. The module page lists them with the sections that feed into each. They sync as
 `plan:aims:<module>:<time>`. Changing them rewrites the sections you haven't started.
 
-**Write ahead (half price).** The module page (and the exam plan) has **✍️ Write lessons ahead**: every section the
-module still needs goes off as one Message Batch at half price, usually ready within an hour (at most 24 h). The app
-checks every 2 minutes while open and on start, then checks and saves the results exactly like a lesson written on
-the spot (`src/learn/batch.ts`). The batch's estimated cost counts towards your monthly limit while it runs. A
-section you open before the batch finishes is written straight away, and the batch's copy is then skipped. Batches
-are collected by the device that sent them.
+**Write ahead.** The module page (and the exam plan) has **✍️ Write lessons ahead**: every section the module still
+needs is written now in the background, one lecture at a time, exactly like a lesson written on the spot
+(`src/learn/writeAhead.ts`). Each lecture's material is cached after its first section, so the rest of that lecture
+is cheap. It takes a few minutes; keep the app open (you can use it meanwhile). If AI stops (offline, over the limit)
+it says after how many lectures. Half-price Message Batches were tried first, but Anthropic's API refuses batch
+requests that come straight from a web page ("Disallowed CORS origin"), and this app has no server.
 
 **Prompt caching.** The system prompt and the lecture material carry cache breakpoints, so the 2nd, 3rd… section
 of a lecture reads the lecture back at a tenth of the input price (`requestParams` in `src/ai/client.ts`).
@@ -295,7 +313,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 * Written answers are marked with Sonnet (about a tenth of Opus); everything else uses Haiku.
 * Mixed-review questions are only written when you start a mixed review and its pool runs low, not in the
   background (lessons have their own).
-* Prompt caching and half-price write-ahead batches (above). Matching passages to ILOs sends the ILO list as a
+* Prompt caching (above). Matching passages to ILOs sends the ILO list as a
   cached prefix too.
 * Passages are only re-matched when the ILOs themselves change (added, removed or reworded); confirming the same
   list again, reordering it, relabelling lectures or editing module-wide ILOs costs nothing.

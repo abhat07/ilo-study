@@ -36,7 +36,7 @@ export interface TargetModuleIn {
   next?: { path: string; label: string };
 }
 
-export interface DayRec { at: number; base: Record<string, number>; goal: Record<string, number>; lead: string; lectures?: Record<string, number> }
+export interface DayRec { at: number; /** last edit, so other devices take it (sync) */ upd?: number; base: Record<string, number>; goal: Record<string, number>; lead: string; lectures?: Record<string, number> }
 
 export interface TargetModule extends TargetModuleIn {
   goal: number; // lectures to do today
@@ -157,7 +157,6 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
   const d = await db();
   const key = DAY_PREFIX + dayKey(now);
   let rec = (await d.get('kv', key)) as DayRec | undefined;
-  // a module added later today gets its goal worked out without changing the others'
   // a module added later today gets its goal worked out without changing the others'; so does one whose
   // lecture count changed (e.g. you ticked "all lectures uploaded"), from where it stood this morning
   const changed = (r: DayRec) => mods.filter((m) => !(m.id in r.goal) || (r.lectures && r.lectures[m.id] !== m.lectures));
@@ -166,7 +165,7 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
     if (rec) {
       const goal = { ...rec.goal }, base = { ...fresh.base, ...rec.base };
       for (const m of changed(rec)) goal[m.id] = dayGoals([{ ...m, progress: base[m.id] }], learnBy, now).goal[m.id];
-      rec = { ...rec, base, goal, lectures: fresh.lectures };
+      rec = { ...rec, base, goal, lectures: fresh.lectures, upd: now };
     } else rec = fresh;
     await d.put('kv', rec, key);
   }

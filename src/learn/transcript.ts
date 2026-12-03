@@ -7,6 +7,7 @@ import { ingestFiles, mapModule } from '../ingest/pipeline';
 import type { Lecture } from '../types';
 import { buildLectures } from './lectures';
 import { isTranscript, redoUnstartedSections } from './sections';
+import { checkNewTranscripts } from './split';
 
 export const TRANSCRIPT_ACCEPT = '.vtt,.srt,.txt,.docx';
 
@@ -31,7 +32,9 @@ export async function addTranscript(lecture: Lecture, file: File, progress: (m: 
   await buildLectures(lecture.moduleId);
   // lessons in this lecture you haven't started are rewritten to use the lecturer's words too
   const redo = await redoUnstartedSections(lecture.moduleId, lecture.id);
+  const twoLectures = await checkNewTranscripts(lecture.moduleId, results).catch(() => 0);
   notifyChange();
   return `🎙 Transcript added to Lecture ${lecture.number}${redo ? `: ${redo} unstarted lesson section${redo === 1 ? '' : 's'} will be rewritten with it` : ''}.` +
-    (m?.by === 'lexical' ? ' (Matched to ILOs with the free keyword method.)' : '');
+    (m?.by === 'lexical' ? ' (Matched to ILOs with the free keyword method.)' : '') +
+    (twoLectures ? ` ✂️ It looks like two lectures: <a href="#/m/${lecture.moduleId}">check the split</a>.` : '');
 }

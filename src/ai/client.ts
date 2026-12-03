@@ -72,15 +72,12 @@ export interface JsonCall {
 
 const inputChars = (call: JsonCall) => call.system.length + (call.prefix?.length ?? 0) + call.user.length;
 
-/**
- * Check the spending cap and set the estimate aside while the work runs. `discount` is 0.5 for batch
- * requests. Throws if the call would go over the cap.
- */
+/** Check the spending cap and set the estimate aside while the work runs. Throws if the call would go over the cap. */
 export async function reserveSpend(estimate: number): Promise<() => void> {
   const status = await aiStatus();
   if (!status.ready) throw new AiUnavailableError(status.reason!, status.message!);
   const cap = status.cap!;
-  if (status.spent + reserved + (await batchHeld()) + estimate > cap) {
+  if (status.spent + reserved + estimate > cap) {
     throw new AiUnavailableError(
       'cap-reached',
       `This (≈£${estimate.toFixed(3)}) would go over your monthly limit of £${cap.toFixed(2)}. Already-generated questions still work.`,
@@ -90,20 +87,8 @@ export async function reserveSpend(estimate: number): Promise<() => void> {
   return () => { reserved -= estimate; };
 }
 
-/** Estimated cost of Message Batches still running (they are billed when they finish). */
-async function batchHeld(): Promise<number> {
-  const d = await db();
-  const keys = (await d.getAllKeys('kv')).map(String).filter((k) => k.startsWith('batch:'));
-  let n = 0;
-  for (const k of keys) {
-    const b = (await d.get('kv', k)) as { status?: string; estimate?: number } | undefined;
-    if (b?.status === 'running') n += b.estimate ?? 0;
-  }
-  return n;
-}
-
-export function estimateCall(call: JsonCall, discount = 1): number {
-  return estimateGBP(call.tier, inputChars(call), call.expectedOutputTokens) * discount;
+export function estimateCall(call: JsonCall): number {
+  return estimateGBP(call.tier, inputChars(call), call.expectedOutputTokens);
 }
 
 export async function callJSON<T>(call: JsonCall): Promise<T> {
@@ -127,7 +112,7 @@ type SdkModule = typeof import('@anthropic-ai/sdk');
 let sdk: SdkModule | null = null;
 let cachedClient: { key: string; client: AnthropicClient } | null = null;
 /** The SDK is loaded on first use so the app shell stays small and fast on phones. */
-export async function getClient(): Promise<{ client: AnthropicClient; Anthropic: SdkModule['default'] }> {
+async function getClient(): Promise<{ client: AnthropicClient; Anthropic: SdkModule['default'] }> {
   sdk ??= await import('@anthropic-ai/sdk');
   const Anthropic = sdk.default;
   const key = settings.getApiKey();
@@ -144,7 +129,7 @@ export async function getClient(): Promise<{ client: AnthropicClient; Anthropic:
  * the first call writes them to the prompt cache and later calls within a few minutes read them back
  * at a tenth of the input price. (Prompts shorter than the model's minimum simply aren't cached.)
  */
-export function requestParams(call: JsonCall, opts: { batch?: boolean } = {}) {
+export function requestParams(call: JsonCall) {
   const cache = { type: 'ephemeral' as const };
   return {
     model: MODELS[call.tier],
@@ -157,8 +142,8 @@ export function requestParams(call: JsonCall, opts: { batch?: boolean } = {}) {
         : call.user,
     }],
     output_config: { effort: call.effort ?? ('medium' as const), format: { type: 'json_schema' as const, schema: call.schema } },
-    // Sonnet/Opus can hand a refused request to another model server-side instead of failing (not offered for batches).
-    ...(call.tier !== 'BULK' && !opts.batch
+    // Sonnet/Opus can hand a refused request to another model server-side instead of failing.
+    ...(call.tier !== 'BULK'
       ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
       : {}),
   };
@@ -166,13 +151,13 @@ export function requestParams(call: JsonCall, opts: { batch?: boolean } = {}) {
 
 type Reply = Awaited<ReturnType<AnthropicClient['beta']['messages']['create']>> & { content: unknown[] };
 
-/** Record what a reply cost (batch replies at half price) and parse its JSON. */
-export async function readReply<T>(call: JsonCall, response: Pick<Extract<Reply, { usage: unknown }>, 'model' | 'usage' | 'stop_reason' | 'content'>, discount = 1): Promise<T> {
+/** Record what a reply cost and parse its JSON. */
+async function readReply<T>(call: JsonCall, response: Pick<Extract<Reply, { usage: unknown }>, 'model' | 'usage' | 'stop_reason' | 'content'>): Promise<T> {
   const model = MODELS[call.tier];
   // Bill at the more expensive of the requested and serving models (a fallback may have run).
   const served = response.model;
   const billModel = costGBP(served, response.usage) > costGBP(model, response.usage) ? served : model;
-  await recordSpend(billModel, call.purpose, response.usage, discount);
+  await recordSpend(billModel, call.purpose, response.usage);
 
   if (response.stop_reason === 'refusal') throw new AiUnavailableError('api', 'The model declined this request.');
   if (response.stop_reason === 'max_tokens') throw new AiUnavailableError('api', 'The model response was cut off.');
@@ -201,7 +186,7 @@ async function realCall<T>(call: JsonCall): Promise<T> {
 }
 
 /** Turn an SDK error into a message the student can act on. */
-export function apiError(Anthropic: SdkModule['default'], err: unknown): unknown {
+function apiError(Anthropic: SdkModule['default'], err: unknown): unknown {
   if (err instanceof Anthropic.AuthenticationError) return new AiUnavailableError('auth', 'The API key was rejected. Check it in Settings.');
   if (err instanceof Anthropic.PermissionDeniedError)
     return new AiUnavailableError('auth', 'This API key is not allowed to use the model. Check your Anthropic Console.');
@@ -214,12 +199,11 @@ export function apiError(Anthropic: SdkModule['default'], err: unknown): unknown
   return err;
 }
 
-/** Log a call's cost. `discount` is 0.5 for Message Batches, which are billed at half price. */
+/** Log a call's cost. */
 async function recordSpend(
   model: string,
   purpose: string,
   u: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null },
-  discount = 1,
 ): Promise<void> {
   const d = await db();
   await d.put('spend', {
@@ -232,7 +216,7 @@ async function recordSpend(
     outputTokens: u.output_tokens,
     cacheReadTokens: u.cache_read_input_tokens ?? 0,
     cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
-    costGBP: costGBP(model, u) * discount,
+    costGBP: costGBP(model, u),
   });
   notifyChange();
 }
