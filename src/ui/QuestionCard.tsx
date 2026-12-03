@@ -106,8 +106,16 @@ export function QuestionCard(props: {
     }
   };
 
-  // Keyboard: Enter submits as "Certain" (Shift+Enter is a new line in a written answer); A–D or 1–4 pick a
-  // multiple-choice option; after the feedback, Enter goes on to the next question.
+  // Keyboard: Enter (once there is an answer) moves to "how sure are you?", where 1–4 submits with that
+  // confidence and Esc goes back to the answer. Before that, A–D or 1–4 pick a multiple-choice option
+  // (Shift+Enter is a new line in a written answer). After the feedback, Enter goes on to the next question.
+  const [confirming, setConfirming] = useState(false);
+  const confRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!confirming) return;
+    confRef.current?.focus(); // off the answer box, so 1–4 aren't typed into it
+    confRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [confirming]);
   const shownFeedbackAt = useRef(0);
   useEffect(() => {
     if (phase === 'feedback') shownFeedbackAt.current = Date.now();
@@ -119,12 +127,29 @@ export function QuestionCard(props: {
     if (el?.closest('.help-panel') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     if (phase === 'answer') {
+      if (confirming) {
+        if (/^[1-4]$/.test(e.key) && !typing) {
+          e.preventDefault();
+          setConfirming(false);
+          void submit(Number(e.key) as Confidence);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setConfirming(false);
+          (document.querySelector('.q-card input, .q-card textarea, .q-card .opt.sel') as HTMLElement | null)?.focus();
+          return;
+        }
+        if (!typing) return; // e.g. Enter on a focused confidence button clicks that button
+        setConfirming(false); // you clicked back into the answer: editing again
+      }
       if (e.key === 'Enter' && !e.shiftKey && !e.repeat) {
         if (el?.tagName === 'TEXTAREA' && el !== document.querySelector('.q-card textarea')) return;
+        // a focused button other than an option (a confidence button, "I don't know") keeps its own Enter
+        if (el?.tagName === 'BUTTON' && !el.classList.contains('opt')) return;
         if (responseString() === null) return;
-        e.preventDefault(); // also stops a focused button (e.g. the option you just clicked) clicking again
-
-        void submit(4);
+        e.preventDefault(); // also stops a focused option clicking again
+        setConfirming(true);
         return;
       }
       if (item.type === 'mcq' && !typing) {
@@ -164,10 +189,15 @@ export function QuestionCard(props: {
             {item.type === 'cloze' && <ClozeInput value={text} onChange={setText} onEnter={() => {}} />}
             {item.type === 'short' && <ShortInput value={text} onChange={setText} />}
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
-            <div class="conf-label">How sure are you? Tap to submit, or press <kbd>Enter</kbd> for “Certain”{item.type === 'short' ? ' (Shift+Enter for a new line)' : item.type === 'mcq' ? ' (A–D picks an option)' : ''}.</div>
-            <div class="conf">
+            <div class="conf-label" aria-live="polite">
+              {confirming
+                ? <>How sure are you? Press <kbd>1</kbd>–<kbd>4</kbd> (<kbd>Esc</kbd> to change your answer).</>
+                : <>How sure are you? Tap one, or press <kbd>Enter</kbd> and choose with <kbd>1</kbd>–<kbd>4</kbd>{item.type === 'short' ? ' (Shift+Enter for a new line)' : item.type === 'mcq' ? ' (A–D picks an option)' : ''}.</>}
+            </div>
+            <div class={'conf' + (confirming ? ' confirming' : '')} ref={confRef} tabIndex={-1}>
               {([1, 2, 3, 4] as Confidence[]).map((c) => (
                 <button key={c} class={`btn primary c${c}`} disabled={responseString() === null} onClick={() => submit(c)}>
+                  {confirming && <kbd class="ck">{c}</kbd>}
                   <span class="e">{['🎲', '🤔', '🙂', '💪'][c - 1]}</span>
                   {CONF_LABEL[c]}
                   <small>{['~25%', '~50%', '~75%', '~95%'][c - 1]}</small>

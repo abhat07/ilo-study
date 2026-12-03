@@ -308,8 +308,10 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 * **Detailed feedback automatically** for anything not fully right (cheap model, saved per question and answer so
   it's never paid for twice). There is no "explain more" button any more.
 * **Study helper on every lesson step**, not just questions.
-* **Keyboard:** Enter submits an answer as "Certain" (Shift+Enter for a new line in a written answer), A–D or 1–4
-  pick a multiple-choice option, and Enter moves on after the feedback and from a lesson step.
+* **Keyboard, start to finish:** type your answer (or pick an option with A–D / 1–4), press **Enter**, then
+  **1–4** for how sure you are (1 Guessing, 2 Unsure, 3 Fairly sure, 4 Certain). **Esc** goes back to the answer;
+  Shift+Enter is a new line in a written answer. Enter moves on after the feedback and from a lesson step.
+  The confidence buttons still work by tap or click.
 
 ## Costs
 

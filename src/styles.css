@@ -895,3 +895,8 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .step-nav { gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: stretch; }
 .step-nav .btn.big { flex: 1; }
 .back-steps { margin-bottom: 8px; }
+.conf { position: relative; border-radius: 18px; }
+.conf:focus { outline: none; }
+.conf.confirming { outline: 3px solid var(--brand-2); outline-offset: 4px; }
+.conf .ck { position: absolute; top: 6px; left: 8px; font-size: 0.72rem; }
+.conf .btn { position: relative; }
