@@ -267,7 +267,8 @@ export async function prepareSection(lecture: Lecture, ilo: Ilo, order: number):
       prefix: materialText(lecture, mod?.name ?? lecture.moduleId, aims, material),
       user: sectionUser(ilo, focusFor(ilo, material), earlier.slice(0, 30)),
       schema: LEARN_SCHEMA,
-      maxTokens: 24_000,
+      // Haiku 5.5 always thinks, and thinking counts towards this limit: room for both, so long lectures aren't cut off
+      maxTokens: 64_000,
       expectedOutputTokens: 9000,
       effort: 'medium',
     },

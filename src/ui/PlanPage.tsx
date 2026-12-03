@@ -4,7 +4,7 @@ import { byModule } from '../db';
 import { loadPlan } from '../plan/load';
 import type { DayTask, Plan } from '../plan/plan';
 import { examDate, learnByIso, moduleAims, setExamDate, setLearnBy } from '../plan/store';
-import { planWriteAhead, writeAhead, writeAheadProgress } from '../learn/writeAhead';
+import { planWriteAhead, writeAhead, writeAheadError, writeAheadProgress } from '../learn/writeAhead';
 import { fmtMin } from '../learn/progress';
 import { sortedModules } from '../reef/state';
 import { Bar, TopBar, go, useLive } from './common';
@@ -183,10 +183,10 @@ export function WriteAheadCard({ moduleId, title = '✍️ Write lessons ahead' 
     const ready = mod?.iloStatus === 'confirmed' && (await byModule('ilos', moduleId)).length > 0;
     const progress = writeAheadProgress(moduleId);
     const todo = ready && !progress ? await planWriteAhead(moduleId) : null;
-    return { ready, progress, todo };
+    return { ready, progress, todo, error: writeAheadError(moduleId) };
   }, [moduleId]);
   if (!info?.ready) return null;
-  const { progress, todo } = info;
+  const { progress, todo, error } = info;
   const send = async () => {
     const r = await writeAhead(moduleId);
     if (r.error) toast(`✍️ Stopped after ${r.lectures} lecture${r.lectures === 1 ? '' : 's'}: ${r.error}`, 6000);
@@ -195,6 +195,7 @@ export function WriteAheadCard({ moduleId, title = '✍️ Write lessons ahead' 
   return (
     <div class="card">
       <h2>{title}</h2>
+      {error && !progress && <p class="small" role="alert">⚠️ The last try stopped: <b>{error}</b></p>}
       {progress ? (
         <p class="small">⏳ Writing lessons: {progress.done} of {progress.of} lecture{progress.of === 1 ? '' : 's'} done. Keep the app open; you can use it meanwhile.</p>
       ) : todo && todo.sections ? (

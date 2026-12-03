@@ -29,9 +29,12 @@ export async function planWriteAhead(moduleId: string): Promise<{ sections: numb
 }
 
 const running = new Map<string, { done: number; of: number }>();
+/** Why the last write-ahead for a module stopped early, kept on the card until the next try. */
+const lastError = new Map<string, string>();
 
 /** Progress of a write-ahead running for this module (lectures done / to do), or undefined. */
 export const writeAheadProgress = (moduleId: string) => running.get(moduleId);
+export const writeAheadError = (moduleId: string) => lastError.get(moduleId);
 
 /** Write every lesson the module still needs. Resolves when finished; `error` if it had to stop early. */
 export async function writeAhead(moduleId: string): Promise<{ lectures: number; error?: string }> {
@@ -40,11 +43,12 @@ export async function writeAhead(moduleId: string): Promise<{ lectures: number; 
   for (const L of (await buildLectures(moduleId)).filter((l) => l.iloIds.length)) if ((await sectionsToWrite(L)).length) lectures.push(L);
   const p = { done: 0, of: lectures.length };
   running.set(moduleId, p);
+  lastError.delete(moduleId);
   notifyChange();
   try {
     for (const L of lectures) {
       const error = await writeLecture(L);
-      if (error) return { lectures: p.done, error };
+      if (error) { lastError.set(moduleId, error); return { lectures: p.done, error }; }
       p.done++;
       notifyChange();
     }
