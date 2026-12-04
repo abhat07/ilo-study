@@ -900,3 +900,13 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .conf.confirming { outline: 3px solid var(--brand-2); outline-offset: 4px; }
 .conf .ck { position: absolute; top: 6px; left: 8px; font-size: 0.72rem; }
 .conf .btn { position: relative; }
+
+/* ============ Calibration ============ */
+.calib { display: grid; gap: 8px; }
+.calib-row { display: grid; grid-template-columns: 8.5em 1fr 6em; gap: 10px; align-items: center; }
+.calib-track { position: relative; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); }
+.calib-bar { height: 100%; border-radius: 6px; }
+.calib-bar.good { background: var(--ok); }
+.calib-bar.over { background: var(--miss); }
+.calib-bar.under { background: var(--reflect); }
+.calib-aim { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: 1px; }

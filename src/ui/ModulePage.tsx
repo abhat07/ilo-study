@@ -4,6 +4,7 @@ import { syncNow, syncSettings } from '../sync/sync';
 import { toast } from './fun';
 import type { SourceFile } from '../types';
 import { calibration, estimateMastery, type MasteryEstimate } from '../engine/mastery';
+import { CalibrationCard } from './Calibration';
 import { isGenerating } from '../engine/generate';
 import type { Ilo } from '../types';
 import { Bar, TopBar, go, masteryColor, useLive } from './common';
@@ -33,7 +34,7 @@ async function load(moduleId: string) {
       cov: cov.find((c) => c.ilo.id === ilo.id),
       items: items.filter((i) => i.iloIds.includes(ilo.id) && i.status === 'active').length,
     }));
-  return { mod, files, items, attempts, disputes, events, rows, cal: calibration(attempts) };
+  return { mod, files, items, attempts, disputes, events, rows, ilos, cal: calibration(attempts) };
 }
 
 function headline(rows: { m: MasteryEstimate }[]): string {
@@ -47,7 +48,7 @@ function headline(rows: { m: MasteryEstimate }[]): string {
 export function ModulePage({ moduleId }: { moduleId: string }) {
   const data = useLive(() => load(moduleId), [moduleId]);
   if (!data) return <TopBar title="…" back="/" />;
-  const { mod, files, items, disputes, events, rows, cal } = data;
+  const { mod, files, items, disputes, events, rows, cal, attempts, ilos } = data;
   const flagged = items.filter((i) => i.status === 'flagged');
   const active = files.filter((f) => f.status === 'active');
   return (
@@ -83,6 +84,8 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
         <AimsCard moduleId={moduleId} />
 
         <MasteryOverview rows={rows} />
+
+        <CalibrationCard attempts={attempts} ilos={ilos} />
 
         <div class="card">
           <h2>Outcomes</h2>

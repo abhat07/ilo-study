@@ -120,3 +120,29 @@ export function calibration(attempts: Attempt[]): { n: number; meanConf: number;
   }
   return { n: g.length, meanConf: c / g.length, accuracy: acc / g.length, brier: brier / g.length };
 }
+
+/** For each confidence level: how often you were right when you said that (only levels you've used). */
+export function calibrationCurve(attempts: Attempt[]): { conf: Confidence; said: number; right: number; n: number }[] {
+  const g = attempts.filter((a) => !a.disputed && !a.elaboration);
+  return ([1, 2, 3, 4] as Confidence[])
+    .map((conf) => {
+      const at = g.filter((a) => a.confidence === conf);
+      return { conf, said: CONF_PROB[conf], right: at.length ? at.filter((a) => a.score >= 0.7).length / at.length : 0, n: at.length };
+    })
+    .filter((b) => b.n > 0);
+}
+
+/**
+ * Blind spots: outcomes you answer "Fairly sure" or "Certain" on but get wrong at least a third of the time
+ * (from 3 such answers). Worst first. These feel known, so they are the ones least likely to get revised.
+ */
+export function blindSpots(attempts: Attempt[], iloIds: string[]): { iloId: string; sure: number; wrong: number }[] {
+  const g = attempts.filter((a) => !a.disputed && !a.elaboration && a.confidence >= 3);
+  return iloIds
+    .map((iloId) => {
+      const at = g.filter((a) => a.iloIds.includes(iloId));
+      return { iloId, sure: at.length, wrong: at.filter((a) => a.score < 0.7).length };
+    })
+    .filter((x) => x.sure >= 3 && x.wrong / x.sure >= 1 / 3)
+    .sort((a, b) => b.wrong / b.sure - a.wrong / a.sure);
+}
