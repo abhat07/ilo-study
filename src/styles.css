@@ -955,3 +955,15 @@ body.focus .wrap { padding-top: 6vh; }
 .boss-hp span.now { background: var(--brand); }
 .boss-hp span.hit { background: var(--ok); }
 .boss-hp span.miss { background: var(--miss); }
+
+/* ============ Reef: night, weather, souvenirs ============ */
+.reef-tank .rf-night { display: none; }
+.reef-tank.night .rf-night { display: inline; }
+.reef-tank.night .rf-day { display: none; }
+.rf-rain { animation: rfRain 1.2s linear infinite; }
+.rf-flash { animation: rfFlash 9s ease-out infinite; }
+.rf-surf { animation: rfSurf 4s ease-in-out infinite alternate; }
+.rf-souvenir.tappable { cursor: pointer; }
+@keyframes rfRain { from { transform: translateY(-14px); opacity: 0; } 30% { opacity: 0.8; } to { transform: translateY(26px); opacity: 0; } }
+@keyframes rfFlash { 0%, 90%, 100% { opacity: 0; } 91% { opacity: 0.35; } 92% { opacity: 0.05; } 93% { opacity: 0.28; } }
+@keyframes rfSurf { from { transform: translateX(-6px); } to { transform: translateX(6px); } }

@@ -1,6 +1,6 @@
 /** The reef tank (home screen and reef page) and the level-up creature picker. */
 import type { JSX } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Coral, Creature, CreatureIcon, mix, rng } from '../reef/art';
 import type { Organism } from '../reef/catalogue';
 import { choosePick, offersFor, type ReefState } from '../reef/state';
@@ -9,6 +9,8 @@ import { go } from './common';
 import { toast } from './fun';
 import { MotionChip } from './motion';
 import { daysUntil } from '../reef/seasons';
+import { isNightAt } from '../reef/sun';
+import { WEATHER, type Souvenir, type SouvenirKind } from '../reef/extras';
 
 const W = 480;
 const f = (n: number) => n.toFixed(1);
@@ -38,8 +40,9 @@ function scene(reef: ReefState, H: number) {
   const b = reef.game.streakInfo.bleach;
   const sandY = H - 34;
   const ground: Placed[] = [];
-  const water: JSX.Element[] = [];
+  const waterAll: JSX.Element[] = [];
   const far: JSX.Element[] = [];
+  const nightWater: JSX.Element[] = [];
 
   // corals: each module grows its own species in its own stretch of reef
   const M = Math.max(1, reef.modules.length);
@@ -73,12 +76,14 @@ function scene(reef: ReefState, H: number) {
       const y = 45 + r() * (sandY - 110);
       const span = 120 + r() * 140;
       const x = 40 + r() * (W - 80 - span);
-      water.push(<Swimmer x={x} y={y} dx={span} dur={span / 9} delay={-r() * 30} scale={1} bob={false}>{<g>{fish}</g>}</Swimmer>);
+      waterAll.push(<Swimmer x={x} y={y} dx={span} dur={span / 9} delay={-r() * 30} scale={1} bob={false}>{<g>{fish}</g>}</Swimmer>);
       continue;
     }
     for (let i = 0; i < Math.min(o.count, 4); i++) {
       const r = rng(org.id + '#' + i);
       const depth = 0.8 + r() * 0.35;
+      // night creatures only come out after sunset, so they live in the night layer
+      const water = org.source === 'night' ? nightWater : waterAll;
       switch (org.zone) {
         case 'swim': {
           const span = 60 + r() * 170;
@@ -133,15 +138,48 @@ function scene(reef: ReefState, H: number) {
       }
     }
   }
+  // souvenirs: one object on the sand per 10 finished sections
+  const souv = reef.souvenirs.map((s) => {
+    const r = rng('souvenir:' + s.n);
+    return { s, x: 24 + r() * (W - 48), y: sandY + 12 + r() * 12, flip: r() < 0.5 };
+  });
   ground.sort((p, q) => p.y - q.y);
-  return { ground, water, far, sandY };
+  return { ground, water: waterAll, far, sandY, nightWater, souv };
 }
 
-export function ReefTank({ reef, H = 230, onClick }: { reef: ReefState; H?: number; onClick?: () => void }) {
+/** Small seabed objects left by finished sections (about 16 units across). */
+function SouvenirArt({ kind }: { kind: SouvenirKind }) {
+  const metal = '#a8a29e', wood = '#8b5a2b', gold = '#eab308';
+  switch (kind) {
+    case 'bottle': return <g><path d="M -7 2 Q -7 -3 -2 -3 L 4 -3 L 6 -5 L 9 -5 L 9 -1 L 6 -1 L 4 1 Q 4 5 -2 5 Q -7 5 -7 2 Z" fill="#6ee7b7" opacity="0.75" stroke="#065f46" stroke-width="0.5" /><rect x="-4" y="-1" width="5" height="3" fill="#fef3c7" /></g>;
+    case 'anchor': return <g fill="none" stroke={metal} stroke-width="1.6" stroke-linecap="round"><path d="M 0 -9 L 0 5" /><path d="M -6 1 Q 0 9 6 1" /><path d="M -3 -6 L 3 -6" /><circle cx="0" cy="-10.5" r="1.6" /></g>;
+    case 'amphora': return <g><path d="M -3 -9 L 3 -9 L 2 -6 Q 7 -3 5 3 Q 3 7 0 8 Q -3 7 -5 3 Q -7 -3 -2 -6 Z" fill="#c2410c" stroke="#7c2d12" stroke-width="0.5" transform="rotate(70)" /></g>;
+    case 'chest': return <g><rect x="-8" y="-4" width="16" height="9" rx="1" fill={wood} stroke="#4a2c12" stroke-width="0.6" /><path d="M -8 -4 Q 0 -10 8 -4" fill={wood} stroke="#4a2c12" stroke-width="0.6" /><rect x="-1.5" y="-3" width="3" height="3" fill={gold} />{[-5, 0, 5].map((x) => <circle cx={x} cy="-5.5" r="1" fill={gold} />)}</g>;
+    case 'compass': return <g><circle r="6" fill="#d6b56b" stroke="#78350f" stroke-width="0.6" /><circle r="4.5" fill="#fef3c7" /><path d="M 0 -4 L 1 0 L 0 4 L -1 0 Z" fill="#b91c1c" /></g>;
+    case 'helmet': return <g><circle cy="-2" r="7" fill="#b45309" stroke="#78350f" stroke-width="0.6" /><circle cy="-2" r="3" fill="#0f172a" opacity="0.7" stroke="#d6b56b" /><rect x="-8" y="4" width="16" height="3" rx="1" fill="#92400e" /></g>;
+    case 'bell': return <g><path d="M -6 4 Q -6 -6 0 -7 Q 6 -6 6 4 Z" fill="#ca8a04" stroke="#713f12" stroke-width="0.6" /><rect x="-7" y="4" width="14" height="1.6" fill="#a16207" /><circle cy="6.5" r="1.2" fill="#713f12" /></g>;
+    case 'wheel': return <g fill="none" stroke={wood} stroke-width="1.4"><circle r="6" />{[0, 45, 90, 135].map((a) => <path d="M 0 -9 L 0 9" transform={`rotate(${a})`} />)}<circle r="1.5" fill={wood} /></g>;
+  }
+}
+
+/** Night in the app follows the real sunset (rechecked every few minutes while the reef is on screen). */
+function useNight(): boolean {
+  const [night, setNight] = useState(() => isNightAt(Date.now()));
+  useEffect(() => {
+    const t = setInterval(() => setNight(isNightAt(Date.now())), 5 * 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return night;
+}
+
+export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight }: { reef: ReefState; H?: number; onClick?: () => void; onSouvenir?: (s: Souvenir) => void; night?: boolean }) {
   const si = reef.game.streakInfo;
   const streak = reef.game.streak;
   const b = si.bleach;
-  const { ground, water, far, sandY } = useMemo(() => scene(reef, H), [reef, H]);
+  const { ground, water, far, sandY, nightWater, souv } = useMemo(() => scene(reef, H), [reef, H]);
+  const nightNow = useNight();
+  const night = forceNight ?? nightNow;
+  const wx = reef.weather.level;
   const id = `rf${H}`;
   const top = mix('#1b93c9', '#5f7d8c', b * 0.6);
   const bottom = mix('#0a4d78', '#3f5866', b * 0.6);
@@ -153,8 +191,8 @@ export function ReefTank({ reef, H = 230, onClick }: { reef: ReefState; H?: numb
   const spawn = streak >= 7 || fx.has('spawn');
   const glow = streak >= 14 || fx.has('glow') || fx.has('bursts');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} class={'reef-tank' + (onClick ? ' clickable' : '')} onClick={onClick} role="img"
-      aria-label={`Your reef: ${reef.polyps} polyps, ${reef.creatures} creatures, ${streak}-day streak${b > 0 ? ', bleaching' : ''}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} class={'reef-tank' + (onClick ? ' clickable' : '') + (night ? ' night' : '')} onClick={onClick} role="img"
+      aria-label={`Your reef: ${reef.polyps} polyps, ${reef.creatures} creatures, ${streak}-day streak${b > 0 ? ', bleaching' : ''}${night ? ', at night' : ''}${wx ? `, ${WEATHER[wx].toLowerCase()} (${reef.weather.due} reviews overdue)` : ''}`}>
       <defs>
         <linearGradient id={`${id}-w`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color={top} />
@@ -170,12 +208,14 @@ export function ReefTank({ reef, H = 230, onClick }: { reef: ReefState; H?: numb
         </linearGradient>
       </defs>
       <rect width={W} height={H} fill={`url(#${id}-w)`} />
-      {rays && (
-        <g class="rf-rays" fill="#fff">
-          {[40, 150, 260, 370].map((x, i) => <path d={`M ${x} 0 L ${x + 40} 0 L ${x + 110} ${sandY} L ${x + 50} ${sandY} Z`} opacity="0.06" style={{ animationDelay: `${-i * 1.7}s` }} />)}
-        </g>
-      )}
-      {gold && <rect width={W} height={H} fill={`url(#${id}-g)`} />}
+      <g class="rf-day">
+        {rays && wx < 2 && (
+          <g class="rf-rays" fill="#fff">
+            {[40, 150, 260, 370].map((x, i) => <path d={`M ${x} 0 L ${x + 40} 0 L ${x + 110} ${sandY} L ${x + 50} ${sandY} Z`} opacity="0.06" style={{ animationDelay: `${-i * 1.7}s` }} />)}
+          </g>
+        )}
+        {gold && <rect width={W} height={H} fill={`url(#${id}-g)`} />}
+      </g>
       {far}
       {/* live rock */}
       <path d={`M 0 ${sandY + 6} Q 40 ${sandY - 22} 90 ${sandY - 6} Q 130 ${sandY - 30} 190 ${sandY - 4} Q 250 ${sandY - 18} 300 ${sandY} Q 360 ${sandY - 26} 420 ${sandY - 4} Q 455 ${sandY - 14} ${W} ${sandY} L ${W} ${H} L 0 ${H} Z`} fill="#4d4363" />
@@ -184,7 +224,36 @@ export function ReefTank({ reef, H = 230, onClick }: { reef: ReefState; H?: numb
       </g>
       <path d={`M 0 ${sandY + 10} Q 80 ${sandY + 2} 160 ${sandY + 9} T 320 ${sandY + 8} T ${W} ${sandY + 6} L ${W} ${H} L 0 ${H} Z`} fill={`url(#${id}-s)`} />
       {ground.map((p) => p.el)}
+      {souv.map(({ s, x, y, flip }) => (
+        <g key={s.n} transform={`translate(${f(x)} ${f(y)}) scale(${flip ? -1 : 1} 1)`} class={'rf-souvenir' + (onSouvenir ? ' tappable' : '')}
+          onClick={onSouvenir ? (e) => { e.stopPropagation(); onSouvenir(s); } : undefined}>
+          <title>{s.memory}</title>
+          <SouvenirArt kind={s.kind} />
+        </g>
+      ))}
       {water}
+      {/* night: the water darkens, the moon shows through the surface and glowing creatures come out */}
+      <g class="rf-night">
+        <rect width={W} height={H} fill="#020617" opacity="0.62" />
+        <ellipse cx={W * 0.78} cy="-6" rx="46" ry="22" fill="#e0f2fe" opacity="0.12" />
+        <g fill="#7ff9ff">
+          {Array.from({ length: 40 }, () => <circle class="rf-twinkle" cx={f(r() * W)} cy={f(r() * sandY)} r={f(0.5 + r() * 0.8)} style={{ animationDelay: `${f(-r() * 4)}s` }} />)}
+        </g>
+        {nightWater}
+      </g>
+      {wx >= 1 && <rect width={W} height={H} fill="#3f6212" opacity={f(0.06 + wx * 0.05)} />}
+      {wx >= 1 && (
+        <g fill="#d9f99d" opacity="0.5">
+          {Array.from({ length: 10 + wx * 10 }, () => <circle class="rf-drift" cx={f(r() * W)} cy={f(r() * sandY)} r={f(0.5 + r() * 0.9)} style={{ animationDelay: `${f(-r() * 6)}s` }} />)}
+        </g>
+      )}
+      {wx >= 2 && (
+        <g stroke="#e0f2fe" stroke-width="0.6" opacity="0.5">
+          <path d={`M 0 6 Q 60 0 120 6 T 240 6 T 360 6 T ${W} 6`} fill="none" class="rf-surf" />
+          {Array.from({ length: wx * 14 }, () => { const x = r() * W; return <path class="rf-rain" d={`M ${f(x)} 0 l -3 ${f(10 + r() * 10)}`} style={{ animationDelay: `${f(-r() * 1.2)}s` }} />; })}
+        </g>
+      )}
+      {wx >= 3 && <rect class="rf-flash" width={W} height={H} fill="#f8fafc" opacity="0" />}
       {spawn && (
         <g fill="#ffd1e8">
           {Array.from({ length: fx.has('spawn') ? 46 : 14 }, () => <circle class="rf-rise" cx={f(20 + r() * (W - 40))} cy={sandY} r={f(0.8 + r() * 1.2)} style={{ animationDelay: `${f(-r() * 9)}s`, animationDuration: `${f(7 + r() * 5)}s` }} />)}
@@ -281,6 +350,9 @@ export function ReefNotice({ reef }: { reef: ReefState }) {
         <div class="bar thin"><span style={{ width: `${Math.min(100, (si.repair.done / REPAIR_GOAL) * 100)}%` }} /></div>
       </div>
     );
+  }
+  if (reef.weather.level >= 2) {
+    return <div class="reef-note bleach">{reef.weather.level === 3 ? '⛈️' : '🌧️'} {WEATHER[reef.weather.level]} over your reef: {reef.weather.due} reviews are overdue. Clear them (any session) and the water clears.</div>;
   }
   if (si.bleach > 0) {
     return <div class="reef-note bleach">🤍 Your coral is bleaching after {si.missedInARow} missed day{si.missedInARow === 1 ? '' : 's'}. Answer anything today and the colour comes straight back.</div>;

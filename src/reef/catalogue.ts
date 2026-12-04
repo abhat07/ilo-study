@@ -405,7 +405,36 @@ export const BOSS_CREATURES: Organism[] = [
   },
 ];
 
-export const ALL_ORGANISMS: Organism[] = [...SCHOOLS, ...LECTURE_SPECIALS, ...STREAK_VISITORS, ...TARGET_VISITORS, ...PICKS, ...BOSS_CREATURES];
+/** Night dives: answer this many questions between sunset and sunrise (streakAt) and they join; seen only at night. */
+export const NIGHT_CREATURES: Organism[] = [
+  {
+    id: 'crystal-jelly', name: 'Crystal jelly', latin: 'Aequorea victoria', zone: 'drift', source: 'night', streakAt: 20,
+    fact: 'The source of green fluorescent protein (GFP): Shimomura, Chalfie and Tsien shared the 2008 Nobel Prize in Chemistry for it.',
+    draw: { kind: 'jelly', c: '#86efac', glow: true },
+  },
+  {
+    id: 'sea-sparkle', name: 'Sea sparkle', latin: 'Noctiluca scintillans', zone: 'drift', source: 'night', streakAt: 60, size: 0.6,
+    fact: 'A single-celled dinoflagellate that flashes blue when disturbed: the glowing waves on some beaches at night.',
+    draw: { kind: 'jelly', c: '#7dd3fc', glow: true, comb: true },
+  },
+  {
+    id: 'lanternfish', name: 'Lanternfish', latin: 'Myctophum punctatum', zone: 'swim', source: 'night', streakAt: 120, size: 0.8,
+    fact: 'Rows of light organs on its belly; lanternfish rise hundreds of metres to feed at night and sink again by day.',
+    draw: { kind: 'fish', L: 26, h: 8, body: '#334155', fin: '#475569', tail: 'fork', pat: [{ t: 'spots', c: '#7ff9ff', n: 9, r: 0.9 }] },
+  },
+  {
+    id: 'firefly-squid', name: 'Firefly squid', latin: 'Watasenia scintillans', zone: 'swim', source: 'night', streakAt: 200,
+    fact: 'Covered in photophores; each spring, millions spawn in Toyama Bay and turn the water electric blue.',
+    draw: { kind: 'cuttle', c: '#1e3a8a', c2: '#60a5fa' },
+  },
+  {
+    id: 'sea-firefly', name: 'Sea firefly', latin: 'Vargula hilgendorfii', zone: 'drift', source: 'night', streakAt: 300, size: 0.5,
+    fact: 'A tiny crustacean that squirts luciferin and luciferase into the water to make a blue cloud of light.',
+    draw: { kind: 'shrimp', c: '#38bdf8', c2: '#e0f2fe' },
+  },
+];
+
+export const ALL_ORGANISMS: Organism[] = [...SCHOOLS, ...LECTURE_SPECIALS, ...STREAK_VISITORS, ...TARGET_VISITORS, ...PICKS, ...BOSS_CREATURES, ...NIGHT_CREATURES];
 export const ORG = new Map(ALL_ORGANISMS.map((o) => [o.id, o]));
 
 // ---------------------------------------------------------------- corals (one species per module, in module order)

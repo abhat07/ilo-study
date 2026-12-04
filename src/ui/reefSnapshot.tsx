@@ -12,6 +12,7 @@ import type { GitHubRemote } from '../sync/remote';
 import { ReefTank } from './Reef';
 import { loadTarget, TARGET_XP } from '../plan/target';
 import TARGET_JSX from '../widgets/target-widget.jsx.txt?raw';
+import { isNightAt } from '../reef/sun';
 
 export const WIDGET_PATH = 'widget/reef.svg';
 const STATE_KEY = 'local:widget';
@@ -39,7 +40,8 @@ export async function reefSvg(H = 250): Promise<string> {
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:480px';
   document.body.appendChild(host);
   try {
-    render(<ReefTank reef={reef} H={H} />, host);
+    // drawn by day: the widget switches it to night itself at sunset (see isNight in the widget)
+    render(<ReefTank reef={reef} H={H} night={false} />, host);
     // let effects settle (not requestAnimationFrame: it never fires while the tab is in the background)
     await new Promise((r) => setTimeout(r, 0));
     const svg = host.querySelector('svg');
@@ -153,7 +155,7 @@ Keep the token private: it can read your study data (and nothing else).
 export async function widgetZip(repo: string): Promise<Blob> {
   const zip = new JSZip();
   const dir = zip.folder('reef.widget')!;
-  dir.file('index.jsx', WIDGET_JSX.replace('__REPO__', repo));
+  dir.file('index.jsx', WIDGET_JSX.replace('__REPO__', repo).replace('__ISNIGHT__', isNightAt.toString()));
   dir.file('token.txt', 'PASTE-A-READ-ONLY-TOKEN-HERE\n');
   dir.file('README.txt', WIDGET_README.replace(/__REPO__/g, repo));
   return zip.generateAsync({ type: 'blob' });
@@ -164,6 +166,8 @@ const WIDGET_JSX = `// Your reef, animated, on the Mac desktop (Übersicht: http
 // Put a read-only GitHub token in token.txt next to this file (see README.txt).
 
 const REPO = '__REPO__';
+// London sunset to sunrise (the same sum the app uses): the reef switches to night by itself, even with the app closed
+const isNight = __ISNIGHT__;
 
 export const command = \`TOKEN=$(tr -d '[:space:]' < reef.widget/token.txt); \\
 curl -sf -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \\
@@ -190,7 +194,8 @@ export const render = ({ output, error }) => {
       </div>
     );
   }
-  return <div dangerouslySetInnerHTML={{ __html: output }} />;
+  const svg = isNight(Date.now()) ? output.replace('class="reef-tank"', 'class="reef-tank night"') : output;
+  return <div dangerouslySetInnerHTML={{ __html: svg }} />;
 };
 `;
 

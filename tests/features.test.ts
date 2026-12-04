@@ -155,3 +155,65 @@ describe('boss record sync', () => {
     expect(kvWinner(won, lost)).toBe(won);
   });
 });
+
+import { isNightAt } from '../src/reef/sun';
+
+describe('night (London sunset to sunrise)', () => {
+  const utc = (s: string) => new Date(s).getTime();
+  it('matches published London times to within a few minutes', () => {
+    // 4 Dec 2026: sunrise about 07:50, sunset about 15:53 (GMT)
+    expect(isNightAt(utc('2026-12-04T07:40:00Z'))).toBe(true);
+    expect(isNightAt(utc('2026-12-04T08:00:00Z'))).toBe(false);
+    expect(isNightAt(utc('2026-12-04T15:45:00Z'))).toBe(false);
+    expect(isNightAt(utc('2026-12-04T16:02:00Z'))).toBe(true);
+    // 21 Jun 2027: sunrise about 04:43 BST (03:43Z), sunset about 21:21 BST (20:21Z)
+    expect(isNightAt(utc('2027-06-21T03:30:00Z'))).toBe(true);
+    expect(isNightAt(utc('2027-06-21T04:00:00Z'))).toBe(false);
+    expect(isNightAt(utc('2027-06-21T20:10:00Z'))).toBe(false);
+    expect(isNightAt(utc('2027-06-21T20:35:00Z'))).toBe(true);
+  });
+});
+
+import { souvenirs, weatherFrom } from '../src/reef/extras';
+import { latestScores } from '../src/learn/progress';
+
+describe('reef weather and souvenirs', () => {
+  const card = (due: Date) => ({ ...newCard(), due, state: 2 as const /* Review: a card you have seen */ });
+  const it3 = (id: string, seen: number, due: Date, extra: Partial<Item> = {}): Item => ({
+    id, moduleId: 'M', iloIds: ['A'], type: 'cloze', level: 1, transfer: false, prompt: id, options: [], correctIndex: 0, distractorWhy: [], answer: 'x',
+    acceptedAnswers: [], steps: [], explanation: '', rubric: [], elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
+    source: { chunkId: 'c', fileName: 'f', locator: { kind: 'page', page: 1 }, quote: '', chunkHash: '' }, cacheKey: id, model: 'm', createdAt: 0,
+    status: 'active', card: card(due), seenCount: seen, kind: 'point', pointIndex: 0, ...extra,
+  });
+  it('gets stormier as overdue reviews pile up (unseen questions don’t count)', () => {
+    const now = new Date(2026, 11, 4);
+    const past = new Date(2026, 11, 1), future = new Date(2026, 11, 9);
+    const make = (n: number) => Array.from({ length: n }, (_, k) => it3('d' + k, 1, past));
+    expect(weatherFrom([...make(10), it3('new', 0, past), it3('later', 1, future)], now)).toEqual({ due: 10, level: 0 });
+    expect(weatherFrom(make(11), now).level).toBe(1);
+    expect(weatherFrom(make(31), now).level).toBe(2);
+    expect(weatherFrom(make(61), now).level).toBe(3);
+  });
+  it('leaves a souvenir for every 10 finished sections, remembering them', () => {
+    const items: Item[] = [];
+    const secs: LearnSection[] = [];
+    const answers: Attempt[] = [];
+    for (let k = 0; k < 21; k++) {
+      items.push(it3('q' + k, 1, new Date()));
+      secs.push({ id: 'S' + k, moduleId: 'M', lectureId: 'L', iloId: 'A', order: k, title: 'Topic ' + k, intro: '', chunkIds: [], itemIds: ['q' + k], updatedAt: 0,
+        seenAt: 1, visual: { kind: 'none', title: '', columns: [], items: [] }, points: [{ text: 't', quote: '', chunkId: 'c', label: 'Step' }] });
+      answers.push(att(100 + k, 'A', 3, 1, { itemId: 'q' + k, at: new Date(2026, 10, 1 + k).getTime() }));
+    }
+    const s = souvenirs(secs, new Map(items.map((i) => [i.id, i])), answers, latestScores(answers));
+    expect(s).toHaveLength(2);
+    expect(s[0].memory).toContain('From 1 Nov: Topic 0, Topic 1, Topic 2 and 7 more. 10 answers, 100% right.');
+    expect(s[1].kind).not.toBe(s[0].kind);
+  });
+});
+
+describe('desktop widget night switch', () => {
+  it('works as a standalone copy (the widget runs isNightAt.toString())', () => {
+    const copy = new Function(`return ${isNightAt.toString()}`)() as (t: number) => boolean;
+    for (const t of [Date.UTC(2026, 11, 4, 12), Date.UTC(2026, 11, 4, 20), Date.UTC(2027, 5, 21, 22)]) expect(copy(t)).toBe(isNightAt(t));
+  });
+});

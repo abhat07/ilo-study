@@ -5,18 +5,20 @@ import { ReefNotice, ReefTank, PickModal, SeasonNote } from './Reef';
 import { WeekSoFar } from './WeekReport';
 import { SEASONAL } from '../reef/seasons';
 import { CreatureIcon } from '../reef/art';
-import { BOSS_CREATURES, LECTURE_SPECIALS, PICKS, SCHOOLS, STREAK_VISITORS, TARGET_VISITORS, type Organism } from '../reef/catalogue';
+import { BOSS_CREATURES, NIGHT_CREATURES, LECTURE_SPECIALS, PICKS, SCHOOLS, STREAK_VISITORS, TARGET_VISITORS, type Organism } from '../reef/catalogue';
 import { loadReef, POLYP_XP, type ReefState } from '../reef/state';
 import { chooseRestDay } from '../engine/game';
 import { DAILY_GOAL, MAX_FREEZES, REPAIR_GOAL, TIERS, type DayInfo } from '../engine/streak';
 import { notifyChange } from '../db';
 import { MotionChip } from './motion';
+import { SECTIONS_PER_SOUVENIR, type Souvenir } from '../reef/extras';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function ReefPage() {
   const reef = useLive(() => loadReef());
   const [picking, setPicking] = useState(false);
+  const [memory, setMemory] = useState<Souvenir | null>(null);
   if (!reef) return <><TopBar title="Your reef" back="/" /><div class="wrap"><p class="muted">Loading…</p></div></>;
   const g = reef.game;
   const si = g.streakInfo;
@@ -26,9 +28,10 @@ export function ReefPage() {
       <div class="wrap">
         <div class="reef-card">
           <div class="reef-wrap">
-            <ReefTank reef={reef} H={300} />
+            <ReefTank reef={reef} H={300} onSouvenir={setMemory} />
             <div class="reef-hud bottom"><span class="grow" /><MotionChip /></div>
           </div>
+          {memory && <div class="reef-note season" role="status">🏺 <b>Souvenir {memory.n}</b>: {memory.memory} <button class="btn sm ghost" onClick={() => setMemory(null)}>Close</button></div>}
           <ReefNotice reef={reef} />
           <SeasonNote reef={reef} full />
         </div>
@@ -41,7 +44,7 @@ export function ReefPage() {
           <div class="reef-stats">
             <div><b>{reef.polyps}</b><span>polyps</span></div>
             <div><b>{reef.creatures}</b><span>creatures</span></div>
-            <div><b>{reef.owned.length}</b><span>of {SCHOOLS.length + LECTURE_SPECIALS.length + STREAK_VISITORS.length + TARGET_VISITORS.length + BOSS_CREATURES.length + SEASONAL.length + PICKS.length} species</span></div>
+            <div><b>{reef.owned.length}</b><span>of {SCHOOLS.length + LECTURE_SPECIALS.length + STREAK_VISITORS.length + TARGET_VISITORS.length + BOSS_CREATURES.length + NIGHT_CREATURES.length + SEASONAL.length + PICKS.length} species</span></div>
             <div><b>🔥 {g.streak}</b><span>day streak</span></div>
             <div><b>{si.longest}</b><span>longest</span></div>
             <div><b>❄️ {si.freezes}</b><span>freezes</span></div>
@@ -76,6 +79,8 @@ export function ReefPage() {
         <Collection reef={reef} title="🌊 Streak visitors" sub="Arrive when your streak reaches their length, and stay" list={STREAK_VISITORS} how={(o) => `Reach a ${o.streakAt}-day streak`} />
         <Collection reef={reef} title="🎯 Target visitors" sub="Hit your daily target this many days in a row" list={TARGET_VISITORS} how={(o) => `Hit your daily target ${o.streakAt} days in a row`} />
         <Collection reef={reef} title="⚔️ Boss trophies" sub="Beat a finished lecture's boss (its 5 hardest questions, all right in one go)" list={BOSS_CREATURES} how={() => 'Beat a lecture boss'} />
+        <Collection reef={reef} title="🌙 Night dives" sub={`Answer questions between sunset and sunrise (${reef.nightAnswers} so far); they only come out at night`} list={NIGHT_CREATURES} how={(o) => `${o.streakAt} answers at night`} />
+        <Souvenirs list={reef.souvenirs} />
         <Collection reef={reef} title="🗓 Seasonal visitors" sub="Reach your daily goal on enough days during a seasonal event" list={SEASONAL} how={(o) => seasonHow(reef, o)} />
         <Collection reef={reef} title="🎁 Level-up creatures" sub="Choose one of three at every level-up" list={PICKS} how={() => 'Choose at a level-up'} />
       </div>
@@ -194,4 +199,16 @@ function seasonHow(reef: ReefState, o: Organism): string {
   const nxt = reef.season.next?.visitor.id === o.id ? reef.season.next : undefined;
   const names: Record<string, string> = { 'basket-star': 'Coral mass spawning (after the Nov/Dec full moons)', 'flashlight-fish': 'The longest night (19–23 Dec)', 'spanish-dancer': 'New Year bloom (31 Dec–2 Jan)', 'bumphead-parrotfish': 'Exam season (the 2 weeks before an exam)' };
   return (nxt ? `Next: ${nxt.name}, ${new Date(nxt.from).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : names[o.id]) ?? 'A seasonal event';
+}
+
+/** Every 10 finished lesson sections leave an object on the seabed: what each one remembers. */
+function Souvenirs({ list }: { list: Souvenir[] }) {
+  return (
+    <div class="card">
+      <h2>🏺 Souvenirs</h2>
+      <p class="small muted">Every {SECTIONS_PER_SOUVENIR} lesson sections you finish leave an object on the seabed. Tap one in the reef, or read them here.</p>
+      {list.length === 0 && <p class="small">Your first souvenir arrives after {SECTIONS_PER_SOUVENIR} finished sections.</p>}
+      <ul class="small">{[...list].reverse().map((s) => <li key={s.n}><b>#{s.n} {s.kind}</b> · {s.memory}</li>)}</ul>
+    </div>
+  );
 }
