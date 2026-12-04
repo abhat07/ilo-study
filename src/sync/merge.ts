@@ -11,7 +11,7 @@
  *  - items (questions): union; most severe status wins (retired > flagged > active); the FSRS
  *    schedule and seen-count are rebuilt from the merged answers when neither side has them all;
  *    duplicate questions generated on two devices for the same passage are retired if unanswered
- *  - kv: only cached explanations, the progress-reset time, reef records, rest-day choices and plan: settings are synced
+ *  - kv: only cached explanations, the progress-reset time, reef records, rest-day choices, plan: settings and the write-ahead computer's report are synced
  *  - progress reset ("Start again"): the latest reset time wins; answers, sessions and disputes from before
  *    it are dropped and lesson reading progress recorded before it is cleared, on both sides, before merging
  *  - images (slide pictures, metadata only): union; removed wins; uploaded/pruned flags are kept once set

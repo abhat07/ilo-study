@@ -11,6 +11,7 @@ const K = {
   mock: 'ilo.mock',
   name: 'ilo.name',
   theme: 'ilo.theme',
+  wait: 'ilo.waitForComputer',
 };
 
 export const THEMES = ['brass', 'clay', 'sage', 'tide', 'ember'] as const;
@@ -54,19 +55,31 @@ export const settings = {
   acceptNotice(): void {
     localStorage.setItem(K.notice, new Date().toISOString());
   },
+  /**
+   * "Let my computer write lessons": lessons and new questions are left for the write-ahead script
+   * (Claude Code on your computer, paid by your Claude subscription) instead of the API. On unless turned off;
+   * always off in demo mode, where the fake AI writes everything.
+   */
+  waitForComputer(): boolean {
+    return !this.mock() && localStorage.getItem(K.wait) !== '0';
+  },
+  setWaitForComputer(on: boolean): void {
+    localStorage.setItem(K.wait, on ? '1' : '0');
+  },
   /** Development only: answers come from a local fake model so the app can be tested without an API key. */
   mock(): boolean {
     return isDemo() || (import.meta.env.DEV && localStorage.getItem(K.mock) === '1');
   },
   /** Settings that are safe to include in a backup file (no API key). */
   exportable(): Record<string, string | null> {
-    return { cap: localStorage.getItem(K.cap), notice: localStorage.getItem(K.notice), name: localStorage.getItem(K.name), theme: localStorage.getItem(K.theme) };
+    return { cap: localStorage.getItem(K.cap), notice: localStorage.getItem(K.notice), name: localStorage.getItem(K.name), theme: localStorage.getItem(K.theme), wait: localStorage.getItem(K.wait) };
   },
   importExportable(v: Record<string, string | null>): void {
     if (v.cap != null) localStorage.setItem(K.cap, v.cap);
     if (v.notice != null) localStorage.setItem(K.notice, v.notice);
     if (v.name != null) localStorage.setItem(K.name, v.name);
     if (v.theme != null) localStorage.setItem(K.theme, v.theme);
+    if (v.wait != null) localStorage.setItem(K.wait, v.wait);
   },
 };
 

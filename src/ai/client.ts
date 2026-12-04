@@ -91,7 +91,17 @@ export function estimateCall(call: JsonCall): number {
   return estimateGBP(call.tier, inputChars(call), call.expectedOutputTokens);
 }
 
+/**
+ * Where calls go instead of the API, when set. The write-ahead script on a computer sets this to Claude Code,
+ * so its lessons come out of your Claude subscription (no API key, no spending cap, nothing in the spend log).
+ */
+let backend: ((call: JsonCall) => Promise<unknown>) | null = null;
+export function setBackend(fn: typeof backend): void {
+  backend = fn;
+}
+
 export async function callJSON<T>(call: JsonCall): Promise<T> {
+  if (backend) return (await backend(call)) as T;
   const release = await reserveSpend(estimateCall(call));
   try {
     if (settings.mock()) {

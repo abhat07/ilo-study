@@ -26,8 +26,11 @@ import { Ring, Visual } from './Visual';
 import { useSlidePics } from './SlidePics';
 import { Doodles } from './Doodles';
 import { confetti, toast } from './fun';
+import { settings } from '../settings';
+import { estimateLecture } from '../learn/writeAhead';
+import { ComputerLine } from './Computer';
 
-type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'error';
+type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'error';
 
 async function loadAll(moduleId: string, lectureId: string) {
   const d = await db();
@@ -88,7 +91,8 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   useEffect(() => {
     if (!data?.lecture || started.current) return;
     started.current = true;
-    void ensureSections(data.lecture).then((r) => r.error && setError(r.error));
+    // with "Let my computer write lessons" on, missing lessons wait for the computer instead of the API
+    if (!settings.waitForComputer()) void ensureSections(data.lecture).then((r) => r.error && setError(r.error));
     void loadGame().then((g) => (gameRef.current = g));
   }, [data?.lecture?.id]);
 
@@ -112,7 +116,8 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       return;
     }
     if (st.done) return setMode('done');
-    if (data.sections.length < (data.lecture?.iloIds.length ?? 0)) return setMode(error ? 'error' : isGeneratingLecture(lectureId) || data.sections.length === 0 ? 'waiting' : 'error');
+    if (data.sections.length < (data.lecture?.iloIds.length ?? 0))
+      return setMode(error ? 'error' : isGeneratingLecture(lectureId) ? 'waiting' : settings.waitForComputer() ? 'computer' : data.sections.length === 0 ? 'waiting' : 'error');
     setMode('done');
   }, [data, current?.id, st?.done, error]);
 
@@ -261,6 +266,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             <p class="muted small">Each section teaches one ILO in small steps, with a question on every step.</p>
           </div>
         )}
+        {mode === 'computer' && <ComputerWait lecture={lecture} more={data.sections.length > 0} onWrite={() => { setError(''); setMode('waiting'); void ensureSections(lecture).then((r) => r.error && setError(r.error)); }} onBack={() => go(`/m/${moduleId}`)} />}
         {mode === 'error' && (
           <div class="card">
             <div class="err">{error || 'The lesson could not be written.'}</div>
@@ -680,4 +686,22 @@ function AimsLine({ section }: { section: LearnSection }) {
   const mine = (aims ?? []).filter((a) => section.aims?.includes(a.id));
   if (!mine.length) return null;
   return <div class="ilo-line aim-line">{mine.map((a) => <div key={a.id}>🧭 Module-wide {a.id}: {a.text}</div>)}</div>;
+}
+
+/** A lecture (or the rest of one) not written yet, with "Let my computer write lessons" on. */
+function ComputerWait({ lecture, more, onWrite, onBack }: { lecture: Lecture; more: boolean; onWrite: () => void; onBack: () => void }) {
+  const est = useLive(() => estimateLecture(lecture), [lecture.id]);
+  return (
+    <div class="card">
+      <p>
+        🖥️ {more ? 'The rest of this lecture hasn’t' : 'This lecture’s lesson hasn’t'} been written yet. Your computer writes it on your Claude
+        subscription next time it’s on, or straight away if you run <code>npm run write-ahead</code> there.
+      </p>
+      <ComputerLine />
+      <div class="row" style={{ marginTop: '10px' }}>
+        <button class="btn primary" onClick={onWrite}>Write it now with the API{est ? ` (≈ £${est.toFixed(2)})` : ''}</button>
+        <button class="btn ghost" onClick={onBack}>Back</button>
+      </div>
+    </div>
+  );
 }

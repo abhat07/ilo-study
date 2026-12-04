@@ -12,6 +12,7 @@ import { StartAgain } from './StartAgain';
 import { TopBar, useAi, useLive } from './common';
 import { Doodles } from './Doodles';
 import { DataNotice, KeyAndCap } from './Setup';
+import { ComputerCard } from './Computer';
 
 const THEME_INFO: Record<ThemeName, { name: string; desc: string; sw: string[] }> = {
   brass: { name: 'Ink & brass', desc: 'Muted gold on ink black', sw: ['#0c0e12', '#c9a45c', '#e8d3a8', '#6fa39b'] },
@@ -96,6 +97,7 @@ export function Settings() {
         <LookCard />
         <NameCard />
         <KeyAndCap />
+        <ComputerCard />
 
         <div class="card">
           <h2>Spend this month</h2>

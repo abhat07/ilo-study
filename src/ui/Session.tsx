@@ -3,6 +3,7 @@ import { byModule, db } from '../db';
 import type { Attempt, Ilo, Item, MarkDetail } from '../types';
 import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
+import { settings } from '../settings';
 import { SESSION_TARGET_MS, endSession, nextItem, startSession, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go, where } from './common';
 import { syncNow } from '../sync/sync';
@@ -66,14 +67,16 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
       let it = await nextItem(ctx);
       if (!it && !lectureId) {
         const st = await aiStatus();
-        if (st.ready) {
+        if (st.ready && !settings.waitForComputer()) {
           setLoadingMsg('Writing your first questions from the slides…');
           await topUpPool(moduleId, 2);
           it = await nextItem(ctx);
         }
         if (!it) {
           setEmptyMsg(
-            st.ready
+            settings.waitForComputer()
+              ? 'No review questions yet: your computer writes them next time it runs (or turn off "Let my computer write lessons" in Settings).'
+              : st.ready
               ? 'No questions could be made yet. Check that your ILOs are matched to uploaded passages (see "What I know").'
               : `${st.message} There are no questions on this device yet.`,
           );
@@ -99,7 +102,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
     celebrate();
     if (!lectureId) {
       const unseen = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && i.seenCount === 0).length;
-      if (unseen < 6) topUpPool(moduleId); // only while you're doing a mixed review and it's running low
+      if (unseen < 6 && !settings.waitForComputer()) topUpPool(moduleId); // only while you're doing a mixed review and it's running low
     }
   };
 

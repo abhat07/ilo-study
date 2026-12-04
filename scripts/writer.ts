@@ -1,0 +1,70 @@
+/**
+ * One write-ahead run (started by scripts/write-ahead.mjs): pull the synced data into a throwaway database,
+ * write every lesson and review question still missing with the app's own code (only the AI call goes to
+ * Claude Code instead of the API), and sync after each lecture so nothing is lost if the run is cut short.
+ */
+import { byModule, db, kvSet } from '../src/db';
+import { setBackend, type JsonCall } from '../src/ai/client';
+import { syncOnce } from '../src/sync/sync';
+import type { Remote } from '../src/sync/remote';
+import { buildLectures } from '../src/learn/lectures';
+import { sectionsToWrite, writeLecture } from '../src/learn/sections';
+import { topUpPool } from '../src/engine/generate';
+import { describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer';
+
+/** Fewer unseen mixed-review questions than this in a module: write some more. */
+const POOL_LOW = 10;
+
+export interface RunOptions {
+  remote: Remote;
+  backend: (call: JsonCall) => Promise<unknown>;
+  device: string;
+  /** only these modules (id or name, any case); all when empty */
+  modules?: string[];
+  log?: (m: string) => void;
+}
+
+export async function run({ remote, backend, device, modules = [], log = console.log }: RunOptions): Promise<WriterReport> {
+  setBackend(backend);
+  log('Fetching your synced data…');
+  await syncOnce(remote, device);
+  const d = await db();
+  const want = modules.map((m) => m.toLowerCase());
+  const mods = (await d.getAll('modules')).filter((m) => !want.length || want.includes(m.id.toLowerCase()) || want.includes(m.name.toLowerCase()));
+  if (want.length && !mods.length) throw new Error(`No module called ${modules.join(', ')}.`);
+
+  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0 };
+  const activeItems = async (moduleId: string) => (await byModule('items', moduleId)).filter((i) => i.status === 'active').length;
+  try {
+    for (const mod of mods) {
+      for (const L of (await buildLectures(mod.id)).filter((l) => l.iloIds.length)) {
+        const todo = (await sectionsToWrite(L)).length;
+        if (!todo) continue;
+        log(`${mod.name} · Lecture ${L.number}: writing ${todo} lesson section${todo === 1 ? '' : 's'}…`);
+        const error = await writeLecture(L);
+        const written = todo - (await sectionsToWrite(L)).length;
+        report.sections += written;
+        if (written) report.lectures++;
+        if (error) throw new Error(error);
+        await syncOnce(remote, device);
+      }
+      const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && i.seenCount === 0).length;
+      if (unseen < POOL_LOW) {
+        log(`${mod.name}: writing review questions…`);
+        const before = await activeItems(mod.id);
+        await topUpPool(mod.id, 4);
+        report.questions += Math.max(0, (await activeItems(mod.id)) - before);
+      }
+    }
+  } catch (e) {
+    report.error = (e as Error).message;
+  }
+  // only report (and push) when something happened, so a run with nothing to do leaves no trace
+  if (report.sections || report.questions || report.error) {
+    report.upd = Date.now();
+    await kvSet(WRITER_KEY, report);
+    await syncOnce(remote, device);
+  }
+  log(`Done: ${describeRun(report)}${report.error ? `. Stopped early: ${report.error}` : ''}.`);
+  return report;
+}

@@ -9,6 +9,8 @@ import { fmtMin } from '../learn/progress';
 import { sortedModules } from '../reef/state';
 import { Bar, TopBar, go, useLive } from './common';
 import { toast } from './fun';
+import { settings } from '../settings';
+import { ComputerLine } from './Computer';
 
 const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opts);
 
@@ -88,6 +90,7 @@ export function PlanPage() {
           </label>
           <p class="small muted">Saved and synced to your other devices. Clear an exam date to leave a module out of the plan.</p>
         </div>
+        <ComputerLine />
         {mods?.map(({ m }) => <WriteAheadCard key={m.id} moduleId={m.id} title={`✍️ Write ${m.short} lessons ahead`} />)}
         {plan && <Calendar plan={plan} />}
       </div>
@@ -198,6 +201,14 @@ export function WriteAheadCard({ moduleId, title = '✍️ Write lessons ahead' 
       {error && !progress && <p class="small" role="alert">⚠️ The last try stopped: <b>{error}</b></p>}
       {progress ? (
         <p class="small">⏳ Writing lessons: {progress.done} of {progress.of} lecture{progress.of === 1 ? '' : 's'} done. Keep the app open; you can use it meanwhile.</p>
+      ) : todo && todo.sections && settings.waitForComputer() ? (
+        <>
+          <p class="small">
+            🖥️ {todo.sections} lesson section{todo.sections === 1 ? '' : 's'} across {todo.lectures} lecture{todo.lectures === 1 ? '' : 's'} are waiting for
+            your computer, which writes them on your Claude subscription when it's next on (or run <code>npm run write-ahead</code>).
+          </p>
+          <button class="btn sm ghost" onClick={() => void send()}>Write them now with the API instead (≈ £{todo.estimate.toFixed(2)})</button>
+        </>
       ) : todo && todo.sections ? (
         <>
           <p class="small">

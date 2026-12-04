@@ -246,6 +246,32 @@ is cheap. It takes a few minutes; keep the app open (you can use it meanwhile). 
 it says after how many lectures. Half-price Message Batches were tried first, but Anthropic's API refuses batch
 requests that come straight from a web page ("Disallowed CORS origin"), and this app has no server.
 
+**Let my computer write lessons** (Settings, on by default; `npm run write-ahead`). Lessons and mixed-review
+questions can be written by Claude Code on your Mac or PC, paid by your Claude subscription instead of the API.
+`scripts/write-ahead.mjs` runs the app's own code in Node with a throwaway database: it pulls the synced copy,
+writes every lesson section still missing and tops up any module with fewer than 10 unseen review questions,
+then syncs after each lecture (`scripts/writer.ts`). Only the AI call changes (`setBackend` in
+`src/ai/client.ts`): each one is a `claude -p` run with the same model (Haiku 5.5), effort, instructions and
+reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP servers and settings switched off
+(`scripts/claudeCode.ts`). The same checks then apply to what comes back. Its last report ("wrote 2 lectures,
+stopped early: usage limit") is the synced kv record `writer:last` (newest wins), shown on the exam plan,
+in Settings and on a lecture that's waiting. A run with nothing to do pushes nothing.
+
+While the switch is on (per device; always off in demo mode), a lecture that isn't written yet shows
+"🖥️ waiting for your computer" with **Write it now with the API (≈ £x)**, the Write-ahead card offers the API
+as the second choice, and mixed reviews don't write new questions on the spot. Marking and the helper always
+use the API.
+
+Setup, once per computer:
+1. Install Claude Code and sign in with your Claude account: `claude auth login`.
+2. Put the app's sync token in the keychain (Mac): `security add-generic-password -s ilo-study-sync -a "$USER" -w`,
+   then paste the token. Elsewhere set `ILO_SYNC_TOKEN`. The sync repo defaults to `abhat07/ilo-study-data`;
+   change it with `ILO_SYNC_REPO` or `~/.ilo-study-writer.json` (`{ "repo": "...", "claude": "/path/to/claude" }`).
+3. `npm ci`, then `npm run write-ahead` (optionally with module names: `npm run write-ahead -- AMB`).
+4. On a Mac, `npm run write-ahead:schedule` runs it at login and every 2 hours while the Mac is on (a launchd
+   agent; a run missed during sleep happens on wake). The log is `~/Library/Logs/ilo-study-writer.log`;
+   `npm run write-ahead:schedule -- --off` stops it. Schedule it on one computer only.
+
 **Prompt caching.** The system prompt and the lecture material carry cache breakpoints, so the 2nd, 3rd… section
 of a lecture reads the lecture back at a tenth of the input price (`requestParams` in `src/ai/client.ts`).
 
@@ -329,6 +355,8 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 * A written answer resubmitted word for word to the same question reuses its mark.
 * The OCR engine is shut down after an upload to free memory.
 * Settings → Spend this month breaks the spend down by feature.
+* With "Let my computer write lessons" on, lessons and review questions come out of your Claude subscription
+  instead (above), leaving only marking, feedback and the helper on the API.
 
 ## Reef widget for the Mac desktop
 
@@ -508,8 +536,13 @@ src/
     session.ts          next-question selection, local marking, attempts, disputes, summary
     marking.ts          AI marking, self-marking, "explain more" (cached)
   ui/                   Preact screens: Home, Upload, IloConfirm, Session, ModulePage, Settings
-tests/core.test.ts      unit tests (vitest)
-scripts/                icon generator, sample-file generator for testing
+tests/                  unit tests (vitest)
+scripts/
+  write-ahead.mjs       `npm run write-ahead`: lessons and questions via Claude Code (your subscription)
+  writer.ts             one write-ahead run: pull, write what's missing, sync after each lecture
+  claudeCode.ts         a call as `claude -p` arguments, and reading its reply
+  schedule.mjs          `npm run write-ahead:schedule`: the Mac launchd agent
+  make-*.mjs            icon generator, sample-file generator for testing
 ```
 
 Stack: Vite + TypeScript + Preact, `idb`, `pdfjs-dist`, `jszip`, `tesseract.js`, `ts-fsrs`,
@@ -520,8 +553,10 @@ Stack: Vite + TypeScript + Preact, `idb`, `pdfjs-dist`, `jszip`, `tesseract.js`,
 1. **API calls to Anthropic**, and only after you accept the notice. Each call carries the text of one passage
    (question writing), a batch of 25 passages cut to 900 characters each (ILO matching), the ILO-like passages
    (AI ILO search, only if the local parser finds none), or a question + rubric + passage + your answer (marking).
-2. **Sync (if you turn it on).** The synced copy above goes to your private GitHub repository.
-3. **OCR engine download.** The first OCR run downloads the Tesseract engine and English data from jsDelivr.
+2. **Claude Code (if you run `npm run write-ahead`).** The same lecture material and instructions as a lesson or
+   question API call go to Anthropic through Claude Code on your computer, signed in with your Claude account.
+3. **Sync (if you turn it on).** The synced copy above goes to your private GitHub repository.
+4. **OCR engine download.** The first OCR run downloads the Tesseract engine and English data from jsDelivr.
    This is a download only: no content is sent.
 
 Nothing else. There are no accounts and no analytics.

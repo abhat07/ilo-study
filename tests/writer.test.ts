@@ -1,0 +1,102 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, expect, it } from 'vitest';
+import { __resetDbForTests, db } from '../src/db';
+import { syncOnce } from '../src/sync/sync';
+import { MemoryRemote } from '../src/sync/remote';
+import { mockRespond } from '../src/ai/mock';
+import { setBackend, type JsonCall } from '../src/ai/client';
+import { WRITER_KEY, describeRun, type WriterReport } from '../src/learn/writer';
+import { claudeArgs, parseResult, StopRun } from '../scripts/claudeCode';
+import { run } from '../scripts/writer';
+import type { Chunk, Ilo, Module, SourceFile } from '../src/types';
+
+function use(f: IDBFactory) {
+  (globalThis as any).indexedDB = f;
+  __resetDbForTests();
+}
+const T0 = new Date('2026-11-20T10:00:00Z').getTime();
+const mod: Module = { id: 'LIFE50016', short: 'AMB', name: 'Applied Molecular Biology', createdAt: T0, updatedAt: T0, ilosAt: T0, iloStatus: 'confirmed' };
+const ilo: Ilo = { id: 'AMB-01', moduleId: mod.id, text: 'Describe the steps of the polymerase chain reaction', lecture: '', order: 1 };
+const file: SourceFile = { id: 'f1', moduleId: mod.id, name: 'Lecture_01_PCR.pdf', kind: 'pdf', size: 1, hash: 'h1', uploadedAt: T0, hasIlos: false, status: 'active', version: 1, chunkCount: 2, ocrCount: 0 };
+const chunk = (n: number, text: string): Chunk => ({
+  id: `Lecture_01_PCR.pdf|p${n}`, moduleId: mod.id, fileId: 'f1', fileName: file.name, locator: { kind: 'page', page: n }, text, hash: 'c' + n,
+  ocr: false, iloIds: ['AMB-01'], mappedBy: 'lexical', status: 'active', updatedAt: T0,
+});
+const fake = (call: JsonCall) => mockRespond({ ...call, user: (call.prefix ? call.prefix + '\n\n' : '') + call.user });
+
+describe('write-ahead on a computer', () => {
+  it('writes the missing lesson with the given backend and syncs it to the other devices', async () => {
+    const remote = new MemoryRemote();
+    const phone = new IDBFactory();
+    use(phone);
+    const d = await db();
+    await d.put('modules', mod);
+    await d.put('ilos', ilo);
+    await d.put('files', file);
+    await d.put('chunks', chunk(1, 'The polymerase chain reaction copies a chosen stretch of DNA many millions of times in a tube. Each cycle starts with denaturation, where heating to about 95 degrees separates the two DNA strands.'));
+    await d.put('chunks', chunk(2, 'During annealing the temperature drops so that the short primers can bind to their matching sequences on each strand. In extension the Taq polymerase adds nucleotides to the end of each primer to make new strands.'));
+    await syncOnce(remote, 'phone');
+
+    use(new IDBFactory()); // the computer starts with an empty throwaway database
+    const calls: string[] = [];
+    const r = await run({ remote, device: 'Mac (Claude Code)', backend: async (c) => { calls.push(c.purpose); return fake(c); }, log: () => {} });
+    expect(r.error).toBeUndefined();
+    expect(r.sections).toBe(1);
+    expect(r.lectures).toBe(1);
+    expect(calls).toContain('lesson section');
+
+    use(phone);
+    await syncOnce(remote, 'phone');
+    const secs = await (await db()).getAll('sections');
+    expect(secs).toHaveLength(1);
+    expect(secs[0].points.length).toBeGreaterThan(0);
+    const rep = (await (await db()).get('kv', WRITER_KEY)) as WriterReport;
+    expect(rep.device).toBe('Mac (Claude Code)');
+    expect(rep.sections).toBe(1);
+
+    // a second run has nothing to write and leaves no trace
+    use(new IDBFactory());
+    const before = JSON.stringify(await remote.get('sync/data.json.gz'));
+    const r2 = await run({ remote, device: 'Mac (Claude Code)', backend: async (c) => fake(c), log: () => {} });
+    expect(r2.sections).toBe(0);
+    expect(JSON.stringify(await remote.get('sync/data.json.gz'))).toBe(before);
+    setBackend(null);
+  });
+
+  it('stops at the Claude usage limit and reports why', async () => {
+    const remote = new MemoryRemote();
+    use(new IDBFactory());
+    const d = await db();
+    await d.put('modules', mod);
+    await d.put('ilos', ilo);
+    await d.put('files', file);
+    await d.put('chunks', chunk(1, 'The polymerase chain reaction copies a chosen stretch of DNA many millions of times in a tube using repeated heating cycles.'));
+    await syncOnce(remote, 'phone');
+    use(new IDBFactory());
+    const r = await run({ remote, device: 'Mac', backend: async () => { throw new StopRun('Claude Code: usage limit reached'); }, log: () => {} });
+    expect(r.error).toContain('usage limit');
+    setBackend(null);
+  });
+});
+
+describe('Claude Code calls', () => {
+  const call: JsonCall = { purpose: 'lesson section', tier: 'BULK', system: 'SYS', user: 'U', schema: { type: 'object' }, maxTokens: 1, expectedOutputTokens: 1, effort: 'medium' };
+  it('uses Haiku at the call’s effort with no tools', () => {
+    const a = claudeArgs(call);
+    expect(a[a.indexOf('--model') + 1]).toBe('claude-haiku-5-5');
+    expect(a[a.indexOf('--effort') + 1]).toBe('medium');
+    expect(a[a.indexOf('--tools') + 1]).toBe('');
+    expect(a[a.indexOf('--system-prompt') + 1]).toBe('SYS');
+  });
+  it('reads the structured reply, and turns the usage limit into a stop', () => {
+    expect(parseResult(JSON.stringify({ type: 'result', is_error: false, result: '', structured_output: { a: 1 } }))).toEqual({ a: 1 });
+    expect(parseResult(JSON.stringify({ type: 'result', is_error: false, result: '{"b":2}' }))).toEqual({ b: 2 });
+    expect(() => parseResult(JSON.stringify({ is_error: true, result: "You've hit your usage limit" }))).toThrow(StopRun);
+    expect(() => parseResult('garbage')).toThrow(/unreadable/);
+  });
+  it('describes a run', () => {
+    expect(describeRun({ lectures: 2, sections: 7, questions: 0 })).toBe('2 lectures (7 lesson sections)');
+    expect(describeRun({ lectures: 0, sections: 0, questions: 0 })).toBe('nothing new');
+  });
+});

@@ -10,6 +10,19 @@ import { byModule, notifyChange } from '../db';
 import { estimateCall } from '../ai/client';
 import { buildLectures } from './lectures';
 import { prepareSection, sectionsToWrite, writeLecture } from './sections';
+import type { Lecture } from '../types';
+
+/** Roughly what writing the rest of one lecture through the API costs. */
+export async function estimateLecture(L: Lecture): Promise<number> {
+  const ilos = new Map((await byModule('ilos', L.moduleId)).map((i) => [i.id, i]));
+  let estimate = 0;
+  for (const id of await sectionsToWrite(L)) {
+    const ilo = ilos.get(id);
+    const job = ilo && (await prepareSection(L, ilo, L.iloIds.indexOf(id)));
+    if (job && 'call' in job) estimate += estimateCall(job.call);
+  }
+  return estimate;
+}
 
 /** What a module still needs written, and roughly what it costs. */
 export async function planWriteAhead(moduleId: string): Promise<{ sections: number; lectures: number; estimate: number }> {
