@@ -145,6 +145,22 @@ Your answers are never deleted.
 
 ---
 
+### Extras
+
+* **☀️ Today's briefing** (`src/learn/briefing.ts`, home screen). What today's target holds and your 3 shakiest
+  outcomes, each with the lesson step you miss most. The app builds this plain version itself, free; the
+  write-ahead computer's first run of the day writes a friendlier one with Claude Code (kv `brief:<date>`, synced),
+  which replaces it. ✕ hides it for the day.
+* **🎯 How sure vs how right** (module page). For each confidence level, how often you were right (the line marks
+  where it should be), plus **blind spots**: outcomes you answer "Fairly sure"/"Certain" on but get wrong at least
+  a third of the time (from 3 such answers).
+* **🗺️ Concept map** (`#/m/<module>/map`). Every ILO as a dot in its lecture's column, coloured by mastery, with
+  the module-wide ILOs on top. Lines join ILOs taught by the same passages (2 or more), dashed lines show which
+  module-wide ILO a lesson feeds. Tap a dot for its details and its lesson.
+* **🔀 Outcomes you mix up** (`src/engine/confusion.ts`). Two slips between the same pair of ILOs (a written answer
+  that is another ILO's answer, or a wrong multiple-choice pick that reads like another ILO) make them a pair. Mixed
+  review then asks them back to back, tagged "often mixed up with …", so you have to tell them apart.
+
 ## Demo mode
 
 **Settings → 🧪 Demo mode** (or "Try the demo" at the bottom of the home screen) lets you try every feature
@@ -249,7 +265,8 @@ requests that come straight from a web page ("Disallowed CORS origin"), and this
 **Let my computer write lessons** (Settings, on by default; `npm run write-ahead`). Lessons and mixed-review
 questions can be written by Claude Code on your Mac or PC, paid by your Claude subscription instead of the API.
 `scripts/write-ahead.mjs` runs the app's own code in Node with a throwaway database: it pulls the synced copy,
-writes every lesson section still missing and tops up any module with fewer than 10 unseen review questions,
+writes the day's briefing (first run of the day), every lesson section still missing, predictions for any lecture
+without them, and tops up any module with fewer than 10 unseen review questions,
 then syncs after each lecture (`scripts/writer.ts`). Only the AI call changes (`setBackend` in
 `src/ai/client.ts`): each one is a `claude -p` run with the same model (Haiku 5.5), effort, instructions and
 reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP servers and settings switched off
@@ -284,6 +301,28 @@ cross-module session; lesson questions you haven't reached yet are kept out of i
 Cost: one cheap-model call per ILO section, about 0.5p each with the finer steps, so roughly 25p to write lessons for 50 ILOs.
 Sections are written on first open (the first is awaited, the rest continue in the background) and then synced
 like everything else.
+
+**Before you start: predictions** (`src/learn/predict.ts`). A lecture you haven't started opens with 1–2 "predict
+before you learn" questions (why / what would happen if), which you answer with a guess or skip. Guessing first,
+even wrongly, makes the real answer stick (productive failure, the pretesting effect). The write-ahead computer
+writes them with Claude Code for every lecture, existing ones included (kv `predict:<lectureId>`, synced). Your
+guesses stay on the device you typed them on (`local:guess:<lectureId>`) and come back next to the answers in
+Lecture Wrapped.
+
+**Lecture Wrapped** (`src/learn/wrapped.ts`, `ui/Wrapped.tsx`). Finishing a lecture shows a few swipeable cards
+(← → also work): sections, questions, answers, time and first-try accuracy; your toughest step; a mistake you later
+got right; your prediction against the answer; and how sure you felt against how right you were.
+
+**Boss** (`src/engine/boss.ts`, `ui/Boss.tsx`, `#/m/<module>/l/<lecture>/boss`). A finished lecture offers its boss:
+the 5 hardest questions you've met in it (most missed, then closest to forgotten, written and ordering questions
+first). All 5 right in one go wins a rare reef creature (great hammerhead, hawksbill turtle, ocean sunfish, leafy
+seadragon, zebra shark, dugong, in that order). A miss is saved straight away, and the boss returns the next day
+with a fresh set. Answers count like any others. Record: kv `reef:boss:<lectureId>` `{at, upd, won, used}`;
+`at` never changes and `upd` grows, so sync keeps the latest try everywhere.
+
+**Focus mode** (`ui/Focus.tsx`). Press **F** (or 🎧 bottom-left) in a lesson, session or boss to hide everything
+but the question. Optional ocean sound, made in the browser (filtered noise that swells like waves); silent by
+default. Both are remembered per device.
 
 ## Daily target (`src/plan/target.ts`, top of the home screen)
 
@@ -370,6 +409,10 @@ rings, which to start with, overall progress and the target streak; click it to 
 `widget/target.json` after each sync (at most every 2 minutes, only when it changed) and the widget refreshes
 every 2 minutes. After midnight it asks you to open the app so the new day's target can be set. The same
 read-only token works for both widgets.
+
+The reef picture is saved by day. The widget switches it to night itself at sunset with its own copy of
+`isNightAt` (`src/reef/sun.ts`), so night arrives on time even with the app closed. Weather, souvenirs and new
+creatures arrive with the next picture. Widgets downloaded before this change need downloading again for night.
 
 ## The learning engine
 
@@ -470,6 +513,19 @@ you reach your daily goal on enough days while it runs:
 your reef's week until you close it: XP vs the week before, polyps grown, answers and accuracy, the 7 days (goal days
 in green), best day, fish and creatures that arrived, and a "best week yet" note. The reef page always shows this
 week so far.
+
+**Night dives** (`src/reef/sun.ts`). Between sunset and sunrise in London (solar equations, to a few minutes)
+the water darkens, the moon shows through the surface and plankton glows. Answers given at night bring night
+creatures that only come out after dark: crystal jelly (20 answers, the source of GFP), sea sparkle (60),
+lanternfish (120), firefly squid (200), sea firefly (300).
+
+**Weather** (`src/reef/extras.ts`). Overdue reviews (seen questions past their review date) change the water: over
+10 murky, over 30 rain on the surface, over 60 a storm with lightning. The home reef says how many are overdue;
+clearing them clears the water.
+
+**Souvenirs.** Every 10 lesson sections you finish leave an object on the seabed (bottle, anchor, amphora, chest,
+compass, diving helmet, bell, ship's wheel). Tap one on the reef page, or read the list there, for its memory:
+when, which topics, how many answers and how many right, and the hardest step. Worked out from your answers.
 
 Level-up picks (`reef:pick:<level>`), finished lectures (`reef:lec:<id>`) and rest-day choices
 (`streak:rest:<time>`) are small kv records that sync; everything else is derived. "Start again" clears the reef
