@@ -3,6 +3,7 @@
  *  - due reviews first (spaced repetition), then new questions on the weakest ILOs
  *  - interleaved: avoids the same ILO twice in a row and the same lecture back-to-back
  *  - items answered wrong come back once later in the same session
+ *  - ILOs you tend to mix up (engine/confusion.ts) are asked back to back, so you have to tell them apart
  */
 import { byModule, db, notifyChange, uid } from '../db';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
@@ -10,6 +11,7 @@ import { estimateMastery } from './mastery';
 import { isDue, retrievability, review } from './scheduler';
 import { levelFor } from './generate';
 import { normalise } from '../ingest/text';
+import { confusablePairs } from './confusion';
 
 export const SESSION_TARGET_MS = 15 * 60_000;
 export const SESSION_MAX_ITEMS = 24;
@@ -21,6 +23,8 @@ export interface SessionCtx {
   retry: { itemId: string; after: number }[];
   /** limit the session to some questions (e.g. one lecture's recap) */
   filter?: (i: Item) => boolean;
+  /** questions picked to follow one on an ILO you mix up with theirs: item id -> that ILO */
+  paired?: Record<string, string>;
 }
 
 export async function masteryMap(moduleId: string): Promise<Record<string, number>> {
@@ -44,12 +48,17 @@ export function selectNext(
   mastery: Record<string, number>,
   fileOf: (it: Item) => string,
   now = new Date(),
+  confusable: Map<string, Set<string>> = new Map(),
 ): Item | null {
   const byId = new Map(items.map((i) => [i.id, i]));
   const n = ctx.served.length;
   const lastItems = ctx.served.slice(-2).map((id) => byId.get(id)).filter(Boolean) as Item[];
   const recentIlos = new Set(lastItems.flatMap((i) => i.iloIds));
   const lastFile = lastItems.length ? fileOf(lastItems[lastItems.length - 1]) : '';
+  const partnersOf = (it?: Item) => new Set((it?.iloIds ?? []).flatMap((x) => [...(confusable.get(x) ?? [])]));
+  const [prev2, prev] = lastItems.length === 2 ? lastItems : [undefined, lastItems[0]];
+  // pair the last question with one on an ILO you mix it up with (unless the last two were already a pair)
+  const partners = prev && !prev2?.iloIds.some((x) => partnersOf(prev).has(x)) ? partnersOf(prev) : new Set<string>();
 
   const retryReady = ctx.retry.find((r) => r.after <= n && byId.get(r.itemId)?.status === 'active');
   if (retryReady) {
@@ -72,6 +81,7 @@ export function selectNext(
       if (it.level !== levelFor(m)) s -= 1;
     }
     if (it.iloIds.some((x) => recentIlos.has(x))) s -= 2;
+    if (s > 0.5 && it.iloIds.some((x) => partners.has(x))) s += 2.5; // anything but a not-due filler
     if (fileOf(it) === lastFile) s -= 0.75;
     // small deterministic jitter so ties don't always resolve the same way
     s += (hashStr(it.id + n) % 100) / 1000;
@@ -94,10 +104,14 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   const moduleId = ctx.record.moduleId;
   if (ctx.served.length >= SESSION_MAX_ITEMS) return null;
   if (Date.now() - ctx.record.startedAt >= SESSION_TARGET_MS && ctx.served.length > 0) return null;
-  const [all, mastery] = await Promise.all([byModule('items', moduleId), masteryMap(moduleId)]);
+  const [all, mastery, attempts] = await Promise.all([byModule('items', moduleId), masteryMap(moduleId), byModule('attempts', moduleId)]);
   const items = ctx.filter ? all.filter(ctx.filter) : all;
-  const it = selectNext(items, ctx, mastery, (i) => i.source.fileName);
+  const confusable = confusablePairs(attempts, all);
+  const it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable);
   if (it) {
+    const prev = all.find((x) => x.id === ctx.served[ctx.served.length - 1]);
+    const partner = prev?.iloIds.find((x) => it.iloIds.some((y) => confusable.get(y)?.has(x)));
+    if (partner) (ctx.paired ??= {})[it.id] = partner;
     ctx.retry = ctx.retry.filter((r) => r.itemId !== it.id);
     ctx.served.push(it.id);
   }

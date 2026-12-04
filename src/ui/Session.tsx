@@ -164,7 +164,8 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
         )}
 
         {item && phase === 'question' && ctxRef.current && (
-          <QuestionCard key={item.id} ctx={ctxRef.current} item={item} ilos={ilos} onAnswered={onAnswered} onNext={next} onXp={celebrate} />
+          <QuestionCard key={item.id} ctx={ctxRef.current} item={item} ilos={ilos} onAnswered={onAnswered} onNext={next} onXp={celebrate}
+            tags={ctxRef.current?.paired?.[item.id] ? [{ text: `🔀 often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
         )}
         {item && phase === 'question' && <FootArt rotate={answered} />}
       </div>

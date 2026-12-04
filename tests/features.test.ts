@@ -80,3 +80,37 @@ describe('concept map', () => {
     expect(g.edges.some((e) => e.a === 'A' && e.b === 'B')).toBe(false); // only 1 shared passage
   });
 });
+
+import { confusablePairs } from '../src/engine/confusion';
+import { selectNext } from '../src/engine/session';
+
+describe('confusable ILOs', () => {
+  const q = (id: string, ilo: string, extra: Partial<Item> = {}): Item => ({
+    id, moduleId: 'M', iloIds: [ilo], type: 'cloze', level: 1, transfer: false, prompt: 'p ' + id, options: [], correctIndex: 0,
+    distractorWhy: [], answer: '', acceptedAnswers: [], steps: [], explanation: '', rubric: [], elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
+    source: { chunkId: 'c', fileName: 'f-' + ilo, locator: { kind: 'page', page: 1 }, quote: '', chunkHash: '' }, cacheKey: id, model: 'm', createdAt: 0,
+    status: 'active', card: newCard(), seenCount: 0, ...extra,
+  });
+  const items = [
+    q('a1', 'A', { answer: 'ligase', prompt: 'Which enzyme seals the backbone?' }),
+    q('b1', 'B', { answer: 'polymerase', prompt: 'Which enzyme copies the template?' }),
+    q('b2', 'B', { answer: 'primer' }),
+    q('c1', 'C', { answer: 'agarose' }),
+  ];
+  it('finds a pair after two slips where you gave the other ILO’s answer', () => {
+    const one = [att(1, 'A', 3, 0, { itemId: 'a1', response: 'polymerase' })];
+    expect(confusablePairs(one, items).size).toBe(0);
+    const two = [...one, att(2, 'B', 3, 0, { itemId: 'b1', response: 'Ligase' })];
+    const p = confusablePairs(two, items);
+    expect([...(p.get('A') ?? [])]).toEqual(['B']);
+    expect([...(p.get('B') ?? [])]).toEqual(['A']);
+  });
+  it('mixed review asks the confusable ILO straight after', () => {
+    const pairs = new Map([['A', new Set(['B'])], ['B', new Set(['A'])]]);
+    const pool = [items[0], items[2], items[3]];
+    const withPairs = selectNext(pool, { served: ['a1'], retry: [] }, { A: 0.5, B: 0.9, C: 0.1 }, (i) => i.source.fileName, new Date(), pairs);
+    const without = selectNext(pool, { served: ['a1'], retry: [] }, { A: 0.5, B: 0.9, C: 0.1 }, (i) => i.source.fileName);
+    expect(without?.id).toBe('c1'); // weakest ILO first normally
+    expect(withPairs?.id).toBe('b2');
+  });
+});
