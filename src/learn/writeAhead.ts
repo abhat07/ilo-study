@@ -12,33 +12,28 @@ import { buildLectures } from './lectures';
 import { prepareSection, sectionsToWrite, writeLecture } from './sections';
 import type { Lecture } from '../types';
 
-/** Roughly what writing the rest of one lecture through the API costs. */
-export async function estimateLecture(L: Lecture): Promise<number> {
+/** The sections one lecture still needs written, and roughly what they cost through the API. */
+export async function estimateLecture(L: Lecture): Promise<{ sections: number; estimate: number }> {
   const ilos = new Map((await byModule('ilos', L.moduleId)).map((i) => [i.id, i]));
-  let estimate = 0;
+  let sections = 0, estimate = 0;
   for (const id of await sectionsToWrite(L)) {
     const ilo = ilos.get(id);
     const job = ilo && (await prepareSection(L, ilo, L.iloIds.indexOf(id)));
-    if (job && 'call' in job) estimate += estimateCall(job.call);
+    if (job && 'call' in job) { sections++; estimate += estimateCall(job.call); }
   }
-  return estimate;
+  return { sections, estimate };
 }
 
 /** What a module still needs written, and roughly what it costs. */
 export async function planWriteAhead(moduleId: string): Promise<{ sections: number; lectures: number; estimate: number }> {
-  const lectures = (await buildLectures(moduleId)).filter((l) => l.iloIds.length);
-  const ilos = new Map((await byModule('ilos', moduleId)).map((i) => [i.id, i]));
-  let sections = 0, estimate = 0;
-  const touched = new Set<string>();
-  for (const L of lectures) {
-    for (const id of await sectionsToWrite(L)) {
-      const ilo = ilos.get(id);
-      if (!ilo) continue;
-      const job = await prepareSection(L, ilo, L.iloIds.indexOf(id));
-      if ('call' in job) { sections++; estimate += estimateCall(job.call); touched.add(L.id); }
-    }
+  let sections = 0, lectures = 0, estimate = 0;
+  for (const L of (await buildLectures(moduleId)).filter((l) => l.iloIds.length)) {
+    const e = await estimateLecture(L);
+    sections += e.sections;
+    estimate += e.estimate;
+    if (e.sections) lectures++;
   }
-  return { sections, lectures: touched.size, estimate };
+  return { sections, lectures, estimate };
 }
 
 const running = new Map<string, { done: number; of: number }>();

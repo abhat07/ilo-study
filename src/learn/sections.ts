@@ -6,7 +6,7 @@
  *
  * The whole lecture's material goes first in the request and is prompt-cached, so writing the 2nd, 3rd…
  * section of a lecture reads it back at a tenth of the price. Writing is split into prepare → call →
- * finish so whole modules can also be written ahead as a half-price Message Batch (learn/batch.ts).
+ * finish, so the request can be priced before it is sent (learn/writeAhead.ts).
  */
 import { byModule, db, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, LearnPoint, LearnSection, Lecture, SourceFile, Visual } from '../types';
@@ -205,7 +205,7 @@ export function localCloze(point: Pick<LearnPoint, 'text' | 'label'>, iloText = 
   return { prompt: words.map((w, i) => (i === best ? w.replace(answer, '____') : w)).join(' '), answer };
 }
 
-/** A section ready to be written: the request, plus what's needed to check the reply (kept for batches). */
+/** A section ready to be written: the request, plus what's needed to check the reply (kept apart so it can be priced first). */
 export interface SectionJob {
   lectureId: string;
   moduleId: string;

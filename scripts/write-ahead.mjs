@@ -64,7 +64,12 @@ const cwd = mkdtempSync(join(tmpdir(), 'ilo-writer-'));
 function claudeBackend(bin, { claudeArgs, parseResult, StopRun }, timeoutMs = 15 * 60_000) {
   return (call) =>
     new Promise((resolve, reject) => {
-      const child = spawn(bin, claudeArgs(call), { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+      const child = spawn(bin, claudeArgs(call), {
+        cwd,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        // the same reply limit as the API call: Haiku's thinking counts towards it, so long lectures need the room
+        env: { ...process.env, CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(call.maxTokens) },
+      });
       let out = '', err = '';
       const timer = setTimeout(() => child.kill(), timeoutMs);
       child.stdout.on('data', (d) => (out += d));

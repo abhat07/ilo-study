@@ -699,7 +699,7 @@ function ComputerWait({ lecture, more, onWrite, onBack }: { lecture: Lecture; mo
       </p>
       <ComputerLine />
       <div class="row" style={{ marginTop: '10px' }}>
-        <button class="btn primary" onClick={onWrite}>Write it now with the API{est ? ` (≈ £${est.toFixed(2)})` : ''}</button>
+        <button class="btn primary" onClick={onWrite}>Write it now with the API{est ? ` (≈ £${est.estimate.toFixed(2)})` : ''}</button>
         <button class="btn ghost" onClick={onBack}>Back</button>
       </div>
     </div>
