@@ -114,3 +114,44 @@ describe('confusable ILOs', () => {
     expect(withPairs?.id).toBe('b2');
   });
 });
+
+import { bossStatus, pickBoss } from '../src/engine/boss';
+
+describe('boss', () => {
+  const it2 = (id: string, extra: Partial<Item> = {}): Item => ({
+    id, moduleId: 'M', iloIds: ['A'], type: 'cloze', level: 1, transfer: false, prompt: id, options: [], correctIndex: 0, distractorWhy: [], answer: 'x',
+    acceptedAnswers: [], steps: [], explanation: '', rubric: [], elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
+    source: { chunkId: 'c', fileName: 'f', locator: { kind: 'page', page: 1 }, quote: '', chunkHash: '' }, cacheKey: id, model: 'm', createdAt: 0,
+    status: 'active', card: newCard(), seenCount: 1, lectureId: 'L', ...extra,
+  });
+  it('picks the most-missed questions you have met, and a fresh set next time', () => {
+    const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => it2(id));
+    items.push(it2('unseen', { seenCount: 0 }));
+    const misses = [att(1, 'A', 3, 0, { itemId: 'g' }), att(2, 'A', 3, 0, { itemId: 'g' }), att(3, 'A', 3, 0, { itemId: 'f' })];
+    const first = pickBoss(items, misses).map((i) => i.id);
+    expect(first.slice(0, 2)).toEqual(['g', 'f']);
+    expect(first).toHaveLength(5);
+    expect(first).not.toContain('unseen');
+    const second = pickBoss(items, misses, first).map((i) => i.id);
+    expect(second.slice(0, 2).every((id) => !first.includes(id))).toBe(true); // the 2 not used last time come first
+    expect(second).toHaveLength(5); // topped up from last time's set
+  });
+  it('is back the next day after a loss', () => {
+    const t = new Date(2026, 11, 4, 15).getTime();
+    expect(bossStatus(undefined, t)).toBe('ready');
+    expect(bossStatus({ at: t - 1e9, upd: t - 3600e3, won: false, used: [] }, t)).toBe('wait');
+    expect(bossStatus({ at: t - 1e9, upd: t - 24 * 3600e3, won: false, used: [] }, t)).toBe('ready');
+    expect(bossStatus({ at: t, upd: t, won: true, used: [] }, t)).toBe('won');
+  });
+});
+
+import { kvWinner } from '../src/sync/merge';
+
+describe('boss record sync', () => {
+  it('keeps the latest try when two devices differ', () => {
+    const lost = { key: 'reef:boss:L', value: { at: 1, upd: 1, won: false, used: [] } };
+    const won = { key: 'reef:boss:L', value: { at: 1, upd: 2, won: true, used: [] } };
+    expect(kvWinner(lost, won)).toBe(won);
+    expect(kvWinner(won, lost)).toBe(won);
+  });
+});

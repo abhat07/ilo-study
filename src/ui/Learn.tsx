@@ -31,6 +31,7 @@ import { estimateLecture } from '../learn/writeAhead';
 import { ComputerLine } from './Computer';
 import { WrappedCards } from './Wrapped';
 import { FocusMode } from './Focus';
+import { BossButton } from './Boss';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'error';
 
@@ -680,6 +681,7 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
       <button class="btn primary big" disabled={st.due === 0} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>
         {st.due ? `Recap now (${st.due} due)` : 'Nothing due for recap yet'}
       </button>
+      <BossButton lecture={lecture} />
       {next && <button class="btn big" style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}
       <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>All lectures</button>
     </div>

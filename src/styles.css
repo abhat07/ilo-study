@@ -946,3 +946,12 @@ body.focus .wrap { padding-top: 6vh; }
 .cmap-node.sel circle, .cmap-node.sel rect, .cmap-node:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
 .cmap { margin: 0 auto; }
 .cmap-sub { fill: var(--muted); font-size: 9.5px; }
+
+/* ============ Boss ============ */
+.boss-btn { background: linear-gradient(135deg, rgba(196, 181, 253, 0.25), rgba(var(--brand-rgb), 0.2)); }
+.boss-card { background: radial-gradient(circle at 50% 0%, rgba(196, 181, 253, 0.18), transparent 70%), var(--card); }
+.boss-hp { display: flex; gap: 6px; justify-content: center; margin: 6px 0 2px; }
+.boss-hp span { width: 34px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); }
+.boss-hp span.now { background: var(--brand); }
+.boss-hp span.hit { background: var(--ok); }
+.boss-hp span.miss { background: var(--miss); }

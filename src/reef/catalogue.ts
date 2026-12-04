@@ -10,7 +10,7 @@
  */
 
 export type Zone = 'swim' | 'drift' | 'sand' | 'plant' | 'big' | 'far';
-export type Source = 'pick' | 'lecture' | 'school' | 'streak' | 'season' | 'target';
+export type Source = 'pick' | 'lecture' | 'school' | 'streak' | 'season' | 'target' | 'boss' | 'night';
 
 export type Pattern =
   | { t: 'band'; x: number; w: number; c: string } // vertical band; x from -0.5 (tail) to 0.5 (nose)
@@ -63,7 +63,7 @@ export type DrawSpec =
   | { kind: 'seahorse'; c: string }
   | { kind: 'cuttle'; c: string; c2: string }
   | { kind: 'moray'; c: string; c2: string }
-  | { kind: 'shark'; c: string; tip: string; whale?: boolean }
+  | { kind: 'shark'; c: string; tip: string; whale?: boolean; hammer?: boolean }
   | { kind: 'ray'; c: string; belly: string; manta?: boolean; spots?: string }
   | { kind: 'turtle'; c: string; shell: string }
   | { kind: 'whale'; c: string }
@@ -371,7 +371,41 @@ export const TARGET_VISITORS: Organism[] = [
   },
 ];
 
-export const ALL_ORGANISMS: Organism[] = [...SCHOOLS, ...LECTURE_SPECIALS, ...STREAK_VISITORS, ...TARGET_VISITORS, ...PICKS];
+/** Rare creatures, one per boss you beat, in this order. */
+export const BOSS_CREATURES: Organism[] = [
+  {
+    id: 'great-hammerhead', name: 'Great hammerhead', latin: 'Sphyrna mokarran', zone: 'big', source: 'boss', size: 1.2,
+    fact: 'Its wide head spreads out the electrosensors that let it find stingrays buried under the sand, then pin them down.',
+    draw: { kind: 'shark', c: '#8a9aa8', tip: '#5b6b78', hammer: true },
+  },
+  {
+    id: 'hawksbill', name: 'Hawksbill turtle', latin: 'Eretmochelys imbricata', zone: 'big', source: 'boss',
+    fact: 'One of very few animals that eat sponges, glass spicules and toxins included, which keeps sponges from smothering coral.',
+    draw: { kind: 'turtle', c: '#a3a35a', shell: '#8b5a2b' },
+  },
+  {
+    id: 'ocean-sunfish', name: 'Ocean sunfish', latin: 'Mola mola', zone: 'big', source: 'boss', size: 1.3,
+    fact: 'The heaviest bony fish, up to about 2 tonnes; it visits reefs so small fish can clean parasites off its skin.',
+    draw: { kind: 'fish', L: 70, h: 64, body: '#9ca3af', fin: '#6b7280', tail: 'round', dorsal: 'tall', shape: 'disc' },
+  },
+  {
+    id: 'leafy-seadragon', name: 'Leafy seadragon', latin: 'Phycodurus eques', zone: 'drift', source: 'boss',
+    fact: 'Like seahorses, the male carries the eggs, stuck to the underside of his tail, until they hatch.',
+    draw: { kind: 'seahorse', c: '#a3b84a' },
+  },
+  {
+    id: 'zebra-shark', name: 'Zebra shark', latin: 'Stegostoma tigrinum', zone: 'big', source: 'boss',
+    fact: 'Young ones are striped, adults are spotted; females can produce young without a male (parthenogenesis).',
+    draw: { kind: 'shark', c: '#d6c38f', tip: '#4b3b22' },
+  },
+  {
+    id: 'dugong', name: 'Dugong', latin: 'Dugong dugon', zone: 'big', source: 'boss',
+    fact: 'A sea cow: the only strictly marine mammal that eats plants, grazing seagrass meadows next to reefs.',
+    draw: { kind: 'whale', c: '#a1928a' },
+  },
+];
+
+export const ALL_ORGANISMS: Organism[] = [...SCHOOLS, ...LECTURE_SPECIALS, ...STREAK_VISITORS, ...TARGET_VISITORS, ...PICKS, ...BOSS_CREATURES];
 export const ORG = new Map(ALL_ORGANISMS.map((o) => [o.id, o]));
 
 // ---------------------------------------------------------------- corals (one species per module, in module order)

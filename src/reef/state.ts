@@ -8,7 +8,8 @@
 import { db, ensureModules, notifyChange } from '../db';
 import type { Module } from '../types';
 import { loadGame, xpForAttempt, type GameState } from '../engine/game';
-import { CORALS, LECTURE_SPECIALS, ORG, PICKS, SCHOOLS, STREAK_VISITORS, TARGET_VISITORS, type CoralSpecies, type Organism } from './catalogue';
+import { BOSS_CREATURES, CORALS, LECTURE_SPECIALS, ORG, PICKS, SCHOOLS, STREAK_VISITORS, TARGET_VISITORS, type CoralSpecies, type Organism } from './catalogue';
+import { BOSS_PREFIX, type BossRec } from '../engine/boss';
 import { rng } from './art';
 import { seasonStatus, type SeasonStatus } from './seasons';
 import { doneDays, targetStreak } from '../plan/target';
@@ -83,11 +84,12 @@ export async function sortedModules(): Promise<Module[]> {
 
 export async function loadReef(game?: GameState): Promise<ReefState> {
   const d = await db();
-  const [mods, attempts, picks, lecs, g] = await Promise.all([
+  const [mods, attempts, picks, lecs, bosses, g] = await Promise.all([
     sortedModules(),
     d.getAll('attempts'),
     kvPrefix<PickRec>(PICK_PREFIX),
     kvPrefix<LecRec>(LEC_PREFIX),
+    kvPrefix<BossRec>(BOSS_PREFIX),
     game ? Promise.resolve(game) : loadGame(),
   ]);
   const xpBy = new Map<string, number>();
@@ -121,6 +123,8 @@ export async function loadReef(game?: GameState): Promise<ReefState> {
     add(ORG.get(v.id), 1, `Chosen at level ${level}`);
   }
   for (const v of STREAK_VISITORS) if (g.streakInfo.longest >= v.streakAt!) add(v, 1, `${v.streakAt}-day streak`);
+  // bosses beaten, oldest first
+  bosses.filter(([, v]) => v.won).sort((a, b) => a[1].upd - b[1].upd).forEach((_, k) => add(BOSS_CREATURES[k % BOSS_CREATURES.length], 1, 'Beat a lecture boss'));
   // daily-target streaks
   const { best: bestTarget } = targetStreak(await doneDays(), Date.now());
   for (const v of TARGET_VISITORS) if (bestTarget >= v.streakAt!) add(v, 1, `${v.streakAt} days in a row on target`);

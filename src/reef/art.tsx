@@ -536,7 +536,16 @@ function Other({ d, id, b }: { d: Exclude<DrawSpec, FishSpec>; id: string; b: nu
           <path d="M 18 0 Q 10 4 2 4 Q 10 1.5 18 0 Z" fill="#f1f5f9" />
           <path d="M -1 -6 L 3 -13 L 6 -6 Z" fill={d.c} /><path d="M 1.5 -10.5 L 3 -13 L 4.5 -10.5 Z" fill={d.tip} />
           <path d="M 4 3 L 0 9 L 9 3.5 Z" fill={d.c} /><path d="M 1.2 7.4 L 0 9 L 2.6 7.8 Z" fill={d.tip} />
-          <circle cx="13" cy="-1.5" r="0.7" fill="#111" />
+          {d.hammer ? (
+            // the hammer: a flat blade across the snout, eyes at its tips, and the tall sickle dorsal
+            <>
+              <path d="M 13 -6.5 Q 17 -7.5 19.5 -6 L 19.5 5.5 Q 17 7 13 5.5 Q 15 0 13 -6.5 Z" fill={d.c} stroke={OUT} stroke-width="0.5" />
+              <circle cx="18.6" cy="-5" r="0.7" fill="#111" />
+              <path d="M -1 -6 L 1 -17 L 6 -6 Z" fill={d.c} />
+            </>
+          ) : (
+            <circle cx="13" cy="-1.5" r="0.7" fill="#111" />
+          )}
           {[8, 9.5, 11].map((x) => <path d={`M ${x} -2.5 L ${x - 0.5} 1`} stroke="rgba(0,0,0,0.35)" stroke-width="0.4" />)}
         </g>
       );
