@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { lectureWrapped } from '../learn/wrapped';
 import type { Attempt, Item, LearnSection, Lecture } from '../types';
+import type { Guess, PredictRec } from '../learn/predict';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-export function WrappedCards({ lecture, sections, items, attempts }: { lecture: Lecture; sections: LearnSection[]; items: Map<string, Item>; attempts: Attempt[] }) {
+export function WrappedCards({ lecture, sections, items, attempts, prediction, guess }: { lecture: Lecture; sections: LearnSection[]; items: Map<string, Item>; attempts: Attempt[]; prediction?: PredictRec; guess?: Guess }) {
   const w = lectureWrapped(sections, items, attempts);
   const cards = [
     <>
@@ -30,6 +31,19 @@ export function WrappedCards({ lecture, sections, items, attempts }: { lecture: 
         <p class="small">{w.beaten.prompt}</p>
         <p class="small">You first said <s>{w.beaten.was.slice(0, 120)}</s></p>
         <p class="small">Now you know: <b>{w.beaten.answer.slice(0, 160)}</b></p>
+      </>
+    ),
+    prediction && guess?.answers && (
+      <>
+        <div class="wr-big">🔮</div>
+        <h3>Your prediction, before the lecture</h3>
+        {prediction.questions.map((q, i) => guess.answers![i] ? (
+          <div key={i} class="small" style={{ textAlign: 'left', margin: '8px 0' }}>
+            <p><b>{q.prompt}</b></p>
+            <p>You guessed: <i>{guess.answers![i]}</i></p>
+            <p>The answer: {q.answer}</p>
+          </div>
+        ) : null)}
       </>
     ),
     w.answers >= 5 && (

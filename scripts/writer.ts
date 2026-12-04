@@ -11,6 +11,8 @@ import { buildLectures } from '../src/learn/lectures';
 import { sectionsToWrite, writeLecture } from '../src/learn/sections';
 import { topUpPool } from '../src/engine/generate';
 import { describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer';
+import { predictionFor, writePrediction } from '../src/learn/predict';
+import { writeBriefing } from '../src/learn/briefing';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -33,9 +35,14 @@ export async function run({ remote, backend, device, modules = [], log = console
   const mods = (await d.getAll('modules')).filter((m) => !want.length || want.includes(m.id.toLowerCase()) || want.includes(m.name.toLowerCase()));
   if (want.length && !mods.length) throw new Error(`No module called ${modules.join(', ')}.`);
 
-  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0 };
+  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0 };
   const activeItems = async (moduleId: string) => (await byModule('items', moduleId)).filter((i) => i.status === 'active').length;
   try {
+    // first run of the day: the morning briefing
+    if (!want.length) {
+      log('Writing this morning’s briefing…');
+      report.briefing = await writeBriefing();
+    }
     for (const mod of mods) {
       for (const L of (await buildLectures(mod.id)).filter((l) => l.iloIds.length)) {
         const todo = (await sectionsToWrite(L)).length;
@@ -47,6 +54,11 @@ export async function run({ remote, backend, device, modules = [], log = console
         if (written) report.lectures++;
         if (error) throw new Error(error);
         await syncOnce(remote, device);
+      }
+      // "predict before you learn" questions, for every lecture that has material and none yet
+      for (const L of (await byModule('lectures', mod.id)).filter((l) => l.iloIds.length)) {
+        if (await predictionFor(L.id)) continue;
+        if (await writePrediction(L)) report.predictions!++;
       }
       const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && i.seenCount === 0).length;
       if (unseen < POOL_LOW) {
@@ -60,7 +72,7 @@ export async function run({ remote, backend, device, modules = [], log = console
     report.error = (e as Error).message;
   }
   // only report (and push) when something happened, so a run with nothing to do leaves no trace
-  if (report.sections || report.questions || report.error) {
+  if (report.sections || report.questions || report.predictions || report.briefing || report.error) {
     report.upd = Date.now();
     await kvSet(WRITER_KEY, report);
     await syncOnce(remote, device);

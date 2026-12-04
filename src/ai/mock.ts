@@ -199,5 +199,13 @@ export function mockRespond(call: JsonCall): unknown {
       beyond_materials: '',
     } satisfies ReviewOut;
   }
+  if (call.purpose.startsWith('prediction')) {
+    const ilo = (u.match(/^([A-Z]+-\d+): (.*)$/m) ?? []) as string[];
+    const first = ((u.match(/<passage id="[^"]+"[^>]*>\n([\s\S]*?)\n<\/passage>/) ?? [])[1] ?? '').split(/(?<=[.!?])\s+/).find((x) => x.split(/\s+/).length >= 8) ?? '';
+    return { questions: [{ prompt: `(Demo) Before you start: why do you think this matters? ${ilo[2] ?? ''}`, answer: first || '(Demo) See the lesson.', ilo_id: ilo[1] ?? '' }] };
+  }
+  if (call.purpose.startsWith('briefing')) {
+    return { headline: '(Demo) Morning! Two short lessons and a quick recap today.', tips: ((u.match(/^- ([A-Z]+-\d+):/gm) ?? []).slice(0, 3).map((x) => ({ ilo_id: x.slice(2, -1), reminder: '(Demo) one-line reminder of the key idea.' }))) };
+  }
   throw new Error('mock: unknown purpose ' + call.purpose);
 }

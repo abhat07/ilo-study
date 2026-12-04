@@ -17,6 +17,7 @@ import { loadReef, type ReefState } from '../reef/state';
 import { ReefCard } from './Reef';
 import { ExamCard } from './PlanPage';
 import { TargetCard } from './TargetCard';
+import { BriefingCard } from './Briefing';
 import { WeekReportHome } from './WeekReport';
 
 interface CardInfo {
@@ -66,6 +67,7 @@ export function Home() {
       <TopBar title="ILO Study" />
       <div class="wrap">
         <TargetCard />
+        <BriefingCard />
         {data && <ReefCard reef={data.reef} />}
         <div class="hero">
           <h2>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''} 👋</h2>

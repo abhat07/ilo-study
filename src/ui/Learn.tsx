@@ -32,8 +32,9 @@ import { ComputerLine } from './Computer';
 import { WrappedCards } from './Wrapped';
 import { FocusMode } from './Focus';
 import { BossButton } from './Boss';
+import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
 
-type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'error';
+type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'predict' | 'error';
 
 async function loadAll(moduleId: string, lectureId: string) {
   const d = await db();
@@ -42,8 +43,9 @@ async function loadAll(moduleId: string, lectureId: string) {
     await buildLectures(moduleId);
     lecture = await d.get('lectures', lectureId);
   }
-  const [sections, items, attempts, ilos, lectures] = await Promise.all([
+  const [sections, items, attempts, ilos, lectures, prediction, guess] = await Promise.all([
     byModule('sections', moduleId), byModule('items', moduleId), byModule('attempts', moduleId), byModule('ilos', moduleId), byModule('lectures', moduleId),
+    predictionFor(lectureId), guessFor(lectureId),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
   return {
@@ -56,6 +58,8 @@ async function loadAll(moduleId: string, lectureId: string) {
     ilos: new Map(ilos.map((i) => [i.id, i])),
     pace: paceFrom(attempts, itemMap),
     attempts,
+    prediction,
+    guess,
   };
 }
 type Data = Awaited<ReturnType<typeof loadAll>>;
@@ -115,6 +119,10 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   // decide what to show when nothing is in progress
   useEffect(() => {
     if (!data || !st || mode === 'step' || mode === 'quiz' || mode === 'sectionDone' || mode === 'reread') return;
+    // a lecture you haven't started, with "predict before you learn" questions you haven't answered or skipped
+    const lecIds = new Set(data.sections.flatMap((s) => s.itemIds));
+    const started = data.sections.some((s) => s.seenAt || s.readTo) || data.attempts.some((a) => lecIds.has(a.itemId));
+    if (!started && data.prediction?.questions.length && !data.guess) return setMode('predict');
     if (current) {
       void askNext();
       return;
@@ -271,6 +279,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             <p class="muted small">Each section teaches one ILO in small steps, with a question on every step.</p>
           </div>
         )}
+        {mode === 'predict' && data.prediction && <PredictCard lectureId={lectureId} questions={data.prediction.questions} />}
         {mode === 'computer' && <ComputerWait lecture={lecture} more={data.sections.length > 0} onWrite={() => { setError(''); setMode('waiting'); void ensureSections(lecture).then((r) => r.error && setError(r.error)); }} onBack={() => go(`/m/${moduleId}`)} />}
         {mode === 'error' && (
           <div class="card">
@@ -673,7 +682,7 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
   useEffect(() => { confetti(window.innerWidth / 2, 140, 90); }, []);
   return (
     <>
-    <WrappedCards lecture={lecture} sections={data.sections} items={data.items} attempts={data.attempts} />
+    <WrappedCards lecture={lecture} sections={data.sections} items={data.items} attempts={data.attempts} prediction={data.prediction} guess={data.guess} />
     <div class="card center">
       <Ring value={1} size={110} stroke={10} />
       <h2 style={{ marginTop: '10px' }}>{lecture.title}: lecture complete 🎉</h2>
@@ -710,6 +719,28 @@ function ComputerWait({ lecture, more, onWrite, onBack }: { lecture: Lecture; mo
       <div class="row" style={{ marginTop: '10px' }}>
         <button class="btn primary" onClick={onWrite}>Write it now with the API{est ? ` (≈ £${est.estimate.toFixed(2)})` : ''}</button>
         <button class="btn ghost" onClick={onBack}>Back</button>
+      </div>
+    </div>
+  );
+}
+
+/** "Before you start": predict what the lecture will explain. Your guess comes back when you finish it. */
+function PredictCard({ lectureId, questions }: { lectureId: string; questions: Prediction[] }) {
+  const [answers, setAnswers] = useState<string[]>(questions.map(() => ''));
+  return (
+    <div class="card predict-card">
+      <h2>🔮 Before you start: make a guess</h2>
+      <p class="small muted">You haven't been taught this yet, and that's the point: guessing first, even wrongly, makes the real answer stick. Your guess comes back next to the answer when you finish the lecture.</p>
+      {questions.map((q, i) => (
+        <label key={i} class="predict-q">
+          <b>{q.prompt}</b>
+          <textarea rows={2} placeholder="Your best guess (a sentence is plenty)" value={answers[i]}
+            onInput={(e) => setAnswers(answers.map((a, k) => (k === i ? e.currentTarget.value : a)))} />
+        </label>
+      ))}
+      <div class="row">
+        <button class="btn primary" disabled={answers.every((a) => !a.trim())} onClick={() => void saveGuess(lectureId, answers.map((a) => a.trim()))}>Save my guess and start</button>
+        <button class="btn ghost" onClick={() => void saveGuess(lectureId, null)}>Skip</button>
       </div>
     </div>
   );

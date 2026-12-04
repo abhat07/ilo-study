@@ -14,7 +14,7 @@ import { replayCard } from '../engine/scheduler';
 export const RESET_KEY = 'progressResetAt';
 
 /** kv records that sync between devices: reef picks and lectures, rest-day choices, exam dates and module-wide ILOs, the write-ahead computer's last report */
-export const isSyncedGameKey = (k: string) => k.startsWith('reef:') || k.startsWith('streak:') || k.startsWith('plan:') || k.startsWith('target:') || k.startsWith('writer:');
+export const isSyncedGameKey = (k: string) => k.startsWith('reef:') || k.startsWith('streak:') || k.startsWith('plan:') || k.startsWith('target:') || k.startsWith('writer:') || k.startsWith('predict:') || k.startsWith('brief:');
 /** kv records that come from answering, so "Start again" removes the ones from before it */
 export const isProgressKey = (k: string) => k.startsWith('reef:') || k.startsWith('target:');
 

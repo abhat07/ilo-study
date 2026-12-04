@@ -967,3 +967,10 @@ body.focus .wrap { padding-top: 6vh; }
 @keyframes rfRain { from { transform: translateY(-14px); opacity: 0; } 30% { opacity: 0.8; } to { transform: translateY(26px); opacity: 0; } }
 @keyframes rfFlash { 0%, 90%, 100% { opacity: 0; } 91% { opacity: 0.35; } 92% { opacity: 0.05; } 93% { opacity: 0.28; } }
 @keyframes rfSurf { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+
+/* ============ Predictions ============ */
+.predict-card { background: radial-gradient(circle at 0% 0%, rgba(196, 181, 253, 0.16), transparent 60%), var(--card); }
+.predict-q { display: block; margin: 10px 0; }
+.predict-q textarea { width: 100%; margin-top: 6px; }
+.brief-card { background: radial-gradient(circle at 100% 0%, rgba(250, 204, 21, 0.12), transparent 55%), var(--card); }
+.brief-weak li { margin: 4px 0; }

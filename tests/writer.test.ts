@@ -45,6 +45,9 @@ describe('write-ahead on a computer', () => {
     expect(r.sections).toBe(1);
     expect(r.lectures).toBe(1);
     expect(calls).toContain('lesson section');
+    expect(r.predictions).toBe(1);
+    expect(calls).toContain('prediction');
+    expect(r.briefing).toBe(true);
 
     use(phone);
     await syncOnce(remote, 'phone');
@@ -54,6 +57,11 @@ describe('write-ahead on a computer', () => {
     const rep = (await (await db()).get('kv', WRITER_KEY)) as WriterReport;
     expect(rep.device).toBe('Mac (Claude Code)');
     expect(rep.sections).toBe(1);
+    // the phone shows the computer's briefing and the lecture's prediction
+    const { todaysBriefing } = await import('../src/learn/briefing');
+    expect((await todaysBriefing()).byComputer).toBe(true);
+    const { predictionFor } = await import('../src/learn/predict');
+    expect((await predictionFor(secs[0].lectureId))?.questions.length).toBe(1);
 
     // a second run has nothing to write and leaves no trace
     use(new IDBFactory());

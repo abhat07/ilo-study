@@ -14,6 +14,10 @@ export interface WriterReport {
   lectures: number;
   sections: number;
   questions: number;
+  /** "predict before you learn" questions written for this many lectures */
+  predictions?: number;
+  /** wrote today's morning briefing */
+  briefing?: boolean;
   /** why it stopped early, e.g. the Claude usage limit */
   error?: string;
 }
@@ -21,9 +25,11 @@ export interface WriterReport {
 export const writerReport = () => kvGet<WriterReport | undefined>(WRITER_KEY, undefined);
 
 /** "3 lectures (11 lessons) and 8 review questions", or "nothing new". */
-export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'questions'>): string {
+export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'questions' | 'predictions' | 'briefing'>): string {
   const parts = [];
+  if (r.briefing) parts.push('the morning briefing');
   if (r.sections) parts.push(`${r.lectures} lecture${r.lectures === 1 ? '' : 's'} (${r.sections} lesson section${r.sections === 1 ? '' : 's'})`);
   if (r.questions) parts.push(`${r.questions} review question${r.questions === 1 ? '' : 's'}`);
+  if (r.predictions) parts.push(`predictions for ${r.predictions} lecture${r.predictions === 1 ? '' : 's'}`);
   return parts.join(' and ') || 'nothing new';
 }
