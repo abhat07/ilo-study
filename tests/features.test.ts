@@ -57,3 +57,26 @@ describe('lecture wrapped', () => {
     expect(w.firstTry).toBe(0.5);
   });
 });
+
+import { conceptGraph } from '../src/learn/map';
+import type { Chunk, Ilo, Lecture } from '../src/types';
+
+describe('concept map', () => {
+  const ilo = (id: string, order: number): Ilo => ({ id, moduleId: 'M', text: 'about ' + id, lecture: '', order });
+  const lec = (n: number, iloIds: string[]): Lecture => ({ id: 'M-L' + n, moduleId: 'M', number: n, title: '', fileIds: [], iloIds, updatedAt: 0 });
+  const chunk = (n: number, iloIds: string[]): Chunk => ({ id: 'c' + n, moduleId: 'M', fileId: 'f', fileName: 'f', locator: { kind: 'page', page: n }, text: '', hash: '', ocr: false, iloIds, mappedBy: 'ai', status: 'active', updatedAt: 0 });
+  it('puts ILOs in lecture columns and joins ones that share 2+ passages or feed a module-wide ILO', () => {
+    const g = conceptGraph(
+      [ilo('A', 0), ilo('B', 1), ilo('C', 2), ilo('D', 3)],
+      [lec(2, ['C']), lec(1, ['A', 'B'])],
+      [chunk(1, ['A', 'C']), chunk(2, ['A', 'C']), chunk(3, ['A', 'B'])],
+      [{ id: 's', moduleId: 'M', lectureId: 'M-L1', iloId: 'B', order: 0, title: '', intro: '', points: [], chunkIds: [], itemIds: [], updatedAt: 0, visual: { kind: 'none', title: '', columns: [], items: [] }, aims: ['M-M1'] }],
+      [{ id: 'M-M1', text: 'big aim' }] as any,
+    );
+    expect(g.cols).toEqual(['L1', 'L2', 'Unplaced']);
+    expect(g.nodes.find((n) => n.id === 'C')).toMatchObject({ col: 1, row: 0 });
+    expect(g.nodes.find((n) => n.id === 'D')).toMatchObject({ col: 2 });
+    expect(g.edges).toEqual(expect.arrayContaining([{ a: 'B', b: 'M-M1', kind: 'aim', weight: 1 }, { a: 'A', b: 'C', kind: 'shared', weight: 2 }]));
+    expect(g.edges.some((e) => e.a === 'A' && e.b === 'B')).toBe(false); // only 1 shared passage
+  });
+});

@@ -72,6 +72,7 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
             <button class="btn primary" onClick={() => go(`/m/${moduleId}/study`)}>Start a session</button>
             <button class="btn" onClick={() => go(`/m/${moduleId}/upload`)}>Upload</button>
             <button class="btn" onClick={() => go(`/m/${moduleId}/ilos`)}>Edit ILOs</button>
+            <button class="btn" onClick={() => go(`/m/${moduleId}/map`)}>🗺️ Concept map</button>
           </div>
           {isGenerating(moduleId) && <p class="small muted">Writing new questions in the background…</p>}
         </div>

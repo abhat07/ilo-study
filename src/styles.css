@@ -932,3 +932,17 @@ body.focus .session-top, body.focus .demo-banner, body.focus .help-fab { display
 body.focus { background: radial-gradient(ellipse at 50% 30%, rgba(var(--brand-rgb), 0.06), transparent 70%), var(--bg); }
 body.focus .wrap { padding-top: 6vh; }
 
+
+/* ============ Concept map ============ */
+.map-scroll { overflow-x: auto; margin: 8px -4px; padding-bottom: 6px; }
+.cmap { display: block; max-width: none; }
+.cmap-col { fill: var(--muted); font-size: 13px; font-weight: 700; }
+.cmap-label { fill: var(--ink); font-size: 11px; }
+.cmap-edge { fill: none; stroke: var(--muted); opacity: 0.35; transition: opacity 0.2s; }
+.cmap-edge.aim { stroke: var(--reflect); stroke-dasharray: 4 4; }
+.cmap-edge.on { opacity: 0.95; }
+.cmap-edge.dim, .cmap-node.dim { opacity: 0.15; }
+.cmap-node { cursor: pointer; transition: opacity 0.2s; outline: none; }
+.cmap-node.sel circle, .cmap-node.sel rect, .cmap-node:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
+.cmap { margin: 0 auto; }
+.cmap-sub { fill: var(--muted); font-size: 9.5px; }
