@@ -29,6 +29,7 @@ import { confetti, toast } from './fun';
 import { settings } from '../settings';
 import { estimateLecture } from '../learn/writeAhead';
 import { ComputerLine } from './Computer';
+import { WrappedCards } from './Wrapped';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'error';
 
@@ -52,6 +53,7 @@ async function loadAll(moduleId: string, lectureId: string) {
     latest: latestScores(attempts),
     ilos: new Map(ilos.map((i) => [i.id, i])),
     pace: paceFrom(attempts, itemMap),
+    attempts,
   };
 }
 type Data = Awaited<ReturnType<typeof loadAll>>;
@@ -667,6 +669,8 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
   const total = data.sections.reduce((n, s) => n + liveItems(s, data.items).length, 0);
   useEffect(() => { confetti(window.innerWidth / 2, 140, 90); }, []);
   return (
+    <>
+    <WrappedCards lecture={lecture} sections={data.sections} items={data.items} attempts={data.attempts} />
     <div class="card center">
       <Ring value={1} size={110} stroke={10} />
       <h2 style={{ marginTop: '10px' }}>{lecture.title}: lecture complete 🎉</h2>
@@ -677,6 +681,7 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
       {next && <button class="btn big" style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}
       <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>All lectures</button>
     </div>
+    </>
   );
 }
 

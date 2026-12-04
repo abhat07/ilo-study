@@ -910,3 +910,15 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .calib-bar.over { background: var(--miss); }
 .calib-bar.under { background: var(--reflect); }
 .calib-aim { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: 1px; }
+
+/* ============ Lecture Wrapped ============ */
+.wrapped { text-align: center; touch-action: pan-y; user-select: none; background: linear-gradient(160deg, rgba(var(--brand-rgb), 0.16), transparent 60%), var(--card); }
+.wr-card { min-height: 190px; animation: rise 0.3s ease both; }
+.wr-card h3 { margin: 4px 0 8px; }
+.wr-big { font-size: 2.4rem; }
+.wr-stat { font-size: 1.9rem; font-weight: 800; margin: 6px 0; }
+.wr-stat span { font-size: 0.85rem; font-weight: 500; color: var(--muted); }
+.wr-nav { justify-content: space-between; align-items: center; margin-top: 8px; }
+.wr-dots { display: flex; gap: 6px; }
+.wr-dot { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.2); cursor: pointer; }
+.wr-dot.on { background: var(--brand); }

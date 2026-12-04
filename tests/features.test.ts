@@ -25,3 +25,35 @@ describe('calibration', () => {
     expect(blindSpots(a, ['A', 'B', 'C', 'D', 'E']).map((x) => x.iloId)).toEqual(['A', 'C']);
   });
 });
+
+import { lectureWrapped } from '../src/learn/wrapped';
+import { newCard } from '../src/engine/scheduler';
+import type { Item, LearnSection } from '../src/types';
+
+describe('lecture wrapped', () => {
+  const item = (id: string, pointIndex: number, extra: Partial<Item> = {}): Item => ({
+    id, moduleId: 'M', iloIds: ['A'], type: 'mcq', level: 1, transfer: false, prompt: 'Q ' + id, options: ['right', 'wrong', 'x', 'y'], correctIndex: 0,
+    distractorWhy: [], answer: '', acceptedAnswers: [], steps: [], explanation: '', rubric: [], elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
+    source: { chunkId: 'c', fileName: 'f', locator: { kind: 'page', page: 1 }, quote: '', chunkHash: '' }, cacheKey: id, model: 'm', createdAt: 0,
+    status: 'active', card: newCard(), seenCount: 1, kind: 'point', pointIndex, ...extra,
+  });
+  const sec: LearnSection = {
+    id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'A', order: 0, title: 'PCR', intro: '', chunkIds: [], itemIds: ['q1', 'q2', 'q3'], updatedAt: 0,
+    visual: { kind: 'none', title: '', columns: [], items: [] },
+    points: [{ text: 'Denature', quote: '', chunkId: 'c', label: 'Denaturation' }, { text: 'Anneal', quote: '', chunkId: 'c', label: 'Annealing' }],
+  };
+  it('finds the toughest step and a mistake you later got right', () => {
+    const items = new Map([item('q1', 0), item('q2', 1), item('q3', 1, { status: 'retired' })].map((i) => [i.id, i]));
+    const a = [
+      att(1, 'A', 4, 1, { itemId: 'q1', response: 'right' }),
+      att(2, 'A', 4, 0, { itemId: 'q2', response: 'wrong' }),
+      att(3, 'A', 3, 0, { itemId: 'q2', response: 'wrong' }),
+      att(4, 'A', 3, 1, { itemId: 'q2', response: 'right' }),
+    ];
+    const w = lectureWrapped([sec], items, a);
+    expect(w.questions).toBe(2); // the retired one is left out
+    expect(w.hardest).toMatchObject({ label: 'Annealing', misses: 2 });
+    expect(w.beaten).toMatchObject({ prompt: 'Q q2', was: 'wrong', answer: 'right' });
+    expect(w.firstTry).toBe(0.5);
+  });
+});
