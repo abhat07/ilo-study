@@ -4,6 +4,7 @@ import type { Attempt, Ilo, Item, MarkDetail } from '../types';
 import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
 import { settings } from '../settings';
+import { FocusMode } from './Focus';
 import { SESSION_TARGET_MS, endSession, nextItem, startSession, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go, where } from './common';
 import { syncNow } from '../sync/sync';
@@ -141,6 +142,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
     <div class="has-doodles">
       <Doodles set="session" rotate={answered} />
       <TopBar title={title} back={lectureId ? `/m/${moduleId}` : '/'} />
+      <FocusMode />
       {item && phase === 'question' && (
         <SessionRail elapsed={elapsed} answered={answered} correct={correctN} xp={sessionXp} combo={combo} item={item} ilos={ilos} />
       )}

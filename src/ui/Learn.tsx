@@ -30,6 +30,7 @@ import { settings } from '../settings';
 import { estimateLecture } from '../learn/writeAhead';
 import { ComputerLine } from './Computer';
 import { WrappedCards } from './Wrapped';
+import { FocusMode } from './Focus';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'error';
 
@@ -256,6 +257,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     <div class="has-doodles learn-page">
       <Doodles set="session" rotate={asked.current.length} />
       <TopBar title={title} back={`/m/${moduleId}`} />
+      <FocusMode />
       <LessonRail data={data} lecture={lecture} st={st!} currentId={current?.id} onOpen={(s) => { setReread(s); setMode('reread'); }} />
       <div class="wrap">
         <LessonHeader lecture={lecture} st={st!} current={current} data={data} qPoint={qPoint} />

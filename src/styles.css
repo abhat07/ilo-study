@@ -922,3 +922,13 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .wr-dots { display: flex; gap: 6px; }
 .wr-dot { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.2); cursor: pointer; }
 .wr-dot.on { background: var(--brand); }
+
+/* ============ Focus mode ============ */
+.focus-pill { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 40; display: flex; gap: 6px; opacity: 0.55; transition: opacity 0.2s; }
+.focus-pill:hover, .focus-pill.on { opacity: 1; }
+.focus-pill kbd { font-size: 0.7rem; opacity: 0.7; }
+body.focus .topbar, body.focus .rail, body.focus .doodles, body.focus .foot-art, body.focus .lesson-head,
+body.focus .session-top, body.focus .demo-banner, body.focus .help-fab { display: none !important; }
+body.focus { background: radial-gradient(ellipse at 50% 30%, rgba(var(--brand-rgb), 0.06), transparent 70%), var(--bg); }
+body.focus .wrap { padding-top: 6vh; }
+
