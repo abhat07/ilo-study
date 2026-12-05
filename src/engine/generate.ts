@@ -7,7 +7,8 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, ItemType, QData } from '../types';
 import { AiUnavailableError, callJSON } from '../ai/client';
 import { MODELS } from '../ai/pricing';
-import { GEN_SCHEMA, GEN_SYSTEM, genUser, type GenDataOut, type GenItemOut, type GenOut } from '../ai/prompts';
+import { styleGuide } from '../papers/store';
+import { GEN_SCHEMA, GEN_SYSTEM, styleBlock, genUser, type GenDataOut, type GenItemOut, type GenOut } from '../ai/prompts';
 import { parseNumber } from './itemText';
 import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { newCard } from './scheduler';
@@ -166,7 +167,7 @@ export async function generateFor(moduleId: string, ilo: Ilo, chunk: Chunk, leve
     purpose: `generate L${level}`,
     tier: 'BULK',
     system: GEN_SYSTEM,
-    user: genUser(ilo, chunk.text, `${chunk.fileName}, ${locatorLabel(chunk.locator)}`, level, types),
+    user: genUser(ilo, chunk.text, `${chunk.fileName}, ${locatorLabel(chunk.locator)}`, level, types) + styleBlock(await styleGuide(ilo.moduleId)),
     schema: GEN_SCHEMA,
     maxTokens: 10000,
     expectedOutputTokens: 2500,

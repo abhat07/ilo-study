@@ -247,6 +247,20 @@ export async function disputeMark(attempt: Attempt, reason: string): Promise<voi
   notifyChange();
 }
 
+/**
+ * A disputed written answer was marked again by the stronger marker: its new mark counts (towards mastery too,
+ * so it's no longer set aside as disputed), and the dispute is accepted if the mark went up.
+ */
+export async function applyRemark(attempt: Attempt, mark: MarkDetail): Promise<Attempt> {
+  const d = await db();
+  const updated: Attempt = { ...attempt, score: mark.score, mark, disputed: false };
+  await d.put('attempts', updated);
+  const open = (await d.getAll('disputes')).filter((x) => x.attemptId === attempt.id && x.status === 'open');
+  if (mark.score > attempt.score) for (const x of open) await d.put('disputes', { ...x, status: 'accepted' });
+  notifyChange();
+  return updated;
+}
+
 export interface SessionSummary {
   answered: number;
   correct: number;

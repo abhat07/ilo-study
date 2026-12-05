@@ -3,8 +3,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { saveConfirmedIlos } from '../src/ingest/pipeline';
-import { monthKey, reserveSpend } from '../src/ai/client';
-import { markShortAI } from '../src/engine/marking';
+import { monthKey, reserveSpend, setBackend } from '../src/ai/client';
+import { markShortAI, remarkShortAI } from '../src/engine/marking';
 import { newCard } from '../src/engine/scheduler';
 import type { Chunk, Item, Module } from '../src/types';
 
@@ -87,4 +87,27 @@ describe('marking a written answer', () => {
     await markShortAI(q, 'Because it is from a hot spring bacterium');
     expect(await (await db()).count('spend')).toBe(2);
   });
+
+  describe('cheaper marking: Haiku first, Sonnet only when needed', () => {
+  const out = (confidence: string, got: number) => ({ marks_available: 2, marks_awarded: got, points: [], overall_reasoning: '', confidence, feedback: '' });
+  afterEach(() => setBackend(undefined as any));
+  it('a confident cheap mark is the only call', async () => {
+    const calls: string[] = [];
+    setBackend(async (c) => { calls.push(c.tier); return out('high', 1); });
+    expect((await markShortAI(q, 'Taq is heat stable')).score).toBe(0.5);
+    expect(calls).toEqual(['BULK']);
+  });
+  it('an unsure cheap mark is checked by the stronger marker, whose mark counts', async () => {
+    const calls: string[] = [];
+    setBackend(async (c) => { calls.push(c.tier); return c.tier === 'BULK' ? out('low', 0) : out('high', 2); });
+    expect((await markShortAI(q, 'Taq comes from Thermus aquaticus')).score).toBe(1);
+    expect(calls).toEqual(['BULK', 'MARK']);
+  });
+  it('a dispute is re-marked by the stronger marker, with the reason', async () => {
+    const seen: string[] = [];
+    setBackend(async (c) => { seen.push(`${c.tier}|${c.user.includes('says it') ? 'reason' : ''}`); return out('high', 2); });
+    expect((await remarkShortAI(q, 'Taq', 'says it in other words')).score).toBe(1);
+    expect(seen).toEqual(['MARK|reason']);
+  });
+});
 });

@@ -12,6 +12,8 @@ import { Doodles } from './Doodles';
 import { LectureList } from './LectureList';
 import { AimsCard, WriteAheadCard } from './PlanPage';
 import { SplitCards } from './Split';
+import { PapersCard } from './Papers';
+import { examinedTags } from '../papers/store';
 
 async function load(moduleId: string) {
   const d = await db();
@@ -25,6 +27,7 @@ async function load(moduleId: string) {
     coverage(moduleId),
     byModule('ilos', moduleId),
   ]);
+  const examined = await examinedTags(moduleId);
   const im = new Map(items.map((i) => [i.id, i]));
   const rows = ilos
     .sort((a, b) => a.order - b.order)
@@ -33,6 +36,7 @@ async function load(moduleId: string) {
       m: estimateMastery(attempts.filter((a) => a.iloIds.includes(ilo.id)), im),
       cov: cov.find((c) => c.ilo.id === ilo.id),
       items: items.filter((i) => i.iloIds.includes(ilo.id) && i.status === 'active').length,
+      examined: examined.get(ilo.id) ?? [],
     }));
   return { mod, files, items, attempts, disputes, events, rows, ilos, cal: calibration(attempts) };
 }
@@ -83,6 +87,8 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
         <WriteAheadCard moduleId={moduleId} />
 
         <AimsCard moduleId={moduleId} />
+
+        <PapersCard moduleId={moduleId} />
 
         <MasteryOverview rows={rows} />
 
@@ -140,11 +146,11 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
   );
 }
 
-function IloRow({ ilo, m, cov, items }: { ilo: Ilo; m: MasteryEstimate; cov?: { chunks: number; thin: boolean }; items: number }) {
+function IloRow({ ilo, m, cov, items, examined }: { ilo: Ilo; m: MasteryEstimate; cov?: { chunks: number; thin: boolean }; items: number; examined: number[] }) {
   return (
     <div class="ilo-row">
       <div class="row spread">
-        <span class="ilo-id">{ilo.id}{ilo.lecture ? ` · ${ilo.lecture}` : ''}</span>
+        <span class="ilo-id">{ilo.id}{ilo.lecture ? ` · ${ilo.lecture}` : ''}{examined.length > 0 && <span class="tag" title="Examined in a past paper you've sat. Future papers can differ, so this is for information only.">examined {examined.join(', ')}</span>}</span>
         <span class={'tag ' + (m.label === 'Secure' ? 'ok' : m.label === 'Not yet' ? 'bad' : m.label === 'No evidence' ? '' : 'warn')}>{m.label}</span>
       </div>
       <div class="small" style={{ margin: '4px 0' }}>{ilo.text}</div>

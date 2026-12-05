@@ -78,7 +78,7 @@ export function mockRespond(call: JsonCall): unknown {
       marks_awarded: points.filter((p) => p.awarded).length,
       points,
       overall_reasoning: 'Demo marker: counts key words from the model answer. The real marker judges meaning against the rubric.',
-      confidence: 'low',
+      confidence: 'medium',
       feedback: hit >= 2 ? 'Good: you used the key terms. Check the model answer for anything you left out.' : 'Use the key terms from the slide: compare your answer with the model answer below.',
     } satisfies MarkOut;
   }
@@ -214,6 +214,30 @@ export function mockRespond(call: JsonCall): unknown {
         : `(Demo detailed feedback) The answer is "${correct}". The lecture says: ${passage.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')}`,
       beyond_materials: '',
     } satisfies ReviewOut;
+  }
+  if (call.purpose.startsWith('past paper')) {
+    const refs = [...u.matchAll(/^(Q\d+)\. /gm)].map((m) => m[1]).concat([...u.matchAll(/^(E\d+) \(Section/gm)].map((m) => m[1]));
+    const ilo = (u.match(/^([A-Z]+-\d+): /m) ?? [])[1];
+    return {
+      style_guide: '- (Demo) Multiple choice: select-all-that-apply ("Which TWO…"), 5 options, wrong ticks cost marks; several questions are built on a figure or a short calculation.\n- (Demo) Essays: split into weighted parts (e.g. 10% / 60% / 30%); top marks need experimental evidence and worked equations explained in words.',
+      questions: refs.map((ref) => ({ ref, ilo_ids: ilo ? [ilo] : [] })),
+    };
+  }
+  if (call.purpose.startsWith('context')) {
+    const steps = [...u.matchAll(/^(\d+)\. [^:]*: (.*) \[(p\d+)\]$/gm)];
+    return {
+      questions: steps.slice(0, 2).map(([, i, text, pid], k) => ({
+        type: k === 0 ? 'short' : 'multi', transfer: k === 0, point_index: Number(i), passage_id: pid, link_points: [],
+        prompt: k === 0 ? `(Demo context) A lab tries this with a different organism. Predict what happens and explain why: "${text.split(' ').slice(0, 8).join(' ')}…"` : '(Demo context) Which TWO statements do these results support?',
+        options: k === 0 ? [] : ['Group B responded twice as strongly as group A', 'There was no difference between groups', 'Group A did not respond at all', 'The response rose with dose in both groups'],
+        correct_index: 0, correct_indices: k === 0 ? [] : [0, 3], option_explanations: k === 0 ? [] : ['Right: 8 vs 4.', 'Wrong: they differ.', 'Wrong: A rose from 1 to 4.', 'Right: both rise.'],
+        answer: k === 0 ? text : '', accepted_answers: [], steps: [], explanation: text, tolerance: 0,
+        rubric: k === 0 ? [{ point: 'Applies the idea to the new case', marks: 1 }, { point: 'Explains the reason', marks: 1 }] : [],
+        data: k === 0 ? { kind: 'none', title: '', hypothetical: false, x_label: '', y_label: '', columns: [], rows: [] }
+          : { kind: 'bar', title: 'Response by dose', hypothetical: true, x_label: 'Dose', y_label: 'Response', columns: ['Dose', 'Group A', 'Group B'], rows: [['Low', '1', '2'], ['High', '4', '8']] },
+        elaboration_prompt: '', elaboration_answer: '', source_quote: text, beyond_materials: '',
+      })),
+    };
   }
   if (call.purpose.startsWith('prediction')) {
     const ilo = (u.match(/^([A-Z]+-\d+): (.*)$/m) ?? []) as string[];

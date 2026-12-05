@@ -108,6 +108,8 @@ export interface Item {
   tolerance?: number;
   /** data or a graph to read before answering */
   data?: QData;
+  /** a real past-paper question: which paper, its label ("GEN 2025 Q4") and its figures */
+  paper?: { id: string; label: string; figs: string[] };
   distractorWhy: string[]; // mcq: why each option is right/wrong
   answer: string; // model answer / cloze answer
   acceptedAnswers: string[]; // cloze alternatives
@@ -266,6 +268,8 @@ export interface LearnSection {
   readTo?: number; // steps read so far (step-by-step lessons)
   v?: number; // 2 = step-by-step format with link-back questions; 3 = built from slides + transcript + module-wide ILOs
   aims?: string[]; // module-wide ILOs (e.g. AMB-M2) this section feeds into
+  /** when its exam-style context questions were written (sections written before they existed get them later) */
+  context?: number;
   updatedAt: number;
 }
 

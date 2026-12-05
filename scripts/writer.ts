@@ -13,9 +13,14 @@ import { topUpPool } from '../src/engine/generate';
 import { describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer';
 import { predictionFor, writePrediction } from '../src/learn/predict';
 import { writeBriefing } from '../src/learn/briefing';
+import { papersFor } from '../src/papers/store';
+import { writeGuide } from '../src/papers/guide';
+import { addContext, needsContext } from '../src/learn/context';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
+/** Older sections given context questions per run (spreads the subscription use over a few runs). */
+const CONTEXT_PER_RUN = 12;
 
 export interface RunOptions {
   remote: Remote;
@@ -35,7 +40,8 @@ export async function run({ remote, backend, device, modules = [], log = console
   const mods = (await d.getAll('modules')).filter((m) => !want.length || want.includes(m.id.toLowerCase()) || want.includes(m.name.toLowerCase()));
   if (want.length && !mods.length) throw new Error(`No module called ${modules.join(', ')}.`);
 
-  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0 };
+  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, papers: 0, context: 0 };
+  let contextLeft = CONTEXT_PER_RUN;
   const activeItems = async (moduleId: string) => (await byModule('items', moduleId)).filter((i) => i.status === 'active').length;
   try {
     // first run of the day: the morning briefing
@@ -44,6 +50,13 @@ export async function run({ remote, backend, device, modules = [], log = console
       if (report.briefing) log('Wrote this morning’s briefing.');
     }
     for (const mod of mods) {
+      // past papers: read once for the module's exam style guide (and which ILOs they examine)
+      for (const p of (await papersFor(mod.id)).filter((x) => !x.guide)) {
+        log(`${mod.name}: reading past paper ${p.title}…`);
+        await writeGuide(p);
+        report.papers!++;
+        await syncOnce(remote, device);
+      }
       for (const L of (await buildLectures(mod.id)).filter((l) => l.iloIds.length)) {
         const todo = (await sectionsToWrite(L)).length;
         if (!todo) continue;
@@ -60,6 +73,15 @@ export async function run({ remote, backend, device, modules = [], log = console
         if (await predictionFor(L.id)) continue;
         if (await writePrediction(L)) report.predictions!++;
       }
+      // lessons written before exam-style questions: add context questions (lesson if unstarted, else review)
+      const old = (await byModule('sections', mod.id)).filter(needsContext).sort((a, b) => a.lectureId.localeCompare(b.lectureId) || a.order - b.order);
+      for (const s of old.slice(0, contextLeft)) {
+        log(`${mod.name}: context questions for "${s.title}"…`);
+        report.questions += await addContext(s);
+        report.context!++;
+        contextLeft--;
+      }
+      if (old.length) await syncOnce(remote, device);
       const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && i.seenCount === 0).length;
       if (unseen < POOL_LOW) {
         log(`${mod.name}: writing review questions…`);
@@ -72,7 +94,7 @@ export async function run({ remote, backend, device, modules = [], log = console
     report.error = (e as Error).message;
   }
   // only report (and push) when something happened, so a run with nothing to do leaves no trace
-  if (report.sections || report.questions || report.predictions || report.briefing || report.error) {
+  if (report.sections || report.questions || report.predictions || report.briefing || report.papers || report.context || report.error) {
     report.upd = Date.now();
     await kvSet(WRITER_KEY, report);
     await syncOnce(remote, device);

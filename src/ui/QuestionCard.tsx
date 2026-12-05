@@ -5,14 +5,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
-import { markShortAI, reviewAnswer, selfMark } from '../engine/marking';
+import { markShortAI, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
 import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
-import { disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
+import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
 import { Spinner } from './common';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, seededOrder } from './answers';
 import { DataView } from './DataView';
+import { PaperFigure } from './Papers';
 import { correctTextOf } from '../engine/itemText';
 import { SourceView } from './SourceView';
 import { HelpChat } from './HelpChat';
@@ -188,6 +189,7 @@ export function QuestionCard(props: {
           <span class="tag">{TYPE_LABEL[item.type]}</span>
           {props.tags?.map((t) => <span key={t.text} class={'tag ' + (t.cls ?? '')}>{t.text}</span>)}
           {item.transfer && <span class="tag warn">new scenario</span>}
+          {item.paper && <span class="tag ok">📜 {item.paper.label}</span>}
           {item.seenCount === 0 && phase === 'answer' && <span class="tag ok">new</span>}
         </div>
         <div class="ilo-line">
@@ -195,6 +197,7 @@ export function QuestionCard(props: {
         </div>
         <div class="prompt">{item.prompt}</div>
         {item.data && <DataView d={item.data} />}
+        {item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
 
         {phase === 'answer' && (
           <>
@@ -282,6 +285,22 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState('');
   const [disputed, setDisputed] = useState(false);
+  const [remark, setRemark] = useState<{ busy: boolean; before: number; after?: MarkDetail; failed?: boolean } | null>(null);
+  const dispute = async () => {
+    await disputeMark(attempt, reason.trim());
+    setDisputed(true);
+    setDisputing(false);
+    // written answers marked by AI: a stronger marker looks again, reading your reason (about 0.5p)
+    if (item.type !== 'short' || mark.by !== 'ai') return;
+    setRemark({ busy: true, before: mark.score });
+    try {
+      const m = await remarkShortAI(item, attempt.response, reason.trim());
+      await applyRemark(attempt, m);
+      setRemark({ busy: false, before: mark.score, after: m });
+    } catch {
+      setRemark({ busy: false, before: mark.score, failed: true });
+    }
+  };
   // anything not fully right gets a detailed explanation automatically (written answers get it from the marker)
   // (a calculation's worked method is already in its explanation, so it stays free)
   const needDetail = mark.score < 0.99 && item.type !== 'short' && item.type !== 'number';
@@ -382,7 +401,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         <div><b>{item.type === 'number' ? 'Working:' : 'Why:'}</b> <span class={item.type === 'number' ? 'working' : ''}>{item.explanation}</span>{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}</div>
       )}
       {detail?.beyond_materials && <div class="beyond"><b>Beyond course materials:</b> {detail.beyond_materials}</div>}
-      <SourceView item={item} />
+      {!item.paper && <SourceView item={item} />}
 
       {item.beyondMaterials && (
         <div class="beyond"><b>Beyond course materials:</b> {item.beyondMaterials}</div>
@@ -422,7 +441,19 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       {disputing && !disputed && (
         <div class="stack">
           <textarea style={{ minHeight: '60px' }} placeholder="Why is the mark wrong? (e.g. my answer says the same thing in other words)" value={reason} onInput={(e) => setReason(e.currentTarget.value)} />
-          <button class="btn sm" disabled={!reason.trim()} onClick={async () => { await disputeMark(attempt, reason.trim()); setDisputed(true); setDisputing(false); }}>Log dispute</button>
+          <button class="btn sm" disabled={!reason.trim()} onClick={dispute}>{item.type === 'short' && mark.by === 'ai' ? 'Dispute and re-mark' : 'Log dispute'}</button>
+        </div>
+      )}
+
+      {remark?.busy && <div class="small muted"><Spinner /> A stronger marker is looking at your answer again…</div>}
+      {remark?.failed && <div class="small muted">Couldn't re-mark right now; your dispute is logged.</div>}
+      {remark?.after && (
+        <div class="detail-why">
+          <b>Re-marked:</b> {Math.round(remark.before * 100)}% → <b>{Math.round(remark.after.score * 100)}%</b>{remark.after.score > remark.before ? ' (mark raised)' : remark.after.score < remark.before ? ' (kept at the new mark)' : ' (unchanged)'}.
+          {' '}{remark.after.feedback || remark.after.reasoning}
+          <ul class="rubric">
+            {(remark.after.points ?? []).map((p, i) => <li key={i}><span class={p.awarded ? 'yes' : 'no'}>{p.awarded ? '✓' : '✗'}</span> {p.point}</li>)}
+          </ul>
         </div>
       )}
 

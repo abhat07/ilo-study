@@ -999,3 +999,9 @@ body.focus .wrap { padding-top: 6vh; }
 .data-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 .num-input { max-width: 260px; font-variant-numeric: tabular-nums; }
 .working { white-space: pre-wrap; }
+
+/* ---------- past papers ---------- */
+.paper-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.paper-row .tag { margin: 4px 6px 0 0; }
+.paper-fig { display: block; max-width: 100%; border-radius: 8px; margin: 8px 0; background: #fff; }
+.ilo-id .tag { margin-left: 6px; }

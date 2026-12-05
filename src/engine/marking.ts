@@ -1,7 +1,8 @@
 /**
  * Model-backed marking and feedback.
- *  - Written answers are marked like a tutor (MARK tier, Sonnet, low effort): judged on the science and the
- *    ILO, synonyms and paraphrase credited, marks to suit the question, detailed feedback in the same call.
+ *  - Written answers are marked like a tutor: judged on the science and the ILO, synonyms and paraphrase
+ *    credited, marks to suit the question, detailed feedback in the same call. Haiku marks first (about 0.02p);
+ *    Sonnet (about 0.55p) re-marks only when Haiku says its confidence is low, or when you dispute a mark.
  *  - Anything else not answered fully right gets a detailed explanation automatically (BULK tier, Haiku),
  *    saved per question and answer so it is only paid for once. A fill-the-gap answer that is a correct
  *    synonym is accepted by the same call.
@@ -28,18 +29,32 @@ export async function markShortAI(it: Item, response: string): Promise<MarkDetai
   const key = `mark:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' '))).slice(0, 16)}`;
   const cached = await kvGet<MarkOut | null>(key, null);
   if (cached) return markFrom(cached);
-  const out = await callJSON<MarkOut>({
-    purpose: 'mark short answer',
-    tier: 'MARK',
-    system: MARK_SYSTEM,
-    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it)),
-    schema: MARK_SCHEMA,
-    maxTokens: 6000,
-    expectedOutputTokens: 700,
-    effort: 'low',
-  });
+  let out = await markCall(it, response, 'BULK');
+  if (out.confidence === 'low') {
+    // the cheap marker isn't sure: a stronger one checks (keeps the cheap mark if it fails)
+    out = await markCall(it, response, 'MARK').catch(() => out);
+  }
   await kvSet(key, out);
   return markFrom(out);
+}
+
+/** You disputed a written answer's mark: Sonnet marks it again, reading your reason. */
+export async function remarkShortAI(it: Item, response: string, reason: string): Promise<MarkDetail> {
+  return markFrom(await markCall(it, response, 'MARK', reason));
+}
+
+function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute?: string): Promise<MarkOut> {
+  return (async () => callJSON<MarkOut>({
+    purpose: tier === 'BULK' ? 'mark short answer' : dispute ? 'mark again (disputed)' : 'mark again (unsure)',
+    tier,
+    system: MARK_SYSTEM,
+    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it)) +
+      (dispute ? `\n\nThe student disputes an earlier mark and says: "${dispute.slice(0, 500)}". Mark the answer afresh and fairly; award marks only for what the answer actually says.` : ''),
+    schema: MARK_SCHEMA,
+    maxTokens: 6000,
+    expectedOutputTokens: 600,
+    effort: 'low',
+  }))();
 }
 
 /** Score from the tutor's marks (half marks allowed); falls back to the points if the totals are missing. */

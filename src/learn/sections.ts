@@ -12,7 +12,8 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, LearnPoint, LearnSection, Lecture, SourceFile, Visual } from '../types';
 import { AiUnavailableError, callJSON, type JsonCall } from '../ai/client';
 import { MODELS } from '../ai/pricing';
-import { EXAM_STYLE, GEN_SCHEMA, QUESTION_QUALITY, type GenItemOut } from '../ai/prompts';
+import { EXAM_STYLE, GEN_SCHEMA, QUESTION_QUALITY, styleBlock, type GenItemOut } from '../ai/prompts';
+import { styleGuide } from '../papers/store';
 import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { tokens } from '../ingest/lexical';
 import { newCard } from '../engine/scheduler';
@@ -268,7 +269,7 @@ export async function prepareSection(lecture: Lecture, ilo: Ilo, order: number):
       tier: 'BULK',
       system: LEARN_SYSTEM,
       prefix: materialText(lecture, mod?.name ?? lecture.moduleId, aims, material),
-      user: sectionUser(ilo, focusFor(ilo, material), earlier.slice(0, 30)),
+      user: sectionUser(ilo, focusFor(ilo, material), earlier.slice(0, 30)) + styleBlock(await styleGuide(lecture.moduleId)),
       schema: LEARN_SCHEMA,
       // Haiku 5.5 always thinks, and thinking counts towards this limit: room for both, so long lectures aren't cut off
       maxTokens: 64_000,
@@ -365,7 +366,7 @@ export async function finishSection(job: Omit<SectionJob, 'call'>, out: LearnOut
     title: out.title?.trim() || ilo.text.slice(0, 60) || ilo.id,
     intro: out.intro?.trim() ?? '', points, visual,
     aims: (out.module_aims ?? []).filter((a) => aimIds.has(a)),
-    chunkIds: [...new Set(points.map((p) => p.chunkId))], itemIds: items.map((i) => i.id), updatedAt: Date.now(), v: SECTION_V,
+    chunkIds: [...new Set(points.map((p) => p.chunkId))], itemIds: items.map((i) => i.id), updatedAt: Date.now(), v: SECTION_V, context: Date.now(),
   };
   // rewriting an unstarted older-format section: retire its unanswered questions
   const old = await d.get('sections', sectionId);

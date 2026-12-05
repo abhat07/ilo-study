@@ -214,6 +214,9 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
      column = x axis, numbers or categories such as genotypes; "Show the numbers" opens the table). Made-up numbers
      are labelled "hypothetical data". The AI marker, explainer and helper get the data as text
      (`src/engine/itemText.ts`). Generated data that couldn't be drawn is rejected with its question.
+   * **Older lessons** (written before 5 Dec 2026) get about 4 context questions per section from the write-ahead
+     computer (`src/learn/context.ts`, 12 sections per run, subscription not API): inside the lesson if you haven't
+     started the section, otherwise in mixed review. So every outcome is tested in context, not only newer ones.
 3. **Link it back.** From the second step on, a question ties the new step to an earlier one ("Why must
    denaturation happen before the primers can anneal?", or put the steps so far in order).
 4. **Arrow on.** The button names the next step ("Next: Annealing →"). **◀ Back** walks back through the steps
@@ -338,6 +341,26 @@ with a fresh set. Answers count like any others. Record: kv `reef:boss:<lectureI
 but the question. Optional ocean sound, made in the browser (filtered noise that swells like waves); silent by
 default. Both are remembered per device.
 
+## Past papers (`src/papers/`, module page)
+
+Upload a past paper (.docx, answers highlighted as in the department's answer keys). Future papers can test quite
+different content, so papers are used for the **style** of assessment, not its topics.
+
+* **Read on the device, free** (`parse.ts`): each Section 1 multiple-choice question (numbered at the top level,
+  options below it; the highlighted options are the answers; text and figures between a question and its options
+  belong to it), and each essay with its weighted parts and its "Outline answer" (mark scheme). Marker and moderator
+  names are dropped. Figures are stored as small JPEGs (TIFF can't be shown in a browser and is skipped).
+* **Style guide** (`guide.ts`): the write-ahead computer reads each paper once (subscription) and writes how the
+  module examines (formats, command words, weightings, what mark schemes reward), never its topics, organisms or
+  examples. It's added to every new lesson and review question request (`styleBlock`), with an instruction never to
+  copy or reuse a past-paper question.
+* **Kept unseen for mocks:** nothing from a paper is shown until you tap **I've sat it**. Then its multiple-choice
+  questions join mixed review (ids `pp_<paper>_<n>`, the same on every device, tagged "📜 GEN 2025 Q4", with
+  their figures), and the outcomes it examined get an "examined 2025" tag. The tag is information only: it doesn't
+  change what you're asked.
+* Essays and mark schemes are kept for essay practice and mocks later.
+* Synced as kv `paper:<module>:<id>` and `paperfig:<paper>:<figure>`.
+
 ## Daily target (`src/plan/target.ts`, top of the home screen)
 
 A daily target in **lecture progress** (the same rings as the lectures: 1.0 = one whole lecture), aimed at
@@ -391,9 +414,11 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   detailed option: the model is told to write all four alike, and on the device a question whose right answer is
   noticeably longer (over 25% and 8+ characters longer than every other option) is rejected. Unseen mixed-review
   questions like that are retired on start and rewritten when needed; lesson questions you already have stay.
-* **Marking like a tutor** (Sonnet 5.5, low effort; `src/engine/marking.ts`): judged on the science and the ILO,
+* **Marking like a tutor** (Haiku 5.5 first, about 0.02p; `src/engine/marking.ts`): judged on the science and the ILO,
   synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
-  detailed tutor feedback in the same call.
+  detailed tutor feedback in the same call. If Haiku says its confidence is low, Sonnet 5.5 marks it again (about
+  0.55p) and its mark counts. **Dispute this mark** on a written answer has Sonnet re-mark it, reading your reason;
+  the new mark replaces the old one (and counts towards mastery again).
 * **Fill-the-gap synonyms:** an answer that isn't the expected word is checked by the cheap model; a correct
   synonym is accepted.
 * **Detailed feedback automatically** for anything not fully right (cheap model, saved per question and answer so
@@ -406,7 +431,11 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 
 ## Costs
 
-* Written answers are marked with Sonnet (about a tenth of Opus); everything else uses Haiku.
+* Everything uses Haiku 5.5, including marking written answers (about 0.02p each, 25 times cheaper than Sonnet).
+  Sonnet only re-marks when Haiku is unsure or you dispute a mark. Select-all and calculation answers are marked on
+  the device, free.
+* The write-ahead computer's jobs (lessons, predictions, briefing, past-paper style guides, context questions for
+  older lessons) use your Claude subscription, not the API.
 * Mixed-review questions are only written when you start a mixed review and its pool runs low, not in the
   background (lessons have their own).
 * Prompt caching (above). Matching passages to ILOs sends the ILO list as a
@@ -577,9 +606,10 @@ Labels: Not yet < 0.3 ≤ Shaky < 0.6 ≤ Getting there < 0.8 ≤ Secure. Each I
 * If the model decides the passage does not teach the ILO, it returns nothing.
 * Anything outside the materials goes in a separate field shown as **"Beyond course materials"**. It is never
   used in answers, rubrics or marking.
-* Written answers are marked by Opus against a rubric built from the ILO and passage. The app shows the rubric,
-  per-point reasoning and the marker's confidence. **Dispute this mark** logs the dispute (`disputes` store) and
-  removes that answer from the mastery estimate.
+* Written answers are marked by Haiku (Sonnet when Haiku is unsure) against a rubric built from the ILO and passage.
+  The app shows the rubric, per-point reasoning and the marker's confidence. **Dispute this mark** logs the dispute
+  (`disputes` store); a written answer is then re-marked by Sonnet and the new mark counts. Other disputes remove
+  that answer from the mastery estimate.
 
 ---
 

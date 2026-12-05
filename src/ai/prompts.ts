@@ -76,6 +76,11 @@ CONTEXT AND DATA (exam essays are built on these)
 - data.kind: "table", "line", "bar" or "scatter" ("none" when the question has no data; then title, labels = "" and columns, rows = []). columns = headings with units; rows = 2-20 rows of cell text, each exactly as long as columns. For charts the first column is the x axis (numbers, or categories such as genotypes, chromosomes or time points) and every other column is one numeric series; a scatter of individuals has one row per individual (e.g. "AA" | "12.4"). x_label and y_label name the axes with units. The numbers must be realistic and consistent with the biology the material teaches, and must actually answer the question. Set hypothetical = true unless every number is copied from the material. Never mention a figure or graph that isn't in data.
 - The concept tested must still come from the material, and source_quote quotes the passage that teaches it; the scenario, organism and numbers may be new.`;
 
+/** The module's exam style guide (from its past papers), added to question-writing requests. */
+export const styleBlock = (guide: string) => guide.trim()
+  ? `\n\nEXAM STYLE GUIDE for this module, from its past papers. Follow this STYLE (question formats, command words, what earns marks), but take every fact from the material only, and never copy or reuse a past-paper question, topic or example:\n${guide.trim()}`
+  : '';
+
 // ---------- 3. Item generation ----------
 
 export const GEN_SCHEMA = obj({
