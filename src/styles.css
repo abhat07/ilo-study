@@ -1037,7 +1037,6 @@ body.focus .wrap { padding-top: 6vh; }
   .home-dash .hero .stats { margin-top: 10px; }
   .home-dash .hero .stat b { font-size: 1.1rem; }
   .home-dash .reef-card { margin: 10px 0; }
-  .home-dash .reef-tank { max-height: 220px; width: 100%; }
   .home-dash .quest { padding: 6px 0; }
   .home-dash .badges { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin-top: 6px; }
   .home-dash .bdg { padding: 6px 2px 5px; border-radius: 10px; }
@@ -1049,3 +1048,50 @@ body.focus .wrap { padding-top: 6vh; }
 .dash-fit { overflow: hidden; }
 .dash-fit > .home-dash { transform-origin: top left; }
 @media (min-width: 1100px) { .home-page { min-height: 0; } }
+
+/* ============ Home dashboard: refined, even look on wide screens ============ */
+@media (min-width: 1100px) {
+  /* three equal columns, each ending on the same line (its last card stretches) */
+  .home-dash { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; align-items: stretch; }
+  .home-dash .dash-col { display: flex; flex-direction: column; }
+  .home-dash .dash-item.grow { flex: 1; display: flex; flex-direction: column; }
+  .home-dash .dash-item.grow > .card { flex: 1; }
+
+  /* one calm card style everywhere */
+  .home-dash .card, .home-dash .hero {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 8px 24px -18px rgba(0, 0, 0, 0.5);
+    animation: none; color: var(--ink);
+  }
+  .home-dash .hero::after, .home-dash .module-card::before { display: none; }
+  .home-dash .target-card, .home-dash .brief-card { background: var(--card); }
+  .home-dash .target-card { border-color: rgba(var(--brand-rgb), 0.45); }
+  .home-dash .target-card.hit { border-color: var(--ok); }
+
+  /* the same small heading on every card */
+  .home-dash .card h2, .home-dash .tc-k, .home-dash .hero h2 {
+    font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px;
+  }
+  .home-dash .module-card h2 { font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
+  .home-dash .tc-big { font-size: 1.45rem; letter-spacing: -0.01em; }
+
+  /* level and streak: quiet tiles instead of the gold banner */
+  .home-dash .hero p { opacity: 1; color: var(--muted); font-size: 0.88rem; }
+  .home-dash .hero .stat { background: var(--card-2); backdrop-filter: none; border: 1px solid var(--line); border-radius: 12px; }
+  .home-dash .hero .stat span { color: var(--muted); opacity: 1; }
+  .home-dash .hero .lvl .badge-lv { background: var(--card-2); color: var(--brand); border: 1px solid var(--line); }
+  .home-dash .hero .lvl .bar { background: var(--card-2); }
+  .home-dash .hero .lvl .bar > span { background: var(--brand); }
+
+  /* flatter buttons, no glow */
+  .home-dash .btn.primary, .home-dash .module-card .btn.primary { box-shadow: none; }
+  .home-dash .btn.glow { animation: none; }
+  .home-dash .btn.big { min-height: 44px; font-size: 0.98rem; border-radius: 12px; }
+  .home-dash .gift-btn { background: var(--card-2); color: var(--ink); border: 1px solid rgba(var(--brand-rgb), 0.45); box-shadow: none; animation: none; font-weight: 700; }
+
+  /* quieter details */
+  .home-dash .pill { background: var(--card-2); }
+  .home-dash .bdg.earned { box-shadow: none; }
+  .home-dash .reef-wrap { border-radius: 14px; box-shadow: none; }
+  .home-dash .reef-card { margin: 10px 0; }
+}

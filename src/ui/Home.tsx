@@ -57,7 +57,7 @@ async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: Reef
 }
 
 /** One dashboard piece; on phones the columns dissolve and `n` keeps the usual top-to-bottom order. */
-const O = ({ n, children }: { n: number; children: preact.ComponentChildren }) => <div class="dash-item" style={{ order: n }}>{children}</div>;
+const O = ({ n, grow, children }: { n: number; grow?: boolean; children: preact.ComponentChildren }) => <div class={'dash-item' + (grow ? ' grow' : '')} style={{ order: n }}>{children}</div>;
 
 /**
  * Wide screens: if the dashboard is still taller than the window, scale it down (to 75% at most) so it fits without
@@ -155,11 +155,11 @@ export function Home() {
           </O>
           <O n={6}><WeekReportHome /></O>
           <O n={7}><ExamCard /></O>
-          <O n={10}>{stats && <Quests g={stats} />}</O>
+          <O n={10} grow>{stats && <Quests g={stats} />}</O>
         </div>
         <div class="dash-col">
           <O n={4}>{data && <ReefCard reef={data.reef} />}</O>
-          <O n={11}>{stats && <BadgeShelf g={stats} />}</O>
+          <O n={11} grow>{stats && <BadgeShelf g={stats} />}</O>
           <O n={12}><DemoCard compact /></O>
         </div>
       </div>
