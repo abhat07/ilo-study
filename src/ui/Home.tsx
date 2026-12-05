@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { fmtMin } from '../learn/progress';
 import { timeText } from './LectureList';
 import { DemoCard } from './Demo';
@@ -59,7 +59,43 @@ async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: Reef
 /** One dashboard piece; on phones the columns dissolve and `n` keeps the usual top-to-bottom order. */
 const O = ({ n, children }: { n: number; children: preact.ComponentChildren }) => <div class="dash-item" style={{ order: n }}>{children}</div>;
 
+/**
+ * Wide screens: if the dashboard is still taller than the window, scale it down (to 75% at most) so it fits without
+ * scrolling. A transform doesn't change the layout height, so the outer box is sized to the scaled height, and the
+ * inner one is made wider by the same factor so it still fills the width once scaled.
+ */
+function useFitToScreen(outer: { current: HTMLDivElement | null }, inner: { current: HTMLDivElement | null }) {
+  useEffect(() => {
+    let timer = 0;
+    const fit = () => {
+      const o = outer.current, el = inner.current;
+      if (!o || !el) return;
+      if (innerWidth < 1100) { el.style.transform = el.style.width = o.style.height = ''; return; }
+      const avail = innerHeight - o.getBoundingClientRect().top - window.scrollY - 4;
+      let s = 1;
+      for (let k = 0; k < 4; k++) {
+        el.style.width = `${100 / s}%`;
+        const next = Math.max(0.75, Math.min(1, avail / el.offsetHeight));
+        if (Math.abs(next - s) < 0.005) break;
+        s = next;
+      }
+      el.style.width = s < 1 ? `${100 / s}%` : '';
+      el.style.transform = s < 1 ? `scale(${s})` : '';
+      o.style.height = s < 1 ? `${el.offsetHeight * s}px` : '';
+    };
+    const later = () => { clearTimeout(timer); timer = window.setTimeout(fit, 40); };
+    const ro = new ResizeObserver(later);
+    if (inner.current) for (const c of inner.current.querySelectorAll('.dash-item')) ro.observe(c);
+    addEventListener('resize', later);
+    later();
+    return () => { ro.disconnect(); removeEventListener('resize', later); clearTimeout(timer); };
+  });
+}
+
 export function Home() {
+  const fitOuter = useRef<HTMLDivElement>(null);
+  const fitInner = useRef<HTMLDivElement>(null);
+  useFitToScreen(fitOuter, fitInner);
   const data = useLive(load);
   const ai = useAi();
   const [adding, setAdding] = useState(false);
@@ -70,7 +106,8 @@ export function Home() {
       <Doodles />
       <TopBar title="ILO Study" />
       {/* wide screens: three columns (do now · today · reef and rewards); phones: one column in the usual order */}
-      <div class="wrap home-dash">
+      <div class="dash-fit" ref={fitOuter}>
+      <div class="wrap home-dash" ref={fitInner}>
         <div class="dash-col">
           <O n={1}><EssayNudge /></O>
           <O n={2}><TargetCard /></O>
@@ -125,6 +162,7 @@ export function Home() {
           <O n={11}>{stats && <BadgeShelf g={stats} />}</O>
           <O n={12}><DemoCard compact /></O>
         </div>
+      </div>
       </div>
       </div>
     </>
@@ -259,7 +297,7 @@ function BadgeShelf({ g }: { g: GameState }) {
           </div>
         ))}
       </div>
-      <p class="muted small" style={{ marginBottom: '0px' }}>Hover or long-press a badge to see how to earn it.</p>
+      <p class="muted small badge-hint" style={{ marginBottom: '0px' }}>Hover or long-press a badge to see how to earn it.</p>
     </div>
   );
 }
