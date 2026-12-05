@@ -13,7 +13,7 @@ import { db, notifyChange, onDataChange } from '../db';
 import { isDemo } from '../mode';
 import type { SlideImage, SourceFile } from '../types';
 import { ConflictError, GitHubRemote, RemoteAuthError, type Remote } from './remote';
-import { canonical, emptySnapshot, mergeSnapshots, moduleRank, type Snapshot } from './merge';
+import { canonical, emptySnapshot, mergeSection, mergeSnapshots, moduleRank, type Snapshot } from './merge';
 import { enforceReset, isSyncedGameKey, RESET_KEY } from './reset';
 
 const DATA_PATH = 'sync/data.json.gz';
@@ -170,9 +170,8 @@ export async function applySnapshot(m: Snapshot): Promise<number> {
   }
   for (const s of S.sections ?? []) {
     const cur = await tx.objectStore('sections').get(s.id);
-    const readTo = Math.max(s.readTo ?? 0, cur?.readTo ?? 0) || undefined;
-    if (!cur || s.updatedAt > cur.updatedAt) await put('sections', { ...s, seenAt: s.seenAt ?? cur?.seenAt, readTo });
-    else if ((s.seenAt && !cur.seenAt) || (s.readTo ?? 0) > (cur.readTo ?? 0)) await put('sections', { ...cur, seenAt: cur.seenAt ?? s.seenAt, readTo });
+    const merged = cur ? mergeSection(cur, s) : s;
+    if (!cur || JSON.stringify(merged) !== JSON.stringify(cur)) await put('sections', merged);
   }
   for (const im of S.images ?? []) {
     const cur = await tx.objectStore('images').get(im.id);

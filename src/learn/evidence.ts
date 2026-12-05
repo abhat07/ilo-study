@@ -80,10 +80,12 @@ export async function writeEvidence(lecture: Lecture): Promise<number | null> {
   }
   const out = await callJSON<{ experiments: { name: string; done: string; showed: string; claim: string; ilo_id: string; passage_id: string; quote: string }[] }>(req.call);
   const d = await db();
+  // only outcomes with a written lesson section: a card needs one you can start before it unlocks
+  const taught = new Set((await byModule('sections', lecture.moduleId)).filter((s) => s.lectureId === lecture.id && s.points.length).map((s) => s.iloId));
   const made: Item[] = [];
   for (const x of (out.experiments ?? []).slice(0, 6)) {
     const chunk = await d.get('chunks', req.passages.get(x.passage_id) ?? '');
-    const iloId = lecture.iloIds.includes(x.ilo_id) ? x.ilo_id : '';
+    const iloId = lecture.iloIds.includes(x.ilo_id) && taught.has(x.ilo_id) ? x.ilo_id : '';
     if (!chunk || !iloId || !x.name?.trim() || !x.showed?.trim() || !quoteInPassage(x.quote ?? '', chunk.text)) continue;
     // alternate the direction, so both ways of using evidence get practised
     const claimFirst = made.length % 2 === 1 && !!x.claim?.trim();

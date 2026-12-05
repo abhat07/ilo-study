@@ -197,6 +197,7 @@ describe('evidence cards', () => {
     await d.put('ilos', ilo);
     await d.put('chunks', chunk);
     await d.put('files', { id: 'f', moduleId: 'GEN', name: 'L1.pdf', kind: 'pdf', size: 1, hash: 'h', uploadedAt: T0, hasIlos: false, status: 'active', version: 1, chunkCount: 1, ocrCount: 0 } as any);
+    await d.put('sections', section(false).s);
   });
   afterEach(() => setBackend(undefined as any));
   const exp = (name: string, quote = 'a favoured dominant allele rises quickly at first and then slowly') =>

@@ -5,6 +5,9 @@ import { addPaper, figureOf, markSat, papersFor, paperLabel, removePaper, type P
 import { toast } from './fun';
 import { Spinner, useLive } from './common';
 
+// toasts show HTML: a paper's title comes from the document, so it's escaped
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
 export function PapersCard({ moduleId }: { moduleId: string }) {
   const data = useLive(async () => ({ papers: await papersFor(moduleId), mod: await (await db()).get('modules', moduleId) }), [moduleId]);
   const input = useRef<HTMLInputElement>(null);
@@ -18,7 +21,7 @@ export function PapersCard({ moduleId }: { moduleId: string }) {
     try {
       for (const f of [...(files ?? [])]) {
         const p = await addPaper(moduleId, f);
-        toast(`📜 ${paperLabel(p, short)}: ${p.mcqs.length} multiple-choice, ${p.essays.length} essay${p.essays.length === 1 ? '' : 's'} read`);
+        toast(`📜 ${esc(paperLabel(p, short))}: ${p.mcqs.length} multiple-choice, ${p.essays.length} essay${p.essays.length === 1 ? '' : 's'} read`);
       }
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -50,7 +53,7 @@ function PaperRow({ p, short }: { p: PaperRec; short: string }) {
   const sit = async () => {
     if (!confirm(`Mark ${paperLabel(p, short)} as sat? Its ${answered} multiple-choice questions join your mixed review and the outcomes it examined get a tag. Do this after you've done it as a mock.`)) return;
     const n = await markSat(p, short);
-    toast(`📜 ${n} questions from ${paperLabel(p, short)} added to review`);
+    toast(`📜 ${n} questions from ${esc(paperLabel(p, short))} added to review`);
   };
   const remove = async () => {
     if (!confirm(`Remove ${paperLabel(p, short)}${sat ? ' and its questions in review' : ''}?`)) return;

@@ -382,3 +382,22 @@ describe('starting again (progress reset)', () => {
     expect(await kvOf()).toEqual({ at: T0 + 1, upd: T0 + 9, goal: { AMB: 0.8 } });
   });
 });
+
+import { mergeSection } from '../src/sync/merge';
+describe('lesson sections edited on two devices', () => {
+  const base = { id: 'L1|A-01', moduleId: 'M', lectureId: 'L1', iloId: 'A-01', order: 0, title: 't', intro: '', points: [], visual: { kind: 'none', title: '', columns: [], items: [] }, chunkIds: [], v: 3 } as any;
+  it('keeps questions the computer added when the phone saved reading progress later', () => {
+    const mac = { ...base, itemIds: ['a', 'b', 'ctx1'], context: 100, updatedAt: 100 };
+    const phone = { ...base, itemIds: ['a', 'b'], readTo: 2, updatedAt: 200 };
+    const m = mergeSection(mac, phone);
+    expect(m.itemIds).toEqual(['a', 'b', 'ctx1']);
+    expect(m.context).toBe(100);
+    expect(m.readTo).toBe(2);
+    expect(mergeSection(phone, mac).itemIds).toEqual(['a', 'b', 'ctx1']);
+  });
+  it('a rewritten lesson (new version) still replaces the old question list', () => {
+    const old = { ...base, v: 2, itemIds: ['old1'], updatedAt: 100 };
+    const rewritten = { ...base, v: 3, itemIds: ['new1'], updatedAt: 200 };
+    expect(mergeSection(old, rewritten).itemIds).toEqual(['new1']);
+  });
+});

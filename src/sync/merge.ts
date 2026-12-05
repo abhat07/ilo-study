@@ -92,6 +92,21 @@ function scrub(s: Snapshot['stores'], R: number): Snapshot['stores'] {
   };
 }
 
+/**
+ * Two copies of a lesson section: the newer one wins, but reading progress is kept from both, and (for the same
+ * version of the lesson) questions added on one device, e.g. context questions from the computer, are kept too, so
+ * reading a step on the phone can't drop them.
+ */
+export function mergeSection(x: LearnSection, y: LearnSection): LearnSection {
+  const base = y.updatedAt > x.updatedAt || (!!y.seenAt && !x.seenAt) ? y : x;
+  const other = base === x ? y : x;
+  const readTo = Math.max(x.readTo ?? 0, y.readTo ?? 0);
+  const same = (x.v ?? 1) === (y.v ?? 1);
+  const itemIds = same ? [...base.itemIds, ...other.itemIds.filter((id) => !base.itemIds.includes(id))] : base.itemIds;
+  const context = same ? Math.max(x.context ?? 0, y.context ?? 0) : base.context ?? 0;
+  return { ...base, itemIds, seenAt: x.seenAt ?? y.seenAt, ...(readTo ? { readTo } : {}), ...(context ? { context } : {}) };
+}
+
 type KvRow = { key: string; value: unknown };
 /**
  * The same key written differently on two devices (e.g. today's target set on both before they synced).
@@ -194,11 +209,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
         uploaded: !!(x.uploaded || y.uploaded) || undefined,
         pruned: !!(x.pruned || y.pruned) || undefined,
       })),
-      sections: unionBy(A.sections, B.sections, (s) => s.id, (x, y) => {
-        const base = y.updatedAt > x.updatedAt || (!!y.seenAt && !x.seenAt) ? y : x;
-        const readTo = Math.max(x.readTo ?? 0, y.readTo ?? 0);
-        return { ...base, seenAt: x.seenAt ?? y.seenAt, ...(readTo ? { readTo } : {}) };
-      }),
+      sections: unionBy(A.sections, B.sections, (s) => s.id, mergeSection),
     },
   };
 }
