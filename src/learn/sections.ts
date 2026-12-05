@@ -12,11 +12,11 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, LearnPoint, LearnSection, Lecture, SourceFile, Visual } from '../types';
 import { AiUnavailableError, callJSON, type JsonCall } from '../ai/client';
 import { MODELS } from '../ai/pricing';
-import { GEN_SCHEMA, QUESTION_QUALITY, type GenItemOut } from '../ai/prompts';
+import { EXAM_STYLE, GEN_SCHEMA, QUESTION_QUALITY, type GenItemOut } from '../ai/prompts';
 import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { tokens } from '../ingest/lexical';
 import { newCard } from '../engine/scheduler';
-import { GENERIC_BLANKS, validateItem } from '../engine/generate';
+import { GENERIC_BLANKS, dataProblem, itemFields, validateItem } from '../engine/generate';
 import { moduleAims, type Aim } from '../plan/store';
 
 /** Lesson format version: 3 = slides + transcript + module-wide ILOs. Unstarted older sections are rewritten. */
@@ -86,12 +86,14 @@ EXPLANATION
 
 ${QUESTION_QUALITY}
 
+${EXAM_STYLE}
+
 QUESTIONS
-- For EVERY point, write 1-2 questions that test it (point_index = that point's 0-based index; passage_id = the point's passage; link_points = []). The exams are mostly written essays, so lean on written answers: at least half of all this section's questions are short (explain why/how, a mechanism, a consequence or a comparison in 1-3 sentences, 2-3 point rubric). Use cloze only for a key term the student must be able to write, mcq at most once per point and only for a common misconception, and order when the point describes a sequence. source_quote must be verbatim from that passage.
+- For EVERY point, write 1-2 questions that test it (point_index = that point's 0-based index; passage_id = the point's passage; link_points = []). The exams are mostly written essays, so lean on written answers: at least half of all this section's questions are short (explain why/how, a mechanism, a consequence or a comparison in 1-3 sentences, 2-3 point rubric). Use cloze only for a key term the student must be able to write, order when the point describes a sequence, and for choosing answers mostly multi (select all that apply, like the exam's Section 1), with mcq only when exactly one answer can be right. About one question in three is a context or data question (CONTEXT AND DATA above), spread through the section after the steps they use; written context questions count towards the written half. source_quote must be verbatim from that passage.
 - For EVERY point after the first, also write 1 LINK-BACK question asked straight after it, connecting it to an earlier step of this section (e.g. after annealing: "Why must denaturation happen before the primers can anneal?"; or "Put the steps so far in order"). point_index = the new point, link_points = ["S" + the earlier point's index], type short (2-3 point rubric; preferred), order or mcq, source_quote from the new point's passage.
 - Then write 1-3 END-OF-SECTION LINK questions (point_index = -1, type short) that make the student connect this ILO to the EARLIER POINTS listed (from earlier in this lecture or previous lectures), e.g. "Explain how X relates to Y", "Predict what happens to Y if X fails", "Compare X and Y". Give a 2-4 point rubric drawing on both. link_points lists the earlier point ids used (e.g. "E3"). If no earlier points are given, link between points of this section and use "S" + index. passage_id = the passage of this section most used.
 - If module_aims is not empty, one END-OF-SECTION question must be synoptic: the student uses this section in part of an answer to that module-wide outcome, like planning an exam essay paragraph (3-4 point rubric; link_points includes the module-wide id, e.g. "AMB-M2").
-- Item field rules: mcq has 4 options of similar length (the correct one never noticeably longer), one correct, plausible distractors, option_explanations for each; cloze is a clean statement with its key concept replaced by "____" (all acceptable forms in accepted_answers); short has a model answer and a rubric of the scientific ideas it needs; order lists 3-7 steps in correct order. Fill unused fields with "", [], 0 or false. beyond_materials only for short context not in the passages (never graded), else "".
+- Item field rules: mcq has 4 options of similar length (the correct one never noticeably longer), one correct, plausible distractors, option_explanations for each; multi and number as in EXAM-STYLE TYPES; cloze is a clean statement with its key concept replaced by "____" (all acceptable forms in accepted_answers); short has a model answer and a rubric of the scientific ideas it needs; order lists 3-7 steps in correct order. Fill unused fields with "", [], 0 or false. beyond_materials only for short context not in the passages (never graded), else "".
 - Never write point ids (S0, S1, E3, AMB-M2…) in a question's text, answer or explanation: they are only for link_points. Name the idea itself instead.
 - Use UK spelling and the lecture's terminology.`;
 
@@ -311,11 +313,9 @@ export async function finishSection(job: Omit<SectionJob, 'call'>, out: LearnOut
   const tested = new Set<number>();
   const make = (g: GenItemOut, c: Chunk, extra: Partial<Item>, quote: string): Item => ({
     id: uid('it_'), moduleId: lecture.moduleId, iloIds: [ilo.id], type: g.type,
-    level: extra.kind === 'link' ? 3 : g.type === 'short' || g.type === 'order' ? 2 : 1,
-    transfer: false, prompt: g.prompt.trim(),
-    options: g.type === 'mcq' ? g.options : [], correctIndex: g.type === 'mcq' ? g.correct_index : 0,
-    distractorWhy: g.type === 'mcq' ? g.option_explanations : [], answer: g.answer, acceptedAnswers: g.accepted_answers ?? [],
-    steps: g.type === 'order' ? g.steps : [], explanation: g.explanation, rubric: g.type === 'short' ? g.rubric : [],
+    level: extra.kind === 'link' || g.transfer ? 3 : g.type === 'cloze' || g.type === 'mcq' ? 1 : 2,
+    transfer: !!g.transfer, prompt: g.prompt.trim(),
+    ...itemFields(g), answer: g.answer.trim(), acceptedAnswers: g.accepted_answers ?? [], explanation: g.explanation,
     elaborationPrompt: g.elaboration_prompt, elaborationAnswer: g.elaboration_answer, beyondMaterials: g.beyond_materials ?? '',
     source: { chunkId: c.id, fileName: c.fileName, locator: c.locator, quote, chunkHash: c.hash },
     cacheKey: `learn|${sectionId}|${items.length}`, model: MODELS.BULK, createdAt: now, status: 'active', card: newCard(), seenCount: 0,
@@ -336,7 +336,7 @@ export async function finishSection(job: Omit<SectionJob, 'call'>, out: LearnOut
       items.push(make(g, c, { kind: linkBack ? 'link' : 'point', pointIndex: k }, g.source_quote));
     } else {
       const okType = g.type === 'short' ? g.rubric.length >= 2 && !!g.answer.trim() : g.type === 'mcq' ? g.options.length === 4 : false;
-      if (!okType || !g.prompt.trim()) continue;
+      if (!okType || !g.prompt.trim() || dataProblem(g.data)) continue;
       const c = chunkById.get(points[0].chunkId)!;
       seen.add(normalise(g.prompt));
       items.push(make(g, c, { kind: 'link', pointIndex: -1 }, points[0].quote));

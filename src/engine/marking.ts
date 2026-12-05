@@ -6,6 +6,7 @@
  *    saved per question and answer so it is only paid for once. A fill-the-gap answer that is a correct
  *    synonym is accepted by the same call.
  */
+import { questionText } from './itemText';
 import { db, kvGet, kvSet, sha256 } from '../db';
 import type { Item, MarkDetail } from '../types';
 import { callJSON } from '../ai/client';
@@ -31,7 +32,7 @@ export async function markShortAI(it: Item, response: string): Promise<MarkDetai
     purpose: 'mark short answer',
     tier: 'MARK',
     system: MARK_SYSTEM,
-    user: markUser(it.prompt, it.rubric, it.answer, await passageFor(it), response, await iloText(it)),
+    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it)),
     schema: MARK_SCHEMA,
     maxTokens: 6000,
     expectedOutputTokens: 700,
@@ -68,7 +69,7 @@ export function selfMark(it: Item, ticked: boolean[]): MarkDetail {
   };
 }
 
-const TYPE_NAME: Record<Item['type'], string> = { mcq: 'multiple choice', cloze: 'fill-the-gap', short: 'written answer', order: 'put in order' };
+const TYPE_NAME: Record<Item['type'], string> = { mcq: 'multiple choice', cloze: 'fill-the-gap', short: 'written answer', order: 'put in order', multi: 'select all that apply', number: 'calculation' };
 
 /**
  * Detailed explanation for an answer that wasn't fully right (and, for fill-the-gap, whether the student's
@@ -82,7 +83,7 @@ export async function reviewAnswer(it: Item, studentAnswer: string, correct: str
     purpose: 'feedback',
     tier: 'BULK',
     system: REVIEW_SYSTEM,
-    user: reviewUser(TYPE_NAME[it.type], it.prompt, correct, studentAnswer, await passageFor(it), await iloText(it)),
+    user: reviewUser(TYPE_NAME[it.type], questionText(it), correct, studentAnswer, await passageFor(it), await iloText(it)),
     schema: REVIEW_SCHEMA,
     maxTokens: 3000,
     expectedOutputTokens: 350,

@@ -241,6 +241,8 @@ const TYPE_TIP: Record<Item['type'], string> = {
   cloze: 'One key term from the lecture. Spelling slips are accepted.',
   short: 'Say why, not just what: the marker looks for each rubric point.',
   order: 'Picture the process running, then drag the steps into place.',
+  multi: 'Judge each option on its own: tick only the ones you are sure of, as a wrong tick cancels a right one.',
+  number: 'Write the formula first, then put the numbers in. Round only at the end.',
 };
 
 /** Wide screens: a quiet side panel with session progress and what is being tested. */

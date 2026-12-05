@@ -5,6 +5,7 @@
  *  - items answered wrong come back once later in the same session
  *  - ILOs you tend to mix up (engine/confusion.ts) are asked back to back, so you have to tell them apart
  */
+import { parseNumber } from './itemText';
 import { byModule, db, notifyChange, uid } from '../db';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
 import { estimateMastery } from './mastery';
@@ -149,6 +150,36 @@ export function markOrder(it: Item, order: string[]): MarkDetail {
   const allRight = order.every((s, i) => it.steps[i] === s);
   const score = allRight ? 1 : good / Math.max(1, order.length - 1);
   return { by: 'auto', score: allRight ? 1 : Math.round(score * 100) / 100 * 0.8, reasoning: allRight ? 'All steps in the right order.' : `${good} of ${order.length - 1} neighbouring pairs in the right order.` };
+}
+
+/**
+ * Select all that apply, marked like the exam's Section 1: a mark for each right pick, minus one for each wrong
+ * pick, nothing for leaving one out (never below zero).
+ */
+export function markMulti(it: Item, picks: number[]): MarkDetail {
+  const right = new Set(it.correctIndices ?? []);
+  const hits = picks.filter((p) => right.has(p)).length;
+  const wrong = picks.length - hits;
+  const score = right.size ? Math.max(0, (hits - wrong) / right.size) : 0;
+  return {
+    by: 'auto',
+    score: Math.round(score * 100) / 100,
+    reasoning: `${hits} of ${right.size} right${wrong ? `, ${wrong} wrong (each wrong pick cancels a right one, like the exam)` : ''}.`,
+  };
+}
+
+
+/** A calculation: right if within the tolerance (at least half the last decimal place the answer is given to). */
+export function markNumber(it: Item, response: string): MarkDetail {
+  const want = parseNumber(it.answer);
+  const got = parseNumber(response);
+  if (want === null) return { by: 'auto', score: 0, reasoning: `The answer is ${it.answer}.` };
+  if (got === null) return { by: 'auto', score: 0, reasoning: `No number found in your answer. The answer is ${it.answer}.` };
+  const decimals = (it.answer.match(/\.(\d+)/)?.[1].length ?? 0);
+  const halfUnit = /e|10\^/i.test(it.answer) ? Math.abs(want) * 0.005 : 0.5 * 10 ** -decimals;
+  const tol = Math.max(it.tolerance ?? 0, halfUnit, Math.abs(want) * 1e-9);
+  const ok = Math.abs(got - want) <= tol;
+  return { by: 'auto', score: ok ? 1 : 0, reasoning: ok ? `Right: ${it.answer}.` : `You got ${got}; the answer is ${it.answer}.` };
 }
 
 export function markMcq(it: Item, choice: number): MarkDetail {

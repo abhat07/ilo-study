@@ -4,10 +4,11 @@
  *  - Every item must quote its passage verbatim; items that cannot be traced are rejected.
  */
 import { byModule, db, notifyChange, uid } from '../db';
-import type { Chunk, Ilo, Item, ItemType } from '../types';
+import type { Chunk, Ilo, Item, ItemType, QData } from '../types';
 import { AiUnavailableError, callJSON } from '../ai/client';
 import { MODELS } from '../ai/pricing';
-import { GEN_SCHEMA, GEN_SYSTEM, genUser, type GenItemOut, type GenOut } from '../ai/prompts';
+import { GEN_SCHEMA, GEN_SYSTEM, genUser, type GenDataOut, type GenItemOut, type GenOut } from '../ai/prompts';
+import { parseNumber } from './itemText';
 import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { newCard } from './scheduler';
 import { estimateMastery } from './mastery';
@@ -17,9 +18,9 @@ export function cacheKey(chunk: Chunk, iloId: string, level: number): string {
 }
 
 const TYPES_BY_LEVEL: Record<1 | 2 | 3, ItemType[]> = {
-  1: ['cloze', 'mcq'],
-  2: ['mcq', 'short', 'order'],
-  3: ['short', 'mcq'],
+  1: ['cloze', 'multi'],
+  2: ['multi', 'short', 'order', 'number'],
+  3: ['short', 'multi', 'number'],
 };
 
 export function levelFor(mastery: number): 1 | 2 | 3 {
@@ -47,9 +48,43 @@ export function lopsided(options: string[], correct: number): boolean {
   return len[correct] > longestOther * 1.25 && len[correct] - longestOther > 8;
 }
 
+const isNum = (s: string) => parseNumber(s) !== null && /^[\s\d.,eE×x^()+\-\u2212%]*$/.test(s);
+
+/** Data shown with a question: null if it's fine (or absent), else why it can't be shown. */
+export function dataProblem(d: GenDataOut | undefined): string | null {
+  if (!d || d.kind === 'none') return null;
+  if (d.columns.length < 2 || d.columns.length > 6) return 'data needs 2-6 columns';
+  if (d.rows.length < 2 || d.rows.length > 25) return 'data needs 2-25 rows';
+  if (d.rows.some((r) => r.length !== d.columns.length)) return 'data rows and columns differ in length';
+  if (d.kind !== 'table' && d.rows.some((r) => r.slice(1).some((c) => !isNum(c)))) return 'chart series must be numbers';
+  return null;
+}
+
+export function toData(d: GenDataOut | undefined): QData | undefined {
+  if (!d || d.kind === 'none' || dataProblem(d)) return undefined;
+  return { kind: d.kind, title: d.title.trim(), hypothetical: !!d.hypothetical, xLabel: d.x_label.trim(), yLabel: d.y_label.trim(), columns: d.columns, rows: d.rows };
+}
+
+/** The type-specific fields of a question (shared by lessons and review questions). */
+export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data'> {
+  const choice = g.type === 'mcq' || g.type === 'multi';
+  return {
+    options: choice ? g.options : [],
+    correctIndex: g.type === 'mcq' ? g.correct_index : 0,
+    ...(g.type === 'multi' ? { correctIndices: [...new Set(g.correct_indices ?? [])].sort((a, b) => a - b) } : {}),
+    distractorWhy: choice ? g.option_explanations : [],
+    steps: g.type === 'order' ? g.steps : [],
+    rubric: g.type === 'short' ? g.rubric : [],
+    ...(g.type === 'number' ? { tolerance: Math.max(0, Number(g.tolerance) || 0) } : {}),
+    ...(toData(g.data) ? { data: toData(g.data) } : {}),
+  };
+}
+
 /** Validate one generated item. Returns a reason string if rejected. */
 export function validateItem(g: GenItemOut, passage: string): string | null {
   if (!g.prompt?.trim()) return 'empty prompt';
+  const dp = dataProblem(g.data);
+  if (dp) return dp;
   if (SPOKEN.test(g.prompt) || (g.options ?? []).some((o) => SPOKEN.test(o))) return 'spoken filler copied into the question';
   if (!quoteInPassage(g.source_quote ?? '', passage)) return 'source quote not found in passage';
   switch (g.type) {
@@ -58,6 +93,18 @@ export function validateItem(g: GenItemOut, passage: string): string | null {
       if (g.correct_index < 0 || g.correct_index > 3) return 'mcq correct_index out of range';
       if (new Set(g.options.map(normalise)).size !== 4) return 'mcq has duplicate options';
       if (lopsided(g.options, g.correct_index)) return 'mcq correct option is noticeably longer than the others';
+      break;
+    case 'multi': {
+      const n = g.options.length;
+      const right = new Set(g.correct_indices ?? []);
+      if (n < 4 || n > 6 || g.options.some((o) => !o.trim())) return 'multi needs 4-6 options';
+      if (new Set(g.options.map(normalise)).size !== n) return 'multi has duplicate options';
+      if (right.size < 2 || right.size >= n || [...right].some((i) => i < 0 || i >= n)) return 'multi needs 2 or more correct options, not all';
+      break;
+    }
+    case 'number':
+      if (!isNum(g.answer.trim())) return 'number answer is not a number';
+      if (!g.explanation?.trim()) return 'number has no worked method';
       break;
     case 'cloze':
       if (!g.prompt.includes('____')) return 'cloze has no blank';
@@ -88,14 +135,10 @@ function toItem(g: GenItemOut, moduleId: string, ilo: Ilo, chunk: Chunk, level: 
     level,
     transfer: level === 3 && g.transfer,
     prompt: g.prompt.trim(),
-    options: g.type === 'mcq' ? g.options : [],
-    correctIndex: g.type === 'mcq' ? g.correct_index : 0,
-    distractorWhy: g.type === 'mcq' ? g.option_explanations : [],
-    answer: g.answer,
+    ...itemFields(g),
+    answer: g.answer.trim(),
     acceptedAnswers: g.accepted_answers ?? [],
-    steps: g.type === 'order' ? g.steps : [],
     explanation: g.explanation,
-    rubric: g.type === 'short' ? g.rubric : [],
     elaborationPrompt: g.elaboration_prompt,
     elaborationAnswer: g.elaboration_answer,
     beyondMaterials: g.beyond_materials ?? '',

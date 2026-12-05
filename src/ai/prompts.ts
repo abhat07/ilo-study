@@ -62,6 +62,20 @@ export const QUESTION_QUALITY = `QUESTION QUALITY (most important)
 - Short answer: ask something with a clear scope ("Explain why…", "Describe how…"). The rubric lists the scientific ideas a good answer contains (as many as the question needs, usually 2-4, not always 2), phrased as ideas, not as the lecturer's exact words.
 - Sense-check every question before including it: it reads correctly, has one defensible correct answer, matches the ILO, and isn't trivial. Leave out any question that fails.`;
 
+/** The two exam-style types and the context/data rules, shared by lessons and review questions. */
+export const EXAM_STYLE = `EXAM-STYLE TYPES
+- multi: "select all that apply", like the exam's Section 1. The prompt says how many to choose ("Which TWO of the following…", "Which THREE…"). 5 options (4-6 allowed) of similar length, 2 or 3 of them correct (correct_indices, 0-based). option_explanations[i] says in one sentence why option i is right or wrong. Distractors are plausible misconceptions, or statements the data do not support. Prefer multi to mcq: use mcq only when exactly one answer can be right.
+- number: a calculation with one numeric answer, using only formulas and methods the material teaches (e.g. allele or genotype frequencies, Hardy-Weinberg, selection, mutation, recombination frequency, additive and dominance effects, ratios, fold changes, rates). answer = the number only (units go in the prompt), to the precision the prompt asks for ("to three decimal places"). tolerance = the absolute error still counted right (normally half of the last decimal place). explanation = the full worked method, step by step: the formula, the numbers put in, the result.
+
+CONTEXT AND DATA (exam essays are built on these)
+- About one question in three must put the idea in context, in one of these ways (vary them):
+  (a) interpret data: a small results table or chart in data, then ask what it shows (short), which statements it supports (multi), or a value calculated from it (number);
+  (b) a calculation (number);
+  (c) a new scenario: apply the idea to an unfamiliar organism, mutant, disease, population or experiment the lecture didn't use (set transfer = true);
+  (d) an experiment: how the key experiment behind the idea worked, what result it would give, what a result would prove, or how you would test a prediction.
+- data.kind: "table", "line", "bar" or "scatter" ("none" when the question has no data; then title, labels = "" and columns, rows = []). columns = headings with units; rows = 2-20 rows of cell text, each exactly as long as columns. For charts the first column is the x axis (numbers, or categories such as genotypes, chromosomes or time points) and every other column is one numeric series; a scatter of individuals has one row per individual (e.g. "AA" | "12.4"). x_label and y_label name the axes with units. The numbers must be realistic and consistent with the biology the material teaches, and must actually answer the question. Set hypothetical = true unless every number is copied from the material. Never mention a figure or graph that isn't in data.
+- The concept tested must still come from the material, and source_quote quotes the passage that teaches it; the scenario, organism and numbers may be new.`;
+
 // ---------- 3. Item generation ----------
 
 export const GEN_SCHEMA = obj({
@@ -70,15 +84,26 @@ export const GEN_SCHEMA = obj({
   items: {
     type: 'array',
     items: obj({
-      type: { type: 'string', enum: ['mcq', 'cloze', 'short', 'order'] },
+      type: { type: 'string', enum: ['mcq', 'multi', 'cloze', 'short', 'order', 'number'] },
       transfer: { type: 'boolean' },
       prompt: str,
       options: strArr,
       correct_index: { type: 'integer' },
+      correct_indices: { type: 'array', items: { type: 'integer' } },
       option_explanations: strArr,
       answer: str,
       accepted_answers: strArr,
       steps: strArr,
+      tolerance: { type: 'number' },
+      data: obj({
+        kind: { type: 'string', enum: ['none', 'table', 'line', 'bar', 'scatter'] },
+        title: str,
+        hypothetical: { type: 'boolean' },
+        x_label: str,
+        y_label: str,
+        columns: strArr,
+        rows: { type: 'array', items: strArr },
+      }),
       explanation: str,
       rubric: { type: 'array', items: obj({ point: str, marks: { type: 'integer' } }) },
       elaboration_prompt: str,
@@ -89,8 +114,14 @@ export const GEN_SCHEMA = obj({
   },
 });
 
+export interface GenDataOut { kind: 'none' | 'table' | 'line' | 'bar' | 'scatter'; title: string; hypothetical: boolean; x_label: string; y_label: string; columns: string[]; rows: string[][] }
 export interface GenItemOut {
-  type: 'mcq' | 'cloze' | 'short' | 'order';
+  type: 'mcq' | 'multi' | 'cloze' | 'short' | 'order' | 'number';
+  /** multi: every correct option */
+  correct_indices?: number[];
+  /** number: absolute error still counted right */
+  tolerance?: number;
+  data?: GenDataOut;
   transfer: boolean;
   prompt: string;
   options: string[];
@@ -115,7 +146,7 @@ export interface GenOut {
 export const GEN_SYSTEM = `You write retrieval-practice questions for a second-year Biological Sciences undergraduate at Imperial College London.
 
 Hard rules:
-- The PASSAGE is the only source of truth. Every question, answer, distractor explanation, rubric point and explanation must be fully supported by the passage. Do not test anything the passage does not state.
+- The PASSAGE is the only source of truth. Every question, answer, distractor explanation, rubric point and explanation must be fully supported by the passage. Do not test anything the passage does not state. (A new scenario, organism or set of numbers is fine when the idea being applied is the passage's: see CONTEXT AND DATA.)
 - source_quote must be copied verbatim from the passage (an exact, contiguous span of 8-40 words) and must be the evidence for the correct answer. Questions themselves are written in your own clean words (see QUESTION QUALITY).
 - If understanding needs background the passage lacks, you may put a short note in beyond_materials. It is shown to the student labelled "beyond course materials" and is never graded, so nothing in prompt, answer, rubric or explanation may depend on it. Otherwise beyond_materials is "".
 - If the passage does not actually teach the ILO, set supports_ilo=false and return no items.
@@ -126,6 +157,7 @@ ${QUESTION_QUALITY}
 Item types (fill unused fields with "", [], 0 or false):
 - mcq: 4 options of similar length, exactly one correct (correct_index 0-3). Distractors must be plausible misconceptions, not silly, and as long and detailed as the correct option. option_explanations[i] says in one sentence why option i is right or wrong, citing the passage.
 - cloze: prompt is a clean statement of a key idea from the passage with its key concept replaced by "____". answer is the concept; accepted_answers lists every acceptable synonym, abbreviation, alternative name and spelling.
+- multi and number: see EXAM-STYLE TYPES below.
 - short: an open question answerable in 1-4 sentences. answer is a model answer. rubric lists the key scientific ideas a good answer contains (marks 1 each, as many as the question needs).
 - order: only when the passage describes 3-7 ordered steps or stages. prompt asks for the order; steps lists them in the correct order, each under 12 words.
 
@@ -133,6 +165,8 @@ For every item also write:
 - explanation: 1-3 sentences explaining the answer (why, not just what), grounded in the passage.
 - elaboration_prompt: a "why does this happen?" or "how does X lead to Y?" question that deepens understanding, answerable from the passage.
 - elaboration_answer: the answer to it from the passage.
+
+${EXAM_STYLE}
 
 Difficulty levels:
 1 = recall of a key fact or term.
@@ -148,7 +182,7 @@ ${passage}
 </passage>
 
 Write ${types.length} items at difficulty level ${level}, one of each of these types if the passage supports it: ${types.join(', ')}.
-If a type does not fit this passage, replace it with mcq or short.`;
+If a type does not fit this passage, replace it with multi or short. About one in three items should be a context or data question (see CONTEXT AND DATA).`;
 }
 
 // ---------- 4. Marking written answers (like a tutor) ----------

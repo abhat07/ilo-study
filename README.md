@@ -202,6 +202,18 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    the model missed gets an on-device fill-the-gap from its quote, so nothing goes untested. Because the exams are
    mostly essays, lessons written from 5 Dec 2026 lean on **written answers**: at least half the questions are short
    explanations, with multiple choice kept for common misconceptions (lessons written earlier are unchanged).
+   **Exam-style questions** (modelled on the Genetics 2026 paper; lessons and review questions written from then on):
+   about one question in three puts the idea in context: data to interpret, a calculation, a new scenario
+   (tagged "new scenario"), or the experiment behind the idea.
+   * **Select all that apply** (`multi`), like Section 1: "Which TWO…", marked like the exam, a mark per right
+     tick minus one per wrong tick, nothing for a blank, never below zero. Single-answer multiple choice is kept for
+     questions with exactly one right answer.
+   * **Calculate** (`number`): type a number ("0.109", "1.2 × 10^-5", "3,200" all work). Checked on the device,
+     free: right within the question's tolerance or half the last decimal place given. The worked method is shown after.
+   * **Data and graphs** (`src/ui/DataView.tsx`): a small table, or a line, bar or scatter chart drawn from it (first
+     column = x axis, numbers or categories such as genotypes; "Show the numbers" opens the table). Made-up numbers
+     are labelled "hypothetical data". The AI marker, explainer and helper get the data as text
+     (`src/engine/itemText.ts`). Generated data that couldn't be drawn is rejected with its question.
 3. **Link it back.** From the second step on, a question ties the new step to an earlier one ("Why must
    denaturation happen before the primers can anneal?", or put the steps so far in order).
 4. **Arrow on.** The button names the next step ("Next: Annealing →"). **◀ Back** walks back through the steps

@@ -31,7 +31,7 @@ export function pickBoss(lectureItems: Item[], attempts: Attempt[], lastUsed: st
   const misses = new Map<string, number>();
   for (const a of attempts) if (a.score < 0.7 && !a.disputed && !a.elaboration) misses.set(a.itemId, (misses.get(a.itemId) ?? 0) + 1);
   const pool = lectureItems.filter((i) => i.status === 'active' && i.seenCount > 0);
-  const score = (i: Item) => (misses.get(i.id) ?? 0) * 2 + (1 - retrievability(i.card, now)) + (i.type === 'short' || i.type === 'order' ? 0.5 : 0) + (i.kind === 'link' ? 0.3 : 0);
+  const score = (i: Item) => (misses.get(i.id) ?? 0) * 2 + (1 - retrievability(i.card, now)) + (i.type === 'short' || i.type === 'order' || i.type === 'number' || i.type === 'multi' || i.data ? 0.5 : 0) + (i.kind === 'link' ? 0.3 : 0);
   const ranked = pool.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
   const used = new Set(lastUsed);
   const fresh = ranked.filter((i) => !used.has(i.id));

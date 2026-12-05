@@ -1,4 +1,5 @@
 /** "Lecture Wrapped": a few facts about how a finished lecture went, worked out from your answers. */
+import { correctTextOf } from '../engine/itemText';
 import { CONF_PROB } from '../engine/mastery';
 import type { Attempt, Item, LearnSection } from '../types';
 
@@ -37,7 +38,7 @@ export function lectureWrapped(sections: LearnSection[], items: Map<string, Item
     const it = items.get(id);
     const last = list[list.length - 1];
     if (!it || it.type === 'order' || list.length < 2 || ok(list[0]) || !ok(last) || !list[0].response || last.at < beatenAt) continue;
-    beaten = { prompt: it.prompt, was: list[0].response, answer: it.type === 'mcq' ? it.options[it.correctIndex] : it.answer };
+    beaten = { prompt: it.prompt, was: list[0].response, answer: correctTextOf(it) };
     beatenAt = last.at;
   }
 

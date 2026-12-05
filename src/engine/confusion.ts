@@ -5,6 +5,7 @@
  * Two such slips between the same pair make it a "confusable" pair. Mixed review then asks them back to back
  * (contrasting similar ideas helps tell them apart).
  */
+import { correctTextOf } from './itemText';
 import { normalise } from '../ingest/text';
 import { tokens } from '../ingest/lexical';
 import type { Attempt, Item } from '../types';
@@ -22,7 +23,7 @@ export function confusablePairs(attempts: Attempt[], items: Item[], minSlips = 2
   const answerOf = new Map<string, Set<string>>(); // normalised short answer -> ILOs it belongs to
   for (const it of items) {
     if (it.status === 'retired') continue;
-    const words = tokens(`${it.prompt} ${it.answer} ${it.type === 'mcq' ? it.options[it.correctIndex] : ''}`);
+    const words = tokens(`${it.prompt} ${it.answer} ${it.type === 'mcq' || it.type === 'multi' ? correctTextOf(it) : ''}`);
     for (const ilo of it.iloIds) {
       if (!vocab.has(ilo)) vocab.set(ilo, new Set());
       for (const w of words) vocab.get(ilo)!.add(w);

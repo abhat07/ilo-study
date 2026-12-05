@@ -149,7 +149,7 @@ export function nextLessonStep(opts: {
 // ---------------- time estimates ----------------
 
 export type Pace = Record<Item['type'], number>; // seconds per question, including reading the feedback
-export const DEFAULT_PACE: Pace = { cloze: 30, mcq: 35, order: 50, short: 100 };
+export const DEFAULT_PACE: Pace = { cloze: 30, mcq: 35, order: 50, short: 100, multi: 60, number: 120 };
 const READ_WPM = 180;
 const UNWRITTEN_ILO_SECS = 9 * 60; // a section not written yet
 

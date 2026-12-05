@@ -64,7 +64,20 @@ export interface Ilo {
   sourceChunkId?: string;
 }
 
-export type ItemType = 'mcq' | 'cloze' | 'short' | 'order';
+/** multi = select all that apply (exam Section 1 style); number = a calculation, checked on the device */
+export type ItemType = 'mcq' | 'cloze' | 'short' | 'order' | 'multi' | 'number';
+
+/** Data shown with a question: a table, or a simple chart drawn from it (first column = x, the rest = series). */
+export interface QData {
+  kind: 'table' | 'line' | 'bar' | 'scatter';
+  title: string;
+  /** made-up (but realistic) numbers, not results from the lecture */
+  hypothetical: boolean;
+  xLabel: string;
+  yLabel: string;
+  columns: string[];
+  rows: string[][];
+}
 
 export interface RubricPoint {
   point: string;
@@ -89,6 +102,12 @@ export interface Item {
   prompt: string;
   options: string[]; // mcq
   correctIndex: number; // mcq
+  /** multi: every correct option */
+  correctIndices?: number[];
+  /** number: how far from the answer still counts as right (absolute) */
+  tolerance?: number;
+  /** data or a graph to read before answering */
+  data?: QData;
   distractorWhy: string[]; // mcq: why each option is right/wrong
   answer: string; // model answer / cloze answer
   acceptedAnswers: string[]; // cloze alternatives

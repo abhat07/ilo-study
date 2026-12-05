@@ -976,3 +976,26 @@ body.focus .wrap { padding-top: 6vh; }
 .brief-card { background: radial-gradient(circle at 100% 0%, rgba(250, 204, 21, 0.12), transparent 55%), var(--card); }
 .brief-weak li { margin: 4px 0; }
 .tc-reviews { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+
+/* ---------- data and graphs in questions ---------- */
+.data-view { margin: 10px 0 12px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); }
+.data-view figcaption { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.9rem; margin-bottom: 6px; }
+.data-table-wrap { overflow-x: auto; }
+.data-table { border-collapse: collapse; font-size: 0.86rem; margin: 4px 0; min-width: 60%; }
+.data-table th, .data-table td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.data-table th { background: var(--card); font-weight: 700; }
+.data-chart { width: 100%; max-width: 520px; display: block; }
+.data-chart .grid { stroke: var(--line); stroke-width: 0.6; }
+.data-chart .axis { stroke: var(--muted); stroke-width: 1; }
+.data-chart .tick { font-size: 9px; fill: var(--muted); }
+.data-chart .label { font-size: 10px; fill: var(--ink); font-weight: 600; }
+.data-chart polyline { fill: none; stroke-width: 2; }
+.data-chart .s0, .data-legend .s0 { fill: var(--brand); stroke: var(--brand); background: var(--brand); }
+.data-chart .s1, .data-legend .s1 { fill: #2f7dd1; stroke: #2f7dd1; background: #2f7dd1; }
+.data-chart .s2, .data-legend .s2 { fill: var(--ok); stroke: var(--ok); background: var(--ok); }
+.data-chart .s3, .data-legend .s3 { fill: var(--miss); stroke: var(--miss); background: var(--miss); }
+.data-chart g polyline { fill: none; }
+.data-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; }
+.data-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.num-input { max-width: 260px; font-variant-numeric: tabular-nums; }
+.working { white-space: pre-wrap; }

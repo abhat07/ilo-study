@@ -34,6 +34,34 @@ export function McqInput({ item, value, onChange }: { item: Item; value: number 
   );
 }
 
+/** Select all that apply: options toggle on and off. */
+export function MultiInput({ item, value, onChange }: { item: Item; value: number[]; onChange: (v: number[]) => void }) {
+  const order = seededOrder(item.options.length, item.id);
+  return (
+    <div role="group">
+      {order.map((oi, k) => {
+        const on = value.includes(oi);
+        return (
+          <button key={oi} role="checkbox" aria-checked={on} class={'opt multi' + (on ? ' sel' : '')}
+            onClick={() => onChange(on ? value.filter((v) => v !== oi) : [...value, oi])}>
+            <span class="letter">{on ? '✓' : String.fromCharCode(65 + k)}</span>{item.options[oi]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A calculation's answer: one number (working goes on paper; the full method is shown afterwards). */
+export function NumberInput({ value, onChange }: { value: string; onChange: (s: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <input ref={ref} type="text" inputMode="decimal" autocomplete="off" spellcheck={false} class="num-input"
+      placeholder="Your answer (a number)" value={value} onInput={(e) => onChange(e.currentTarget.value)} />
+  );
+}
+
 export function ClozeInput({ value, onChange, onEnter }: { value: string; onChange: (s: string) => void; onEnter: () => void }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), []);

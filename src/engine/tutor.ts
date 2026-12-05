@@ -1,4 +1,5 @@
 /** Help chat during a session: cheapest model, grounded in the question's own slide. */
+import { questionText } from './itemText';
 import type { Ilo, Item } from '../types';
 import { db } from '../db';
 import { callJSON } from '../ai/client';
@@ -37,9 +38,9 @@ export async function askTutor(args: {
       ilo: args.ilo ? `${args.ilo.id}: ${args.ilo.text}` : item?.iloIds.join(', ') ?? '',
       passage: item ? await passageFor(item) : chunk?.text ?? step?.quote ?? '',
       where: item ? `${item.source.fileName}, ${locatorLabel(item.source.locator)}` : chunk ? `${chunk.fileName}, ${locatorLabel(chunk.locator)}` : '',
-      question: item ? item.prompt : `Lesson step "${step?.label}": ${step?.text}`,
+      question: item ? questionText(item) : `Lesson step "${step?.label}": ${step?.text}`,
       // ordering questions: show the steps alphabetically so the order isn't leaked before answering
-      options: !item ? [] : item.type === 'mcq' ? item.options : item.type === 'order' ? [...item.steps].sort() : [],
+      options: !item ? [] : item.type === 'mcq' || item.type === 'multi' ? item.options : item.type === 'order' ? [...item.steps].sort() : [],
       reading: !item,
       answered: args.answered,
       studentAnswer: args.studentAnswer,

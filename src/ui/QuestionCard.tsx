@@ -9,9 +9,11 @@ import { markShortAI, reviewAnswer, selfMark } from '../engine/marking';
 import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
-import { disputeMark, markCloze, markMcq, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
+import { disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
 import { Spinner } from './common';
-import { ClozeInput, McqInput, OrderInput, ShortInput, initialOrder, seededOrder } from './answers';
+import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, seededOrder } from './answers';
+import { DataView } from './DataView';
+import { correctTextOf } from '../engine/itemText';
 import { SourceView } from './SourceView';
 import { HelpChat } from './HelpChat';
 import { praise, toast } from './fun';
@@ -22,7 +24,10 @@ export const TYPE_LABEL: Record<Item['type'], string> = {
   cloze: 'Fill the gap',
   short: 'Explain',
   order: 'Put in order',
+  multi: 'Select all that apply',
+  number: 'Calculate',
 };
+
 
 type QPhase = 'answer' | 'marking' | 'selfmark' | 'feedback';
 
@@ -43,6 +48,7 @@ export function QuestionCard(props: {
   const { item, ilos } = props;
   const [phase, setPhase] = useState<QPhase>('answer');
   const [choice, setChoice] = useState<number | null>(null);
+  const [picks, setPicks] = useState<number[]>([]);
   const [text, setText] = useState('');
   const [order, setOrder] = useState<string[]>(item.type === 'order' ? initialOrder(item) : []);
   const [confidence, setConfidence] = useState<Confidence>(2);
@@ -65,6 +71,7 @@ export function QuestionCard(props: {
   const responseString = (): string | null => {
     if (item.type === 'mcq') return choice === null ? null : String(choice);
     if (item.type === 'order') return JSON.stringify(order);
+    if (item.type === 'multi') return picks.length ? JSON.stringify([...picks].sort()) : null;
     return text.trim() ? text.trim() : null;
   };
 
@@ -82,6 +89,8 @@ export function QuestionCard(props: {
     if (resp === null) return;
     if (skipped) return finishAttempt('', 1, { by: 'auto', score: 0, reasoning: "You chose \"I don't know\" — trying first still helps you learn the answer." });
     if (item.type === 'mcq') return finishAttempt(item.options[Number(resp)], conf, markMcq(item, Number(resp)));
+    if (item.type === 'multi') return finishAttempt(picks.map((i) => item.options[i]).join('; '), conf, markMulti(item, picks));
+    if (item.type === 'number') return finishAttempt(resp, conf, markNumber(item, resp));
     if (item.type === 'cloze') {
       const local = markCloze(item, resp);
       if (local.score >= 1 || !(await aiStatus()).ready) return finishAttempt(resp, conf, local);
@@ -152,9 +161,12 @@ export function QuestionCard(props: {
         setConfirming(true);
         return;
       }
-      if (item.type === 'mcq' && !typing) {
-        const k = /^[1-4]$/.test(e.key) ? Number(e.key) - 1 : /^[a-dA-D]$/.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1;
-        if (k >= 0 && k < item.options.length) setChoice(seededOrder(item.options.length, item.id)[k]);
+      if ((item.type === 'mcq' || item.type === 'multi') && !typing) {
+        const k = /^[1-6]$/.test(e.key) ? Number(e.key) - 1 : /^[a-fA-F]$/.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1;
+        if (k < 0 || k >= item.options.length) return;
+        const oi = seededOrder(item.options.length, item.id)[k];
+        if (item.type === 'mcq') setChoice(oi);
+        else setPicks((p) => (p.includes(oi) ? p.filter((x) => x !== oi) : [...p, oi]));
       }
     } else if (phase === 'feedback' && e.key === 'Enter' && !e.repeat && !typing && Date.now() - shownFeedbackAt.current > 500) {
       // a focused button (e.g. "Dispute this mark") keeps its own Enter; the Next button is handled here, once
@@ -182,6 +194,7 @@ export function QuestionCard(props: {
           {item.iloIds.map((id) => <span key={id}>🎯 <b>{id}</b> {ilos.get(id)?.text}</span>)}
         </div>
         <div class="prompt">{item.prompt}</div>
+        {item.data && <DataView d={item.data} />}
 
         {phase === 'answer' && (
           <>
@@ -189,10 +202,12 @@ export function QuestionCard(props: {
             {item.type === 'cloze' && <ClozeInput value={text} onChange={setText} onEnter={() => {}} />}
             {item.type === 'short' && <ShortInput value={text} onChange={setText} />}
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
+            {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} />}
+            {item.type === 'number' && <NumberInput value={text} onChange={setText} />}
             <div class="conf-label" aria-live="polite">
               {confirming
                 ? <>How sure are you? Press <kbd>1</kbd>–<kbd>4</kbd> (<kbd>Esc</kbd> to change your answer).</>
-                : <>How sure are you? Tap one, or press <kbd>Enter</kbd> and choose with <kbd>1</kbd>–<kbd>4</kbd>{item.type === 'short' ? ' (Shift+Enter for a new line)' : item.type === 'mcq' ? ' (A–D picks an option)' : ''}.</>}
+                : <>How sure are you? Tap one, or press <kbd>Enter</kbd> and choose with <kbd>1</kbd>–<kbd>4</kbd>{item.type === 'short' ? ' (Shift+Enter for a new line)' : item.type === 'mcq' ? ' (A–D picks an option)' : item.type === 'multi' ? ' (A–E ticks an option; wrong ticks cost a mark, like the exam)' : ''}.</>}
             </div>
             <div class={'conf' + (confirming ? ' confirming' : '')} ref={confRef} tabIndex={-1}>
               {([1, 2, 3, 4] as Confidence[]).map((c) => (
@@ -216,7 +231,7 @@ export function QuestionCard(props: {
         )}
 
         {phase === 'feedback' && mark && attempt && (
-          <Feedback item={item} mark={mark} attempt={attempt} order={order} choice={choice} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel} />
+          <Feedback item={item} mark={mark} attempt={attempt} order={order} choice={choice} picks={picks} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel} />
         )}
       </div>
       <HelpChat
@@ -224,7 +239,7 @@ export function QuestionCard(props: {
         ilo={ilos.get(item.iloIds[0])}
         answered={phase === 'feedback'}
         studentAnswer={attempt?.response ?? ''}
-        correctAnswer={item.type === 'mcq' ? item.options[item.correctIndex] : item.type === 'order' ? item.steps.join(' → ') : item.answer}
+        correctAnswer={correctTextOf(item)}
         onUsedBeforeAnswer={() => { hintedRef.current = true; }}
       />
     </>
@@ -260,7 +275,7 @@ function verdict(score: number, seed: number) {
   return { cls: 'bad', txt: score > 0 ? `Not quite (${Math.round(score * 100)}%)` : 'Not this time', emoji: '🧩' };
 }
 
-function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; choice: number | null; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string }) {
+function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; choice: number | null; picks: number[]; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string }) {
   const { item, mark, attempt } = props;
   const v = verdict(mark.score, attempt.at);
   const xp = xpForAttempt(attempt);
@@ -268,7 +283,8 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   const [reason, setReason] = useState('');
   const [disputed, setDisputed] = useState(false);
   // anything not fully right gets a detailed explanation automatically (written answers get it from the marker)
-  const needDetail = mark.score < 0.99 && item.type !== 'short';
+  // (a calculation's worked method is already in its explanation, so it stays free)
+  const needDetail = mark.score < 0.99 && item.type !== 'short' && item.type !== 'number';
   const [detail, setDetail] = useState<ReviewOut | null>(null);
   const [detailBusy, setDetailBusy] = useState(needDetail);
   const [elab, setElab] = useState('');
@@ -276,8 +292,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   const [elabDone, setElabDone] = useState(false);
   const showElab = !!item.elaborationPrompt && (item.level >= 2 || (props.ctx?.served.length ?? 0) % 3 === 0);
 
-  const correctText =
-    item.type === 'mcq' ? item.options[item.correctIndex] : item.type === 'order' ? item.steps.join(' → ') : item.answer;
+  const correctText = correctTextOf(item);
 
   useEffect(() => {
     if (!needDetail) return;
@@ -312,6 +327,25 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
           ))}
         </div>
       )}
+      {item.type === 'multi' && (
+        <div>
+          <div class="small muted">{mark.reasoning}</div>
+          {seededOrder(item.options.length, item.id).map((oi, k) => {
+            const right = (item.correctIndices ?? []).includes(oi);
+            const picked = props.picks.includes(oi);
+            return (
+              <div key={oi} class={'opt' + (right ? ' right' : picked ? ' wrong' : '')}>
+                <span class="letter">{picked ? '✓' : String.fromCharCode(65 + k)}</span>{item.options[oi]}
+                {right && !picked && <span class="tag warn">missed</span>}
+                <span class="why">{item.distractorWhy[oi]}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {item.type === 'number' && (
+        <div class="small">You wrote: <b>{attempt.response || '—'}</b> · Answer: <b>{item.answer}</b>{mark.score < 0.99 && attempt.response && <div class="muted">{mark.reasoning}</div>}</div>
+      )}
       {item.type === 'cloze' && (
         <div class="small">You wrote: <b>{attempt.response || '—'}</b> · Expected: <b>{item.answer}</b>{mark.reasoning && <div class="muted">{mark.reasoning}</div>}</div>
       )}
@@ -345,7 +379,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       ) : detail ? (
         <div class="detail-why"><b>Why:</b> {detail.explanation}</div>
       ) : (
-        <div><b>Why:</b> {item.explanation}{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}</div>
+        <div><b>{item.type === 'number' ? 'Working:' : 'Why:'}</b> <span class={item.type === 'number' ? 'working' : ''}>{item.explanation}</span>{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}</div>
       )}
       {detail?.beyond_materials && <div class="beyond"><b>Beyond course materials:</b> {detail.beyond_materials}</div>}
       <SourceView item={item} />

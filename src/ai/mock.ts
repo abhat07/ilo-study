@@ -143,6 +143,22 @@ export function mockRespond(call: JsonCall): unknown {
         questions.push({ ...base, type: 'cloze', prompt: cloze, answer: key, accepted_answers: [key.toLowerCase()] });
       }
     });
+    // exam-style demo questions on the first step: a graph to read (select all that apply) and a calculation
+    if (points.length) {
+      const pt = points[0];
+      const base = { ...blank, source_quote: pt.quote, point_index: 0, passage_id: pt.passage_id, explanation: '' };
+      const growth = { kind: 'line', title: 'Copies of a target during PCR', hypothetical: true, x_label: 'Cycle', y_label: 'Copies (thousands)',
+        columns: ['Cycle', 'Sample A', 'Sample B'], rows: [['0', '1', '0.25'], ['2', '4', '1'], ['4', '16', '4'], ['6', '64', '16'], ['8', '250', '64'], ['10', '700', '250']] };
+      questions.push({ ...base, type: 'multi', data: growth,
+        prompt: '(Demo) Which TWO statements do these data support?',
+        options: ['Sample A started with four times as many copies as Sample B', 'Copies roughly double every cycle at first', 'Sample B never amplified', 'Both samples grow by the same number of copies each cycle', 'Sample A has stopped growing by cycle 2'],
+        correct_indices: [0, 1],
+        option_explanations: ['Right: 1 vs 0.25 thousand at cycle 0.', 'Right: ×4 every 2 cycles is doubling each cycle.', 'Wrong: B rises from 0.25 to 250.', 'Wrong: growth is by the same factor, not the same number.', 'Wrong: A keeps rising to cycle 10.'],
+        answer: '', explanation: 'Read the starting values and the fold change per cycle.' });
+      questions.push({ ...base, type: 'number', transfer: true,
+        prompt: '(Demo) A reaction starts with 50 copies of a target and doubles every cycle. How many copies are there after 6 cycles?',
+        answer: '3200', tolerance: 0, explanation: 'Copies = start × 2^cycles\n= 50 × 2^6\n= 50 × 64\n= 3200' });
+    }
     // link-back questions: after each step, connect it to the step before (or order the steps so far)
     const short = (x: { text: string }) => x.text.split(' ').slice(0, 9).join(' ') + '…';
     points.forEach((pt, k) => {
