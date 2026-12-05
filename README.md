@@ -330,6 +330,11 @@ A daily target in **lecture progress** (the same rings as the lectures: 1.0 = on
 finishing every lecture of both modules by **31 Dec** (editable on the plan page), so January is free for review
 and past papers.
 
+* **Due reviews first.** Up to 30 due reviews a day (split between the modules by how many each has due), fixed
+  for the day when you first open the app, so a backlog clears over a few days. The card shows "🔁 Reviews first"
+  with a button into mixed review (which asks due questions first). An answer today to a question you'd already
+  answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
+  The target (its XP, celebration and streak) needs the reviews as well as the lectures.
 * **Both modules every day**, each as its own block, starting with a different one each day. Spacing research
   favours short gaps (each module every day); new material sticks better studied in one block before switching.
 * **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)

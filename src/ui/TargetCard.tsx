@@ -1,6 +1,6 @@
 /** Home, top: today's target in lecture progress, both modules, the lead alternating day by day. */
 import { useState } from 'preact/hooks';
-import { fmtLectures, loadTarget, TARGET_XP, type Target } from '../plan/target';
+import { fmtLectures, loadTarget, REVIEW_CAP, TARGET_XP, type Target } from '../plan/target';
 import { TARGET_VISITORS } from '../reef/catalogue';
 import { go, useLive } from './common';
 import { Ring } from './Visual';
@@ -20,15 +20,17 @@ function TargetView({ t }: { t: Target }) {
   const left = t.modules.reduce((s, m) => s + m.left, 0);
   const assumed = t.modules.filter((m) => !m.complete);
   const nextVisitor = TARGET_VISITORS.find((v) => (v.streakAt ?? 0) > t.best);
-  const frac = t.goal > 0 ? Math.min(1, t.doneToday / t.goal) : 1;
+  // reviews and lectures weigh the same in the bar: half each when both are set
+  const parts = [t.reviewGoal > 0 ? Math.min(1, t.reviewsDone / t.reviewGoal) : null, t.goal > 0 ? Math.min(1, t.doneToday / t.goal) : null].filter((x): x is number => x !== null);
+  const frac = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 1;
   return (
     <div class={'card target-card' + (t.hit ? ' hit' : '')}>
       <div class="tc-head">
         <div>
           <div class="tc-k">🎯 Today's target</div>
-          <div class="tc-big">{t.goal > 0 ? lec(t.goal) : 'All caught up'}</div>
+          <div class="tc-big">{t.reviewGoal > 0 && <>{t.reviewGoal} review{t.reviewGoal === 1 ? '' : 's'}{t.goal > 0 ? ' + ' : ''}</>}{t.goal > 0 ? lec(t.goal) : t.reviewGoal > 0 ? '' : 'All caught up'}</div>
           <div class="tc-sub">
-            {t.hit ? <>✅ Hit! <b>+{TARGET_XP} XP</b>. Anything more today counts towards tomorrow.</> : `${fmtLectures(t.doneToday)} of ${fmtLectures(t.goal)} done · ${Math.round(frac * 100)}%`}
+            {t.hit ? <>✅ Hit! <b>+{TARGET_XP} XP</b>. Anything more today counts towards tomorrow.</> : <>{t.reviewGoal > 0 && `Reviews ${t.reviewsDone}/${t.reviewGoal} · `}{`${fmtLectures(t.doneToday)} of ${fmtLectures(t.goal)} lectures · ${Math.round(frac * 100)}%`}</>}
           </div>
         </div>
         <div class="tc-streak" title={`Best: ${t.best} days`}>
@@ -45,14 +47,21 @@ function TargetView({ t }: { t: Target }) {
               <div class="small muted">{i === 0 ? '① Start with' : '② Then'}</div>
               <b>{m.short}</b> <span class="small">{fmtLectures(m.doneToday)} / {lec(m.goal)}{m.hit ? ' ✓' : ''}</span>
               <div class="small muted">{fmtLectures(m.left)} of {m.lectures} lectures left{!m.complete ? ` (${m.uploaded} uploaded, ${m.lectures} assumed)` : ''}</div>
+              {m.reviewGoal > 0 && (
+                <div class="small tc-reviews">
+                  🔁 Reviews first: {m.reviewsDone}/{m.reviewGoal}{m.reviewsHit ? ' ✓' : ''}
+                  {!m.reviewsHit && <button class={'btn sm' + (i === 0 ? ' primary' : '')} onClick={() => go(`/m/${m.id}/study`)}>Review {m.reviewGoal - m.reviewsDone} due →</button>}
+                </div>
+              )}
               {m.next && (
-                <button class={'btn sm' + (i === 0 && !m.hit ? ' primary' : '')} onClick={() => go(m.next!.path)}>{m.next.label} →</button>
+                <button class={'btn sm' + (i === 0 && !m.hit && m.reviewsHit ? ' primary' : '')} onClick={() => go(m.next!.path)}>{m.next.label} →</button>
               )}
             </div>
           </div>
         ))}
       </div>
       <p class="small muted tc-foot">
+        Due reviews come first (up to {REVIEW_CAP} a day, so a backlog clears over a few days), then new lectures.
         Both modules every day, starting with a different one each day: short gaps help you remember, and one module at a time
         keeps new material clear. All {total} lectures by {fmtDate(t.learnBy)} ({t.daysLeft} day{t.daysLeft === 1 ? '' : 's'} left, {fmtLectures(left)} to go),
         leaving January for review and past papers. Miss a day and the rest is spread over the days left automatically.

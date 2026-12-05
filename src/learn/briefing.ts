@@ -22,8 +22,8 @@ export const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.g
 /** The free briefing, from your data only. */
 export async function plainBriefing(now = Date.now()): Promise<Briefing> {
   const target = await loadTarget(now);
-  const today = (target?.modules ?? []).filter((m) => m.goal > 0 || m.next).map((m) =>
-    `${m.short}: ${m.hit ? 'target done ✓' : m.next ? `next, ${m.next.label}` : 'review'}${m.goal && !m.hit ? ` (${m.doneToday}/${m.goal} lecture${m.goal === 1 ? '' : 's'} today)` : ''}`);
+  const today = (target?.modules ?? []).filter((m) => m.goal > 0 || m.next || m.reviewGoal > 0).map((m) =>
+    `${m.short}: ${m.hit ? 'target done ✓' : `${!m.reviewsHit ? `${m.reviewGoal - m.reviewsDone} due reviews first, then ` : ''}${m.next ? m.next.label : 'review'}`}${m.goal && !m.hit ? ` (${m.doneToday}/${m.goal} lecture${m.goal === 1 ? '' : 's'} today)` : ''}`);
   // weakest outcomes you've been taught (have a lesson and some answers), weakest first
   const weak: (Weak & { v: number })[] = [];
   for (const m of await sortedModules()) {
@@ -44,7 +44,7 @@ export async function plainBriefing(now = Date.now()): Promise<Briefing> {
   const top = weak.slice(0, 3).map(({ v, ...w }) => (void v, w));
   return {
     day: dayKey(now),
-    headline: target ? (target.hit ? 'Today’s target is already done. Anything more is a bonus.' : `Today: ${target.goal} lecture${target.goal === 1 ? '' : 's'} to hit your target.`) : 'Set up a module to get a daily plan.',
+    headline: target ? (target.hit ? 'Today’s target is already done. Anything more is a bonus.' : `Today: ${target.reviewGoal ? `${target.reviewGoal} due reviews first, then ` : ''}${target.goal} lecture${target.goal === 1 ? '' : 's'} to hit your target.`) : 'Set up a module to get a daily plan.',
     today,
     weak: top,
     byComputer: false,

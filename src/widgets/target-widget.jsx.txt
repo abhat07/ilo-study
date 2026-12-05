@@ -71,15 +71,17 @@ export const render = ({ output, error }) => {
       </div>
     );
   }
-  const frac = t.goal > 0 ? Math.min(1, t.doneToday / t.goal) : 1;
+  const rg = t.reviewGoal || 0, rd = t.reviewsDone || 0;
+  const parts = [rg > 0 ? Math.min(1, rd / rg) : null, t.goal > 0 ? Math.min(1, t.doneToday / t.goal) : null].filter((x) => x !== null);
+  const frac = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 1;
   return (
     <div style={box(t.hit)} onClick={open}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', opacity: 0.7 }}>🎯 TODAY'S TARGET</div>
-          <div style={{ fontSize: '28px', fontWeight: 900, lineHeight: 1.1 }}>{t.goal > 0 ? lec(t.goal) : 'All caught up'}</div>
+          <div style={{ fontSize: '28px', fontWeight: 900, lineHeight: 1.1 }}>{rg > 0 ? `${rg} reviews${t.goal > 0 ? ' + ' : ''}` : ''}{t.goal > 0 ? lec(t.goal) : rg > 0 ? '' : 'All caught up'}</div>
           <div style={{ fontSize: '13px', opacity: 0.85 }}>
-            {t.hit ? `✅ Hit! +${t.xp} XP` : `${fmt(t.doneToday)} of ${fmt(t.goal)} done · ${Math.round(frac * 100)}%`}
+            {t.hit ? `✅ Hit! +${t.xp} XP` : `${rg > 0 ? `Reviews ${rd}/${rg} · ` : ''}${fmt(t.doneToday)} of ${fmt(t.goal)} lectures · ${Math.round(frac * 100)}%`}
           </div>
         </div>
         <div style={{ textAlign: 'center', background: 'rgba(255,255,255,0.1)', borderRadius: '14px', padding: '6px 10px' }}>
@@ -97,7 +99,7 @@ export const render = ({ output, error }) => {
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '10px', opacity: 0.7 }}>{i === 0 ? '① START WITH' : '② THEN'}</div>
               <div style={{ fontSize: '15px', fontWeight: 800 }}>{m.short}{m.hit ? ' ✓' : ''}</div>
-              <div style={{ fontSize: '12px', opacity: 0.85 }}>{fmt(m.doneToday)} / {lec(m.goal)}</div>
+              <div style={{ fontSize: '12px', opacity: 0.85 }}>{m.reviewGoal > 0 && m.reviewsDone < m.reviewGoal ? `🔁 ${m.reviewsDone}/${m.reviewGoal} reviews first · ` : ''}{fmt(m.doneToday)} / {lec(m.goal)}</div>
               {m.next && <div style={{ fontSize: '11px', opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.next}</div>}
             </div>
           </div>

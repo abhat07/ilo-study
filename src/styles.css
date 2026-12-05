@@ -974,3 +974,4 @@ body.focus .wrap { padding-top: 6vh; }
 .predict-q textarea { width: 100%; margin-top: 6px; }
 .brief-card { background: radial-gradient(circle at 100% 0%, rgba(250, 204, 21, 0.12), transparent 55%), var(--card); }
 .brief-weak li { margin: 4px 0; }
+.tc-reviews { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }

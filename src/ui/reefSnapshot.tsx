@@ -99,7 +99,9 @@ export async function targetJson(): Promise<string | null> {
     left: t.modules.reduce((s, m) => s + m.left, 0),
     daysLeft: t.daysLeft,
     learnBy: new Date(t.learnBy).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-    modules: t.modules.map((m) => ({ short: m.short, goal: m.goal, doneToday: m.doneToday, hit: m.hit, next: m.next?.label ?? '' })),
+    reviewGoal: t.reviewGoal,
+    reviewsDone: t.reviewsDone,
+    modules: t.modules.map((m) => ({ short: m.short, goal: m.goal, doneToday: m.doneToday, hit: m.hit, next: m.next?.label ?? '', reviewGoal: m.reviewGoal, reviewsDone: m.reviewsDone })),
     updated: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
   });
 }

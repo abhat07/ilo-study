@@ -7,17 +7,37 @@
  *    the days to the learn-by date (31 Dec), so January is free for review and past papers. It's fixed for the
  *    day when you first open the app, and works itself out again tomorrow, so a missed or light day is caught
  *    up automatically over the days remaining.
+ *  - Due reviews come first: up to 30 a day (split between the modules by how many each has due), fixed for
+ *    the day like the lecture goal. Any answer to a question you've seen before counts, including the recap
+ *    questions inside lessons. The target needs both: reviews, then lectures.
  *  - Hitting it: +100 XP, a celebration (and a notification if you allow them), a target streak, and reef
  *    visitors for target streaks of 3, 7, 14 and 21 days.
  *
  * Records (kv, synced; removed by "Start again"):
- *   target:day:<dayKey>   {at, base, goal, lead}   today's starting progress and goal per module
+ *   target:day:<dayKey>   {at, base, goal, lead, reviews}   today's starting progress, lecture goal and review goal per module
  *   target:done:<dayKey>  {at}                     the day's target was hit
  */
-import { db, notifyChange } from '../db';
+import { byModule, db, notifyChange } from '../db';
 import { dayKey } from '../engine/streak';
+import { isDue } from '../engine/scheduler';
+import type { Attempt, Item } from '../types';
+
+/**
+ * Reviews for the target: questions due now, and answers today to questions you'd already answered on an
+ * earlier day (so retrying one you just missed doesn't count, but recap questions inside lessons do).
+ */
+export function reviewCounts(items: Item[], attempts: Attempt[], now: number): { dueNow: number; reviewsToday: number } {
+  const start = midnight(now);
+  const before = new Set(attempts.filter((a) => a.at < start).map((a) => a.itemId));
+  return {
+    dueNow: items.filter((i) => i.status === 'active' && i.seenCount > 0 && isDue(i.card, new Date(now))).length,
+    reviewsToday: attempts.filter((a) => a.at >= start && !a.elaboration && before.has(a.itemId)).length,
+  };
+}
 
 export const TARGET_XP = 100;
+/** Most due reviews a day's target asks for (a backlog clears over a few days). */
+export const REVIEW_CAP = 30;
 export const DAY_PREFIX = 'target:day:';
 export const DONE_PREFIX = 'target:done:';
 const DAY = 86_400_000;
@@ -34,14 +54,21 @@ export interface TargetModuleIn {
   progress: number;
   /** where to go to continue */
   next?: { path: string; label: string };
+  /** reviews due right now (questions you've seen whose review date has passed) */
+  dueNow?: number;
+  /** answers today to questions you'd seen before */
+  reviewsToday?: number;
 }
 
-export interface DayRec { at: number; /** last edit, so other devices take it (sync) */ upd?: number; base: Record<string, number>; goal: Record<string, number>; lead: string; lectures?: Record<string, number> }
+export interface DayRec { at: number; /** last edit, so other devices take it (sync) */ upd?: number; base: Record<string, number>; goal: Record<string, number>; lead: string; lectures?: Record<string, number>; /** due reviews to do today, per module */ reviews?: Record<string, number> }
 
 export interface TargetModule extends TargetModuleIn {
   goal: number; // lectures to do today
   doneToday: number; // lectures done today
   left: number; // lectures left in the module
+  reviewGoal: number; // due reviews to do today
+  reviewsDone: number; // answered today (capped at nothing: extra reviews are fine)
+  reviewsHit: boolean;
   hit: boolean;
 }
 
@@ -53,6 +80,8 @@ export interface Target {
   lead: string;
   goal: number;
   doneToday: number;
+  reviewGoal: number;
+  reviewsDone: number;
   hit: boolean;
   streak: number; // target days in a row (today counts once hit; an unhit today doesn't break it yet)
   best: number;
@@ -72,6 +101,14 @@ export function leadFor(ids: string[], now: number): string {
   return ids.length ? ids[n % ids.length] : '';
 }
 
+/** Today's review goal per module: everything due, or a share of REVIEW_CAP by how much each has due. */
+export function reviewGoals(mods: TargetModuleIn[]): Record<string, number> {
+  // what was due at the start of the day: due now plus reviews already done today
+  const due = Object.fromEntries(mods.map((m) => [m.id, (m.dueNow ?? 0) + (m.reviewsToday ?? 0)]));
+  const total = Object.values(due).reduce((a, b) => a + b, 0);
+  return Object.fromEntries(mods.map((m) => [m.id, total <= REVIEW_CAP ? due[m.id] : Math.round((REVIEW_CAP * due[m.id]) / total)]));
+}
+
 /** Today's goal per module: what's left, spread evenly over the days to the learn-by date. */
 export function dayGoals(mods: TargetModuleIn[], learnBy: number, now: number): DayRec {
   const days = daysTo(learnBy, now);
@@ -83,7 +120,7 @@ export function dayGoals(mods: TargetModuleIn[], learnBy: number, now: number): 
     goal[m.id] = left <= 0 ? 0 : Math.min(left, round(left / days));
   }
   const lectures = Object.fromEntries(mods.map((m) => [m.id, m.lectures]));
-  return { at: now, base, goal, lead: leadFor(mods.map((m) => m.id), now), lectures };
+  return { at: now, base, goal, lead: leadFor(mods.map((m) => m.id), now), lectures, reviews: reviewGoals(mods) };
 }
 
 /** Target days in a row up to today (an unhit today doesn't break the run yet), and the best run. */
@@ -109,10 +146,13 @@ export function computeTarget(mods: TargetModuleIn[], rec: DayRec, doneDays: Set
   const modules = mods.map((m) => {
     const goal = rec.goal[m.id] ?? 0;
     const doneToday = Math.max(0, m.progress - (rec.base[m.id] ?? m.progress));
-    return { ...m, goal, doneToday, left: Math.max(0, m.lectures - m.progress), hit: doneToday >= goal - 1e-6 };
+    const reviewGoal = rec.reviews?.[m.id] ?? 0;
+    const reviewsDone = m.reviewsToday ?? 0;
+    const reviewsHit = reviewsDone >= reviewGoal;
+    return { ...m, goal, doneToday, left: Math.max(0, m.lectures - m.progress), reviewGoal, reviewsDone, reviewsHit, hit: reviewsHit && doneToday >= goal - 1e-6 };
   });
   modules.sort((a, b) => Number(b.id === rec.lead) - Number(a.id === rec.lead));
-  const hit = modules.length > 0 && modules.every((m) => m.hit) && modules.some((m) => m.goal > 0 || doneDays.has(day));
+  const hit = modules.length > 0 && modules.every((m) => m.hit) && modules.some((m) => m.goal > 0 || m.reviewGoal > 0 || doneDays.has(day));
   const days = new Set(doneDays);
   if (hit) days.add(day);
   const { streak, best } = targetStreak(days, now);
@@ -120,6 +160,8 @@ export function computeTarget(mods: TargetModuleIn[], rec: DayRec, doneDays: Set
     day, daysLeft: daysTo(learnBy, now), learnBy, modules, lead: rec.lead,
     goal: modules.reduce((s, m) => s + m.goal, 0),
     doneToday: modules.reduce((s, m) => s + Math.min(m.doneToday, Math.max(m.goal, m.doneToday)), 0),
+    reviewGoal: modules.reduce((s, m) => s + m.reviewGoal, 0),
+    reviewsDone: modules.reduce((s, m) => s + Math.min(m.reviewsDone, m.reviewGoal), 0),
     hit, streak, best,
   };
 }
@@ -144,7 +186,9 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
     const rows = await lectureOverview(m.id);
     const { lectures, complete } = await plannedLectures(m.id, rows);
     const next = lectures.find((l) => !l.done);
+    const [items, attempts] = await Promise.all([byModule('items', m.id), byModule('attempts', m.id)]);
     mods.push({
+      ...reviewCounts(items, attempts, now),
       id: m.id, short: m.short, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),
       next: !next ? undefined : next.placeholder
@@ -160,12 +204,13 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
   // a module added later today gets its goal worked out without changing the others'; so does one whose
   // lecture count changed (e.g. you ticked "all lectures uploaded"), from where it stood this morning
   const changed = (r: DayRec) => mods.filter((m) => !(m.id in r.goal) || (r.lectures && r.lectures[m.id] !== m.lectures));
-  if (!rec || changed(rec).length) {
+  // (a day started before reviews were part of the target gets its review goal now)
+  if (!rec || changed(rec).length || !rec.reviews) {
     const fresh = dayGoals(mods, learnBy, now);
     if (rec) {
       const goal = { ...rec.goal }, base = { ...fresh.base, ...rec.base };
       for (const m of changed(rec)) goal[m.id] = dayGoals([{ ...m, progress: base[m.id] }], learnBy, now).goal[m.id];
-      rec = { ...rec, base, goal, lectures: fresh.lectures, upd: now };
+      rec = { ...rec, base, goal, lectures: fresh.lectures, reviews: { ...fresh.reviews, ...rec.reviews }, upd: now };
     } else rec = fresh;
     await d.put('kv', rec, key);
   }
