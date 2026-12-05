@@ -69,14 +69,15 @@ function TargetView({ t }: { t: Target }) {
           </div>
         ))}
       </div>
-      <p class="small muted tc-foot">
+      <details class="small muted tc-foot">
+        <summary>How today's target works</summary>
         Due reviews come first (up to {REVIEW_CAP} a day, so a backlog clears over a few days), then new lectures.
         Both modules every day, starting with a different one each day: short gaps help you remember, and one module at a time
         keeps new material clear. All {total} lectures by {fmtDate(t.learnBy)} ({t.daysLeft} day{t.daysLeft === 1 ? '' : 's'} left, {fmtLectures(left)} to go),
         leaving January for review and past papers. Miss a day and the rest is spread over the days left automatically.
         {nextVisitor && <> Hit it {nextVisitor.streakAt} days in a row for a <b>{nextVisitor.name.toLowerCase()}</b> in your reef.</>}
         {assumed.length > 0 && <> {assumed.map((m) => m.short).join(' and ')}: {assumed.length === 1 ? 'assumes' : 'assume'} 20 lectures until you tick "all lectures uploaded" on the upload page.</>}
-      </p>
+      </details>
       {perm === 'default' && (
         <button class="btn ghost sm" onClick={() => void Notification.requestPermission().then(setPerm)}>🔔 Notify me when I hit it</button>
       )}

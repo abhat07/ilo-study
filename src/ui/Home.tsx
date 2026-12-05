@@ -56,6 +56,9 @@ async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: Reef
   return { cards, stats, reef: await loadReef(stats) };
 }
 
+/** One dashboard piece; on phones the columns dissolve and `n` keeps the usual top-to-bottom order. */
+const O = ({ n, children }: { n: number; children: preact.ComponentChildren }) => <div class="dash-item" style={{ order: n }}>{children}</div>;
+
 export function Home() {
   const data = useLive(load);
   const ai = useAi();
@@ -63,14 +66,31 @@ export function Home() {
   const stats = data?.stats;
   return (
     <>
-      <div class="has-doodles">
+      <div class="has-doodles home-page">
       <Doodles />
       <TopBar title="ILO Study" />
-      <div class="wrap">
-        <EssayNudge />
-        <TargetCard />
-        <BriefingCard />
-        {data && <ReefCard reef={data.reef} />}
+      {/* wide screens: three columns (do now · today · reef and rewards); phones: one column in the usual order */}
+      <div class="wrap home-dash">
+        <div class="dash-col">
+          <O n={1}><EssayNudge /></O>
+          <O n={2}><TargetCard /></O>
+          <O n={8}>
+        {ai && !ai.ready && ai.reason !== 'offline' && (
+          <div class="notice small">
+            {ai.message} {ai.reason !== 'cap-reached' && <a href="#/settings">Open settings</a>}
+          </div>
+        )}
+          </O>
+          <O n={9}>
+            {data?.cards.map((c) => <ModuleCard key={c.m.id} c={c} />)}
+            {adding ? <AddModule onDone={() => setAdding(false)} /> : (
+              <button class="btn ghost" onClick={() => setAdding(true)}>＋ Add a module</button>
+            )}
+          </O>
+        </div>
+        <div class="dash-col">
+          <O n={3}><BriefingCard /></O>
+          <O n={5}>
         <div class="hero">
           <h2>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''} 👋</h2>
           <p>
@@ -95,23 +115,16 @@ export function Home() {
             <div class="stat"><b>+{stats?.todayXp ?? 0}</b><span>XP today</span></div>
           </div>
         </div>
-
-        <WeekReportHome />
-
-        <ExamCard />
-
-        {ai && !ai.ready && ai.reason !== 'offline' && (
-          <div class="notice small">
-            {ai.message} {ai.reason !== 'cap-reached' && <a href="#/settings">Open settings</a>}
-          </div>
-        )}
-        {data?.cards.map((c) => <ModuleCard key={c.m.id} c={c} />)}
-        {adding ? <AddModule onDone={() => setAdding(false)} /> : (
-          <button class="btn ghost" onClick={() => setAdding(true)}>＋ Add a module</button>
-        )}
-        {stats && <Quests g={stats} />}
-        {stats && <BadgeShelf g={stats} />}
-        <DemoCard compact />
+          </O>
+          <O n={6}><WeekReportHome /></O>
+          <O n={7}><ExamCard /></O>
+          <O n={10}>{stats && <Quests g={stats} />}</O>
+        </div>
+        <div class="dash-col">
+          <O n={4}>{data && <ReefCard reef={data.reef} />}</O>
+          <O n={11}>{stats && <BadgeShelf g={stats} />}</O>
+          <O n={12}><DemoCard compact /></O>
+        </div>
       </div>
       </div>
     </>

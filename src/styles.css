@@ -1007,3 +1007,17 @@ body.focus .wrap { padding-top: 6vh; }
 .ilo-id .tag { margin-left: 6px; }
 .next-level { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .essay-nudge { border: 2px solid var(--warn); }
+
+/* ============ Home dashboard: fills a wide screen ============ */
+.home-dash { display: flex; flex-direction: column; }
+.home-dash .dash-col { display: contents; }
+@media (min-width: 1100px) {
+  .home-dash {
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px;
+    max-width: 1680px; align-items: start; padding-left: 24px; padding-right: 24px;
+  }
+  .home-dash .dash-col { display: block; min-width: 0; }
+  .home-dash .dash-item > .card:first-child, .home-dash .dash-item > .hero:first-child { margin-top: 14px; }
+  /* the margin doodles would sit on top of the dashboard */
+  .home-page > .doodles { display: none; }
+}
