@@ -15,7 +15,8 @@ import { QuestionCard } from './QuestionCard';
 
 type Phase = 'loading' | 'question' | 'empty' | 'summary';
 
-export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?: string }) {
+/** quick = a short review for low-energy days: just this many questions you've seen before, due ones first. */
+export function Session({ moduleId, lectureId, quick }: { moduleId: string; lectureId?: string; quick?: number }) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [loadingMsg, setLoadingMsg] = useState('');
   const ctxRef = useRef<SessionCtx | null>(null);
@@ -29,7 +30,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
   const gameRef = useRef<GameState | null>(null);
   const startXp = useRef(0);
   const [sessionXp, setSessionXp] = useState(0);
-  const [title, setTitle] = useState(lectureId ? 'Recap' : 'Session');
+  const [title, setTitle] = useState(lectureId ? 'Recap' : quick ? `Just ${quick}` : 'Session');
   const celebrate = async () => {
     const before = gameRef.current;
     const after = await loadGame();
@@ -63,10 +64,10 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
       startXp.current = gameRef.current.xp;
       // recap: only this lecture's questions you have already met
       // recap: only this lecture's questions you have already met; mixed review: skip lesson questions you haven't reached yet
-      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : (i) => !(i.sectionId && i.seenCount === 0));
+      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 : (i) => !(i.sectionId && i.seenCount === 0));
       ctxRef.current = ctx;
       let it = await nextItem(ctx);
-      if (!it && !lectureId) {
+      if (!it && !lectureId && !quick) {
         const st = await aiStatus();
         if (st.ready && !settings.waitForComputer()) {
           setLoadingMsg('Writing your first questions from the slides…');
@@ -85,7 +86,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
         }
       }
       if (!it) {
-        setEmptyMsg('Nothing to recap in this lecture yet: finish its lesson first.');
+        setEmptyMsg(quick ? 'Nothing to review yet: start a lesson first.' : 'Nothing to recap in this lecture yet: finish its lesson first.');
         return setPhase('empty');
       }
       setItem(it);
@@ -101,7 +102,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
       confetti(window.innerWidth / 2, 180, nextCombo >= 3 ? 70 : 34);
     } else setCombo(0);
     celebrate();
-    if (!lectureId) {
+    if (!lectureId && !quick) {
       const unseen = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && i.seenCount === 0).length;
       if (unseen < 6 && !settings.waitForComputer()) topUpPool(moduleId); // only while you're doing a mixed review and it's running low
     }
@@ -119,6 +120,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
     const ctx = ctxRef.current!;
     setPhase('loading');
     setLoadingMsg('');
+    if (quick && ctx.served.length >= quick) return finish();
     const it = await nextItem(ctx);
     if (it) {
       setItem(it);
@@ -136,7 +138,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
   const elapsed = ctxRef.current ? now - ctxRef.current.record.startedAt : 0;
   const answered = ctxRef.current?.record.attemptIds.length ?? 0;
 
-  if (phase === 'summary' && summary) return <Summary summary={summary} moduleId={moduleId} xp={sessionXp} game={gameRef.current} />;
+  if (phase === 'summary' && summary) return <Summary summary={summary} moduleId={moduleId} xp={sessionXp} game={gameRef.current} quick={!!quick} />;
 
   return (
     <div class="has-doodles">
@@ -173,7 +175,7 @@ export function Session({ moduleId, lectureId }: { moduleId: string; lectureId?:
   );
 }
 
-function Summary({ summary, moduleId, xp, game }: { summary: SessionSummary; moduleId: string; xp: number; game: GameState | null }) {
+function Summary({ summary, moduleId, xp, game, quick }: { summary: SessionSummary; moduleId: string; xp: number; game: GameState | null; quick?: boolean }) {
   const pct = summary.answered ? Math.round((summary.correct / summary.answered) * 100) : 0;
   useEffect(() => {
     if (summary.answered > 0) {
@@ -224,7 +226,9 @@ function Summary({ summary, moduleId, xp, game }: { summary: SessionSummary; mod
               Next review due {summary.nextDue.getTime() <= Date.now() + 3600_000 ? 'within the hour' : summary.nextDue.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.
             </p>
           )}
+          {quick && summary.answered > 0 && <p class="small">Done: today counts. Feeling warmer? Carry on with the rest of your reviews.</p>}
           <button class="btn primary big" onClick={() => go('/')}>Finish</button>
+          {quick && <button class="btn" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}/study`)}>Keep going →</button>}
           <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>See what I know</button>
         </div>
       </div>

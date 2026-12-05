@@ -199,7 +199,9 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    dropped). Admin and anecdotes are left out. Each step card shows the section's **animated diagram with this
    step highlighted** and **the slide it comes from** (PDF page or PowerPoint pictures).
 2. **Question on that step straight away.** Press "Got it" and answer 1–2 questions on just that idea. Any step
-   the model missed gets an on-device fill-the-gap from its quote, so nothing goes untested.
+   the model missed gets an on-device fill-the-gap from its quote, so nothing goes untested. Because the exams are
+   mostly essays, lessons written from 5 Dec 2026 lean on **written answers**: at least half the questions are short
+   explanations, with multiple choice kept for common misconceptions (lessons written earlier are unchanged).
 3. **Link it back.** From the second step on, a question ties the new step to an earlier one ("Why must
    denaturation happen before the primers can anneal?", or put the steps so far in order).
 4. **Arrow on.** The button names the next step ("Next: Annealing →"). **◀ Back** walks back through the steps
@@ -335,6 +337,9 @@ and past papers.
   with a button into mixed review (which asks due questions first). An answer today to a question you'd already
   answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
+* **⚡ Just 5 questions** (low-energy days): 5 questions you've seen before, due ones first, from the module with
+  the most reviews left (`#/m/<id>/study/5`). About 2 minutes; it counts as a study day for the streak and towards
+  the day's reviews, and ends with "Keep going →" into the full review.
 * **Both modules every day**, each as its own block, starting with a different one each day. Spacing research
   favours short gaps (each module every day); new material sticks better studied in one block before switching.
 * **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)

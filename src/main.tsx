@@ -95,7 +95,7 @@ function Screen() {
     const id = parts[1];
     if (parts[2] === 'upload') return <Upload key={id} moduleId={id} />;
     if (parts[2] === 'ilos') return <IloConfirm key={id} moduleId={id} />;
-    if (parts[2] === 'study') return <Session key={route} moduleId={id} />;
+    if (parts[2] === 'study') return <Session key={route} moduleId={id} quick={Number(parts[3]) || undefined} />;
     if (parts[2] === 'lectures') return <LectureEdit key={id} moduleId={id} />;
     if (parts[2] === 'map') return <MapPage key={id} moduleId={id} />;
     if (parts[2] === 'l' && parts[3]) {

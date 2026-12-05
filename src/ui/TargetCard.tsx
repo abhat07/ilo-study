@@ -23,6 +23,8 @@ function TargetView({ t }: { t: Target }) {
   // reviews and lectures weigh the same in the bar: half each when both are set
   const parts = [t.reviewGoal > 0 ? Math.min(1, t.reviewsDone / t.reviewGoal) : null, t.goal > 0 ? Math.min(1, t.doneToday / t.goal) : null].filter((x): x is number => x !== null);
   const frac = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 1;
+  // low-energy days: 5 reviews from the module with the most still due
+  const quickMod = [...t.modules].sort((a, b) => (b.reviewGoal - b.reviewsDone) - (a.reviewGoal - a.reviewsDone))[0];
   return (
     <div class={'card target-card' + (t.hit ? ' hit' : '')}>
       <div class="tc-head">
@@ -39,6 +41,13 @@ function TargetView({ t }: { t: Target }) {
         </div>
       </div>
       <div class="tc-bar"><span style={{ width: `${frac * 100}%` }} /></div>
+      {!t.hit && quickMod && (
+        <div class="tc-quick small">
+          <span class="muted">Not feeling it today?</span>
+          <button class="btn sm" onClick={() => go(`/m/${quickMod.id}/study/5`)}>⚡ Just 5 questions</button>
+          <span class="muted">About 2 minutes. It still counts as a study day for your streak.</span>
+        </div>
+      )}
       <div class="tc-mods">
         {t.modules.map((m, i) => (
           <div key={m.id} class={'tc-mod' + (m.hit ? ' hit' : '')}>

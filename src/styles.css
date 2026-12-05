@@ -880,6 +880,7 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .tc-mod-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tc-mod-main .btn { margin-top: 4px; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tc-foot { margin: 10px 0 4px; }
+.tc-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: -4px 0 12px; }
 .detail-why { background: var(--card-2); border-left: 4px solid var(--brand-2); border-radius: 0 12px 12px 0; padding: 10px 12px; }
 .complete-tick { gap: 10px; align-items: center; cursor: pointer; }
 .complete-tick input { width: 22px; height: 22px; margin: 0; }
