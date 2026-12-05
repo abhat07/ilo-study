@@ -79,6 +79,7 @@ export function mockRespond(call: JsonCall): unknown {
       points,
       overall_reasoning: 'Demo marker: counts key words from the model answer. The real marker judges meaning against the rubric.',
       confidence: 'medium',
+      next_level: '(Demo) For top marks, name the experiment that shows this and say what it found.',
       feedback: hit >= 2 ? 'Good: you used the key terms. Check the model answer for anything you left out.' : 'Use the key terms from the slide: compare your answer with the model answer below.',
     } satisfies MarkOut;
   }
@@ -214,6 +215,20 @@ export function mockRespond(call: JsonCall): unknown {
         : `(Demo detailed feedback) The answer is "${correct}". The lecture says: ${passage.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')}`,
       beyond_materials: '',
     } satisfies ReviewOut;
+  }
+  if (call.purpose.startsWith('evidence')) {
+    const ilo = (u.match(/This lecture's ILOs:\n([A-Z]+-\d+): /) ?? [])[1] ?? '';
+    const ps = [...u.matchAll(/<passage id="([^"]+)"[^>]*>\n([\s\S]*?)\n<\/passage>/g)];
+    const experiments = ps.slice(0, 2).map(([, pid, text], k) => {
+      const s = text.split(/(?<=[.!?])\s+/).find((x) => x.split(/\s+/).length >= 8) ?? text;
+      const q = s.split(/\s+/).slice(0, 12).join(' ');
+      return { name: `(Demo) the classic experiment ${k + 1} from this lecture`, done: `(Demo) Researchers tested it: ${s}`, showed: '(Demo) It showed the mechanism works as the lecture says.', claim: `(Demo) ${s}`, ilo_id: ilo, passage_id: pid, quote: q };
+    });
+    return { experiments };
+  }
+  if (call.purpose.startsWith('module links')) {
+    const a = /^A1: /m.test(u), b = /^B1: /m.test(u);
+    return { links: a && b ? [{ a: 'A1', b: 'B1', prompt: '(Demo link) Explain how a technique from one module could be used to study a process from the other.', answer: '(Demo) Use the technique to measure the process, then compare.', explanation: '(Demo) Synthesis across modules earns top marks.', rubric: [{ point: 'Describes the technique', marks: 1 }, { point: 'Applies it to the process', marks: 1 }, { point: 'Says what result would show', marks: 1 }] }] : [] };
   }
   if (call.purpose.startsWith('past paper')) {
     const refs = [...u.matchAll(/^(Q\d+)\. /gm)].map((m) => m[1]).concat([...u.matchAll(/^(E\d+) \(Section/gm)].map((m) => m[1]));

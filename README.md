@@ -341,6 +341,23 @@ with a fresh set. Answers count like any others. Record: kv `reef:boss:<lectureI
 but the question. Optional ocean sound, made in the browser (filtered noise that swells like waves); silent by
 default. Both are remembered per device.
 
+## Essay building blocks
+
+* **Evidence cards** (`src/learn/evidence.ts`): mark schemes reward named experimental evidence. The write-ahead
+  computer picks the 2–6 key experiments of each lecture with a lesson (6 lectures per run, subscription) and each
+  becomes a card tagged "🔬 evidence to cite", asked one way or the other: "What did <experiment> show, and how was
+  it done?" or "What experimental evidence supports <idea>?". Its quote is checked against the lecture.
+* **Links between modules** (`src/learn/crosslinks.ts`): mark schemes reward synthesis across modules. The computer
+  reads both modules' lesson outlines and writes up to 8 questions where they genuinely connect ("🔗 AMB ↔ GEN"),
+  again when either module gains 3 more sections.
+* Both only come up in mixed review once you've started the lesson sections they draw on (`needs`, `unlocked`).
+* **New questions get a turn** (`selectNext`): every 4th mixed-review question is a new exam-style one (evidence
+  card, link, past-paper question, or a context, data, calculation or select-all question) when one is waiting, so a
+  backlog of overdue reviews can't hold them back. The daily target still counts only overdue reviews.
+* **"⬆️ For a first"**: the marker adds one specific sentence on what would lift a written answer towards a first,
+  the way this module's mark schemes reward it (from the past papers' style guide). It never changes the mark.
+* **Essay practice reminder** (`src/ui/EssayNudge.tsx`): a home-screen card from 22 Dec until mid-January.
+
 ## Past papers (`src/papers/`, module page)
 
 Upload a past paper (.docx, answers highlighted as in the department's answer keys). Future papers can test quite

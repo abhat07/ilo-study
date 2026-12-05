@@ -16,11 +16,15 @@ import { writeBriefing } from '../src/learn/briefing';
 import { papersFor } from '../src/papers/store';
 import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
+import { writeEvidence } from '../src/learn/evidence';
+import { writeLinks } from '../src/learn/crosslinks';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
 /** Older sections given context questions per run (spreads the subscription use over a few runs). */
 const CONTEXT_PER_RUN = 12;
+/** Lectures given evidence cards per run. */
+const EVIDENCE_PER_RUN = 6;
 
 export interface RunOptions {
   remote: Remote;
@@ -40,8 +44,9 @@ export async function run({ remote, backend, device, modules = [], log = console
   const mods = (await d.getAll('modules')).filter((m) => !want.length || want.includes(m.id.toLowerCase()) || want.includes(m.name.toLowerCase()));
   if (want.length && !mods.length) throw new Error(`No module called ${modules.join(', ')}.`);
 
-  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, papers: 0, context: 0 };
+  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, papers: 0, context: 0, evidence: 0, links: 0 };
   let contextLeft = CONTEXT_PER_RUN;
+  let evidenceLeft = EVIDENCE_PER_RUN;
   const activeItems = async (moduleId: string) => (await byModule('items', moduleId)).filter((i) => i.status === 'active').length;
   try {
     // first run of the day: the morning briefing
@@ -82,12 +87,36 @@ export async function run({ remote, backend, device, modules = [], log = console
         contextLeft--;
       }
       if (old.length) await syncOnce(remote, device);
-      const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && i.seenCount === 0).length;
+      // evidence cards: the key experiments of each lecture with a written lesson
+      const lessoned = new Set((await byModule('sections', mod.id)).filter((s) => s.points.length).map((s) => s.lectureId));
+      let ev = 0;
+      for (const L of (await byModule('lectures', mod.id)).filter((l) => lessoned.has(l.id)).sort((a, b) => a.number - b.number)) {
+        if (evidenceLeft <= 0) break;
+        const n = await writeEvidence(L);
+        if (n === null) continue;
+        log(`${mod.name} · Lecture ${L.number}: ${n} evidence card${n === 1 ? '' : 's'}`);
+        report.evidence! += n;
+        report.questions += n;
+        evidenceLeft--;
+        ev++;
+      }
+      if (ev) await syncOnce(remote, device);
+      const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;
       if (unseen < POOL_LOW) {
         log(`${mod.name}: writing review questions…`);
         const before = await activeItems(mod.id);
         await topUpPool(mod.id, 4);
         report.questions += Math.max(0, (await activeItems(mod.id)) - before);
+      }
+    }
+    // questions linking two modules (when there's enough new material)
+    for (let i = 0; i < mods.length; i++) for (let j = i + 1; j < mods.length; j++) {
+      const n = await writeLinks(mods[i], mods[j]);
+      if (n) {
+        log(`${mods[i].short} ↔ ${mods[j].short}: ${n} link question${n === 1 ? '' : 's'}`);
+        report.links! += n;
+        report.questions += n;
+        await syncOnce(remote, device);
       }
     }
   } catch (e) {

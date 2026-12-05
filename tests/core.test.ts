@@ -207,6 +207,18 @@ describe('local marking', () => {
 });
 
 describe('session selection', () => {
+  it('every 4th question is a waiting exam-style one, even with overdue reviews; questions with no ILO can be picked', () => {
+    const overdue = (id: string, ilo: string) => item({ id, iloIds: [ilo], seenCount: 2, card: { ...newCard(new Date(0)), state: 2, due: new Date(0), last_review: new Date(0), stability: 1 } as any });
+    const due = ['d1', 'd2', 'd3', 'd4', 'd5'].map((id, k) => overdue(id, `D-0${k}`));
+    const ev = item({ id: 'ev', iloIds: ['E-01'], type: 'short', evidence: true });
+    const paperQ = item({ id: 'pp', iloIds: [], type: 'multi', paper: { id: 'p', label: 'GEN 2025 Q1', figs: [] } });
+    const fileOf = (i: Item) => i.id;
+    // 3 served so far: the next one is the 4th
+    expect(selectNext([...due, ev], { served: ['x1', 'x2', 'x3'], retry: [] }, {}, fileOf)?.id).toBe('ev');
+    // other slots still go to overdue reviews
+    expect(selectNext([...due, ev], { served: ['x1'], retry: [] }, {}, fileOf)?.id).toMatch(/^d/);
+    expect(selectNext([...due, paperQ], { served: ['x1', 'x2', 'x3'], retry: [] }, {}, fileOf)?.id).toBe('pp');
+  });
   it('interleaves ILOs rather than blocking', () => {
     const a1 = item({ id: 'a1', iloIds: ['A-01'] });
     const a2 = item({ id: 'a2', iloIds: ['A-01'] });

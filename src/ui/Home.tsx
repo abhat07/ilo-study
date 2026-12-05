@@ -18,6 +18,7 @@ import { ReefCard } from './Reef';
 import { ExamCard } from './PlanPage';
 import { TargetCard } from './TargetCard';
 import { BriefingCard } from './Briefing';
+import { EssayNudge } from './EssayNudge';
 import { WeekReportHome } from './WeekReport';
 
 interface CardInfo {
@@ -66,6 +67,7 @@ export function Home() {
       <Doodles />
       <TopBar title="ILO Study" />
       <div class="wrap">
+        <EssayNudge />
         <TargetCard />
         <BriefingCard />
         {data && <ReefCard reef={data.reef} />}

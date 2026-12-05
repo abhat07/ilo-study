@@ -220,7 +220,7 @@ export interface SectionJob {
   call: JsonCall;
 }
 
-const sectionIdOf = (lectureId: string, iloId: string) => `${lectureId}|${iloId}`;
+export const sectionIdOf = (lectureId: string, iloId: string) => `${lectureId}|${iloId}`;
 
 async function saveEmpty(lecture: Lecture, ilo: Ilo, order: number, intro: string): Promise<LearnSection> {
   const s: LearnSection = {

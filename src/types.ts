@@ -110,6 +110,12 @@ export interface Item {
   data?: QData;
   /** a real past-paper question: which paper, its label ("GEN 2025 Q4") and its figures */
   paper?: { id: string; label: string; figs: string[] };
+  /** an evidence card: a key experiment to cite in essays */
+  evidence?: boolean;
+  /** a question linking two modules: their short names, e.g. ["AMB", "GEN"] */
+  crossLink?: string[];
+  /** lesson sections you must have started before this is asked in mixed review */
+  needs?: string[];
   distractorWhy: string[]; // mcq: why each option is right/wrong
   answer: string; // model answer / cloze answer
   acceptedAnswers: string[]; // cloze alternatives
@@ -144,6 +150,8 @@ export interface MarkDetail {
   reasoning?: string;
   confidence?: 'low' | 'medium' | 'high';
   feedback?: string;
+  /** what would lift a written answer towards a first-class exam answer */
+  nextLevel?: string;
 }
 
 export interface Attempt {

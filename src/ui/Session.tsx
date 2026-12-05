@@ -5,7 +5,7 @@ import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
 import { settings } from '../settings';
 import { FocusMode } from './Focus';
-import { SESSION_TARGET_MS, endSession, nextItem, startSession, type SessionCtx, type SessionSummary } from '../engine/session';
+import { SESSION_TARGET_MS, endSession, nextItem, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go, where } from './common';
 import { syncNow } from '../sync/sync';
 import { Doodles, FootArt } from './Doodles';
@@ -64,7 +64,8 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
       startXp.current = gameRef.current.xp;
       // recap: only this lecture's questions you have already met
       // recap: only this lecture's questions you have already met; mixed review: skip lesson questions you haven't reached yet
-      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 : (i) => !(i.sectionId && i.seenCount === 0));
+      const started = await startedSections();
+      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 : (i) => !(i.sectionId && i.seenCount === 0) && unlocked(i, started));
       ctxRef.current = ctx;
       let it = await nextItem(ctx);
       if (!it && !lectureId && !quick) {
@@ -103,7 +104,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
     } else setCombo(0);
     celebrate();
     if (!lectureId && !quick) {
-      const unseen = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && i.seenCount === 0).length;
+      const unseen = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;
       if (unseen < 6 && !settings.waitForComputer()) topUpPool(moduleId); // only while you're doing a mixed review and it's running low
     }
   };

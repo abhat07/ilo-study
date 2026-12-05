@@ -22,6 +22,10 @@ export interface WriterReport {
   papers?: number;
   /** older lesson sections given context questions */
   context?: number;
+  /** evidence cards written (also counted in questions) */
+  evidence?: number;
+  /** questions linking two modules (also counted in questions) */
+  links?: number;
   /** why it stopped early, e.g. the Claude usage limit */
   error?: string;
 }

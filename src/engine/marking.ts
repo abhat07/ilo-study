@@ -8,6 +8,7 @@
  *    synonym is accepted by the same call.
  */
 import { questionText } from './itemText';
+import { styleGuide } from '../papers/store';
 import { db, kvGet, kvSet, sha256 } from '../db';
 import type { Item, MarkDetail } from '../types';
 import { callJSON } from '../ai/client';
@@ -48,7 +49,7 @@ function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute?: s
     purpose: tier === 'BULK' ? 'mark short answer' : dispute ? 'mark again (disputed)' : 'mark again (unsure)',
     tier,
     system: MARK_SYSTEM,
-    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it)) +
+    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it), await styleGuide(it.moduleId)) +
       (dispute ? `\n\nThe student disputes an earlier mark and says: "${dispute.slice(0, 500)}". Mark the answer afresh and fairly; award marks only for what the answer actually says.` : ''),
     schema: MARK_SCHEMA,
     maxTokens: 6000,
@@ -69,6 +70,7 @@ export function markFrom(out: MarkOut): MarkDetail {
     reasoning: `${Math.round(got * 2) / 2} of ${avail} marks. ${out.overall_reasoning}`.trim(),
     confidence: out.confidence,
     feedback: out.feedback,
+    ...(out.next_level?.trim() ? { nextLevel: out.next_level.trim() } : {}),
   };
 }
 

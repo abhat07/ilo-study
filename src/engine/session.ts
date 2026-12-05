@@ -36,11 +36,30 @@ export async function masteryMap(moduleId: string): Promise<Record<string, numbe
   return out;
 }
 
+/** Lesson sections you've started (answered at least one of their questions), across all modules. */
+export async function startedSections(): Promise<Set<string>> {
+  const all = await (await db()).getAll('items');
+  return new Set(all.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!));
+}
+
+/** Evidence cards and links between modules wait until you've started the sections they draw on. */
+export const unlocked = (i: Item, started: Set<string>) => i.seenCount > 0 || !i.needs?.length || i.needs.every((id) => started.has(id));
+
 export async function startSession(moduleId: string, filter?: (i: Item) => boolean): Promise<SessionCtx> {
   const record: SessionRecord = { id: uid('se_'), moduleId, startedAt: Date.now(), attemptIds: [], masteryBefore: await masteryMap(moduleId) };
   await (await db()).put('sessions', record);
   return { record, served: [], retry: [], filter };
 }
+
+/**
+ * New exam-style questions waiting in mixed review: evidence cards, links between modules, past-paper questions,
+ * and context questions (data, calculations, select-all, new scenarios) outside lessons.
+ */
+export const isNewExamStyle = (it: Item) =>
+  it.seenCount === 0 && !it.sectionId &&
+  (!!it.evidence || !!it.crossLink || !!it.paper || !!it.data || it.transfer || it.type === 'multi' || it.type === 'number' || it.cacheKey.startsWith('context|'));
+/** Every 4th mixed-review question is one of those when any is waiting, so a backlog of due reviews can't starve them. */
+export const EXAM_SLOT_EVERY = 4;
 
 /** Pure selection so it can be unit-tested. */
 export function selectNext(
@@ -68,11 +87,13 @@ export function selectNext(
   }
 
   const served = new Set(ctx.served);
+  const examSlot = (n + 1) % EXAM_SLOT_EVERY === 0;
   let best: Item | null = null;
   let bestScore = -Infinity;
   for (const it of items) {
     if (it.status !== 'active' || served.has(it.id)) continue;
-    const m = Math.min(...it.iloIds.map((x) => mastery[x] ?? 0));
+    // (a question matched to no ILO, e.g. some past-paper ones, counts as middling, not as never-pick)
+    const m = it.iloIds.length ? Math.min(...it.iloIds.map((x) => mastery[x] ?? 0)) : 0.5;
     let s: number;
     if (it.seenCount > 0) {
       if (!isDue(it.card, now)) s = 0.1; // filler only
@@ -84,6 +105,7 @@ export function selectNext(
     if (it.iloIds.some((x) => recentIlos.has(x))) s -= 2;
     if (s > 0.5 && it.iloIds.some((x) => partners.has(x))) s += 2.5; // anything but a not-due filler
     if (fileOf(it) === lastFile) s -= 0.75;
+    if (examSlot && isNewExamStyle(it)) s += 10;
     // small deterministic jitter so ties don't always resolve the same way
     s += (hashStr(it.id + n) % 100) / 1000;
     if (s > bestScore) {

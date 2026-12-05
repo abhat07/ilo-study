@@ -179,3 +179,99 @@ describe('context questions for lessons written before they existed', () => {
     expect(added.lectureId).toBe('GEN-L1');
   });
 });
+
+// ---- evidence cards, links between modules, unlocking, essay reminder, "for a first" feedback
+import { writeEvidence } from '../src/learn/evidence';
+import { writeLinks } from '../src/learn/crosslinks';
+import { unlocked } from '../src/engine/session';
+import { showEssayNudge, ESSAY_FROM, ESSAY_UNTIL } from '../src/ui/EssayNudge';
+import { markFrom } from '../src/engine/marking';
+import { markUser } from '../src/ai/prompts';
+
+describe('evidence cards', () => {
+  beforeEach(async () => {
+    use();
+    const d = await db();
+    await d.put('modules', mod);
+    await d.put('lectures', lecture);
+    await d.put('ilos', ilo);
+    await d.put('chunks', chunk);
+    await d.put('files', { id: 'f', moduleId: 'GEN', name: 'L1.pdf', kind: 'pdf', size: 1, hash: 'h', uploadedAt: T0, hasIlos: false, status: 'active', version: 1, chunkCount: 1, ocrCount: 0 } as any);
+  });
+  afterEach(() => setBackend(undefined as any));
+  const exp = (name: string, quote = 'a favoured dominant allele rises quickly at first and then slowly') =>
+    ({ name, done: 'Allele frequencies were followed over generations.', showed: 'The dominant allele rose fast, then slowed.', claim: 'Dominant alleles spread fast at first.', ilo_id: 'GEN-01', passage_id: 'p1', quote });
+  it('turns key experiments into cards asked both ways, locked until the section is started, once per lecture', async () => {
+    let calls = 0;
+    setBackend(async () => { calls++; return { experiments: [exp('Haldane selection model'), exp('Field mouse study'), exp('Made up', 'words that are not in the passage at all anywhere')] }; });
+    expect(await writeEvidence(lecture)).toBe(2);
+    const cards = (await (await db()).getAll('items')).sort((a, b) => a.id.localeCompare(b.id));
+    expect(cards.every((c) => c.evidence && c.type === 'short' && !c.sectionId)).toBe(true);
+    expect(cards[0].prompt).toMatch(/^What did Haldane selection model show/);
+    expect(cards[1].prompt).toMatch(/What experimental evidence supports this\? "Dominant alleles/);
+    expect(cards[1].rubric[0].point).toMatch(/Names the right evidence/);
+    expect(cards[0].needs).toEqual(['GEN-L1|GEN-01']);
+    expect(await writeEvidence(lecture)).toBeNull();
+    expect(calls).toBe(1);
+  });
+});
+
+describe('unlocking', () => {
+  const it0 = { seenCount: 0, needs: ['A|1', 'B|2'] } as unknown as Item;
+  it('waits for every section it needs; once seen it stays available', () => {
+    expect(unlocked(it0, new Set(['A|1']))).toBe(false);
+    expect(unlocked(it0, new Set(['A|1', 'B|2']))).toBe(true);
+    expect(unlocked({ ...it0, seenCount: 1 }, new Set())).toBe(true);
+    expect(unlocked({ seenCount: 0 } as Item, new Set())).toBe(true);
+  });
+});
+
+describe('links between modules', () => {
+  const AMB: Module = { ...mod, id: 'AMB', short: 'AMB', name: 'Applied Molecular Biology' };
+  const sec = (m: string, n: number): LearnSection => ({
+    id: `${m}-L1|${m}-0${n}`, moduleId: m, lectureId: `${m}-L1`, iloId: `${m}-0${n}`, order: n, title: `${m} topic ${n}`, intro: '',
+    points: [{ text: 'x', quote: 'q', chunkId: 'c1', label: 'Step' }], visual: { kind: 'none', title: '', columns: [], items: [] }, chunkIds: ['c1'], itemIds: [], updatedAt: T0, v: 3,
+  });
+  beforeEach(async () => {
+    use();
+    const d = await db();
+    await d.put('modules', AMB);
+    await d.put('modules', mod);
+    await d.put('chunks', chunk);
+    await d.put('sections', sec('AMB', 1));
+    await d.put('sections', sec('GEN', 1));
+  });
+  afterEach(() => setBackend(undefined as any));
+  const link = { a: 'A1', b: 'B1', prompt: 'Explain how CRISPR could test selection on coat colour.', answer: 'Edit the allele and compare fitness.', explanation: 'Synthesis.', rubric: [{ point: 'edit', marks: 1 }, { point: 'compare', marks: 1 }] };
+  it('writes links needing both sections, then waits for 3 more sections before writing again', async () => {
+    let calls = 0;
+    setBackend(async () => { calls++; return { links: [link, { ...link, a: 'A9' }] }; });
+    expect(await writeLinks(AMB, mod)).toBe(1);
+    const it1 = (await (await db()).getAll('items'))[0];
+    expect(it1.crossLink).toEqual(['AMB', 'GEN']);
+    expect(it1.needs).toEqual(['AMB-L1|AMB-01', 'GEN-L1|GEN-01']);
+    expect(await writeLinks(AMB, mod)).toBe(0);
+    expect(calls).toBe(1);
+    for (const n of [2, 3, 4]) await (await db()).put('sections', sec('GEN', n));
+    await writeLinks(AMB, mod);
+    expect(calls).toBe(2);
+  });
+});
+
+describe('essay practice reminder', () => {
+  it('shows from 22 Dec until the exams, unless hidden', () => {
+    expect(showEssayNudge(ESSAY_FROM - 1)).toBe(false);
+    expect(showEssayNudge(ESSAY_FROM + 1)).toBe(true);
+    expect(showEssayNudge(ESSAY_FROM + 1, true)).toBe(false);
+    expect(showEssayNudge(ESSAY_UNTIL)).toBe(false);
+  });
+});
+
+describe('"for a first" feedback', () => {
+  it('the marker gets the mark-scheme style and its advice is shown', () => {
+    expect(markUser('Q', [], 'A', 'P', 'ans', 'ILO', '- rewards named evidence')).toMatch(/HOW THIS MODULE'S EXAMS ARE MARKED[\s\S]*named evidence/);
+    expect(markUser('Q', [], 'A', 'P', 'ans')).not.toMatch(/HOW THIS MODULE/);
+    const m = markFrom({ marks_available: 2, marks_awarded: 1, points: [], overall_reasoning: '', confidence: 'high', feedback: 'ok', next_level: 'Name the Bicoid experiment.' });
+    expect(m.nextLevel).toBe('Name the Bicoid experiment.');
+  });
+});

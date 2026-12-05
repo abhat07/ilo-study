@@ -1005,3 +1005,5 @@ body.focus .wrap { padding-top: 6vh; }
 .paper-row .tag { margin: 4px 6px 0 0; }
 .paper-fig { display: block; max-width: 100%; border-radius: 8px; margin: 8px 0; background: #fff; }
 .ilo-id .tag { margin-left: 6px; }
+.next-level { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.essay-nudge { border: 2px solid var(--warn); }

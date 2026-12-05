@@ -190,6 +190,8 @@ export function QuestionCard(props: {
           {props.tags?.map((t) => <span key={t.text} class={'tag ' + (t.cls ?? '')}>{t.text}</span>)}
           {item.transfer && <span class="tag warn">new scenario</span>}
           {item.paper && <span class="tag ok">📜 {item.paper.label}</span>}
+          {item.evidence && <span class="tag ok">🔬 evidence to cite</span>}
+          {item.crossLink && <span class="tag ok">🔗 {item.crossLink.join(' ↔ ')}</span>}
           {item.seenCount === 0 && phase === 'answer' && <span class="tag ok">new</span>}
         </div>
         <div class="ilo-line">
@@ -394,7 +396,9 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       )}
 
       {item.type === 'short' && mark.feedback ? (
-        <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}</div>
+        <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}
+          {mark.nextLevel && <div class="next-level"><b>⬆️ For a first:</b> {mark.nextLevel}</div>}
+        </div>
       ) : detail ? (
         <div class="detail-why"><b>Why:</b> {detail.explanation}</div>
       ) : (
