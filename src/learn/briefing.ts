@@ -15,7 +15,7 @@ import { sortedModules } from '../reef/state';
 export const BRIEF_PREFIX = 'brief:';
 export interface Weak { iloId: string; text: string; reminder: string; label: string }
 export interface Briefing { day: string; headline: string; today: string[]; weak: Weak[]; byComputer: boolean }
-export interface BriefRec { upd: number; headline: string; tips: { ilo_id: string; reminder: string }[] }
+export interface BriefRec { upd: number; headline: string; tips: { ilo_id: string; reminder: string }[]; /** the day's plan it was written from */ today?: string[] }
 
 export const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -57,7 +57,9 @@ export async function todaysBriefing(now = Date.now()): Promise<Briefing> {
   const rec = await kvGet<BriefRec | undefined>(BRIEF_PREFIX + plain.day, undefined);
   if (!rec) return plain;
   const tips = new Map(rec.tips.map((t) => [t.ilo_id, t.reminder]));
-  return { ...plain, headline: rec.headline || plain.headline, weak: plain.weak.map((w) => ({ ...w, reminder: tips.get(w.iloId) || w.reminder })), byComputer: true };
+  // a headline written before today's target existed would be out of date: keep the plain one then
+  const fresh = !!rec.today?.length || !plain.today.length;
+  return { ...plain, headline: (fresh && rec.headline) || plain.headline, weak: plain.weak.map((w) => ({ ...w, reminder: tips.get(w.iloId) || w.reminder })), byComputer: true };
 }
 
 const BRIEF_SCHEMA = {
@@ -88,11 +90,13 @@ export function briefCall(b: Briefing): JsonCall {
 /** The computer's first run of the day writes the briefing (once per day). True if it wrote one. */
 export async function writeBriefing(now = Date.now()): Promise<boolean> {
   const day = dayKey(now);
-  if (await kvGet(BRIEF_PREFIX + day, undefined)) return false;
+  const old = await kvGet<BriefRec | undefined>(BRIEF_PREFIX + day, undefined);
   const plain = await plainBriefing(now);
   if (!plain.today.length && !plain.weak.length) return false;
+  // one per day, rewritten once if it was written before the day's target existed
+  if (old && (old.today?.length || !plain.today.length)) return false;
   const out = await callJSON<{ headline: string; tips: { ilo_id: string; reminder: string }[] }>(briefCall(plain));
-  await (await db()).put('kv', { upd: Date.now(), headline: out.headline?.trim() ?? '', tips: out.tips ?? [] } satisfies BriefRec, BRIEF_PREFIX + day);
+  await (await db()).put('kv', { upd: Date.now(), headline: out.headline?.trim() ?? '', tips: out.tips ?? [], today: plain.today } satisfies BriefRec, BRIEF_PREFIX + day);
   notifyChange();
   return true;
 }

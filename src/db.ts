@@ -126,7 +126,8 @@ export async function ensureModules(): Promise<Module[]> {
   if (existing.length === 0) {
     const t = Date.now();
     for (const [i, m] of (isDemo() ? [DEMO_MODULE] : DEFAULT_MODULES).entries()) {
-      await d.put('modules', { ...m, createdAt: t + i, updatedAt: t + i, iloStatus: 'none' });
+      // updatedAt 0: a blank starter module is never "newer" than the real one synced from another device
+      await d.put('modules', { ...m, createdAt: t + i, updatedAt: 0, iloStatus: 'none' });
     }
     queueMicrotask(notifyChange);
     return d.getAll('modules');

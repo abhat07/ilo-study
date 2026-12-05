@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { __resetDbForTests, db } from '../src/db';
+import { __resetDbForTests, db, ensureModules } from '../src/db';
 import { syncOnce } from '../src/sync/sync';
 import { ConflictError, MemoryRemote } from '../src/sync/remote';
 import { newCard, review } from '../src/engine/scheduler';
@@ -65,6 +65,33 @@ describe('sync across devices', () => {
     // a second sync with nothing new changes nothing and pushes nothing
     const r3 = await syncOnce(remote, 'phone');
     expect(r3.pushed).toBe(false);
+  });
+
+  it('a new device’s blank modules never undo ILOs confirmed elsewhere (even if made later)', async () => {
+    use('mac');
+    await (await db()).put('modules', mod); // confirmed at T0
+    await (await db()).put('ilos', ilo(1, 'Describe PCR'));
+    await syncOnce(remote, 'mac');
+    // the phone opens the app first (blank modules, made now: after T0) and only then syncs
+    use('phone');
+    await ensureModules();
+    await syncOnce(remote, 'phone');
+    expect((await (await db()).get('modules', mod.id))?.iloStatus).toBe('confirmed');
+    use('mac');
+    await syncOnce(remote, 'mac');
+    expect((await (await db()).get('modules', mod.id))?.iloStatus).toBe('confirmed');
+  });
+
+  it('a module confirmed on one device reaches a device whose copy was edited more recently', async () => {
+    use('phone');
+    await (await db()).put('modules', { ...mod, iloStatus: 'none', ilosAt: undefined, updatedAt: T0 + 50_000 });
+    await syncOnce(remote, 'phone');
+    use('mac');
+    await (await db()).put('modules', mod); // confirmed at T0: older than the phone's edit
+    await syncOnce(remote, 'mac');
+    use('phone');
+    await syncOnce(remote, 'phone');
+    expect((await (await db()).get('modules', mod.id))?.iloStatus).toBe('confirmed');
   });
 
   it('merges answers given offline on two devices and agrees on the schedule', async () => {

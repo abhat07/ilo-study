@@ -13,7 +13,7 @@ import { db, notifyChange, onDataChange } from '../db';
 import { isDemo } from '../mode';
 import type { SlideImage, SourceFile } from '../types';
 import { ConflictError, GitHubRemote, RemoteAuthError, type Remote } from './remote';
-import { canonical, emptySnapshot, mergeSnapshots, type Snapshot } from './merge';
+import { canonical, emptySnapshot, mergeSnapshots, moduleRank, type Snapshot } from './merge';
 import { enforceReset, isSyncedGameKey, RESET_KEY } from './reset';
 
 const DATA_PATH = 'sync/data.json.gz';
@@ -122,7 +122,7 @@ export async function applySnapshot(m: Snapshot): Promise<number> {
 
   for (const mod of S.modules) {
     const cur = await tx.objectStore('modules').get(mod.id);
-    if (!cur || (mod.updatedAt ?? mod.createdAt) > (cur.updatedAt ?? cur.createdAt) || (mod.ilosAt ?? 0) > (cur.ilosAt ?? 0)) await put('modules', mod);
+    if (!cur || (mod.updatedAt ?? mod.createdAt) > (cur.updatedAt ?? cur.createdAt) || (mod.ilosAt ?? 0) > (cur.ilosAt ?? 0) || moduleRank(mod) > moduleRank(cur)) await put('modules', mod);
   }
   // ILO lists: replace a module's list when the merged one is from a newer confirmation
   const byMod = new Map<string, typeof S.ilos>();

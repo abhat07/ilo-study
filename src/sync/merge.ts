@@ -4,7 +4,8 @@
  * Rules, chosen so nothing you did on any device is lost:
  *  - attempts, spend, events, disputes, genlog: append-only → union by id
  *  - sessions: keep the version with more answers (then the one that has ended)
- *  - modules: newest update wins; each module's ILO list is taken as a whole from whichever
+ *  - modules: a confirmed module beats an unconfirmed one (a new device's blank modules must never undo ILOs
+ *    confirmed elsewhere), otherwise newest update wins; each module's ILO list is taken as a whole from whichever
  *    device confirmed it most recently (so deleting an ILO on one device propagates)
  *  - files: union; removed > superseded > active (a removal or newer upload on any device wins)
  *  - chunks (passages): newest update wins
@@ -52,6 +53,9 @@ export function emptySnapshot(): Snapshot {
     stores: { modules: [], files: [], chunks: [], ilos: [], items: [], attempts: [], disputes: [], sessions: [], spend: [], genlog: [], events: [], kv: [], lectures: [], sections: [], images: [] },
   };
 }
+
+/** How far a module is set up: confirmed ILOs > ILOs found but not confirmed > nothing. Nothing ever un-confirms one. */
+export const moduleRank = (m: Pick<Module, 'iloStatus'>) => (m.iloStatus === 'confirmed' ? 2 : m.iloStatus === 'pending' ? 1 : 0);
 
 function unionBy<T>(a: T[], b: T[], key: (x: T) => string, pick: (x: T, y: T) => T = (x) => x): T[] {
   const m = new Map<string, T>();
@@ -108,7 +112,8 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   const R = Math.max(resetOf(A0), resetOf(B0));
   const A = scrub(A0, R), B = scrub(B0, R);
 
-  const modules = unionBy(A.modules, B.modules, (m) => m.id, (x, y) => ((y.updatedAt ?? y.createdAt) > (x.updatedAt ?? x.createdAt) ? y : x));
+  const modules = unionBy(A.modules, B.modules, (m) => m.id, (x, y) =>
+    moduleRank(y) !== moduleRank(x) ? (moduleRank(y) > moduleRank(x) ? y : x) : (y.updatedAt ?? y.createdAt) > (x.updatedAt ?? x.createdAt) ? y : x);
 
   // ILO lists: per module, whole list from the side that confirmed most recently
   const ilosAtA = new Map(A.modules.map((m) => [m.id, m.ilosAt ?? 0]));

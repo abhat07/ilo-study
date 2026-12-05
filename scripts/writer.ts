@@ -40,8 +40,8 @@ export async function run({ remote, backend, device, modules = [], log = console
   try {
     // first run of the day: the morning briefing
     if (!want.length) {
-      log('Writing this morning’s briefing…');
       report.briefing = await writeBriefing();
+      if (report.briefing) log('Wrote this morning’s briefing.');
     }
     for (const mod of mods) {
       for (const L of (await buildLectures(mod.id)).filter((l) => l.iloIds.length)) {
