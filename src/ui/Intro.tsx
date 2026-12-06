@@ -41,7 +41,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
     const t = setTimeout(() => setPhase(step[0]), step[1]);
     return () => clearTimeout(t);
   }, [phase]);
-  const skip = () => setPhase('welcome');
+  // Skip: from the reef or the drawings to the welcome; from the welcome straight to the dashboard
+  const skip = () => setPhase(phase === 'welcome' ? 'leave' : 'welcome');
   return (
     <div class={`intro intro-${phase}`}>
       {(phase === 'reef' || phase === 'fade') && (
@@ -56,7 +57,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
           {(phase === 'welcome' || phase === 'leave') && <Welcome onContinue={() => setPhase('leave')} />}
         </div>
       )}
-      {phase !== 'welcome' && phase !== 'leave' && <button class="intro-skip" onClick={skip}>Skip <span aria-hidden="true">›</span></button>}
+      {phase !== 'leave' && <button class="intro-skip" onClick={skip}>Skip <span aria-hidden="true">›</span></button>}
     </div>
   );
 }
