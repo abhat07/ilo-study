@@ -23,6 +23,7 @@ import { applyTheme } from './settings';
 import { applyReefMotion } from './ui/motion';
 import { startAutoSync } from './sync/sync';
 import { DemoBanner, DemoGate } from './ui/Demo';
+import { Intro } from './ui/Intro';
 import { isDemo } from './mode';
 
 applyTheme();
@@ -109,8 +110,11 @@ function Screen() {
 }
 
 function App() {
+  // the opening sequence plays on every launch, over the app (which loads underneath)
+  const [intro, setIntro] = useState(true);
   return (
     <>
+      {intro && <Intro onDone={() => setIntro(false)} />}
       <DemoBanner />
       <DemoGate>
         <Screen />

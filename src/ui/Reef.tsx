@@ -1,6 +1,7 @@
 /** The reef tank (home screen and reef page) and the level-up creature picker. */
 import type { JSX } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { Coral, Creature, CreatureIcon, mix, rng } from '../reef/art';
 import type { Organism } from '../reef/catalogue';
 import { choosePick, offersFor, type ReefState } from '../reef/state';
@@ -292,6 +293,7 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
 /** Home screen: the reef at the top, with what it needs from you today. */
 export function ReefCard({ reef }: { reef: ReefState }) {
   const [picking, setPicking] = useState(false);
+  const [full, setFull] = useState(false);
   const g = reef.game;
   const si = g.streakInfo;
   return (
@@ -305,6 +307,7 @@ export function ReefCard({ reef }: { reef: ReefState }) {
           <span class="grow" />
           <span class="rchip" title={`${si.tier.name}: ${si.tier.desc}`}>🔥 {g.streak}</span>
           {si.freezes > 0 && <span class="rchip" title="Streak freezes: each one covers a missed day automatically">❄️ {si.freezes}</span>}
+          <button class="rchip reef-expand" title="Full screen" aria-label="Show the reef full screen" onClick={() => setFull(true)}>⛶</button>
         </div>
         <div class="reef-hud bottom">
           <span class="rchip soft">{si.tier.name}{si.nextTier ? ` · ${si.nextTier.at - g.streak} day${si.nextTier.at - g.streak === 1 ? '' : 's'} to ${si.nextTier.name}` : ''}</span>
@@ -318,6 +321,7 @@ export function ReefCard({ reef }: { reef: ReefState }) {
       <ReefNotice reef={reef} />
       <SeasonNote reef={reef} />
       {picking && <PickModal reef={reef} onClose={() => setPicking(false)} />}
+      {full && <FullReef reef={reef} onClose={() => setFull(false)} />}
     </div>
   );
 }
@@ -406,3 +410,40 @@ export function PickModal({ reef, onClose }: { reef: ReefState; onClose: () => v
   );
 }
 
+/** The reef sized to the window, so it fills it edge to edge. */
+export const tankH = () => Math.round((480 * innerHeight) / Math.max(1, innerWidth));
+
+/** Dashboard: the reef in true full screen (Esc, a click or ✕ returns). */
+export function FullReef({ reef, onClose }: { reef: ReefState; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [showX, setShowX] = useState(false);
+  const [H, setH] = useState(tankH());
+  const close = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); onClose(); };
+  useEffect(() => {
+    void box.current?.requestFullscreen?.().catch(() => {});
+    const off = () => { if (!document.fullscreenElement) onClose(); };
+    const resize = () => setH(tankH());
+    let hide = 0;
+    const move = () => { setShowX(true); clearTimeout(hide); hide = window.setTimeout(() => setShowX(false), 1800); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('fullscreenchange', off);
+    addEventListener('resize', resize);
+    addEventListener('mousemove', move);
+    addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('fullscreenchange', off);
+      removeEventListener('resize', resize);
+      removeEventListener('mousemove', move);
+      removeEventListener('keydown', esc);
+      clearTimeout(hide);
+    };
+  }, []);
+  // on <body>, so no card's animation can trap it inside the tile
+  return createPortal(
+    <div class="full-reef" ref={box} onClick={close}>
+      <ReefTank reef={reef} H={H} />
+      <button class={'full-reef-x' + (showX ? ' on' : '')} onClick={(e) => { e.stopPropagation(); close(); }} aria-label="Exit full screen">✕</button>
+    </div>,
+    document.body,
+  );
+}

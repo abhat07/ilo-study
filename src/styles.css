@@ -1122,3 +1122,60 @@ body.focus .wrap { padding-top: 6vh; }
 }
 .struct-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
 .struct-list li.locked { opacity: 0.6; }
+
+/* ============ Opening sequence (ui/Intro.tsx) and full-screen reef ============ */
+.intro { position: fixed; inset: 0; z-index: 200; background: var(--bg); overflow: hidden; }
+.intro-reef { position: absolute; inset: 0; animation: introIn 1s ease both; }
+.intro-reef .reef-tank, .full-reef .reef-tank { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.intro-fade .intro-reef { animation: introOut 0.7s ease forwards; }
+.intro-stage { position: absolute; inset: 0; }
+/* the diagrams trace themselves in, staggered, in about 2.5 s */
+.intro-stage .doodle { opacity: 0.55; animation: none; transform: rotate(var(--rot)); }
+.intro-stage .doodle path:not([stroke-dasharray]), .intro-stage .doodle circle:not([stroke-dasharray]), .intro-stage .doodle ellipse,
+.intro-stage .doodle rect:not([stroke-dasharray]), .intro-stage .doodle polyline {
+  animation: draw 1.5s ease-out calc(var(--delay) * 0.28) forwards;
+}
+.intro-stage .doodle [stroke-dasharray], .intro-stage .doodle text { animation: fadeIn 0.6s ease forwards; animation-delay: calc(var(--delay) * 0.28 + 0.8s); }
+.intro-welcome .intro-stage .doodle { opacity: 0.32; transition: opacity 1.2s ease; }
+
+.intro-skip {
+  position: absolute; right: 22px; bottom: 20px; z-index: 3; font: inherit; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.78); background: rgba(10, 18, 28, 0.32); border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 7px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(8px); transition: background 0.2s, color 0.2s;
+  animation: introIn 1.2s ease 0.8s both;
+}
+.intro-skip:hover { background: rgba(10, 18, 28, 0.55); color: #fff; }
+.intro-draw .intro-skip, .intro-welcome .intro-skip { color: var(--muted); background: var(--card); border-color: var(--line); }
+
+.welcome { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4vh 24px; gap: 2.4vh; }
+.welcome-title { margin: 0; font-size: clamp(2.2rem, 4.6vw, 4rem); font-weight: 850; letter-spacing: -0.02em; text-align: center; color: var(--ink); }
+.welcome-title span { display: inline-block; opacity: 0; transform: translateY(14px); filter: blur(6px); animation: letterIn 0.5s cubic-bezier(.2, .8, .2, 1) forwards; white-space: pre; }
+.welcome-rest { width: min(760px, 100%); display: flex; flex-direction: column; gap: 1.6vh; align-items: stretch; opacity: 0; transform: translateY(16px); animation: restIn 0.8s cubic-bezier(.2, .8, .2, 1) forwards; }
+.welcome-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; color: var(--muted); font-size: 0.92rem; font-weight: 600; }
+.welcome-card { background: color-mix(in srgb, var(--card) 92%, transparent); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; backdrop-filter: blur(8px); }
+.welcome-card:first-of-type { border-color: rgba(var(--brand-rgb), 0.45); }
+.welcome-k { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.welcome-big { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; }
+.welcome-mods { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; color: var(--muted); font-size: 0.9rem; }
+.welcome-mods b { color: var(--ink); margin-right: 4px; }
+.welcome-head { margin: 0 0 6px; }
+.welcome-weak { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.88rem; color: var(--muted); }
+.welcome-weak li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.welcome-weak b { color: var(--ink); }
+.welcome-go { align-self: center; min-width: 220px; min-height: 46px; font-size: 1.02rem; border-radius: 12px; margin-top: 0.6vh; }
+.welcome-go .kbd { opacity: 0.6; margin-left: 6px; font-size: 0.85em; }
+@keyframes introIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes introOut { to { opacity: 0; } }
+@keyframes letterIn { to { opacity: 1; transform: none; filter: none; } }
+@keyframes restIn { to { opacity: 1; transform: none; } }
+
+.reef-hud .reef-expand { pointer-events: auto; cursor: pointer; font: inherit; border: 0; line-height: 1; }
+.full-reef { position: fixed; inset: 0; z-index: 150; background: #021526; cursor: zoom-out; }
+.full-reef-x {
+  position: absolute; top: 18px; right: 18px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(10, 18, 28, 0.4); color: #fff; font-size: 1rem; cursor: pointer; opacity: 0; transition: opacity 0.3s; backdrop-filter: blur(8px);
+}
+.full-reef-x.on { opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) {
+  .welcome-title span, .welcome-rest { animation-duration: 0.01s; animation-delay: 0s !important; }
+}
