@@ -17,9 +17,10 @@ import { ReefTank, tankH } from './Reef';
 import { Doodles } from './Doodles';
 import { useLive } from './common';
 
-type Phase = 'reef' | 'fade' | 'draw' | 'welcome';
+type Phase = 'reef' | 'fade' | 'draw' | 'welcome' | 'leave';
 const DRAW_MS = 2600;
 const FADE_MS = 700;
+const LEAVE_MS = 750;
 
 
 export function Intro({ onDone }: { onDone: () => void }) {
@@ -27,6 +28,13 @@ export function Intro({ onDone }: { onDone: () => void }) {
   const reef = useLive(() => loadReef());
   const reefMs = useRef(3000 + Math.random() * 5000);
   useEffect(() => {
+    if (phase === 'leave') {
+      // the welcome lifts away while the dashboard's tiles rise in underneath, one after another
+      document.body.classList.add('dash-enter');
+      setTimeout(() => document.body.classList.remove('dash-enter'), 2200);
+      const t = setTimeout(onDone, LEAVE_MS);
+      return () => clearTimeout(t);
+    }
     const next: Partial<Record<Phase, [Phase, number]>> = { reef: ['fade', reefMs.current], fade: ['draw', FADE_MS], draw: ['welcome', DRAW_MS] };
     const step = next[phase];
     if (!step) return;
@@ -37,15 +45,18 @@ export function Intro({ onDone }: { onDone: () => void }) {
   return (
     <div class={`intro intro-${phase}`}>
       {(phase === 'reef' || phase === 'fade') && (
-        <div class="intro-reef">{reef && <ReefTank reef={reef} H={tankH()} />}</div>
-      )}
-      {(phase === 'draw' || phase === 'welcome') && (
-        <div class="intro-stage">
-          <Doodles set="home" />
-          {phase === 'welcome' && <Welcome onContinue={onDone} />}
+        <div class="intro-reef">
+          {reef && <ReefTank reef={reef} H={tankH()} />}
+          <div class="intro-load" aria-hidden="true"><span style={{ animationDuration: `${reefMs.current}ms` }} /></div>
         </div>
       )}
-      {phase !== 'welcome' && <button class="intro-skip" onClick={skip}>Skip <span aria-hidden="true">›</span></button>}
+      {(phase === 'draw' || phase === 'welcome' || phase === 'leave') && (
+        <div class="intro-stage">
+          <Doodles set="home" />
+          {(phase === 'welcome' || phase === 'leave') && <Welcome onContinue={() => setPhase('leave')} />}
+        </div>
+      )}
+      {phase !== 'welcome' && phase !== 'leave' && <button class="intro-skip" onClick={skip}>Skip <span aria-hidden="true">›</span></button>}
     </div>
   );
 }
@@ -80,16 +91,15 @@ function Welcome({ onContinue }: { onContinue: () => void }) {
       <h1 class="welcome-title" aria-label={text}>
         {[...text].map((ch, i) => <span aria-hidden="true" style={{ animationDelay: `${i * LETTER_MS}ms` }}>{ch === ' ' ? ' ' : ch}</span>)}
       </h1>
-      <div class="welcome-rest" style={{ animationDelay: `${restAt}ms` }}>
+      <div class="welcome-rest" style={{ '--at': `${restAt}ms` }}>
         {data && (
           <>
             <div class="welcome-meta">
-              <span>🔥 {data.game.streak}-day streak</span>
-              <span>Level {data.game.level.level} · {data.game.level.title}</span>
-              {data.exams.map((e) => <span>📅 {e.days} day{e.days === 1 ? '' : 's'} to {e.short}</span>)}
+              {[`🔥 ${data.game.streak}-day streak`, `Level ${data.game.level.level} · ${data.game.level.title}`, ...data.exams.map((e) => `📅 ${e.days} day${e.days === 1 ? '' : 's'} to ${e.short}`)]
+                .map((txt, i) => <span class="w-in w-pop" style={{ '--i': i }}>{txt}</span>)}
             </div>
             {t && (
-              <div class="welcome-card">
+              <div class="welcome-card w-in" style={{ '--i': 4 }}>
                 <div class="welcome-k">🎯 Today's target</div>
                 <div class="welcome-big">
                   {t.hit ? 'Done for today ✓' : <>{t.reviewGoal > 0 && `${t.reviewGoal} reviews${t.goal > 0 ? ' + ' : ''}`}{t.goal > 0 && `${fmtLectures(t.goal)} lecture${t.goal === 1 ? '' : 's'}`}</>}
@@ -99,18 +109,18 @@ function Welcome({ onContinue }: { onContinue: () => void }) {
                 </div>
               </div>
             )}
-            <div class="welcome-card">
+            <div class="welcome-card w-in" style={{ '--i': 6 }}>
               <div class="welcome-k">☀️ Today's briefing</div>
               <p class="welcome-head">{data.brief.headline}</p>
               {data.brief.weak.length > 0 && (
                 <ul class="welcome-weak">
-                  {data.brief.weak.map((w) => <li><b>{w.iloId}</b> {w.reminder}</li>)}
+                  {data.brief.weak.map((w, k) => <li class="w-in w-slide" style={{ '--i': 7 + k }}><b>{w.iloId}</b> {w.reminder}</li>)}
                 </ul>
               )}
             </div>
           </>
         )}
-        <button class="btn primary welcome-go" onClick={onContinue}>Continue <span class="kbd">↵</span></button>
+        <button class="btn primary welcome-go w-in" style={{ '--i': 10 }} onClick={onContinue}>Continue <span class="kbd">↵</span></button>
       </div>
     </div>
   );
