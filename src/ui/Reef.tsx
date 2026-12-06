@@ -191,7 +191,7 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
   const spawn = streak >= 7 || fx.has('spawn');
   const glow = streak >= 14 || fx.has('glow') || fx.has('bursts');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} class={'reef-tank' + (onClick ? ' clickable' : '') + (night ? ' night' : '')} onClick={onClick} role="img"
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" class={'reef-tank' + (onClick ? ' clickable' : '') + (night ? ' night' : '')} onClick={onClick} role="img"
       aria-label={`Your reef: ${reef.polyps} polyps, ${reef.creatures} creatures, ${streak}-day streak${b > 0 ? ', bleaching' : ''}${night ? ', at night' : ''}${wx ? `, ${WEATHER[wx].toLowerCase()} (${reef.weather.due} reviews overdue)` : ''}`}>
       <defs>
         <linearGradient id={`${id}-w`} x1="0" y1="0" x2="0" y2="1">
@@ -292,7 +292,8 @@ export function ReefCard({ reef }: { reef: ReefState }) {
   return (
     <div class="reef-card">
       <div class="reef-wrap">
-        <ReefTank reef={reef} H={250} onClick={() => go('/reef')} />
+        {/* taller on a wide screen, where it fills the middle of the dashboard */}
+        <ReefTank reef={reef} H={typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1100px)').matches ? 430 : 250} onClick={() => go('/reef')} />
         <div class="reef-hud top">
           <span class="rchip" title="Every 50 XP lays down a polyp">🪸 {reef.polyps} polyps</span>
           <span class="rchip" title="Creatures living in your reef">🐠 {reef.creatures}</span>

@@ -45,7 +45,7 @@ function TargetView({ t }: { t: Target }) {
         <div class="tc-quick small">
           <span class="muted">Not feeling it today?</span>
           <button class="btn sm" onClick={() => go(`/m/${quickMod.id}/study/5`)}>⚡ Just 5 questions</button>
-          <span class="muted">About 2 minutes. It still counts as a study day for your streak.</span>
+          <span class="muted tc-detail">About 2 minutes. It still counts as a study day for your streak.</span>
         </div>
       )}
       <div class="tc-mods">
@@ -55,7 +55,7 @@ function TargetView({ t }: { t: Target }) {
             <div class="tc-mod-main">
               <div class="small muted">{i === 0 ? '① Start with' : '② Then'}</div>
               <b>{m.short}</b> <span class="small">{fmtLectures(m.doneToday)} / {lec(m.goal)}{m.hit ? ' ✓' : ''}</span>
-              <div class="small muted">{fmtLectures(m.left)} of {m.lectures} lectures left{!m.complete ? ` (${m.uploaded} uploaded, ${m.lectures} assumed)` : ''}</div>
+              <div class="small muted tc-detail">{fmtLectures(m.left)} of {m.lectures} lectures left{!m.complete ? ` (${m.uploaded} uploaded, ${m.lectures} assumed)` : ''}</div>
               {m.reviewGoal > 0 && (
                 <div class="small tc-reviews">
                   🔁 Reviews first: {m.reviewsDone}/{m.reviewGoal}{m.reviewsHit ? ' ✓' : ''}

@@ -1008,90 +1008,118 @@ body.focus .wrap { padding-top: 6vh; }
 .next-level { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .essay-nudge { border: 2px solid var(--warn); }
 
-/* ============ Home dashboard: fills a wide screen ============ */
+/* ============ Home dashboard ============
+   Phones: one column, in the usual order (each piece carries its `order`).
+   Wide screens: one screen, edge to edge, no scrolling. The reef is the centrepiece:
+     [ plan    ] [  reef  ] [ info   ]
+     [ plan    ] [  reef  ] [ info   ]
+     [ modules ] [  reef  ] [ quests ]
+     [ modules ] [  you   ] [ badges ]
+   The old background drawings stay, behind the tiles. */
 .home-dash { display: flex; flex-direction: column; }
-.home-dash .dash-col { display: contents; }
+.home-dash .area { display: contents; }
+.dash-item:empty { display: none; }
 @media (min-width: 1100px) {
+  .home-page { height: 100vh; min-height: 0; display: flex; flex-direction: column; }
+  body:has(.demo-banner) .home-page { height: calc(100vh - 48px); }
+  .home-page > .doodles { opacity: 0.35; }
   .home-dash {
-    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px;
-    max-width: 1680px; align-items: start; padding-left: 24px; padding-right: 24px;
+    flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 16px 22px 20px;
+    display: grid; gap: 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    grid-template-areas: "plan reef info" "plan reef info" "mods reef quests" "mods me badges";
   }
-  .home-dash .dash-col { display: block; min-width: 0; }
-  .home-dash .dash-item > .card:first-child, .home-dash .dash-item > .hero:first-child { margin-top: 14px; }
-  /* the margin doodles would sit on top of the dashboard */
-  .home-page > .doodles { display: none; }
-}
-@media (min-width: 1100px) {
-  /* compact cards so the whole dashboard fits one screen */
-  .home-dash { padding-top: 8px; padding-bottom: 8px; }
-  .home-dash .card { margin: 10px 0; padding: 14px 16px; }
-  .home-dash .dash-item > .card:first-child, .home-dash .dash-item > .hero:first-child { margin-top: 10px; }
-  .home-dash .card h2 { font-size: 1.02rem; }
-  .home-dash .tc-big { font-size: 1.6rem; }
-  .home-dash .tc-bar { margin: 8px 0; }
-  .home-dash .module-card .status { margin: 8px 0 10px; }
-  .home-dash .module-card .btn.big { padding-top: 10px; padding-bottom: 10px; }
-  .home-dash .brief-weak li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .home-dash .brief-card ul { margin: 6px 0; }
-  .home-dash .hero h2 { font-size: 1.2rem; }
-  .home-dash .hero .stats { margin-top: 10px; }
-  .home-dash .hero .stat b { font-size: 1.1rem; }
-  .home-dash .reef-card { margin: 10px 0; }
-  .home-dash .quest { padding: 6px 0; }
-  .home-dash .badges { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin-top: 6px; }
-  .home-dash .bdg { padding: 6px 2px 5px; border-radius: 10px; }
-  .home-dash .bdg .be { font-size: 1.15rem; }
-  .home-dash .bdg .bn { font-size: 0.6rem; }
-  .home-dash .badge-hint { display: none; }
-}
-/* the last resort: scale the whole dashboard down a little (never below 75%) so it fits without scrolling */
-.dash-fit { overflow: hidden; }
-.dash-fit > .home-dash { transform-origin: top left; }
-@media (min-width: 1100px) { .home-page { min-height: 0; } }
+  .home-dash .area { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; scrollbar-width: none; }
+  .home-dash .area::-webkit-scrollbar { display: none; }
+  .a-plan { grid-area: plan; } .a-mods { grid-area: mods; } .a-reef { grid-area: reef; } .a-me { grid-area: me; }
+  .a-info { grid-area: info; } .a-quests { grid-area: quests; } .a-badges { grid-area: badges; }
+  .home-dash .dash-item { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: none; }
+  .home-dash .dash-item.grow { flex: 1; }
+  .home-dash .dash-item.grow > .card, .home-dash .dash-item.grow > .hero, .home-dash .dash-item.grow > .reef-card { flex: 1; }
 
-/* ============ Home dashboard: refined, even look on wide screens ============ */
-@media (min-width: 1100px) {
-  /* three equal columns, each ending on the same line (its last card stretches) */
-  .home-dash { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; align-items: stretch; }
-  .home-dash .dash-col { display: flex; flex-direction: column; }
-  .home-dash .dash-item.grow { flex: 1; display: flex; flex-direction: column; }
-  .home-dash .dash-item.grow > .card { flex: 1; }
-
-  /* one calm card style everywhere */
+  /* one calm tile style */
   .home-dash .card, .home-dash .hero {
-    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 8px 24px -18px rgba(0, 0, 0, 0.5);
-    animation: none; color: var(--ink);
+    margin: 0; padding: 14px 16px; background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 16px; animation: none;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 10px 28px -20px rgba(0, 0, 0, 0.6);
   }
   .home-dash .hero::after, .home-dash .module-card::before { display: none; }
-  .home-dash .target-card, .home-dash .brief-card { background: var(--card); }
-  .home-dash .target-card { border-color: rgba(var(--brand-rgb), 0.45); }
+  .home-dash .target-card { border-color: rgba(var(--brand-rgb), 0.5); }
   .home-dash .target-card.hit { border-color: var(--ok); }
-
-  /* the same small heading on every card */
   .home-dash .card h2, .home-dash .tc-k, .home-dash .hero h2 {
-    font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px;
+    font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px;
   }
-  .home-dash .module-card h2 { font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
-  .home-dash .tc-big { font-size: 1.45rem; letter-spacing: -0.01em; }
+  .home-dash .btn.primary, .home-dash .module-card .btn.primary { box-shadow: none; }
+  .home-dash .btn.glow { animation: none; }
+  .home-dash .btn.big { min-height: 40px; font-size: 0.95rem; border-radius: 11px; }
 
-  /* level and streak: quiet tiles instead of the gold banner */
-  .home-dash .hero p { opacity: 1; color: var(--muted); font-size: 0.88rem; }
-  .home-dash .hero .stat { background: var(--card-2); backdrop-filter: none; border: 1px solid var(--line); border-radius: 12px; }
+  /* plan: today's target */
+  .home-dash .tc-big { font-size: 1.5rem; letter-spacing: -0.01em; }
+  .home-dash .tc-bar { margin: 8px 0; }
+  .home-dash .tc-quick { margin: 0 0 8px; }
+  .home-dash .tc-detail { display: none; }
+  .home-dash .tc-mod { padding: 8px; gap: 10px; }
+  .home-dash .tc-mod > svg, .home-dash .tc-mod > .pring { display: none; }
+  .home-dash .tc-mods { gap: 8px; grid-template-columns: 1fr 1fr; }
+  .home-dash .tc-mod { flex-direction: column; align-items: flex-start; }
+  .home-dash .tc-mod-main .btn { margin-top: 2px; }
+
+  /* modules: one tile each, sharing the space */
+  .a-mods .dash-item.grow > .module-card { flex: 1; display: flex; flex-direction: column; }
+  .home-dash .module-card h2 { font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .a-mods .module-card { padding: 12px 14px; min-height: 0; overflow: hidden; }
+  .a-mods .module-card .status { font-size: 0.85rem; }
+  .home-dash .module-card .status { margin: 4px 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .home-dash .module-card .pill-row { display: none; }
+  .home-dash .module-card .head .emoji { width: 36px; height: 36px; font-size: 1.2rem; }
+  .home-dash .module-card > .row { display: none; } /* on the module page: click the module's name */
+  .home-dash .module-card .head { cursor: pointer; }
+  .home-dash .module-card .head:hover h2 { text-decoration: underline; }
+  .home-dash .module-card > .btn.big { margin-top: auto; }
+  .home-dash .module-card .row { margin-top: 8px !important; }
+  .home-dash .mini-rings { margin-top: 6px; }
+  .a-mods .btn.ghost { flex: none; }
+
+  /* the reef, filling the middle */
+  .a-reef .reef-card { margin: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .a-reef .reef-wrap { flex: 1; min-height: 0; border-radius: 16px; box-shadow: 0 18px 40px -24px rgba(14, 116, 164, 0.8); }
+  .a-reef .reef-tank { width: 100%; height: 100%; }
+  .a-reef .gift-btn, .a-reef .reef-note { margin: 0; flex: none; }
+  .home-dash .gift-btn { background: var(--card); color: var(--ink); border: 1px solid rgba(var(--brand-rgb), 0.5); box-shadow: none; animation: none; font-weight: 700; }
+
+  /* you: level and streak under the reef */
+  .a-me .hero { display: flex; flex-direction: column; justify-content: center; }
+  .home-dash .hero h2 { margin-bottom: 2px; }
+  .home-dash .hero p { font-size: 0.85rem; color: var(--muted); opacity: 1; margin: 0; }
+  .home-dash .hero .lvl { margin-top: 8px; }
+  .home-dash .hero .stats { margin-top: 8px; }
+  .home-dash .hero .stat { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: none; }
+  .home-dash .hero .stat b { font-size: 1.1rem; }
   .home-dash .hero .stat span { color: var(--muted); opacity: 1; }
-  .home-dash .hero .lvl .badge-lv { background: var(--card-2); color: var(--brand); border: 1px solid var(--line); }
+  .home-dash .hero .lvl .badge-lv { background: var(--card-2); color: var(--brand); border: 1px solid var(--line); width: 38px; height: 38px; }
   .home-dash .hero .lvl .bar { background: var(--card-2); }
   .home-dash .hero .lvl .bar > span { background: var(--brand); }
 
-  /* flatter buttons, no glow */
-  .home-dash .btn.primary, .home-dash .module-card .btn.primary { box-shadow: none; }
-  .home-dash .btn.glow { animation: none; }
-  .home-dash .btn.big { min-height: 44px; font-size: 0.98rem; border-radius: 12px; }
-  .home-dash .gift-btn { background: var(--card-2); color: var(--ink); border: 1px solid rgba(var(--brand-rgb), 0.45); box-shadow: none; animation: none; font-weight: 700; }
+  /* info: briefing, exams, weekly report */
+  .home-dash .brief-card { background: var(--card); }
+  .home-dash .brief-weak li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .home-dash .brief-card ul { margin: 6px 0; }
 
-  /* quieter details */
-  .home-dash .pill { background: var(--card-2); }
+  /* quests and badges */
+  .home-dash .quest { padding: 3px 0; gap: 8px; }
+  .home-dash .quest .qe { font-size: 1rem; width: 22px; }
+  .home-dash .quest .qb .bar { margin-top: 3px; height: 5px; }
+  .a-quests .card > p { display: none; }
+  .home-dash .badges { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; margin-top: 4px; }
+  .home-dash .bdg { padding: 6px 0; border-radius: 10px; }
+  .home-dash .bdg .be { font-size: 1.1rem; }
+  .home-dash .bdg .bn, .home-dash .badge-hint { display: none; }
   .home-dash .bdg.earned { box-shadow: none; }
-  .home-dash .reef-wrap { border-radius: 14px; box-shadow: none; }
-  .home-dash .reef-card { margin: 10px 0; }
+  .home-dash .pill { background: var(--card-2); }
+}
+@media (min-width: 1100px) {
+  .a-mods .module-card > .btn.big { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+  .a-mods .dash-item { gap: 10px; }
+  .a-mods .btn.ghost.sm { padding: 0; min-height: 0; font-size: 0.8rem; align-self: center; }
 }
