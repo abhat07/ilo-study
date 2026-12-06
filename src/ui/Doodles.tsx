@@ -11,12 +11,12 @@ import { LAB_ARTS, fork, lac, qpcr, sanger, splicing, western } from './artLab';
 import { crossingOver, hardyWeinberg, linkageMap, pedigree, ramachandran, secondary } from './artGenetics';
 import type { Art } from './artkit';
 
-type Placed = { art: Art; side: 'l' | 'r'; top: string; scale: number; rot: number; delay: number; mobile?: boolean };
-export type DoodleSet = 'home' | 'session' | 'module' | 'upload' | 'settings';
+type Placed = { art: Art; side: 'l' | 'r' | 'x'; top: string; scale: number; rot: number; delay: number; mobile?: boolean; left?: string };
+export type DoodleSet = 'home' | 'session' | 'module' | 'upload' | 'settings' | 'intro';
 
 const P = (art: Art, side: 'l' | 'r', top: string, scale: number, rot: number, delay: number, mobile = false): Placed => ({ art, side, top, scale, rot, delay, mobile });
 
-const SETS: Record<Exclude<DoodleSet, 'session'>, Placed[]> = {
+const SETS: Record<Exclude<DoodleSet, 'session' | 'intro'>, Placed[]> = {
   home: [
     P(atp, 'l', '2%', 0.95, -3, 0, true), P(etc, 'r', '1%', 0.92, 2, 0.3, true),
     P(tca, 'l', '15%', 0.9, 4, 0.6), P(bdna, 'r', '17%', 0.85, -4, 0.9),
@@ -45,6 +45,17 @@ const SETS: Record<Exclude<DoodleSet, 'session'>, Placed[]> = {
   ],
 };
 
+/** Opening sequence: 20 diagrams spread over the whole screen (5 x 4, jittered), drawn in a scattered order. */
+function introSet(): Placed[] {
+  const arts = [atp, crossingOver, tca, gpcr, pedigree, bdna, plasmid, hardyWeinberg, ribosome, crispr, igg, linkageMap, etc, nucleosome, secondary, mm, gel, dihybrid, ramachandran, pcr];
+  const order = [0, 7, 13, 3, 18, 9, 15, 1, 11, 5, 17, 2, 14, 8, 19, 6, 12, 4, 16, 10]; // scattered, not left to right
+  return arts.map((art, i) => {
+    const col = i % 5, row = Math.floor(i / 5);
+    const jx = ((i * 37) % 7) - 3, jy = ((i * 53) % 7) - 3;
+    return { art, side: 'x', left: `${1 + col * 20 + jx * 0.6}%`, top: `${1 + row * 25 + jy * 0.6}%`, scale: 0.72, rot: ((i * 29) % 9) - 4, delay: order[i] * 0.32 };
+  });
+}
+
 /** Question screen: lab diagrams that rotate with each question (one under the side panel, three on the right). */
 function sessionSet(rotate: number): Placed[] {
   const n = LAB_ARTS.length;
@@ -56,7 +67,7 @@ function sessionSet(rotate: number): Placed[] {
 }
 
 export function Doodles({ set = 'home', rotate = 0 }: { set?: DoodleSet; rotate?: number }) {
-  const placed = set === 'session' ? sessionSet(rotate) : SETS[set];
+  const placed = set === 'session' ? sessionSet(rotate) : set === 'intro' ? introSet() : SETS[set];
   return (
     <div class={'doodles' + (set === 'session' ? ' calm' : '')} aria-hidden="true">
       {placed.map((p, i) => (
@@ -66,7 +77,7 @@ export function Doodles({ set = 'home', rotate = 0 }: { set?: DoodleSet; rotate?
           viewBox={`-6 -6 ${p.art.w + 12} ${p.art.h + 12}`}
           width={Math.round(p.art.w * p.scale)}
           height={Math.round(p.art.h * p.scale)}
-          style={{ top: p.top, '--rot': `${p.rot}deg`, '--delay': `${p.delay}s`, '--float': `${7 + (i % 4)}s` }}
+          style={{ top: p.top, ...(p.left ? { left: p.left } : {}), '--rot': `${p.rot}deg`, '--delay': `${p.delay}s`, '--float': `${7 + (i % 4)}s` }}
         >
           {p.art.el}
         </svg>

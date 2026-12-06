@@ -52,7 +52,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       )}
       {(phase === 'draw' || phase === 'welcome' || phase === 'leave') && (
         <div class="intro-stage">
-          <Doodles set="home" />
+          <Doodles set="intro" />
           {(phase === 'welcome' || phase === 'leave') && <Welcome onContinue={() => setPhase('leave')} />}
         </div>
       )}
