@@ -1,7 +1,6 @@
 import { useState } from 'preact/hooks';
 import { fmtMin } from '../learn/progress';
 import { timeText } from './LectureList';
-import { DemoCard } from './Demo';
 import { byModule, db, ensureModules, notifyChange } from '../db';
 import type { Module } from '../types';
 import { isDue } from '../engine/scheduler';
@@ -74,7 +73,6 @@ export function Home() {
         <div class="area a-plan">
           <O n={1}><EssayNudge /></O>
           <O n={2} grow><TargetCard /></O>
-          <O n={12}><DemoCard compact /></O>
           <O n={8}>
         {ai && !ai.ready && ai.reason !== 'offline' && (
           <div class="notice small">

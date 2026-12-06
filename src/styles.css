@@ -690,9 +690,6 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .demo-banner .demo-actions { display: flex; gap: 6px; }
 .demo-banner .btn { color: #1a1205; border-color: rgba(26, 18, 5, 0.35); background: rgba(255, 255, 255, 0.55); }
 .demo-banner .btn.ghost { background: transparent; }
-.demo-link { display: block; width: 100%; text-align: left; margin-top: 14px; padding: 12px 14px; border-radius: 14px; font: inherit; font-size: 0.85rem;
-  color: var(--text); background: var(--card-2); border: 1px dashed var(--line); cursor: pointer; }
-.demo-link:hover { border-color: rgba(var(--brand-rgb), 0.6); }
 .demo-seed { padding-top: 40px; }
 
 /* step-by-step lessons */

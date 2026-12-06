@@ -51,15 +51,8 @@ export function DemoGate({ children }: { children: preact.ComponentChildren }) {
 }
 
 /** Settings card / home link to enter demo mode. */
-export function DemoCard({ compact = false }: { compact?: boolean }) {
+export function DemoCard() {
   if (isDemo()) return null;
-  if (compact) {
-    return (
-      <button class="demo-link" onClick={() => setDemo(true)}>
-        🧪 <b>Try the demo</b>: three sample lectures with every feature, a free fake AI, and none of your real data touched.
-      </button>
-    );
-  }
   return (
     <div class="card">
       <h2>🧪 Demo mode</h2>

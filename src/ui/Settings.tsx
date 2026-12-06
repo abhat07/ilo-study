@@ -93,7 +93,6 @@ export function Settings() {
       <div class="wrap">
         <SyncCard />
         <WidgetCard repo={syncSettings.repo()} connected={syncSettings.configured()} />
-        <DemoCard />
         <LookCard />
         <NameCard />
         <KeyAndCap />
@@ -189,6 +188,7 @@ export function Settings() {
             </label>
           </div>
         )}
+        <DemoCard />
       </div>
     </div>
   );
