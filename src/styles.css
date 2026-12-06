@@ -744,7 +744,25 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .reef-note.ok { background: var(--ok-bg); border-color: rgba(74, 222, 128, 0.3); }
 
 .rf-swim { animation: rfSwim 20s ease-in-out infinite alternate; }
-.rf-flip { transform-box: fill-box; transform-origin: center; animation: rfFlip 40s step-end infinite; }
+/* swimmers: a wandering loop (out via two waypoints, pause and turn, back by another route), facing their way,
+   tilting as they climb or dive, wiggling as they swim. Waypoints and tilts come from each swimmer (see Swimmer). */
+.rf-roam { animation: rfRoam 40s ease-in-out infinite; }
+.rf-face { transform-box: fill-box; transform-origin: center; animation: rfFace 40s ease-in-out infinite; }
+.rf-tilt { transform-box: fill-box; transform-origin: center; animation: rfTilt 40s ease-in-out infinite; }
+.rf-wiggle { transform-box: fill-box; transform-origin: 60% 50%; animation: rfWiggle 1.2s ease-in-out infinite alternate; }
+@keyframes rfRoam {
+  0% { transform: translate(0, 0); }
+  22% { transform: translate(calc(var(--dx) * 0.45), var(--y1)); }
+  45%, 55% { transform: translate(var(--dx), var(--y2)); }
+  78% { transform: translate(calc(var(--dx) * 0.5), var(--y3)); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes rfFace { 0%, 46% { transform: scaleX(1); } 51%, 96% { transform: scaleX(-1); } 100% { transform: scaleX(1); } }
+@keyframes rfTilt {
+  0%, 100% { transform: rotate(0deg); } 11% { transform: rotate(var(--t1)); } 33% { transform: rotate(var(--t2)); }
+  45%, 55% { transform: rotate(0deg); } 66% { transform: rotate(var(--t3)); } 89% { transform: rotate(var(--t4)); }
+}
+@keyframes rfWiggle { from { transform: translateY(-1.2px) rotate(-2deg); } to { transform: translateY(1.2px) rotate(2deg); } }
 .rf-bob { animation: rfBob 3.2s ease-in-out infinite alternate; }
 .rf-drift { animation: rfDrift 6s ease-in-out infinite alternate; }
 .rf-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: rfSway 5s ease-in-out infinite alternate; }
@@ -754,7 +772,6 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .rf-twinkle { animation: rfTwinkle 3s ease-in-out infinite alternate; }
 .rf-bubble { animation: rfRise 5s linear infinite; }
 @keyframes rfSwim { from { transform: translateX(0); } to { transform: translateX(var(--dx, 100px)); } }
-@keyframes rfFlip { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } 100% { transform: scaleX(-1); } }
 @keyframes rfBob { from { transform: translateY(-1.5px); } to { transform: translateY(1.5px); } }
 @keyframes rfDrift { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
 @keyframes rfSway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }

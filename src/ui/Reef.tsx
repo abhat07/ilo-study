@@ -23,13 +23,31 @@ interface Placed { y: number; el: JSX.Element }
 /** Sand creatures that stay in one spot (they sway instead of crawling). */
 const ROOTED = new Set(['giant-clam', 'mushroom', 'garden-eels']);
 
-function Swimmer(p: { x: number; y: number; dx: number; dur: number; delay: number; scale: number; opacity?: number; children: JSX.Element; bob?: boolean }) {
+/**
+ * A swimmer's loop: out along a wandering line through two waypoints at different depths, a short pause and a
+ * smooth turn at the far end, then back by another route. It tilts nose-up or nose-down as it climbs or dives, and
+ * (unless bob is off) wiggles a little as it swims. `dy` is how far up or down it may wander. Same every time (seeded).
+ */
+function Swimmer(p: { x: number; y: number; dx: number; dur: number; delay: number; scale: number; opacity?: number; children: JSX.Element; bob?: boolean; dy?: number; seed?: string }) {
+  const r = rng('roam:' + (p.seed ?? `${p.x}:${p.y}`));
+  const wy = p.dy ?? 22;
+  const [y1, y2, y3] = [(r() - 0.5) * 2 * wy, (r() - 0.5) * 2 * wy, (r() - 0.5) * 2 * wy];
+  // nose angle on each leg (a leg's horizontal travel, then its rise or fall)
+  const tilt = (run: number, rise: number) => clamp((Math.atan2(rise, Math.abs(run)) * 180) / Math.PI, -18, 18);
+  const vars = {
+    '--dx': `${f(p.dx)}px`, '--y1': `${f(y1)}px`, '--y2': `${f(y2)}px`, '--y3': `${f(y3)}px`,
+    '--t1': `${f(tilt(p.dx * 0.45, y1))}deg`, '--t2': `${f(tilt(p.dx * 0.55, y2 - y1))}deg`,
+    '--t3': `${f(tilt(p.dx * 0.5, y3 - y2))}deg`, '--t4': `${f(tilt(p.dx * 0.5, -y3))}deg`,
+  };
+  const timing = { animationDuration: `${f(p.dur * 2)}s`, animationDelay: `${f(p.delay)}s` };
   return (
     <g transform={`translate(${f(p.x)} ${f(p.y)})`} opacity={p.opacity}>
-      <g class="rf-swim" style={{ '--dx': `${f(p.dx)}px`, animationDuration: `${f(p.dur)}s`, animationDelay: `${f(p.delay)}s` }}>
-        <g class="rf-flip" style={{ animationDuration: `${f(p.dur * 2)}s`, animationDelay: `${f(p.delay)}s` }}>
-          <g class={p.bob === false ? undefined : 'rf-bob'} style={{ animationDelay: `${f(p.delay / 3)}s` }}>
-            <g transform={`scale(${f(p.scale)})`}>{p.children}</g>
+      <g class="rf-roam" style={{ ...vars, ...timing }}>
+        <g class="rf-face" style={timing}>
+          <g class="rf-tilt" style={{ ...vars, ...timing }}>
+            <g class={p.bob === false ? undefined : 'rf-wiggle'} style={{ animationDelay: `${f(p.delay / 3)}s`, animationDuration: `${f(0.9 + r() * 0.6)}s` }}>
+              <g transform={`scale(${f(p.scale)})`}>{p.children}</g>
+            </g>
           </g>
         </g>
       </g>
@@ -62,6 +80,7 @@ function scene(reef: ReefState, H: number) {
     }
   });
 
+  const sandOnes: { org: Organism; size: number; r: () => number }[] = [];
   for (const o of reef.owned) {
     const org = o.org;
     const size = org.size ?? 1;
@@ -78,7 +97,7 @@ function scene(reef: ReefState, H: number) {
       const y = 45 + r() * (sandY - 110);
       const span = 120 + r() * 140;
       const x = 40 + r() * (W - 80 - span);
-      waterAll.push(<Swimmer x={x} y={y} dx={span} dur={span / 9} delay={-r() * 30} scale={1} bob={false}>{<g>{fish}</g>}</Swimmer>);
+      waterAll.push(<Swimmer x={x} y={y} dx={span} dur={span / 9} delay={-r() * 30} scale={1} bob={false} dy={14} seed={org.id}>{<g>{fish}</g>}</Swimmer>);
       continue;
     }
     for (let i = 0; i < Math.min(o.count, 4); i++) {
@@ -91,7 +110,7 @@ function scene(reef: ReefState, H: number) {
           const span = 60 + r() * 170;
           const x = 15 + r() * (W - 30 - span);
           const y = 35 + r() * (sandY - 75);
-          water.push(<Swimmer x={x} y={y} dx={span} dur={span / (5 + r() * 6)} delay={-r() * 40} scale={size * depth}><Creature org={org} /></Swimmer>);
+          water.push(<Swimmer x={x} y={y} dx={span} dur={span / (5 + r() * 6)} delay={-r() * 40} scale={size * depth} dy={Math.min(30, y - 20, sandY - 30 - y)} seed={org.id + i}><Creature org={org} /></Swimmer>);
           break;
         }
         case 'drift': {
@@ -108,21 +127,32 @@ function scene(reef: ReefState, H: number) {
         }
         case 'big': {
           const y = 50 + r() * (sandY - 130);
-          water.push(<Swimmer x={-90} y={y} dx={W + 180} dur={55 + r() * 30} delay={-r() * 80} scale={size} bob={false}><Creature org={org} /></Swimmer>);
+          water.push(<Swimmer x={-90} y={y} dx={W + 180} dur={55 + r() * 30} delay={-r() * 80} scale={size} bob={false} dy={18} seed={org.id + i}><Creature org={org} /></Swimmer>);
           break;
         }
         case 'far':
-          far.push(<Swimmer x={-140} y={48} dx={W + 280} dur={140} delay={-r() * 140} scale={size} opacity={0.28} bob={false}><Creature org={org} /></Swimmer>);
+          far.push(<Swimmer x={-140} y={48} dx={W + 280} dur={140} delay={-r() * 140} scale={size} opacity={0.28} bob={false} dy={8} seed={org.id}><Creature org={org} /></Swimmer>);
           break;
         case 'sand':
         case 'plant': {
-          const x = 14 + r() * (W - 28);
+          sandOnes.push({ org, size, r });
+          break;
+        }
+      }
+    }
+  }
+  // sand creatures: evenly spaced slots along the seabed (shuffled, a little jitter), each crawling only within its slot
+  const slotW = (W - 28) / Math.max(1, sandOnes.length);
+  const order = sandOnes.map((_, k) => k).sort((a, c) => rng('slot:' + sandOnes[a].org.id + a)() - rng('slot:' + sandOnes[c].org.id + c)());
+  order.forEach((k, slot) => {
+          const { org, size, r } = sandOnes[k];
+          const x = 14 + slotW * (slot + 0.5) + (r() - 0.5) * slotW * 0.4;
           const y = sandY + 6 + r() * 20;
           const sx = 1.3 * size * (0.85 + r() * 0.25) * (r() < 0.5 ? -1 : 1);
           const delay = -r() * 5;
           // plants and animals fixed to one spot sway; everything else on the sand creeps to and fro, towards the middle
           const sway = org.zone === 'plant' || ROOTED.has(org.id);
-          const crawl = { '--dx': `${f((x < W / 2 ? 1 : -1) * Math.sign(sx) * (6 + r() * 12))}px`, animationDuration: `${f(9 + r() * 10)}s`, animationDelay: `${f(-r() * 20)}s` };
+          const crawl = { '--dx': `${f((x < W / 2 ? 1 : -1) * Math.sign(sx) * Math.min(slotW * 0.3, 6 + r() * 12))}px`, animationDuration: `${f(9 + r() * 10)}s`, animationDelay: `${f(-r() * 20)}s` };
           ground.push({
             y,
             el: (
@@ -135,11 +165,7 @@ function scene(reef: ReefState, H: number) {
               </g>
             ),
           });
-          break;
-        }
-      }
-    }
-  }
+  });
   // souvenirs: one object on the sand per 10 finished sections
   const souv = reef.souvenirs.map((s) => {
     const r = rng('souvenir:' + s.n);
