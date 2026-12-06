@@ -62,6 +62,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
 }
 
 const LETTER_MS = 55;
+/** below the greeting, text types out a little faster than a person could type */
+const CHAR_MS = 14;
 
 function Welcome({ onContinue }: { onContinue: () => void }) {
   const data = useLive(async () => {
@@ -82,45 +84,83 @@ function Welcome({ onContinue }: { onContinue: () => void }) {
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
   }, []);
+  // nothing until the data is in, so the screen is laid out in its final place from the first frame
+  return data ? <WelcomeBody data={data} onContinue={onContinue} /> : null;
+}
+
+type Seg = { s: string[]; o: number };
+
+/** A piece of typed text: the typed part shows, the rest keeps its space (invisible), so nothing moves. */
+function Ty({ g, shown }: { g: Seg; shown: number }) {
+  const n = Math.max(0, Math.min(g.s.length, shown - g.o));
+  return (
+    <span>
+      {g.s.slice(0, n).join('')}
+      {n > 0 && n < g.s.length && <span class="ty-caret" />}
+      {n < g.s.length && <span class="ty-ghost">{g.s.slice(n).join('')}</span>}
+    </span>
+  );
+}
+
+function WelcomeBody({ data, onContinue }: { data: { target: Awaited<ReturnType<typeof loadTarget>>; brief: Awaited<ReturnType<typeof todaysBriefing>>; game: Awaited<ReturnType<typeof loadGame>>; exams: { short: string; days: number }[] }; onContinue: () => void }) {
   const name = settings.getName();
   const text = `Welcome back${name ? `, ${name}` : ''}`;
-  const restAt = text.length * LETTER_MS + 250; // the rest appears once the greeting has spelled out
-  const t = data?.target;
+  const restAt = text.length * LETTER_MS + 300; // typing starts once the greeting has spelled out
+  const t = data.target;
+  // every piece of text below the greeting, in reading order (offsets in characters)
+  let cursor = 0;
+  const seg = (str: string): Seg => { const s = Array.from(str); const g = { s, o: cursor }; cursor += s.length + 2; return g; };
+  const meta = [`🔥 ${data.game.streak}-day streak`, `Level ${data.game.level.level} · ${data.game.level.title}`, ...data.exams.map((e) => `📅 ${e.days} day${e.days === 1 ? '' : 's'} to ${e.short}`)].map(seg);
+  const tg = t && {
+    k: seg("🎯 Today's target"),
+    big: seg(t.hit ? 'Done for today ✓' : [t.reviewGoal > 0 ? `${t.reviewGoal} reviews` : '', t.goal > 0 ? `${fmtLectures(t.goal)} lecture${t.goal === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ')),
+    mods: t.modules.map((m) => ({ short: seg(m.short), label: seg(m.next ? m.next.label : 'review') })),
+  };
+  const br = {
+    k: seg("☀️ Today's briefing"),
+    head: seg(data.brief.headline),
+    weak: data.brief.weak.map((w) => ({ id: seg(w.iloId), rem: seg(w.reminder) })),
+  };
+  const total = cursor;
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const start = performance.now() + restAt;
+    const tick = setInterval(() => {
+      const n = Math.floor((performance.now() - start) / CHAR_MS);
+      if (n > 0) setShown(Math.min(n, total));
+      if (n >= total) clearInterval(tick);
+    }, 16);
+    return () => clearInterval(tick);
+  }, []);
+  const on = (g: Seg) => (shown >= g.o ? ' on' : '');
   return (
     <div class="welcome">
       <h1 class="welcome-title" aria-label={text}>
-        {[...text].map((ch, i) => <span aria-hidden="true" style={{ animationDelay: `${i * LETTER_MS}ms` }}>{ch === ' ' ? ' ' : ch}</span>)}
+        {[...text].map((ch, i) => <span aria-hidden="true" style={{ animationDelay: `${i * LETTER_MS}ms` }}>{ch}</span>)}
       </h1>
-      <div class="welcome-rest" style={{ '--at': `${restAt}ms` }}>
-        {data && (
-          <>
-            <div class="welcome-meta">
-              {[`🔥 ${data.game.streak}-day streak`, `Level ${data.game.level.level} · ${data.game.level.title}`, ...data.exams.map((e) => `📅 ${e.days} day${e.days === 1 ? '' : 's'} to ${e.short}`)]
-                .map((txt, i) => <span class="w-in w-pop" style={{ '--i': i }}>{txt}</span>)}
+      <div class="welcome-rest">
+        <div class="welcome-meta">
+          {meta.map((g) => <span class={'w-chip' + on(g)}><Ty g={g} shown={shown} /></span>)}
+        </div>
+        {tg && (
+          <div class={'welcome-card' + on(tg.k)}>
+            <div class="welcome-k"><Ty g={tg.k} shown={shown} /></div>
+            <div class="welcome-big"><Ty g={tg.big} shown={shown} /></div>
+            <div class="welcome-mods">
+              {tg.mods.map((m) => <span><b><Ty g={m.short} shown={shown} /></b> <Ty g={m.label} shown={shown} /></span>)}
             </div>
-            {t && (
-              <div class="welcome-card w-in" style={{ '--i': 4 }}>
-                <div class="welcome-k">🎯 Today's target</div>
-                <div class="welcome-big">
-                  {t.hit ? 'Done for today ✓' : <>{t.reviewGoal > 0 && `${t.reviewGoal} reviews${t.goal > 0 ? ' + ' : ''}`}{t.goal > 0 && `${fmtLectures(t.goal)} lecture${t.goal === 1 ? '' : 's'}`}</>}
-                </div>
-                <div class="welcome-mods">
-                  {t.modules.map((m) => <span><b>{m.short}</b> {m.next ? m.next.label : 'review'}</span>)}
-                </div>
-              </div>
-            )}
-            <div class="welcome-card w-in" style={{ '--i': 6 }}>
-              <div class="welcome-k">☀️ Today's briefing</div>
-              <p class="welcome-head">{data.brief.headline}</p>
-              {data.brief.weak.length > 0 && (
-                <ul class="welcome-weak">
-                  {data.brief.weak.map((w, k) => <li class="w-in w-slide" style={{ '--i': 7 + k }}><b>{w.iloId}</b> {w.reminder}</li>)}
-                </ul>
-              )}
-            </div>
-          </>
+          </div>
         )}
-        <button class="btn primary welcome-go w-in" style={{ '--i': 10 }} onClick={onContinue}>Continue <span class="kbd">↵</span></button>
+        <div class={'welcome-card' + on(br.k)}>
+          <div class="welcome-k"><Ty g={br.k} shown={shown} /></div>
+          <p class="welcome-head"><Ty g={br.head} shown={shown} /></p>
+          {br.weak.length > 0 && (
+            <ul class="welcome-weak">
+              {br.weak.map((w) => <li><b><Ty g={w.id} shown={shown} /></b> <Ty g={w.rem} shown={shown} /></li>)}
+            </ul>
+          )}
+        </div>
+        <button class={'btn primary welcome-go' + (shown >= total ? ' on' : '')} onClick={onContinue}>Continue <span class="kbd">↵</span></button>
       </div>
     </div>
   );

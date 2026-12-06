@@ -1151,12 +1151,13 @@ body.focus .wrap { padding-top: 6vh; }
 .welcome-title { margin: 0; font-size: clamp(2.2rem, 4.6vw, 4rem); font-weight: 850; letter-spacing: -0.02em; text-align: center; color: var(--ink); }
 .welcome-title span { display: inline-block; opacity: 0; transform: translateY(14px); filter: blur(6px); animation: letterIn 0.5s cubic-bezier(.2, .8, .2, 1) forwards; white-space: pre; }
 .welcome-rest { width: min(760px, 100%); display: flex; flex-direction: column; gap: 1.6vh; align-items: stretch; }
-/* below the greeting: each piece rises in after it, one after another (--at = when the greeting is spelled out) */
-.w-in { opacity: 0; transform: translateY(18px) scale(0.98); filter: blur(4px); animation: wIn 0.7s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(var(--at, 0ms) + var(--i, 0) * 110ms); }
-.w-pop { transform: scale(0.8); }
-.w-slide { transform: translateX(-14px); }
-.welcome-go.w-in { animation: wIn 0.7s cubic-bezier(.2, .8, .2, 1) forwards, goGlow 2.6s ease-in-out infinite; animation-delay: calc(var(--at, 0ms) + var(--i, 0) * 110ms), calc(var(--at, 0ms) + 2s); }
-@keyframes wIn { to { opacity: 1; transform: none; filter: none; } }
+/* below the greeting: text types out in reading order; untyped text keeps its space, so nothing moves */
+.ty-ghost { color: transparent; }
+.ty-caret { display: inline-block; width: 0; height: 1em; vertical-align: -0.15em; box-shadow: 1.5px 0 0 0 var(--brand); animation: caretBlink 0.9s steps(1) infinite; }
+.w-chip, .welcome-card, .welcome-go { opacity: 0; transform: translateY(6px); transition: opacity 0.35s ease, transform 0.35s ease; }
+.w-chip.on, .welcome-card.on, .welcome-go.on { opacity: 1; transform: none; }
+.welcome-go.on { animation: goGlow 2.6s ease-in-out 1.2s infinite; }
+@keyframes caretBlink { 50% { box-shadow: none; } }
 @keyframes goGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--brand-rgb), 0); } 50% { box-shadow: 0 0 0 8px rgba(var(--brand-rgb), 0.14); } }
 
 /* loading bar on the opening reef, about two thirds of the way down */
@@ -1202,5 +1203,5 @@ body.dash-enter .home-dash .a-badges { animation-delay: 0.78s; }
 }
 .full-reef-x.on { opacity: 0.8; }
 @media (prefers-reduced-motion: reduce) {
-  .welcome-title span, .w-in { animation-duration: 0.01s; animation-delay: 0s !important; }
+  .welcome-title span { animation-duration: 0.01s; animation-delay: 0s !important; }
 }
