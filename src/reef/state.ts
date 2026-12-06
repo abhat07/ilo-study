@@ -5,17 +5,18 @@
  *                                             even if a later wrong answer drops the ring below 100%)
  * "Start again" removes records from before the reset, like everything else that came from answering.
  */
-import { db, ensureModules, notifyChange } from '../db';
+import { byModule, db, ensureModules, notifyChange } from '../db';
 import type { Module } from '../types';
 import { loadGame, xpForAttempt, type GameState } from '../engine/game';
-import { BOSS_CREATURES, NIGHT_CREATURES, CORALS, LECTURE_SPECIALS, ORG, PICKS, SCHOOLS, STREAK_VISITORS, TARGET_VISITORS, type CoralSpecies, type Organism } from './catalogue';
+import { BOSS_CREATURES, NIGHT_CREATURES, CORALS, LECTURE_SPECIALS, ORG, PICKS, PINNACLE_LEVEL, ROCK_PINNACLE, SCHOOLS, STREAK_VISITORS, TARGET_VISITORS, type CoralSpecies, type Organism } from './catalogue';
+import { earnedStructures, kelpGrowth } from './structures';
 import { BOSS_PREFIX, type BossRec } from '../engine/boss';
 import { nightAnswers, souvenirs, weatherFrom, type Souvenir, type Weather } from './extras';
 import { latestScores } from '../learn/progress';
 import { rng } from './art';
 import { seasonStatus, type SeasonStatus } from './seasons';
 import { doneDays, targetStreak } from '../plan/target';
-import { examDate } from '../plan/store';
+import { ESTIMATED_LECTURES, examDate, uploadsComplete } from '../plan/store';
 
 export const PICK_PREFIX = 'reef:pick:';
 export const LEC_PREFIX = 'reef:lec:';
@@ -58,6 +59,10 @@ export interface ReefState {
   souvenirs: Souvenir[];
   /** answers given at night so far (night creatures) */
   nightAnswers: number;
+  /** earned reef structures (ids from reef/structures.ts) */
+  structures: string[];
+  /** giant kelp height, 0..1 (1 = reaches the surface) */
+  kelp: number;
 }
 
 export const schoolFor = (moduleIndex: number) => SCHOOLS[moduleIndex % SCHOOLS.length];
@@ -69,12 +74,13 @@ export function lectureReward(moduleIndex: number, lectureIndex: number): { scho
   return { school: schoolFor(moduleIndex), n: FISH_PER_LECTURE, special };
 }
 
-/** The 3 creatures offered at a level-up: the same on every device, preferring ones you don't have yet. */
+/** The 3 creatures offered at a level-up: the same on every device, preferring ones you don't have yet. At level 10 one of them is the rock pinnacle. */
 export function offersFor(level: number, ownedPicks: Set<string>): Organism[] {
   const r = rng('level:' + level);
   const pool = [...PICKS].sort(() => r() - 0.5);
   const fresh = pool.filter((o) => !ownedPicks.has(o.id));
-  return [...fresh, ...pool.filter((o) => ownedPicks.has(o.id))].slice(0, 3);
+  const three = [...fresh, ...pool.filter((o) => ownedPicks.has(o.id))].slice(0, 3);
+  return level === PINNACLE_LEVEL && !ownedPicks.has(ROCK_PINNACLE.id) ? [ROCK_PINNACLE, ...three.slice(0, 2)] : three;
 }
 
 async function kvPrefix<T>(prefix: string): Promise<[string, T][]> {
@@ -149,6 +155,20 @@ export async function loadReef(game?: GameState): Promise<ReefState> {
   const pending: number[] = [];
   for (let L = 2; L <= g.level.level; L++) if (!picked.has(L)) pending.push(L);
 
+  // structures, from progress you already have
+  const kelpIn = await Promise.all(mods.map(async (m, i) => ({
+    done: modules[i].lecturesDone,
+    total: (await byModule('lectures', m.id)).filter((l) => l.iloIds.length).length,
+    complete: await uploadsComplete(m.id),
+  })));
+  const structures = earnedStructures({
+    bossWins: bosses.filter(([, v]) => v.won).length,
+    bestTarget,
+    longestStreak: g.streakInfo.longest,
+    modulesFinished: kelpIn.filter((m) => m.complete && m.total > 0 && m.done >= m.total).length,
+    pinnacle: owned.has(ROCK_PINNACLE.id),
+  });
+  owned.delete(ROCK_PINNACLE.id); // scenery, not a creature
   const list = [...owned.values()];
   return {
     modules,
@@ -161,6 +181,8 @@ export async function loadReef(game?: GameState): Promise<ReefState> {
     weather: weatherFrom(items),
     souvenirs: souvenirs(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)),
     nightAnswers: nights,
+    structures,
+    kelp: kelpGrowth(kelpIn, ESTIMATED_LECTURES),
   };
 }
 

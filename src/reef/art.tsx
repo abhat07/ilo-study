@@ -585,6 +585,14 @@ function Other({ d, id, b }: { d: Exclude<DrawSpec, FishSpec>; id: string; b: nu
           <path d="M 30 0 Q 20 6 4 6" stroke="rgba(255,255,255,0.25)" stroke-width="0.6" fill="none" />
         </g>
       );
+    case 'pinnacle':
+      return (
+        <g>
+          <path d="M -18 6 L -9 -8 L -6 -22 L -1 -34 L 3 -22 L 8 -12 L 18 6 Z" fill={d.c} stroke={OUT} stroke-width="0.5" />
+          <path d="M -1 -34 L 3 -22 L 8 -12 L 18 6 L 6 6 L 2 -14 Z" fill={d.c2} opacity="0.6" />
+          {[[-8, -4, '#f472b6'], [6, -6, '#fbbf24'], [-3, -18, '#a3e635'], [10, 2, '#38bdf8']].map(([x, y, c]) => <circle cx={x} cy={y} r="2" fill={c as string} />)}
+        </g>
+      );
     case 'mushroom':
       return (
         <g>

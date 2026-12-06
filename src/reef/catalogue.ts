@@ -58,6 +58,7 @@ export type DrawSpec =
   | { kind: 'gardeneels'; c: string; c2: string }
   | { kind: 'octopus'; c: string; rings?: boolean }
   | { kind: 'cowrie'; c: string; c2: string }
+  | { kind: 'pinnacle'; c: string; c2: string }
   | { kind: 'anemone'; c: string; tip: string; clowns?: boolean }
   | { kind: 'clam'; c: string; c2: string }
   | { kind: 'seahorse'; c: string }
@@ -435,7 +436,14 @@ export const NIGHT_CREATURES: Organism[] = [
 ];
 
 export const ALL_ORGANISMS: Organism[] = [...SCHOOLS, ...LECTURE_SPECIALS, ...STREAK_VISITORS, ...TARGET_VISITORS, ...PICKS, ...BOSS_CREATURES, ...NIGHT_CREATURES];
-export const ORG = new Map(ALL_ORGANISMS.map((o) => [o.id, o]));
+/** Not a creature: a reef structure offered as one of the choices at level 10 (drawn as scenery, see reef/structures.ts). */
+export const ROCK_PINNACLE: Organism = {
+  id: 'rock-pinnacle', name: 'Rock pinnacle', latin: 'Underwater pinnacle', zone: 'far', source: 'pick',
+  fact: 'Pinnacles push currents upwards, lifting nutrients from the deep, so plankton and big fish gather around them.',
+  draw: { kind: 'pinnacle', c: '#5b5275', c2: '#7c7198' },
+};
+export const PINNACLE_LEVEL = 10;
+export const ORG = new Map([...ALL_ORGANISMS, ROCK_PINNACLE].map((o) => [o.id, o]));
 
 // ---------------------------------------------------------------- corals (one species per module, in module order)
 export type CoralKind = 'staghorn' | 'brain' | 'table' | 'pillar' | 'lettuce' | 'finger';

@@ -9,6 +9,7 @@ import { go } from './common';
 import { toast } from './fun';
 import { MotionChip } from './motion';
 import { daysUntil } from '../reef/seasons';
+import { Backdrop, Glows, SandDetail, Scenery } from './ReefScenery';
 import { isNightAt } from '../reef/sun';
 import { WEATHER, type Souvenir, type SouvenirKind } from '../reef/extras';
 
@@ -216,13 +217,16 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
         )}
         {gold && <rect width={W} height={H} fill={`url(#${id}-g)`} />}
       </g>
+      <Backdrop D={sandY} />
       {far}
+      <Scenery D={sandY} kelp={reef.kelp ?? 0} has={new Set(reef.structures ?? [])} />
       {/* live rock */}
       <path d={`M 0 ${sandY + 6} Q 40 ${sandY - 22} 90 ${sandY - 6} Q 130 ${sandY - 30} 190 ${sandY - 4} Q 250 ${sandY - 18} 300 ${sandY} Q 360 ${sandY - 26} 420 ${sandY - 4} Q 455 ${sandY - 14} ${W} ${sandY} L ${W} ${H} L 0 ${H} Z`} fill="#4d4363" />
       <g fill="#c06c8f" opacity="0.55">
         {[[60, -10], [150, -14], [250, -8], [380, -12], [440, -6]].map(([x, dy]) => <ellipse cx={x} cy={sandY + dy} rx="12" ry="4" />)}
       </g>
       <path d={`M 0 ${sandY + 10} Q 80 ${sandY + 2} 160 ${sandY + 9} T 320 ${sandY + 8} T ${W} ${sandY + 6} L ${W} ${H} L 0 ${H} Z`} fill={`url(#${id}-s)`} />
+      <SandDetail D={sandY} H={H} />
       {ground.map((p) => p.el)}
       {souv.map(({ s, x, y, flip }) => (
         <g key={s.n} transform={`translate(${f(x)} ${f(y)}) scale(${flip ? -1 : 1} 1)`} class={'rf-souvenir' + (onSouvenir ? ' tappable' : '')}
@@ -240,6 +244,7 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
           {Array.from({ length: 40 }, () => <circle class="rf-twinkle" cx={f(r() * W)} cy={f(r() * sandY)} r={f(0.5 + r() * 0.8)} style={{ animationDelay: `${f(-r() * 4)}s` }} />)}
         </g>
         {nightWater}
+        <Glows D={sandY} kelp={reef.kelp ?? 0} has={new Set(reef.structures ?? [])} />
       </g>
       {wx >= 1 && <rect width={W} height={H} fill="#3f6212" opacity={f(0.06 + wx * 0.05)} />}
       {wx >= 1 && (

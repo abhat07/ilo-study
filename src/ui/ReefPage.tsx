@@ -12,6 +12,7 @@ import { DAILY_GOAL, MAX_FREEZES, REPAIR_GOAL, TIERS, type DayInfo } from '../en
 import { notifyChange } from '../db';
 import { MotionChip } from './motion';
 import { SECTIONS_PER_SOUVENIR, type Souvenir } from '../reef/extras';
+import { KELP, STRUCTURES } from '../reef/structures';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -80,6 +81,7 @@ export function ReefPage() {
         <Collection reef={reef} title="🎯 Target visitors" sub="Hit your daily target this many days in a row" list={TARGET_VISITORS} how={(o) => `Hit your daily target ${o.streakAt} days in a row`} />
         <Collection reef={reef} title="⚔️ Boss trophies" sub="Beat a finished lecture's boss (its 5 hardest questions, all right in one go)" list={BOSS_CREATURES} how={() => 'Beat a lecture boss'} />
         <Collection reef={reef} title="🌙 Night dives" sub={`Answer questions between sunset and sunrise (${reef.nightAnswers} so far); they only come out at night`} list={NIGHT_CREATURES} how={(o) => `${o.streakAt} answers at night`} />
+        <Structures reef={reef} />
         <Souvenirs list={reef.souvenirs} />
         <Collection reef={reef} title="🗓 Seasonal visitors" sub="Reach your daily goal on enough days during a seasonal event" list={SEASONAL} how={(o) => seasonHow(reef, o)} />
         <Collection reef={reef} title="🎁 Level-up creatures" sub="Choose one of three at every level-up" list={PICKS} how={() => 'Choose at a level-up'} />
@@ -202,6 +204,27 @@ function seasonHow(reef: ReefState, o: Organism): string {
 }
 
 /** Every 10 finished lesson sections leave an object on the seabed: what each one remembers. */
+const STRUCT_EMOJI: Record<string, string> = { bommie: '🪸', sponges: '🧽', seawhips: '🌿', mangroves: '🌳', basalt: '🪨', pinnacle: '⛰️', wreck: '⚓', vents: '🌋' };
+
+function Structures({ reef }: { reef: ReefState }) {
+  const has = new Set(reef.structures);
+  return (
+    <div class="card">
+      <div class="row spread"><h2>🏗️ Reef structures</h2><span class="tag">{has.size}/{STRUCTURES.length}</span></div>
+      <p class="small muted">Scenery that gives your reef height. The kelp grows with every lecture you finish; the rest are earned, sparingly.</p>
+      <ul class="small struct-list">
+        <li class="earned"><b>🌾 {KELP.name}</b> <i class="muted">{KELP.latin}</i> · {Math.round(reef.kelp * 100)}% of the way to the surface<div class="muted">{KELP.fact}</div></li>
+        {STRUCTURES.map((s) => (
+          <li key={s.id} class={has.has(s.id) ? 'earned' : 'locked'}>
+            <b>{has.has(s.id) ? STRUCT_EMOJI[s.id] : '🔒'} {s.name}</b> <i class="muted">{s.latin}</i> · {has.has(s.id) ? 'in your reef' : s.how}
+            {has.has(s.id) && <div class="muted">{s.fact}</div>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Souvenirs({ list }: { list: Souvenir[] }) {
   return (
     <div class="card">
