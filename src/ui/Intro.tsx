@@ -48,6 +48,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       {(phase === 'reef' || phase === 'fade') && (
         <div class="intro-reef">
           {reef && <ReefTank reef={reef} H={tankH()} />}
+          <h1 class="intro-brand">ILO Study</h1>
           <div class="intro-load" aria-hidden="true"><span style={{ animationDuration: `${reefMs.current}ms` }} /></div>
         </div>
       )}

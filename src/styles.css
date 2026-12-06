@@ -1160,6 +1160,11 @@ body.focus .wrap { padding-top: 6vh; }
 @keyframes caretBlink { 50% { box-shadow: none; } }
 @keyframes goGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--brand-rgb), 0); } 50% { box-shadow: 0 0 0 8px rgba(var(--brand-rgb), 0.14); } }
 
+/* the app's name on the opening reef, just above the loading bar */
+.intro-brand { position: absolute; left: 50%; top: 66%; transform: translate(-50%, calc(-100% - 22px)); margin: 0; white-space: nowrap;
+  font-size: clamp(3rem, 7vw, 6.2rem); font-weight: 850; letter-spacing: -0.02em; color: #fff;
+  text-shadow: 0 4px 30px rgba(2, 21, 38, 0.55), 0 1px 2px rgba(2, 21, 38, 0.4); animation: brandIn 1.4s cubic-bezier(.2, .8, .2, 1) 0.2s both; }
+@keyframes brandIn { from { opacity: 0; letter-spacing: 0.12em; filter: blur(8px); } to { opacity: 1; letter-spacing: -0.02em; filter: none; } }
 /* loading bar on the opening reef, about two thirds of the way down */
 .intro-load { position: absolute; left: 50%; top: 66%; width: min(280px, 30vw); height: 4px; transform: translateX(-50%); border-radius: 999px; overflow: hidden;
   background: rgba(255, 255, 255, 0.14); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06); backdrop-filter: blur(6px); animation: introIn 0.8s ease 0.3s both; }
