@@ -162,8 +162,6 @@ export interface MarkDetail {
   feedback?: string;
   /** what would lift a written answer towards a first-class exam answer */
   nextLevel?: string;
-  /** the diagram that advice refers to, when it suggests one */
-  nextDiagram?: Visual;
   /** 3+ mark written answers: a model answer that would earn 100% (shown instead of the stored one) */
   modelAnswer?: string;
   /** 3+ mark written answers: the exam mark shown to you (100% only for a first-class answer). `score` stays the

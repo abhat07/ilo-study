@@ -12,7 +12,7 @@ import { styleGuide } from '../papers/store';
 import { db, kvGet, kvSet, sha256 } from '../db';
 import type { Item, MarkDetail } from '../types';
 import { callJSON } from '../ai/client';
-import { toVisual, MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
+import { MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
 
 export async function passageFor(it: Item): Promise<string> {
   const c = await (await db()).get('chunks', it.source.chunkId);
@@ -92,7 +92,6 @@ export function markFrom(out: MarkOut): MarkDetail {
     confidence: out.confidence,
     feedback: out.feedback,
     ...(out.next_level?.trim() ? { nextLevel: out.next_level.trim() } : {}),
-    ...(toVisual(out.next_level_diagram) ? { nextDiagram: toVisual(out.next_level_diagram) } : {}),
     ...(avail >= 3 && out.model_answer?.trim() ? { modelAnswer: out.model_answer.trim() } : {}),
     ...examMark(out, avail, score),
   };

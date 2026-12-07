@@ -469,7 +469,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
       {item.type === 'short' && mark.feedback ? (
         <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}
-          {mark.nextLevel && <div class="next-level"><b>⬆️ For a first:</b> {mark.nextLevel}{mark.nextDiagram && <Visual v={mark.nextDiagram} />}</div>}
+          {mark.nextLevel && <div class="next-level"><b>⬆️ For a first:</b> {mark.nextLevel}</div>}
         </div>
       ) : detail ? (
         <div class="detail-why"><b>Why:</b> {detail.explanation}{toVisual(detail.diagram) && <Visual v={toVisual(detail.diagram)!} />}</div>
