@@ -2,7 +2,9 @@
 import { FSRS, Rating, State, createEmptyCard, type Card, type Grade } from 'ts-fsrs';
 import type { Confidence } from '../types';
 
-const f = new FSRS({ request_retention: 0.9, enable_fuzz: true, maximum_interval: 180 });
+/** Recall the schedule aims for: 85% (90% asked for several hundred reviews a day at 20 lectures a module). */
+export const RETENTION = 0.85;
+const f = new FSRS({ request_retention: RETENTION, enable_fuzz: true, maximum_interval: 180 });
 
 export function newCard(now = new Date()): Card {
   return createEmptyCard(now);
@@ -46,7 +48,7 @@ export function reviveCard(card: Card): Card {
 
 export { State };
 
-const replayer = new FSRS({ request_retention: 0.9, enable_fuzz: false, maximum_interval: 180 });
+const replayer = new FSRS({ request_retention: RETENTION, enable_fuzz: false, maximum_interval: 180 });
 
 /**
  * Rebuild a question's FSRS card from its answer history (used when two devices both answered it).
