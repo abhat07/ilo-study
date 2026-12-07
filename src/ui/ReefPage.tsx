@@ -1,7 +1,7 @@
 /** #/reef: the big tank, your collection, and everything about the streak. */
 import { useState } from 'preact/hooks';
 import { TopBar, useLive } from './common';
-import { ReefNotice, ReefTank, PickModal, SeasonNote } from './Reef';
+import { FullReef, ReefNotice, ReefTank, PickModal, SeasonNote } from './Reef';
 import { WeekSoFar } from './WeekReport';
 import { SEASONAL } from '../reef/seasons';
 import { CreatureIcon } from '../reef/art';
@@ -20,6 +20,7 @@ export function ReefPage() {
   const reef = useLive(() => loadReef());
   const [picking, setPicking] = useState(false);
   const [memory, setMemory] = useState<Souvenir | null>(null);
+  const [full, setFull] = useState(false);
   if (!reef) return <><TopBar title="Your reef" back="/" /><div class="wrap"><p class="muted">Loading…</p></div></>;
   const g = reef.game;
   const si = g.streakInfo;
@@ -30,8 +31,10 @@ export function ReefPage() {
         <div class="reef-card">
           <div class="reef-wrap">
             <ReefTank reef={reef} H={300} onSouvenir={setMemory} />
+            <div class="reef-hud top"><span class="grow" /><button class="rchip reef-expand" title="Full screen" aria-label="Show the reef full screen" onClick={() => setFull(true)}>⛶</button></div>
             <div class="reef-hud bottom"><span class="grow" /><MotionChip /></div>
           </div>
+          {full && <FullReef reef={reef} onClose={() => setFull(false)} />}
           {memory && <div class="reef-note season" role="status">🏺 <b>Souvenir {memory.n}</b>: {memory.memory} <button class="btn sm ghost" onClick={() => setMemory(null)}>Close</button></div>}
           <ReefNotice reef={reef} />
           <SeasonNote reef={reef} full />
