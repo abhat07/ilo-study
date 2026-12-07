@@ -39,6 +39,11 @@ export function calc(src: string, ans = 0): number {
   return v;
 }
 
+const POS_KEY = 'calcPos';
+const savedPos = (): { x: number; y: number } | null => { try { return JSON.parse(localStorage.getItem(POS_KEY) ?? 'null'); } catch { return null; } };
+/** Keep it on screen when the window is smaller than when it was placed. */
+const clampPos = (p: { x: number; y: number }, w = 240, h = 120) => ({ x: Math.max(0, Math.min(innerWidth - w, p.x)), y: Math.max(0, Math.min(innerHeight - h, p.y)) });
+
 const show = (v: number) => (Number.isFinite(v) ? String(Number(v.toPrecision(10))) : 'error');
 
 export function Calc() {
@@ -47,13 +52,31 @@ export function Calc() {
   const [err, setErr] = useState('');
   const box = useRef<HTMLInputElement>(null);
   const ans = hist[0]?.a ?? 0;
+  // where you dragged it (remembered); null = its usual place
+  const [pos, setPos] = useState(savedPos);
+  const panel = useRef<HTMLElement>(null);
+  const drag = (e: PointerEvent) => {
+    const r = panel.current!.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const move = (m: PointerEvent) => setPos(clampPos({ x: m.clientX - dx, y: m.clientY - dy }, r.width, r.height));
+    const up = (m: PointerEvent) => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      localStorage.setItem(POS_KEY, JSON.stringify(clampPos({ x: m.clientX - dx, y: m.clientY - dy }, r.width, r.height)));
+    };
+    e.preventDefault();
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  };
+  const reset = () => { localStorage.removeItem(POS_KEY); setPos(null); };
   const run = () => {
     if (!line.trim()) return;
     try { setHist([{ q: line, a: calc(line, ans) }, ...hist].slice(0, 6)); setLine(''); setErr(''); } catch (e) { setErr((e as Error).message); }
   };
   const put = (t: string) => { setLine(line + t); box.current?.focus(); };
   return (
-    <aside class="calc card" aria-label="Calculator">
+    <aside ref={panel} class={'calc card' + (pos ? ' moved' : '')} aria-label="Calculator" style={pos ? { left: clampPos(pos).x + 'px', top: clampPos(pos).y + 'px' } : undefined}>
+      <div class="calc-grip" title="Drag to move · double-click to put it back" onPointerDown={drag} onDblClick={reset}>⠿ Calculator</div>
       <div class="calc-hist">
         {[...hist].reverse().map((h, k) => (
           <button key={k} class="calc-row" title="Use this result" onClick={() => put(show(h.a))}><span>{h.q}</span><b>= {show(h.a)}</b></button>

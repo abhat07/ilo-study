@@ -1236,3 +1236,6 @@ body.dash-enter .home-dash .a-badges { animation-delay: 0.78s; }
 .calc-in { font: inherit; font-variant-numeric: tabular-nums; padding: 6px 8px; width: 100%; box-sizing: border-box; }
 .calc-err { min-height: 1em; color: var(--bad, #c0392b); }
 .calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.calc-grip { cursor: grab; user-select: none; touch-action: none; font-size: 0.8em; opacity: .6; text-align: center; margin: -4px 0 2px; }
+.calc-grip:active { cursor: grabbing; }
+.calc.moved { position: fixed; right: auto; width: 240px; z-index: 20; margin: 0; }
