@@ -58,6 +58,21 @@ function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute?: s
   }))();
 }
 
+/**
+ * The exam mark for a 3+ mark answer: the class the marker judged, kept inside that class's band. Below a first it
+ * can't pass 69%, or the share of marks it actually earned, so every point alone never reaches 100%.
+ */
+export function examMark(out: MarkOut, avail: number, score: number): { exam?: NonNullable<MarkDetail['exam']> } {
+  const cls = out.exam_class;
+  if (avail < 3 || !cls) return {};
+  const band: Record<string, [number, number]> = { first: [70, 100], '2:1': [60, 69], '2:2': [50, 59], third: [40, 49], fail: [0, 39] };
+  const [lo, hi] = band[cls];
+  let pct = Math.round(Number.isFinite(out.exam_percent) ? out.exam_percent! : lo);
+  pct = Math.max(lo, Math.min(hi, pct));
+  if (cls !== 'first') pct = Math.min(pct, Math.max(lo, Math.round(score * 100)));
+  return { exam: { cls, pct } };
+}
+
 /** Score from the tutor's marks (half marks allowed); falls back to the points if the totals are missing. */
 export function markFrom(out: MarkOut): MarkDetail {
   const avail = Math.max(1, Math.round(out.marks_available || out.points.length || 1));
@@ -71,6 +86,7 @@ export function markFrom(out: MarkOut): MarkDetail {
     confidence: out.confidence,
     feedback: out.feedback,
     ...(out.next_level?.trim() ? { nextLevel: out.next_level.trim() } : {}),
+    ...examMark(out, avail, score),
   };
 }
 

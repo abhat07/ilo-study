@@ -111,3 +111,22 @@ describe('marking a written answer', () => {
   });
 });
 });
+
+import { examMark } from '../src/engine/marking';
+describe('exam marks for 3+ mark written answers', () => {
+  const out = (cls: string, pct: number) => ({ marks_available: 4, marks_awarded: 4, points: [], overall_reasoning: '', confidence: 'high', feedback: '', exam_class: cls, exam_percent: pct }) as any;
+  it('every point but not first-class stays at most 69%', () => {
+    expect(examMark(out('2:1', 95), 4, 1).exam).toEqual({ cls: '2:1', pct: 69 });
+  });
+  it('only a first can reach 70-100%, and 100% only if the marker gives it', () => {
+    expect(examMark(out('first', 100), 4, 1).exam).toEqual({ cls: 'first', pct: 100 });
+    expect(examMark(out('first', 50), 4, 1).exam).toEqual({ cls: 'first', pct: 70 });
+  });
+  it('a lower class cannot pass the share of marks earned', () => {
+    expect(examMark(out('2:2', 59), 4, 0.5).exam).toEqual({ cls: '2:2', pct: 50 });
+  });
+  it('1-2 mark questions, or marks saved before this existed, have no exam mark', () => {
+    expect(examMark(out('2:1', 65), 2, 1)).toEqual({});
+    expect(examMark({ ...out('', 0) }, 4, 1)).toEqual({});
+  });
+});

@@ -63,7 +63,10 @@ export function QuestionCard(props: {
   // Colour by learning stage: calm while retrieving, outcome-coloured feedback.
   useEffect(() => {
     document.body.dataset.stage =
-      phase === 'feedback' && mark ? (mark.score >= 0.99 ? 'correct' : mark.score >= 0.5 ? 'partial' : 'miss') : 'retrieve';
+      phase === 'feedback' && mark
+        ? mark.exam ? (mark.exam.cls === 'first' ? 'correct' : mark.exam.cls === '2:1' ? 'partial' : 'miss')
+          : mark.score >= 0.99 ? 'correct' : mark.score >= 0.5 ? 'partial' : 'miss'
+        : 'retrieve';
   }, [phase, mark]);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -280,9 +283,17 @@ function verdict(score: number, seed: number) {
   return { cls: 'bad', txt: score > 0 ? `Not quite (${Math.round(score * 100)}%)` : 'Not this time', emoji: '🧩' };
 }
 
+/** 3+ mark written answers: the class and exam mark ("2:1 · 68%"); 100% only for a first. */
+function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {
+  const name = e.cls === 'first' ? 'First' : e.cls === 'fail' ? 'Fail' : e.cls === 'third' ? 'Third' : e.cls;
+  if (e.cls === 'first') return { cls: 'ok', txt: `${praise(seed)} First · ${e.pct}%`, emoji: '🎉' };
+  if (e.cls === '2:1') return { cls: 'part', txt: `${name} · ${e.pct}%`, emoji: '🌗' };
+  return { cls: 'bad', txt: `${name} · ${e.pct}%`, emoji: '🧩' };
+}
+
 function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; choice: number | null; picks: number[]; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string }) {
   const { item, mark, attempt } = props;
-  const v = verdict(mark.score, attempt.at);
+  const v = mark.exam ? examVerdict(mark.exam, attempt.at) : verdict(mark.score, attempt.at);
   const xp = xpForAttempt(attempt);
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState('');
@@ -453,7 +464,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       {remark?.failed && <div class="small muted">Couldn't re-mark right now; your dispute is logged.</div>}
       {remark?.after && (
         <div class="detail-why">
-          <b>Re-marked:</b> {Math.round(remark.before * 100)}% → <b>{Math.round(remark.after.score * 100)}%</b>{remark.after.score > remark.before ? ' (mark raised)' : remark.after.score < remark.before ? ' (kept at the new mark)' : ' (unchanged)'}.
+          <b>Re-marked:</b> {Math.round(remark.before * 100)}% → <b>{remark.after.exam ? `${remark.after.exam.cls === 'first' ? 'First' : remark.after.exam.cls} · ${remark.after.exam.pct}%` : `${Math.round(remark.after.score * 100)}%`}</b>{remark.after.score > remark.before ? ' (mark raised)' : remark.after.score < remark.before ? ' (kept at the new mark)' : ' (unchanged)'}.
           {' '}{remark.after.feedback || remark.after.reasoning}
           <ul class="rubric">
             {(remark.after.points ?? []).map((p, i) => <li key={i}><span class={p.awarded ? 'yes' : 'no'}>{p.awarded ? '✓' : '✗'}</span> {p.point}</li>)}

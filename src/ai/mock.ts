@@ -80,6 +80,8 @@ export function mockRespond(call: JsonCall): unknown {
       overall_reasoning: 'Demo marker: counts key words from the model answer. The real marker judges meaning against the rubric.',
       confidence: 'medium',
       next_level: '(Demo) For top marks, name the experiment that shows this and say what it found.',
+      exam_class: rubric.length >= 3 ? (hit >= 6 ? 'first' : hit >= 2 ? '2:1' : '2:2') : '',
+      exam_percent: rubric.length >= 3 ? (hit >= 6 ? 74 : hit >= 2 ? 67 : 55) : 0,
       feedback: hit >= 2 ? 'Good: you used the key terms. Check the model answer for anything you left out.' : 'Use the key terms from the slide: compare your answer with the model answer below.',
     } satisfies MarkOut;
   }
