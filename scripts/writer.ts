@@ -23,6 +23,7 @@ import { foldRepeats } from '../src/learn/dedupe';
 import { foldContext, groupPoints } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
+import { writeVariants } from '../src/learn/variants';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -160,6 +161,12 @@ export async function run({ remote, backend, device, modules = [], log = console
       // context questions in mixed review take turns with the lesson step they apply (free)
       const folded = await foldContext(mod.id);
       if (folded) log(`${mod.name}: ${folded} context question${folded === 1 ? '' : 's'} now take turns with their lesson step`);
+      // data and context questions you got right: a new version with fresh data or scenario replaces each
+      const fresh = await unlessDeclined(`new versions of data questions for ${mod.name}`, () => writeVariants(mod.id, 10), 0);
+      if (fresh) {
+        log(`${mod.name}: ${fresh} data or context question${fresh === 1 ? '' : 's'} you got right now come back with fresh data`);
+        await syncOnce(remote, device);
+      }
       // questions on the same point: one review schedule, taking turns (a few ILOs a run)
       let grouped = 0, ilos = 0;
       for (; ilos < 8; ilos++) {

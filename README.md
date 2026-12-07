@@ -349,6 +349,9 @@ default. Both are remembered per device.
   computer picks the 2–6 key experiments of each lecture with a lesson (6 lectures per run, subscription) and each
   becomes a card tagged "🔬 evidence to cite", asked one way or the other: "What did <experiment> show, and how was
   it done?" or "What experimental evidence supports <idea>?". Its quote is checked against the lecture.
+* **Fresh data on review** (`src/learn/variants.ts`): once you get a data, calculation or new-scenario question right,
+  the computer (subscription) writes a new version testing the same idea with different numbers, data or context. It
+  replaces the old one in review, keeping its answers and schedule, so review can't be passed from memory of the numbers.
 * **Links between modules** (`src/learn/crosslinks.ts`): mark schemes reward synthesis across modules. The computer
   reads both modules' lesson outlines and writes up to 8 questions where they genuinely connect ("🔗 AMB ↔ GEN"),
   again when either module gains 3 more sections.
