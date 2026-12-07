@@ -248,7 +248,11 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
   const glow = streak >= 14 || fx.has('glow') || fx.has('bursts');
   return (
     <>
-    {live && tip && createPortal(<div class="reef-tip" style={{ left: `${tip.x + 14}px`, top: `${tip.y + 14}px` }}><b>{tip.name}</b>{tip.fact && <span>{tip.fact}</span>}</div>, svg.current!.parentElement!)}
+    {live && tip && createPortal(<div class="reef-tip" style={{
+      // beside the cursor, flipping to the other side near the right or bottom edge so it's never cut off
+      ...(tip.x > innerWidth - 290 ? { right: `${innerWidth - tip.x + 14}px` } : { left: `${tip.x + 14}px` }),
+      ...(tip.y > innerHeight * 0.6 ? { bottom: `${innerHeight - tip.y + 14}px` } : { top: `${tip.y + 14}px` }),
+    }}><b>{tip.name}</b>{tip.fact && <span>{tip.fact}</span>}</div>, svg.current!.parentElement!)}
     <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" class={'reef-tank' + (onClick || live ? ' clickable' : '') + (night ? ' night' : '')} onClick={live ? feed : onClick}
       onPointerMove={live ? hover : undefined} onPointerLeave={live ? () => setTip(null) : undefined} role="img"
       aria-label={`Your reef: ${reef.polyps} polyps, ${reef.creatures} creatures, ${streak}-day streak${b > 0 ? ', bleaching' : ''}${night ? ', at night' : ''}${wx ? `, ${WEATHER[wx].toLowerCase()} (${reef.weather.due} reviews overdue)` : ''}`}>

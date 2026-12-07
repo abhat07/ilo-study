@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeAgent, step } from '../src/reef/swim';
+import { makeAgent, separate, step } from '../src/reef/swim';
 import { rng } from '../src/reef/art';
 
 const W = 480, SAND = 200;
@@ -115,5 +115,35 @@ describe('every kind moves its own way', () => {
     const food = [{ x: 260, y: 90 }];
     for (let t = 0; t < 20 * 60 && food.length; t++) step([fish], 1 / 60, null, SAND - 22, r, food);
     expect(food).toHaveLength(0);
+  });
+});
+
+describe('animals keep out of each other', () => {
+  const boxes = (a: any, b: any) => Math.abs(a.x + a.ox - b.x - b.ox) < a.rx + b.rx - 1 && Math.abs(a.y + a.oy - b.y - b.oy) < a.ry + b.ry - 1; // boxes are already 85% of the drawing, so a pixel of touching is not an overlap
+  it('no two animals stay overlapped for more than a second, on the sand or in the water', () => {
+    const r = rng('crowd');
+    const sand = Array.from({ length: 10 }, (_, i) => {
+      const a = makeAgent(i % 3 ? 'crawl' : 'fixed', 'c' + i, 40 + i * 40 + r() * 10, SAND + 6 + r() * 20, 1, 4, SAND + 6, SAND + 26, W, r, 'claws');
+      a.x0 = 12; a.x1 = W - 12; a.rx = 11; a.ry = 6; a.oy = -6;
+      return a;
+    });
+    const water = Array.from({ length: 16 }, (_, i) => {
+      const a = makeAgent(i < 8 ? 'school' : 'fish', i < 8 ? 'chromis' : 'f' + i, 150 + (i % 4) * 3, 90 + i * 2, 0.7, 12, 22, SAND - 22, W, r);
+      a.rx = 7; a.ry = 4;
+      return a;
+    });
+    const all = [...sand, ...water];
+    for (let k = 0; k < 300 && separate(all, 0.05, true); k++);
+    const since = new Map<string, number>();
+    let worst = 0;
+    for (let t = 0; t < 90 * 60; t++) {
+      step(all, 1 / 60, null, SAND - 22, r);
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const key = i + ':' + j;
+        if (boxes(all[i], all[j])) { since.set(key, (since.get(key) ?? 0) + 1 / 60); worst = Math.max(worst, since.get(key)!); }
+        else since.delete(key);
+      }
+    }
+    expect(worst).toBeLessThan(1);
   });
 });

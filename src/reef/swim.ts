@@ -43,6 +43,10 @@ export interface Agent {
   flap: number; pulse: number; loop: number;
   /** a fish is close by (cleaner shrimps wave) */
   near: boolean;
+  /** its drawn size: half-width and half-height, and where its middle is from (x, y), all in tank units */
+  rx: number; ry: number; ox: number; oy: number;
+  /** not on show (a night creature in the day): it doesn't push others about */
+  off: boolean;
 }
 
 export interface Cursor { x: number; y: number; speed: number }
@@ -64,6 +68,7 @@ export function makeAgent(kind: Kind, group: string, x: number, y: number, s: nu
     mode: kind === 'crawl' ? 'pause' : kind === 'rest' ? 'hover' : 'cruise', t: kind === 'rest' ? 10 + rand() * 30 : 1 + rand() * 4,
     next: 4 + rand() * 14, tx: x, ty: y,
     walk: 0, gait: rand() * 6, hide: 0, hideT: 0, camo: 0, flash: 0, snap: 9, flick: 9, flap: rand() * 6, pulse: rand(), loop: 0, near: false,
+    rx: 9 * s, ry: 6 * s, ox: 0, oy: kind === 'crawl' || kind === 'fixed' ? -6 * s : 0, off: false,
   };
 }
 
@@ -81,6 +86,7 @@ export function step(agents: Agent[], dt: number, cursor: Cursor | null, visitY:
     else swim(a, agents, dt, scared ? cursor : null, visitY, rand, food);
     a.hide += ((a.hideT > 0 ? 1 : 0) - a.hide) * Math.min(1, dt * (a.hideT > 0 ? 9 : 0.7));
   }
+  separate(agents, dt);
   // cleaner shrimps notice passing fish
   for (const a of agents) if (a.f.has('cleaner')) a.near = agents.some((b) => SWIMMERS.has(b.kind) && Math.hypot(b.x - a.x, b.y - a.y) < 45);
   // food: sinks slowly; a fish that reaches it eats it
@@ -182,14 +188,13 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
   if (a.y < a.y0 + my && a.mode !== 'breathe') ay += (a.y0 + my - a.y) * 3;
   if (a.y > a.y1 - my && a.mode !== 'visit' && a.mode !== 'hover') ay -= (a.y - (a.y1 - my)) * 3;
 
-  // personal space, and schooling with fish of the same kind
+  // schooling with fish of the same kind (keeping apart is separate(), below)
   let n = 0, avx = 0, avy = 0, cx = 0, cy = 0;
-  for (const b of agents) {
-    if (b === a || b.kind === 'crawl' || b.kind === 'fixed' || (b.kind === 'far') !== (k === 'far')) continue;
-    const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 0.01;
-    const R = 9 * (a.s + b.s);
-    if (d < R) { const push = ((R - d) / R) * (patrol ? 15 : 45); ax += (dx / d) * push; ay += (dy / d) * push; }
-    if (k === 'school' && b.group === a.group && d < 50) { n++; avx += b.vx; avy += b.vy; cx += b.x; cy += b.y; }
+  if (k === 'school') {
+    for (const b of agents) {
+      if (b === a || b.group !== a.group || Math.hypot(a.x - b.x, a.y - b.y) > 50) continue;
+      n++; avx += b.vx; avy += b.vy; cx += b.x; cy += b.y;
+    }
   }
   if (n && a.mode !== 'dart') {
     ax += (avx / n - a.vx) * 0.9 + (cx / n - a.x) * 0.35;
@@ -269,6 +274,56 @@ function crawl(a: Agent, dt: number, scared: boolean, cursor: Cursor | null, ran
   const effort = hop ? clamp(speed / a.cruise, 0.1, 2) : 0;
   a.phase += dt * Math.PI * 2 * (0.8 + 1.8 * effort);
   a.amp += (effort * 12 - a.amp) * Math.min(1, dt * 4);
+}
+
+/**
+ * No animal stays overlapping another: drawn boxes that touch are eased apart within about half a second (the
+ * smaller one moves more; rooted ones don't move at all), and a crawler that has bumped into someone heads elsewhere.
+ * Passing swimmers may cross for a moment. `settle` (when the tank opens) moves everyone, rooted ones included, fully.
+ */
+export function separate(agents: Agent[], dt: number, settle = false): number {
+  const live = agents.filter((a) => a.kind !== 'far' && !a.off);
+  let overlaps = 0;
+  for (let i = 0; i < live.length; i++) {
+    for (let j = i + 1; j < live.length; j++) {
+      const a = live[i], b = live[j];
+      const ax = a.x + a.ox * Math.sign(a.facing || 1), ay = a.y + a.oy, bx = b.x + b.ox * Math.sign(b.facing || 1), by = b.y + b.oy;
+      const dx = bx - ax, dy = by - ay;
+      const px = a.rx + b.rx - Math.abs(dx), py = a.ry + b.ry - Math.abs(dy);
+      if (px <= 0 || py <= 0) continue;
+      overlaps++;
+      // how much each gives way: rooted ones never (except when settling), small ones more than big ones
+      const give = (q: Agent) => (q.kind === 'fixed' && !settle ? 0 : q.kind === 'fixed' ? 0.3 : 1 / Math.max(1, q.rx * q.ry));
+      const ga = give(a), gb = give(b);
+      if (ga + gb === 0) continue;
+      const wa = ga / (ga + gb), wb = gb / (ga + gb);
+      // push along the shallower overlap; animals on the sand slide sideways
+      const sand = (a.kind === 'crawl' || a.kind === 'fixed') && (b.kind === 'crawl' || b.kind === 'fixed');
+      const rate = settle ? 1 : Math.min(1, dt * 5);
+      if (sand || px < py) {
+        const m = (px + 1.5) * rate * (dx >= 0 ? 1 : -1) || (px + 1.5) * rate;
+        a.x -= m * wa; b.x += m * wb; a.tx -= m * wa; b.tx += m * wb;
+        const close = (b.vx - a.vx) * Math.sign(m); // closing speed: stop it, or steering pulls them straight back in
+        if (close < 0) { a.vx += close * wa * Math.sign(m); b.vx -= close * wb * Math.sign(m); }
+      } else {
+        const m = (py + 1.5) * rate * (dy >= 0 ? 1 : -1) || (py + 1.5) * rate;
+        a.y -= m * wa; b.y += m * wb; a.ty -= m * wa; b.ty += m * wb;
+        const close = (b.vy - a.vy) * Math.sign(m);
+        if (close < 0) { a.vy += close * wa * Math.sign(m); b.vy -= close * wb * Math.sign(m); }
+      }
+      if (!settle) for (const [q, o] of [[a, b], [b, a]] as const) {
+        // a crawler walking into someone gives up and picks somewhere else
+        if (q.kind === 'crawl' && q.mode === 'walk' && Math.sign(q.tx - q.x) === Math.sign(o.x - q.x)) { q.mode = 'pause'; q.t = 0.3 + Math.random(); q.next = 0; }
+      }
+    }
+  }
+  for (const a of live) {
+    a.x = clamp(a.x, a.x0, a.x1);
+    a.tx = clamp(a.tx, a.x0, a.x1);
+    a.ty = clamp(a.ty, a.y0, a.y1);
+    if (a.kind === 'crawl' || a.kind === 'fixed' || a.kind === 'rest') a.y = clamp(a.y, a.kind === 'rest' ? a.y0 : a.y0 - 2, a.y1 + 2);
+  }
+  return overlaps;
 }
 
 function startJet(a: Agent, fromX: number) {
@@ -370,6 +425,19 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
     if (el.dataset.x0) { a.x0 = num(el, 'x0'); a.x1 = num(el, 'x1'); }
     return a;
   });
+  // each animal's real drawn size (a little inside its box, so fins and feelers may brush), then spread them out
+  const night = svg.classList.contains('night');
+  agents.forEach((a, i) => {
+    a.off = !night && !!els[i].closest('.rf-night');
+    try {
+      const b = (parts[i].flex ?? els[i]).getBBox();
+      if (b.width > 0) {
+        a.rx = (b.width / 2) * a.s * 0.85; a.ry = (b.height / 2) * a.s * 0.85;
+        a.ox = (b.x + b.width / 2) * a.s; a.oy = (b.y + b.height / 2) * a.s;
+      }
+    } catch { /* not laid out (hidden): keep the estimate */ }
+  });
+  for (let k = 0; k < 300 && separate(agents, 0.05, true); k++);
   // a school sets off together
   const lead = new Map<string, Agent>();
   for (const a of agents) {
@@ -459,8 +527,8 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
       let best: SVGGElement | null = null, bd = Infinity;
       agents.forEach((a, i) => {
         if (a.kind === 'far' || els[i].closest('.rf-night') && !svg.classList.contains('night')) return;
-        const d = Math.hypot(a.x - x, a.y - (a.kind === 'crawl' || a.kind === 'fixed' ? y + 6 * a.s : y));
-        if (d < 10 + 12 * a.s && d < bd) { bd = d; best = els[i]; }
+        const d = Math.hypot(a.x + a.ox * Math.sign(a.facing || 1) - x, a.y + a.oy - y);
+        if (d < Math.max(a.rx, a.ry) + 4 && d < bd) { bd = d; best = els[i]; }
       });
       return best;
     },
