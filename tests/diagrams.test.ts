@@ -27,6 +27,10 @@ describe('diagram questions', () => {
   it('a flowchart, cycle or table is not a diagram: no drawing is asked for', () => {
     for (const kind of ['process', 'cycle', 'compare'] as const) expect(itemFields(gen({ diagram: { ask: 'the steps of PCR', ...steps, kind } })).diagram).toBeUndefined();
   });
+  it('without a drawing box, no marking point asks for a drawing (a "drawback" is fine)', () => {
+    const f = itemFields(gen({ rubric: [{ point: 'Draw a flowchart of PCR', marks: 1 }, { point: 'Names the main drawback', marks: 1 }] }));
+    expect(f.rubric.map((r) => r.point)).toEqual(['Names the main drawback']);
+  });
   it('no diagram when none is needed, or for other question types', () => {
     expect(itemFields(gen({ diagram: { ask: '', kind: 'none', title: '', columns: [], items: [] } })).diagram).toBeUndefined();
     expect(itemFields(gen({ type: 'multi', options: ['a', 'b', 'c', 'd'], correct_indices: [0, 1], diagram: { ask: 'x', ...steps } })).diagram).toBeUndefined();

@@ -21,6 +21,7 @@ import { writeLinks } from '../src/learn/crosslinks';
 import { addDiagrams, dropNonDrawings } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 import { groupPoints } from '../src/learn/points';
+import { auditQuestions } from '../src/learn/audit';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -104,6 +105,17 @@ export async function run({ remote, backend, device, modules = [], log = console
         ev++;
       }
       if (ev) await syncOnce(remote, device);
+      // older questions that lean on the lecture's words or miss context: rewritten to stand alone, or retired
+      let fixed = 0, batches = 0;
+      for (; batches < 5; batches++) {
+        const n = await auditQuestions(mod.id);
+        if (n === null) break;
+        fixed += n;
+      }
+      if (batches) {
+        if (fixed) log(`${mod.name}: quality check fixed or retired ${fixed} question${fixed === 1 ? '' : 's'} that needed the lecture to answer`);
+        await syncOnce(remote, device);
+      }
       // a flowchart or table isn't a diagram: those questions go back to plain written answers
       const dropped = await dropNonDrawings(mod.id);
       if (dropped) {

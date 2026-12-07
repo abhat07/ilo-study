@@ -66,6 +66,9 @@ export function toData(d: GenDataOut | undefined): QData | undefined {
   return { kind: d.kind, title: d.title.trim(), hypothetical: !!d.hypothetical, xLabel: d.x_label.trim(), yLabel: d.y_label.trim(), columns: d.columns, rows: d.rows };
 }
 
+/** Words that ask for a drawing (not "drawback"). */
+export const DRAWING_WORDS = /\b(diagram|drawing|draw|sketch|flow ?chart)s?\b/i;
+
 /** The marking point a diagram question adds: the drawing itself. */
 export const diagramPoint = (ask: string) => ({ point: `Diagram: ${ask.trim().replace(/^(draw|include)\s+/i, '')}`, marks: 1 });
 
@@ -93,7 +96,8 @@ export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex'
     ...(g.type === 'multi' ? { correctIndices: [...new Set(g.correct_indices ?? [])].sort((a, b) => a - b) } : {}),
     distractorWhy: choice ? g.option_explanations : [],
     steps: g.type === 'order' ? g.steps : [],
-    rubric: g.type === 'short' ? [...g.rubric, ...(model ? [diagramPoint(g.diagram!.ask)] : [])] : [],
+    // a marking point for a drawing only comes with a drawing box (the app adds it)
+    rubric: g.type === 'short' ? [...g.rubric.filter((r) => !DRAWING_WORDS.test(r.point)), ...(model ? [diagramPoint(g.diagram!.ask)] : [])] : [],
     ...(model ? { diagram: { ask: g.diagram!.ask.trim(), model } } : {}),
     ...(g.type === 'short' && g.guide?.trim() && g.rubric.reduce((n, r) => n + r.marks, 0) >= 3 ? { guide: g.guide.trim() } : {}),
     ...(g.type === 'number' ? { tolerance: Math.max(0, Number(g.tolerance) || 0) } : {}),

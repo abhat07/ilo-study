@@ -272,5 +272,6 @@ export function mockRespond(call: JsonCall): unknown {
   }
   if (call.purpose === 'repeat check') return { groups: [] };
   if (call.purpose === 'point groups') return { groups: [] };
+  if (call.purpose === 'question audit') return { questions: [] };
   throw new Error('mock: unknown purpose ' + call.purpose);
 }

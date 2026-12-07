@@ -44,7 +44,10 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-export const POINTS_SYSTEM = `You group exam-practice questions on one learning outcome by the point they test, so each point can be reviewed on one schedule, rotating between its questions. A point is one idea a mark scheme would credit: a fact, mechanism, definition, piece of evidence or method. Put questions in the same group only when they mainly test the same point, whatever their format, wording, scenario or data: a student who can answer one could answer the others from the same knowledge. Be narrow: questions on the same topic that need different knowledge are different points. Each question goes in at most one group; leave out any question whose point no other question tests. Return the groups as lists of question numbers.`;
+export const POINTS_SYSTEM = `You group exam-practice questions on one learning outcome by the point they test, so each point can be reviewed on one schedule, rotating between its questions. A point is one idea a mark scheme would credit: a fact, mechanism, definition, piece of evidence or method. Put questions in the same group only when they mainly test the same point, whatever their format, wording, scenario or data: a student who can answer one could answer the others from the same knowledge. Be narrow: questions on the same topic that need different knowledge are different points. A group has at most 4 questions. Each question goes in at most one group; leave out any question whose point no other question tests. Return the groups as lists of question numbers.`;
+
+/** Most questions sharing one schedule. */
+export const MAX_GROUP = 4;
 
 const eligible = (i: Item) => i.status === 'active' && !i.paper && !i.evidence && !i.crossLink?.length;
 
@@ -69,9 +72,13 @@ export async function groupPoints(moduleId: string): Promise<number | null> {
     });
     for (const g of out.groups ?? []) {
       const members = [...new Set(g)].map((n) => qs[n - 1]).filter((m) => m && !key.has(m));
-      if (members.length < 2) continue;
-      const k = 'pt_' + members.map((m) => m.id).sort()[0];
-      members.forEach((m) => key.set(m, k));
+      // at most MAX_GROUP to a schedule: if the grouping was too broad, the cost is a few extra reviews, not a forgotten idea
+      for (let c = 0; c < members.length; c += MAX_GROUP) {
+        const part = members.slice(c, c + MAX_GROUP);
+        if (part.length < 2) continue;
+        const k = 'pt_' + part.map((m) => m.id).sort()[0];
+        part.forEach((m) => key.set(m, k));
+      }
     }
   }
   // each question's schedule: rebuilt from its group's answers when its group changed
