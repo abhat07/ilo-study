@@ -19,6 +19,8 @@ export default defineConfig({
         theme_color: '#09090a',
         background_color: '#09090a',
         display: 'standalone',
+        // installed as an app: open full screen where the browser allows it
+        display_override: ['fullscreen', 'standalone'],
         start_url: '.',
         scope: '.',
         icons: [

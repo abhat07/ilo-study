@@ -444,10 +444,10 @@ export function FullReef({ reef, onClose }: { reef: ReefState; onClose: () => vo
   const box = useRef<HTMLDivElement>(null);
   const [showX, setShowX] = useState(false);
   const [H, setH] = useState(tankH());
-  const close = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); onClose(); };
+  const close = () => { if (document.fullscreenElement === box.current) void document.exitFullscreen().catch(() => {}); onClose(); };
   useEffect(() => {
     void box.current?.requestFullscreen?.().catch(() => {});
-    const off = () => { if (!document.fullscreenElement) onClose(); };
+    const off = () => { if (document.fullscreenElement !== box.current) onClose(); };
     const resize = () => setH(tankH());
     let hide = 0;
     const move = () => { setShowX(true); clearTimeout(hide); hide = window.setTimeout(() => setShowX(false), 1800); };
