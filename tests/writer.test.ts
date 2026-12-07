@@ -8,6 +8,7 @@ import { mockRespond } from '../src/ai/mock';
 import { setBackend, type JsonCall } from '../src/ai/client';
 import { WRITER_KEY, describeRun, type WriterReport } from '../src/learn/writer';
 import { claudeArgs, parseResult, StopRun } from '../scripts/claudeCode';
+import { RefusedError } from '../src/ai/client';
 import { run } from '../scripts/writer';
 import type { Chunk, Ilo, Module, SourceFile } from '../src/types';
 
@@ -99,6 +100,8 @@ describe('Claude Code calls', () => {
   });
   it('reads the structured reply, and turns the usage limit into a stop', () => {
     expect(parseResult(JSON.stringify({ type: 'result', is_error: false, result: '', structured_output: { a: 1 } }))).toEqual({ a: 1 });
+    // a safety refusal is its own error, so the run can skip that request and carry on
+    expect(() => parseResult(JSON.stringify({ is_error: true, result: "API Error: Haiku 5.5 can't help with this. Start a new session to continue.\n\nLearn more: https://www.anthropic.com/legal/aup" }))).toThrow(RefusedError);
     expect(parseResult(JSON.stringify({ type: 'result', is_error: false, result: '{"b":2}' }))).toEqual({ b: 2 });
     expect(() => parseResult(JSON.stringify({ is_error: true, result: "You've hit your usage limit" }))).toThrow(StopRun);
     expect(() => parseResult('garbage')).toThrow(/unreadable/);

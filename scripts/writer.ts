@@ -4,7 +4,7 @@
  * Claude Code instead of the API), and sync after each lecture so nothing is lost if the run is cut short.
  */
 import { byModule, db, kvSet } from '../src/db';
-import { setBackend, type JsonCall } from '../src/ai/client';
+import { REFUSAL, RefusedError, setBackend, type JsonCall } from '../src/ai/client';
 import { syncOnce } from '../src/sync/sync';
 import type { Remote } from '../src/sync/remote';
 import { buildLectures } from '../src/learn/lectures';
@@ -41,6 +41,16 @@ export interface RunOptions {
 
 export async function run({ remote, backend, device, modules = [], log = console.log }: RunOptions): Promise<WriterReport> {
   setBackend(backend);
+  /** A step the model declines (a safety filter on legitimate biology) is skipped; the rest of the run carries on. */
+  const unlessDeclined = async <T>(what: string, f: () => Promise<T>, skipped: T): Promise<T> => {
+    try {
+      return await f();
+    } catch (e) {
+      if (!(e instanceof RefusedError)) throw e;
+      log(`Skipped ${what}: the model declined it.`);
+      return skipped;
+    }
+  };
   log('Fetching your synced data…');
   await syncOnce(remote, device);
   const d = await db();
@@ -74,19 +84,20 @@ export async function run({ remote, backend, device, modules = [], log = console
         const written = todo - (await sectionsToWrite(L)).length;
         report.sections += written;
         if (written) report.lectures++;
-        if (error) throw new Error(error);
+        if (error && REFUSAL.test(error)) log(`Skipped the rest of ${mod.name} · Lecture ${L.number}: the model declined it.`);
+        else if (error) throw new Error(error);
         await syncOnce(remote, device);
       }
       // "predict before you learn" questions, for every lecture that has material and none yet
       for (const L of (await byModule('lectures', mod.id)).filter((l) => l.iloIds.length)) {
         if (await predictionFor(L.id)) continue;
-        if (await writePrediction(L)) report.predictions!++;
+        if (await unlessDeclined(`predictions for ${mod.name} · Lecture ${L.number}`, () => writePrediction(L), false)) report.predictions!++;
       }
       // lessons written before exam-style questions: add context questions (lesson if unstarted, else review)
       const old = (await byModule('sections', mod.id)).filter(needsContext).sort((a, b) => a.lectureId.localeCompare(b.lectureId) || a.order - b.order);
       for (const s of old.slice(0, contextLeft)) {
         log(`${mod.name}: context questions for "${s.title}"…`);
-        report.questions += await addContext(s);
+        report.questions += await unlessDeclined(`context questions for "${s.title}"`, () => addContext(s), 0);
         report.context!++;
         contextLeft--;
       }
@@ -96,7 +107,7 @@ export async function run({ remote, backend, device, modules = [], log = console
       let ev = 0;
       for (const L of (await byModule('lectures', mod.id)).filter((l) => lessoned.has(l.id)).sort((a, b) => a.number - b.number)) {
         if (evidenceLeft <= 0) break;
-        const n = await writeEvidence(L);
+        const n = await unlessDeclined(`evidence cards for ${mod.name} · Lecture ${L.number}`, () => writeEvidence(L), null);
         if (n === null) continue;
         log(`${mod.name} · Lecture ${L.number}: ${n} evidence card${n === 1 ? '' : 's'}`);
         report.evidence! += n;
@@ -160,13 +171,13 @@ export async function run({ remote, backend, device, modules = [], log = console
       if (unseen < POOL_LOW) {
         log(`${mod.name}: writing review questions…`);
         const before = await activeItems(mod.id);
-        await topUpPool(mod.id, 4);
+        await unlessDeclined(`review questions for ${mod.name}`, () => topUpPool(mod.id, 4), undefined);
         report.questions += Math.max(0, (await activeItems(mod.id)) - before);
       }
     }
     // questions linking two modules (when there's enough new material)
     for (let i = 0; i < mods.length; i++) for (let j = i + 1; j < mods.length; j++) {
-      const n = await writeLinks(mods[i], mods[j]);
+      const n = await unlessDeclined(`links between ${mods[i].name} and ${mods[j].name}`, () => writeLinks(mods[i], mods[j]), 0);
       if (n) {
         log(`${mods[i].short} ↔ ${mods[j].short}: ${n} link question${n === 1 ? '' : 's'}`);
         report.links! += n;

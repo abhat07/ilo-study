@@ -128,6 +128,8 @@ export interface Item {
   pointChecked?: boolean;
   /** the write-ahead computer has checked it stands on its own (no lecture-only wording or missing context) */
   qualityChecked?: boolean;
+  /** when its content was last changed after it was written (sync keeps the newer content; answers and schedule merge separately) */
+  editedAt?: number;
   /** a longer written question: a light steer on what to cover, like a past-paper essay's "consider..." */
   guide?: string;
   /** the write-ahead computer has checked whether this older question should ask for a diagram */

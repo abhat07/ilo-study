@@ -5,7 +5,7 @@
  * (Starting the process is in write-ahead.mjs; this part has no Node imports so the tests type-check it.)
  */
 import { MODELS } from '../src/ai/pricing';
-import { AiUnavailableError, type JsonCall } from '../src/ai/client';
+import { AiUnavailableError, REFUSAL, RefusedError, type JsonCall } from '../src/ai/client';
 
 /** The Claude usage limit (or a sign-in problem): stop the run, try again next time. */
 export class StopRun extends AiUnavailableError {
@@ -40,6 +40,7 @@ export function parseResult(stdout: string): unknown {
   }
   if (r.is_error) {
     const msg = r.result || r.subtype || 'unknown error';
+    if (REFUSAL.test(msg)) throw new RefusedError(`Claude Code: ${msg.split('\n')[0]}`);
     if (/limit|log ?in|sign ?in|auth|credit|subscription|overloaded/i.test(msg)) throw new StopRun(`Claude Code: ${msg}`);
     throw new Error(`Claude Code: ${msg}`);
   }

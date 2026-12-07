@@ -6,7 +6,7 @@
  * Every question looked at is marked, so each is checked once. Past-paper questions are left as they are.
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON } from '../ai/client';
+import { callJSON, orSkip } from '../ai/client';
 import { QUESTION_QUALITY } from '../ai/prompts';
 import { DRAWING_WORDS } from '../engine/generate';
 import type { Item } from '../types';
@@ -50,7 +50,7 @@ Most questions are fine; return questions: [] when none break the rules.`;
 export async function auditQuestions(moduleId: string): Promise<number | null> {
   const todo = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && !i.paper && !i.qualityChecked).slice(0, AUDIT_BATCH);
   if (!todo.length) return null;
-  const out = await callJSON<{ questions: { n: number; action: 'fix' | 'retire'; prompt: string; answer: string; accepted_answers: string[]; options: string[] }[] }>({
+  const out = await orSkip(callJSON<{ questions: { n: number; action: 'fix' | 'retire'; prompt: string; answer: string; accepted_answers: string[]; options: string[] }[] }>({
     purpose: 'question audit',
     tier: 'BULK',
     system: AUDIT_SYSTEM,
@@ -59,14 +59,14 @@ export async function auditQuestions(moduleId: string): Promise<number | null> {
     maxTokens: 16_000,
     expectedOutputTokens: 1500,
     effort: 'low',
-  });
+  }), { questions: [] });
   const verdict = new Map((out.questions ?? []).map((q) => [q.n, q]));
   const d = await db();
   let n = 0;
   for (const [k, it] of todo.entries()) {
     const q = verdict.get(k + 1);
     // no drawing box: no marking point for a drawing
-    let next: Item = { ...it, qualityChecked: true, ...(it.diagram ? {} : { rubric: it.rubric.filter((r) => !DRAWING_WORDS.test(r.point)) }) };
+    let next: Item = { ...it, qualityChecked: true, editedAt: Date.now(), ...(it.diagram ? {} : { rubric: it.rubric.filter((r) => !DRAWING_WORDS.test(r.point)) }) };
     if (q?.action === 'retire') {
       next = { ...next, status: 'retired', flagReason: 'Needed the lecture to answer (quality check)' };
       n++;

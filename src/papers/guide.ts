@@ -56,6 +56,6 @@ export async function writeGuide(p: PaperRec): Promise<void> {
   const d = await db();
   for (const m of p.mcqs) {
     const it = await d.get('items', `pp_${p.id}_${m.n}`);
-    if (it && !it.iloIds.length && iloMap[`Q${m.n}`]?.length) await d.put('items', { ...it, iloIds: iloMap[`Q${m.n}`] });
+    if (it && !it.iloIds.length && iloMap[`Q${m.n}`]?.length) await d.put('items', { ...it, iloIds: iloMap[`Q${m.n}`], editedAt: Date.now() });
   }
 }

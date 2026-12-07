@@ -5,7 +5,7 @@
  * is its own point, as before. Past-paper questions, evidence cards and module-link questions are never grouped.
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON } from '../ai/client';
+import { callJSON, orSkip } from '../ai/client';
 import { isDue, newCard, replayCard } from '../engine/scheduler';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item } from '../types';
@@ -60,7 +60,7 @@ export async function groupPoints(moduleId: string): Promise<number | null> {
   const qs = items.filter((i) => (i.iloIds[0] ?? '') === ilo);
   const key = new Map<Item, string>();
   if (qs.length > 1) {
-    const out = await callJSON<{ groups: number[][] }>({
+    const out = await orSkip(callJSON<{ groups: number[][] }>({
       purpose: 'point groups',
       tier: 'BULK',
       system: POINTS_SYSTEM,
@@ -69,7 +69,7 @@ export async function groupPoints(moduleId: string): Promise<number | null> {
       maxTokens: 16_000,
       expectedOutputTokens: 400,
       effort: 'low',
-    });
+    }), { groups: [] });
     for (const g of out.groups ?? []) {
       const members = [...new Set(g)].map((n) => qs[n - 1]).filter((m) => m && !key.has(m));
       // at most MAX_GROUP to a schedule: if the grouping was too broad, the cost is a few extra reviews, not a forgotten idea
@@ -93,7 +93,7 @@ export async function groupPoints(moduleId: string): Promise<number | null> {
     const group = members.get(k ?? q.id)!;
     const changed = group.some((m) => m.point !== key.get(m));
     const { point: _, ...rest } = q;
-    await tx.store.put({ ...rest, ...(k ? { point: k } : {}), pointChecked: true, ...(changed ? { card: groupCard(group, byItem) } : {}) } as Item);
+    await tx.store.put({ ...rest, ...(k ? { point: k } : {}), pointChecked: true, editedAt: Date.now(), ...(changed ? { card: groupCard(group, byItem) } : {}) } as Item);
   }
   await tx.done;
   notifyChange();

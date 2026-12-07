@@ -4,7 +4,7 @@
  * model diagram, and a marking point for it. Only real scientific drawings count, never a flowchart or table. Every question looked at is marked as checked, so it's asked once.
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON } from '../ai/client';
+import { callJSON, orSkip } from '../ai/client';
 import { DRAWING_MODEL, DRAWING_RULE, VISUAL_OUT, toVisual, type VisualOut } from '../ai/prompts';
 import type { Item } from '../types';
 import { diagramPoint } from '../engine/generate';
@@ -34,7 +34,7 @@ export async function dropNonDrawings(moduleId: string): Promise<number> {
   const d = await db();
   for (const it of bad) {
     const { diagram: _, ...rest } = it;
-    await d.put('items', { ...rest, rubric: it.rubric.filter((r) => !r.point.startsWith('Diagram:')) } as Item);
+    await d.put('items', { ...rest, rubric: it.rubric.filter((r) => !r.point.startsWith('Diagram:')), editedAt: Date.now() } as Item);
   }
   if (bad.length) notifyChange();
   return bad.length;
@@ -44,7 +44,7 @@ export async function dropNonDrawings(moduleId: string): Promise<number> {
 export async function addDiagrams(moduleId: string): Promise<number | null> {
   const todo = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && i.type === 'short' && !i.diagram && !i.diagramChecked).slice(0, DIAGRAM_BATCH);
   if (!todo.length) return null;
-  const out = await callJSON<{ questions: (VisualOut & { n: number; ask: string })[] }>({
+  const out = await orSkip(callJSON<{ questions: (VisualOut & { n: number; ask: string })[] }>({
     purpose: 'diagram questions',
     tier: 'BULK',
     system: DIAGRAMS_SYSTEM,
@@ -53,7 +53,7 @@ export async function addDiagrams(moduleId: string): Promise<number | null> {
     maxTokens: 16_000,
     expectedOutputTokens: 1500,
     effort: 'low',
-  });
+  }), { questions: [] });
   const add = new Map((out.questions ?? []).map((q) => [q.n, q]));
   const d = await db();
   let n = 0;
@@ -62,8 +62,8 @@ export async function addDiagrams(moduleId: string): Promise<number | null> {
     const model = q?.ask?.trim() ? drawing(q) : undefined;
     if (model) n++;
     await d.put('items', model
-      ? { ...it, diagramChecked: true, diagram: { ask: q!.ask.trim(), model }, rubric: [...it.rubric, diagramPoint(q!.ask)] }
-      : { ...it, diagramChecked: true });
+      ? { ...it, diagramChecked: true, diagram: { ask: q!.ask.trim(), model }, rubric: [...it.rubric, diagramPoint(q!.ask)], editedAt: Date.now() }
+      : { ...it, diagramChecked: true, editedAt: Date.now() });
   }
   notifyChange();
   return n;

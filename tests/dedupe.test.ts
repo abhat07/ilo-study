@@ -6,6 +6,8 @@ import { setBackend } from '../src/ai/client';
 import { fold, foldRepeats } from '../src/learn/dedupe';
 import { newCard } from '../src/engine/scheduler';
 import { mergeSnapshots } from '../src/sync/merge';
+import { applySnapshot } from '../src/sync/sync';
+import { orSkip, RefusedError } from '../src/ai/client';
 import type { Attempt, Item } from '../src/types';
 
 const T0 = 1_800_000_000_000;
@@ -56,5 +58,36 @@ describe('repeat questions', () => {
     expect((await d.get('items', 'p'))!.status).toBe('active');
     expect(await foldRepeats('M')).toBeNull();
     expect(calls).toBe(1);
+  });
+
+  it("sync keeps the write-ahead computer's edits, and the app's answers and schedule", async () => {
+    const answers = [att('1', 'a', T0 + 1), att('2', 'a', T0 + 2), att('3', 'a', T0 + 3)];
+    const snap = (items: Item[]) => ({ app: 'ilo-study', v: 1, at: T0, stores: { items, attempts: answers } }) as any;
+    const app = item({ id: 'a', seenCount: 3, card: { ...newCard(new Date(T0)), reps: 3 } });
+    const writer = item({ id: 'a', seenCount: 2, prompt: 'Rewritten to stand alone.', qualityChecked: true, editedAt: T0 + 5 });
+    for (const [x, y] of [[app, writer], [writer, app]]) {
+      const m = mergeSnapshots(snap([x]), snap([y])).stores.items[0] as Item;
+      expect(m.prompt).toBe('Rewritten to stand alone.');
+      expect(m.qualityChecked).toBe(true);
+      expect(m.seenCount).toBe(3);
+    }
+    // the app's copy takes the edit too, keeping its own answers
+    const d = await db();
+    await d.put('items', item({ id: 'a', seenCount: 3, card: { ...newCard(new Date(T0)), reps: 3 } }));
+    await applySnapshot(mergeSnapshots(snap([{ ...writer, seenCount: 3 }]), snap([])));
+    const a = (await d.get('items', 'a'))!;
+    expect(a.prompt).toBe('Rewritten to stand alone.');
+    expect(a.card.reps).toBe(3);
+  });
+
+  it('a batch the model declines counts as looked at, and anything else still fails', async () => {
+    expect(await orSkip(Promise.reject(new RefusedError('declined')), { groups: [] })).toEqual({ groups: [] });
+    await expect(orSkip(Promise.reject(new Error('network')), { groups: [] })).rejects.toThrow('network');
+    const d = await db();
+    await d.put('items', item({ id: 'a' }));
+    await d.put('items', item({ id: 'b', prompt: 'Explain why K-12 is safe.' }));
+    setBackend(async () => { throw new RefusedError('declined'); });
+    expect(await foldRepeats('M')).toBe(0);
+    expect((await d.get('items', 'a'))!.dupChecked).toBe(true);
   });
 });

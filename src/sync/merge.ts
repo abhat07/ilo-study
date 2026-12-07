@@ -167,7 +167,9 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
     answersByItem.get(t.itemId)!.push(t);
   }
   let items = unionBy(A.items, B.items, (i) => i.id, (x, y) => {
-    const base = y.seenCount > x.seenCount ? y : x;
+    // content from the newer edit (e.g. the write-ahead computer's fixes); answers and schedule from the side with more answers
+    const answered = y.seenCount > x.seenCount ? y : x;
+    const base = { ...((y.editedAt ?? 0) > (x.editedAt ?? 0) ? y : x), card: answered.card, seenCount: answered.seenCount };
     const status = SEVERITY[y.status] > SEVERITY[x.status] ? y : x;
     const mergedFrom = [...new Set([...(x.mergedFrom ?? []), ...(y.mergedFrom ?? [])])];
     return { ...base, status: status.status, flagReason: status.flagReason ?? base.flagReason, ...(mergedFrom.length ? { mergedFrom } : {}) };

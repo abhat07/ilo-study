@@ -6,7 +6,7 @@
  * Past-paper questions, evidence cards and module-link questions are never touched.
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON } from '../ai/client';
+import { callJSON, orSkip } from '../ai/client';
 import { replayCard } from '../engine/scheduler';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item } from '../types';
@@ -43,7 +43,7 @@ export async function foldRepeats(moduleId: string): Promise<number | null> {
   let gone = 0;
   const save: Item[] = [];
   if (qs.length > 1) {
-    const out = await callJSON<{ groups: number[][] }>({
+    const out = await orSkip(callJSON<{ groups: number[][] }>({
       purpose: 'repeat check',
       tier: 'BULK',
       system: DEDUPE_SYSTEM,
@@ -52,7 +52,7 @@ export async function foldRepeats(moduleId: string): Promise<number | null> {
       maxTokens: 16_000,
       expectedOutputTokens: 300,
       effort: 'low',
-    });
+    }), { groups: [] });
     const byItem = new Map<string, Attempt[]>();
     for (const a of await byModule('attempts', moduleId)) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
     const used = new Set<Item>();
@@ -69,7 +69,7 @@ export async function foldRepeats(moduleId: string): Promise<number | null> {
   const saved = new Map(save.map((i) => [i.id, i]));
   const d = await db();
   const tx = d.transaction('items', 'readwrite');
-  for (const q of qs) await tx.store.put({ ...(saved.get(q.id) ?? q), dupChecked: true });
+  for (const q of qs) await tx.store.put({ ...(saved.get(q.id) ?? q), dupChecked: true, editedAt: Date.now() });
   await tx.done;
   notifyChange();
   return gone;

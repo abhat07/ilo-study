@@ -4,6 +4,20 @@ import { settings } from '../settings';
 import { MODELS, costGBP, estimateGBP, type Tier } from './pricing';
 import { mockRespond } from './mock';
 
+/** The model declined a request (e.g. a safety filter on legitimate biology). Skip it; nothing else is wrong. */
+export class RefusedError extends Error {}
+export const REFUSAL = /can.t help with (this|that)|usage polic|legal\/aup/i;
+
+/** A batch the model declines gets `empty` (so it's marked as looked at and the run carries on). */
+export async function orSkip<T>(p: Promise<T>, empty: T): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    if (e instanceof RefusedError) return empty;
+    throw e;
+  }
+}
+
 export class AiUnavailableError extends Error {
   constructor(
     public reason: 'no-key' | 'no-cap' | 'cap-reached' | 'notice' | 'offline' | 'auth' | 'api',
