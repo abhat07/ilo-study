@@ -5,7 +5,7 @@ import { __resetDbForTests, db } from '../src/db';
 import { itemFields } from '../src/engine/generate';
 import { requestParams, setBackend, type JsonCall } from '../src/ai/client';
 import { markShortAI } from '../src/engine/marking';
-import { addDiagrams, dropNonDrawings } from '../src/learn/diagrams';
+import { addDiagrams, dropNonDrawings, dropRedundantDrawings } from '../src/learn/diagrams';
 import { newCard } from '../src/engine/scheduler';
 import type { GenItemOut } from '../src/ai/prompts';
 import type { Item } from '../src/types';
@@ -96,6 +96,20 @@ describe('marking and adding diagrams', () => {
     expect(f!.rubric.map((r) => r.point)).toEqual(['Denaturation']);
     expect(p!.diagram?.ask).toBe('a replication fork');
     expect(await dropNonDrawings('M')).toBe(0);
+  });
+  it('a drawing that only repeats the written answer loses its box and mark; the others are kept and not asked again', async () => {
+    const d = await db();
+    await d.put('items', item({ id: 'r', diagram: { ask: 'the parts of PCR', model: steps }, rubric: [{ point: 'Denaturation', marks: 1 }, { point: 'Diagram: the parts of PCR', marks: 1 }] }));
+    await d.put('items', item({ id: 'k', diagram: { ask: 'a replication fork', model: steps }, rubric: [{ point: 'Diagram: a replication fork', marks: 1 }] }));
+    let calls = 0;
+    setBackend(async (c) => { calls++; return { redundant: [Number(/(\d+)\. QUESTION: [^\n]*\n   DRAW: the parts of PCR/.exec(c.user)![1])] }; });
+    expect(await dropRedundantDrawings('M')).toBe(1);
+    const [r, k] = [await d.get('items', 'r'), await d.get('items', 'k')];
+    expect(r!.diagram).toBeUndefined();
+    expect(r!.rubric.map((x) => x.point)).toEqual(['Denaturation']);
+    expect(k!.diagram?.ask).toBe('a replication fork');
+    expect(await dropRedundantDrawings('M')).toBeNull();
+    expect(calls).toBe(1);
   });
   it('the check ignores a flowchart offered for an older question', async () => {
     await (await db()).put('items', item({ id: 'a' }));

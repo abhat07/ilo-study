@@ -138,6 +138,8 @@ export interface Item {
   guide?: string;
   /** the write-ahead computer has checked whether this older question should ask for a diagram */
   diagramChecked?: boolean;
+  /** the drawing was rechecked and shows more than the written answer (learn/diagrams.ts) */
+  drawingKept?: boolean;
   distractorWhy: string[]; // mcq: why each option is right/wrong
   answer: string; // model answer / cloze answer
   acceptedAnswers: string[]; // cloze alternatives

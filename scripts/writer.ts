@@ -18,7 +18,7 @@ import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
-import { addDiagrams, dropNonDrawings } from '../src/learn/diagrams';
+import { addDiagrams, dropNonDrawings, dropRedundantDrawings } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 import { foldContext, groupPoints } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
@@ -133,6 +133,17 @@ export async function run({ remote, backend, device, modules = [], log = console
       const dropped = await dropNonDrawings(mod.id);
       if (dropped) {
         log(`${mod.name}: ${dropped} question${dropped === 1 ? '' : 's'} no longer ask for a flowchart or table`);
+        await syncOnce(remote, device);
+      }
+      // drawings that only repeat the written answer: back to plain written answers (each drawing is checked once)
+      let plain = 0;
+      for (let k = 0; k < 3; k++) {
+        const n = await unlessDeclined(`drawing check for ${mod.name}`, () => dropRedundantDrawings(mod.id), null);
+        if (n === null) break;
+        plain += n;
+      }
+      if (plain) {
+        log(`${mod.name}: ${plain} question${plain === 1 ? '' : 's'} no longer ask for a drawing that only repeated the written answer`);
         await syncOnce(remote, device);
       }
       // older written questions: add a diagram where the best answer would have one (a few batches a run)
