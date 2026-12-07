@@ -112,7 +112,7 @@ describe('marking a written answer', () => {
 });
 });
 
-import { examMark } from '../src/engine/marking';
+import { examMark, markFrom } from '../src/engine/marking';
 describe('exam marks for 3+ mark written answers', () => {
   const out = (cls: string, pct: number) => ({ marks_available: 4, marks_awarded: 4, points: [], overall_reasoning: '', confidence: 'high', feedback: '', exam_class: cls, exam_percent: pct }) as any;
   it('every point but not first-class stays at most 69%', () => {
@@ -128,5 +128,14 @@ describe('exam marks for 3+ mark written answers', () => {
   it('1-2 mark questions, or marks saved before this existed, have no exam mark', () => {
     expect(examMark(out('2:1', 65), 2, 1)).toEqual({});
     expect(examMark({ ...out('', 0) }, 4, 1)).toEqual({});
+  });
+});
+
+describe('the model answer shown after marking', () => {
+  const base = { marks_awarded: 3, points: [], overall_reasoning: '', confidence: 'high', feedback: '', model_answer: 'A first-class answer.' } as any;
+  it('is the 100% answer for 3+ mark questions, and the stored one otherwise', () => {
+    expect(markFrom({ ...base, marks_available: 3 }).modelAnswer).toBe('A first-class answer.');
+    expect(markFrom({ ...base, marks_available: 2 }).modelAnswer).toBeUndefined();
+    expect(markFrom({ ...base, marks_available: 4, model_answer: '' }).modelAnswer).toBeUndefined();
   });
 });

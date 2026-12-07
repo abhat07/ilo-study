@@ -158,6 +158,8 @@ export interface MarkDetail {
   nextLevel?: string;
   /** the diagram that advice refers to, when it suggests one */
   nextDiagram?: Visual;
+  /** 3+ mark written answers: a model answer that would earn 100% (shown instead of the stored one) */
+  modelAnswer?: string;
   /** 3+ mark written answers: the exam mark shown to you (100% only for a first-class answer). `score` stays the
    * knowledge score that drives review, XP and mastery, so making every point still counts as right. */
   exam?: { cls: 'first' | '2:1' | '2:2' | 'third' | 'fail'; pct: number };

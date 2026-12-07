@@ -93,6 +93,7 @@ export function markFrom(out: MarkOut): MarkDetail {
     feedback: out.feedback,
     ...(out.next_level?.trim() ? { nextLevel: out.next_level.trim() } : {}),
     ...(toVisual(out.next_level_diagram) ? { nextDiagram: toVisual(out.next_level_diagram) } : {}),
+    ...(avail >= 3 && out.model_answer?.trim() ? { modelAnswer: out.model_answer.trim() } : {}),
     ...examMark(out, avail, score),
   };
 }
