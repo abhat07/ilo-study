@@ -113,7 +113,7 @@ describe('core concepts and fair extras', () => {
   });
 });
 
-import { movedLinkBack } from '../src/learn/points';
+import { movedLinkBack, pointOf } from '../src/learn/points';
 import { liveItems } from '../src/learn/progress';
 
 describe('one schedule per lesson step', () => {
@@ -124,7 +124,11 @@ describe('one schedule per lesson step', () => {
       item({ id: 'l', sectionId: 'S', pointIndex: 2, kind: 'link', seenCount: 0 }), // never answered: a new card
       item({ id: 'e', sectionId: 'S', pointIndex: -1, kind: 'link', seenCount: 1, card: due }), // end-of-section link: its own
     ];
-    expect([...dueKeys(qs, new Date(T0))].sort()).toEqual(['e', 'st_S_2']);
+    expect([...dueKeys(qs, new Date(T0))].sort()).toEqual(['e', 'sg_S_0']);
+    // steps 0-2 share a review, step 3 starts the next; a context question stored on step 4 joins steps 3-5
+    expect(pointOf(item({ id: 'x', sectionId: 'S', pointIndex: 0 }))).toBe('sg_S_0');
+    expect(pointOf(item({ id: 'y', sectionId: 'S', pointIndex: 3 }))).toBe('sg_S_1');
+    expect(pointOf(item({ id: 'z', point: 'st_A|B_4' }))).toBe('sg_A|B_1');
     expect(selectNext(qs, { served: ['e'], retry: [] }, {}, (i) => i.id, new Date(T0))?.id).toBe('l');
   });
 

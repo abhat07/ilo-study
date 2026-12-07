@@ -11,9 +11,17 @@ import { historyOf } from '../sync/reset';
 import type { Attempt, Item } from '../types';
 
 type Keyed = Pick<Item, 'id' | 'point' | 'sectionId' | 'pointIndex'>;
-/** The group a question is reviewed with: a lesson step's questions (its own and its link-back) are one; otherwise the computer's group. */
+/** Neighbouring lesson steps reviewed on one schedule (about a third of the reviews of one per step). */
+export const STEPS_PER_REVIEW = 3;
+/** A question's lesson step, stored on context questions outside the lesson (the group is worked out from it). */
 export const stepKey = (sectionId: string, k: number) => `st_${sectionId}_${k}`;
-export const groupOf = (i: Keyed) => (i.sectionId && (i.pointIndex ?? -1) >= 0 ? stepKey(i.sectionId, i.pointIndex!) : i.point);
+const stepGroup = (sectionId: string, k: number) => `sg_${sectionId}_${Math.floor(k / STEPS_PER_REVIEW)}`;
+/** The group a question is reviewed with: about 3 neighbouring lesson steps' questions are one; otherwise the computer's group. */
+export function groupOf(i: Keyed): string | undefined {
+  if (i.sectionId && (i.pointIndex ?? -1) >= 0) return stepGroup(i.sectionId, i.pointIndex!);
+  if (i.point?.startsWith('st_')) { const j = i.point.lastIndexOf('_'); return stepGroup(i.point.slice(3, j), Number(i.point.slice(j + 1))); }
+  return i.point;
+}
 /** The point a question reviews (itself when it isn't grouped). */
 export const pointOf = (i: Keyed) => groupOf(i) ?? i.id;
 
