@@ -23,7 +23,7 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-export const VARIANT_SYSTEM = `You write a new version of an exam-practice question for a second-year Biological Sciences undergraduate who has already answered the original correctly. The new version must test exactly the same idea and skill at the same difficulty, but with different numbers, data or scenario (a different organism, gene, experiment or values), so it cannot be answered from memory of the original. Keep the same question type and the same number of options or marks. Work out the new answer carefully: for a calculation, the answer must follow from the new numbers, with the worked method in explanation. Data you invent is labelled hypothetical.
+export const VARIANT_SYSTEM = `You write a new version of an exam-practice question for a second-year Biological Sciences undergraduate who has already answered the original correctly. The new version must test exactly the same idea and skill at the same difficulty, but with different numbers, data or scenario (a different organism, gene, experiment or values), so it cannot be answered from memory of the original. Keep the same question type and the same number of options or marks. If the original could be answered with simple arithmetic and no biology, make the new version need the science instead (see the number rule below), at second-year level. Work out the new answer carefully: for a calculation, the answer must follow from the new numbers, with the worked method in explanation. Data you invent is labelled hypothetical.
 
 ${QUESTION_QUALITY}
 

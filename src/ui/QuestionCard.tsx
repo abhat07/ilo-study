@@ -13,6 +13,7 @@ import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, ma
 import { Spinner } from './common';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, seededOrder } from './answers';
 import { DataView } from './DataView';
+import { Calc } from './Calc';
 import { DrawPad } from './DrawPad';
 import { Visual } from './Visual';
 import { toVisual } from '../ai/prompts';
@@ -157,7 +158,7 @@ export function QuestionCard(props: {
   keys.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null;
     // keys belong to the help chat, shortcuts, or the lesson steps you went back to (this card is hidden then)
-    if (el?.closest('.help-panel') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
+    if (el?.closest('.help-panel, .calc') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     if (phase === 'answer') {
       if (confirming) {
@@ -224,6 +225,7 @@ export function QuestionCard(props: {
         <div class="prompt">{item.prompt}{item.diagram && <span class="diagram-ask"> (include a diagram)</span>}</div>
         {item.guide && <div class="q-guide">{item.guide}</div>}
         {item.data && <DataView d={item.data} />}
+        {(item.data || item.type === 'number') && <Calc key={item.id} />}
         {item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
 
         {phase === 'answer' && (
