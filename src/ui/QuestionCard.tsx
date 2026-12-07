@@ -55,6 +55,9 @@ export function QuestionCard(props: {
   const [picks, setPicks] = useState<number[]>([]);
   const [text, setText] = useState('');
   const [drawing, setDrawing] = useState<string | null>(null);
+  // rewrite and re-mark (written answers): practice only, it doesn't change the review schedule or mastery
+  const [rewriting, setRewriting] = useState(false);
+  const [rewrites, setRewrites] = useState(0);
   const [order, setOrder] = useState<string[]>(item.type === 'order' ? initialOrder(item) : []);
   const [confidence, setConfidence] = useState<Confidence>(2);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -248,9 +251,13 @@ export function QuestionCard(props: {
             onDone={() => finishAttempt(text.trim(), confidence, selfMark(item, ticks))} />
         )}
 
-        {phase === 'feedback' && mark && attempt && (
-          <Feedback item={item} mark={mark} attempt={attempt} order={order} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel} />
-        )}
+        {phase === 'feedback' && mark && attempt && (rewriting ? (
+          <Rewrite item={item} ctx={props.ctx} onCancel={() => setRewriting(false)}
+            onMarked={(m, d) => { setMark(m); setDrawing(d); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
+        ) : (
+          <Feedback key={rewrites} item={item} mark={mark} attempt={attempt} order={order} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
+            practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' ? () => setRewriting(true) : undefined} />
+        ))}
       </div>
       <HelpChat
         item={item}
@@ -301,7 +308,44 @@ function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {
   return { cls: 'bad', txt: `${name} · ${e.pct}%`, emoji: '🧩' };
 }
 
-function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; choice: number | null; picks: number[]; drawing: string | null; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string }) {
+/** Rewrite a written answer from memory (feedback and model answer hidden) and have it marked again: practice only. */
+function Rewrite({ item, ctx, onCancel, onMarked }: { item: Item; ctx: SessionCtx; onCancel: () => void; onMarked: (m: MarkDetail, drawing: string | null) => void }) {
+  const [text, setText] = useState('');
+  const [drawing, setDrawing] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const submit = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const m = await markShortAI(item, text.trim() || '(diagram only)', drawing ?? undefined);
+      await recordElaboration(ctx, item, text.trim(), m.score);
+      onMarked(m, drawing);
+    } catch (e) {
+      setErr(e instanceof AiUnavailableError ? `Couldn't mark it: ${e.message}` : "Couldn't mark it just now.");
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="stack rewrite">
+      <div class="small"><b>✍️ Rewrite it from memory.</b> <span class="muted">Practice only: it's marked, but doesn't change when this question comes back.</span></div>
+      {item.diagram ? (
+        <div class="answer-split">
+          <ShortInput value={text} onChange={setText} />
+          <DrawPad ask={item.diagram.ask} onChange={setDrawing} />
+        </div>
+      ) : <ShortInput value={text} onChange={setText} />}
+      {busy && <div class="small muted"><Spinner /> Marking your rewrite…</div>}
+      {err && <div class="small notice">{err}</div>}
+      <div class="row">
+        <button class="btn primary" disabled={busy || (!text.trim() && !drawing)} onClick={submit}>Mark my rewrite</button>
+        <button class="btn ghost" disabled={busy} onClick={onCancel}>Back to the feedback</button>
+      </div>
+    </div>
+  );
+}
+
+function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; choice: number | null; picks: number[]; drawing: string | null; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string; practice?: boolean; onRewrite?: () => void }) {
   const { item, mark, attempt } = props;
   const v = mark.exam ? examVerdict(mark.exam, attempt.at) : verdict(mark.score, attempt.at);
   const xp = xpForAttempt(attempt);
@@ -348,9 +392,9 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
   return (
     <div class="stack">
-      <div class={'verdict ' + v.cls}><span class="big-emoji">{v.emoji}</span>{v.txt}<span class="xp-chip">+{xp.total} XP</span></div>
+      <div class={'verdict ' + v.cls}><span class="big-emoji">{v.emoji}</span>{v.txt}{!props.practice && <span class="xp-chip">+{xp.total} XP</span>}</div>
       {attempt.hinted && <div class="small muted">💬 You used the helper or looked back at the lesson before answering, so this counts as half evidence and comes back a little sooner.</div>}
-      <div class="xp-parts">{xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}</div>
+      {!props.practice && <div class="xp-parts">{xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}</div>}
 
       {attempt.confidence >= 3 && mark.score < 0.5 && (
         <div class="small notice">You said “{CONF_LABEL[attempt.confidence]}” but this was wrong. Confident errors are the most useful ones to fix — this will come back soon.</div>
@@ -462,8 +506,9 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         </div>
       )}
 
+      {props.practice && <div class="small muted">✍️ This is your rewrite's mark (practice: it doesn't change your review schedule).</div>}
       <div class="row spread">
-        {!disputed ? (
+        {props.practice ? <span /> : !disputed ? (
           <button class="btn ghost sm" onClick={() => setDisputing(!disputing)}>Dispute this mark</button>
         ) : (
           <span class="small muted">Dispute logged — this answer no longer counts towards your mastery estimate.</span>
@@ -488,6 +533,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         </div>
       )}
 
+      {props.onRewrite && <button class="btn ghost" onClick={props.onRewrite}>✍️ Rewrite and re-mark</button>}
       <button class="btn primary big" onClick={props.onNext}>{props.nextLabel ?? 'Next  →'}</button>
     </div>
   );
