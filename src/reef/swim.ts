@@ -1,153 +1,375 @@
 /**
- * Swimming: every fish in the tank steers itself, frame by frame (no fixed loops).
- *  - wanders on smooth random curves, mostly level, turning away from the walls, surface and sand
- *  - keeps a little space from other fish; fish of a school also match their neighbours' heading and stay together,
- *    so shoals drift, split and rejoin
- *  - now and then darts (a quick burst, then a glide with the tail still), or swims down to the reef and hovers there
- *  - darts away when the cursor moves fast near it
- *  - turns round in a short curve (squashes edge-on mid-turn), tilts nose-up or down as it climbs or dives, and beats
- *    its tail faster the faster it swims, with the body flexing a little against the tail
- * The tank marks each swimmer with data-* attributes (see Reef.tsx); this writes their transforms directly, so
- * Preact doesn't re-render 60 times a second. Paused when the reef is set to keep still.
+ * The living reef: every animal in the tank moves itself, frame by frame (no fixed loops), and so do its parts.
+ *
+ * How each kind gets around:
+ *  - fish: wander on smooth curves, keep their distance, dart and glide, visit the reef, flee a fast cursor
+ *  - school: the same, matching their neighbours so shoals drift, split and rejoin
+ *  - shark: a steady level patrol with wide turns, a slow tail sweep and now and then a smooth burst
+ *  - giant (whale shark, dugong, sunfish): very slow; the dugong goes down to graze
+ *  - ray: flies with slow wing beats between glides; mantas sometimes loop
+ *  - turtle: rows with its flippers then glides, and now and then rises to the surface to breathe
+ *  - rest (wobbegong): lies on the sand, and only sometimes swims off to a new spot
+ *  - crawl (sand animals): walk the seabed, pause, scuttle off or hide when startled; octopuses change colour and
+ *    jet away; shrimps snap and wave; sand fish hop between perches
+ *  - fixed (plants, clam, eels, moray, seahorse): stay put; their parts sway, and some pull in when startled
+ *  - jelly: pulse up, sink slowly, tentacles trailing
+ *  - far: distant silhouettes
+ * Parts are marked in the art with data-p (see art.tsx): legs, arms, claws, antennae, wings, flippers, bells... Pace is
+ * calm: small things happen every few seconds somewhere. The tank marks each animal with data-* attributes (see
+ * Reef.tsx); this writes transforms directly, so Preact doesn't re-render 60 times a second. Paused when the reef is set
+ * to keep still. In full screen, clicking drops food the fish come to eat.
  */
 
-type Kind = 'fish' | 'school' | 'big' | 'far';
-type Mode = 'cruise' | 'dart' | 'glide' | 'visit' | 'hover';
+export type Kind = 'fish' | 'school' | 'big' | 'far' | 'shark' | 'giant' | 'ray' | 'turtle' | 'rest' | 'crawl' | 'fixed' | 'jelly';
+type Mode = 'cruise' | 'dart' | 'glide' | 'visit' | 'hover' | 'burst' | 'loop' | 'breathe' | 'walk' | 'pause' | 'jet';
 
 export interface Agent {
-  kind: Kind; group: string;
+  kind: Kind; group: string; f: Set<string>;
   x: number; y: number; vx: number; vy: number;
   s: number; cruise: number;
   x0: number; x1: number; y0: number; y1: number;
   wander: number; facing: number; pitch: number;
   phase: number; amp: number;
   mode: Mode; t: number; next: number; tx: number; ty: number;
+  /** legs and arms: how hard they're working (0..1) and their cycle */
+  walk: number; gait: number;
+  /** pulled in / hidden (0..1) and how long to stay hidden */
+  hide: number; hideT: number;
+  /** octopus colour change (0..1), rings flash (0..1) */
+  camo: number; flash: number;
+  /** seconds since the last claw snap or antenna flick */
+  snap: number; flick: number;
+  /** ray wings, turtle flippers, jelly bell */
+  flap: number; pulse: number; loop: number;
+  /** a fish is close by (cleaner shrimps wave) */
+  near: boolean;
 }
 
 export interface Cursor { x: number; y: number; speed: number }
+export interface Food { x: number; y: number; el?: SVGCircleElement }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const SWIMMERS = new Set<Kind>(['fish', 'school']);
 
-export function makeAgent(kind: Kind, group: string, x: number, y: number, s: number, cruise: number, y0: number, y1: number, W: number, rand = Math.random): Agent {
-  const dir = rand() < 0.5 ? 0 : Math.PI;
-  const out = kind === 'big' ? 50 : 14; // big ones may swim partly out of view
+export function makeAgent(kind: Kind, group: string, x: number, y: number, s: number, cruise: number, y0: number, y1: number, W: number, rand = Math.random, flags = ''): Agent {
+  const f = new Set(flags.split(',').filter(Boolean));
+  const still = kind === 'fixed' || kind === 'rest' || kind === 'crawl' || kind === 'jelly';
+  const dir = f.has('left') ? Math.PI : f.has('right') ? 0 : rand() < 0.5 ? 0 : Math.PI;
+  const out = kind === 'big' || kind === 'shark' || kind === 'giant' || kind === 'ray' || kind === 'turtle' ? 50 : 14; // big ones may swim partly out of view
   return {
-    kind, group, x, y, vx: Math.cos(dir) * cruise, vy: 0, s, cruise,
+    kind, group, f, x, y, vx: still ? 0 : Math.cos(dir) * cruise, vy: 0, s, cruise,
     x0: -out + 10 * s, x1: W + out - 10 * s, y0, y1,
     wander: dir, facing: Math.cos(dir) > 0 ? 1 : -1, pitch: 0, phase: rand() * 6, amp: 8,
-    mode: 'cruise', t: 0, next: 4 + rand() * 14, tx: 0, ty: 0,
+    mode: kind === 'crawl' ? 'pause' : kind === 'rest' ? 'hover' : 'cruise', t: kind === 'rest' ? 10 + rand() * 30 : 1 + rand() * 4,
+    next: 4 + rand() * 14, tx: x, ty: y,
+    walk: 0, gait: rand() * 6, hide: 0, hideT: 0, camo: 0, flash: 0, snap: 9, flick: 9, flap: rand() * 6, pulse: rand(), loop: 0, near: false,
   };
 }
 
-/** Move every agent on by dt seconds. `visitY` is the height of the reef top (where fish go to hover). */
-export function step(agents: Agent[], dt: number, cursor: Cursor | null, visitY: number, rand = Math.random): void {
+/** Move every animal on by dt seconds. `visitY` is the reef top (where fish hover); `food` is what's been dropped in. */
+export function step(agents: Agent[], dt: number, cursor: Cursor | null, visitY: number, rand = Math.random, food: Food[] = []): void {
   for (const a of agents) {
-    let ax = 0, ay = 0;
-    const sp = Math.hypot(a.vx, a.vy);
     a.t -= dt;
-
-    // what this fish is doing
-    if (a.mode === 'cruise' && (a.next -= dt) <= 0) {
-      a.next = 6 + rand() * 14;
-      if (a.kind === 'fish' && rand() < 0.45) {
-        a.mode = 'visit';
-        a.tx = clamp(a.x + (rand() - 0.5) * 160, a.x0 + 30, a.x1 - 30);
-        a.ty = clamp(visitY - rand() * 25, a.y0, a.y1);
-      } else if (a.kind === 'fish' || a.kind === 'school') {
-        a.mode = 'dart';
-        a.t = 0.3 + rand() * 0.2;
-        a.wander += (rand() - 0.5) * 1.2;
-      }
-    }
-    if (cursor && a.kind !== 'far' && cursor.speed > 120) {
-      const dx = a.x - cursor.x, dy = a.y - cursor.y, d = Math.hypot(dx, dy);
-      if (d < 70 && a.mode !== 'dart') {
-        a.mode = 'dart';
-        a.t = 0.45;
-        a.wander = Math.atan2(dy * 0.6, dx);
-      }
-    }
-    if (a.mode === 'dart' && a.t <= 0) { a.mode = 'glide'; a.t = 1 + rand() * 1.2; }
-    if (a.mode === 'glide' && (a.t <= 0 || sp < a.cruise * 0.55)) a.mode = 'cruise';
-    if (a.mode === 'hover' && a.t <= 0) { a.mode = 'cruise'; a.wander = rand() < 0.5 ? -0.5 : Math.PI + 0.5; }
-
-    // the push this fish gives itself
-    if (a.mode === 'visit') {
-      const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
-      const want = a.cruise * 0.9 * Math.min(1, d / 30);
-      ax += ((dx / (d || 1)) * want - a.vx) * 1.2;
-      ay += ((dy / (d || 1)) * want - a.vy) * 1.2;
-      if (d < 5) { a.mode = 'hover'; a.t = 2.5 + rand() * 4; }
-    } else if (a.mode === 'hover') {
-      ax += -a.vx * 2;
-      ay += -a.vy * 2 + Math.sin(a.phase * 0.3) * 1.5;
-    } else if (a.mode === 'glide') {
-      ax += -a.vx * 0.7;
-      ay += -a.vy * 0.9;
-    } else {
-      a.wander += (rand() - 0.5) * 2.4 * dt;
-      // keep the heading mostly level: fish cruise sideways, not straight up or down
-      const level = Math.cos(a.wander) >= 0 ? 0 : Math.PI;
-      a.wander += angleDiff(level, a.wander) * 0.25 * dt;
-      const want = a.cruise * (a.mode === 'dart' ? 3.6 : 1);
-      ax += (Math.cos(a.wander) * want - a.vx) * (a.mode === 'dart' ? 4 : 0.9);
-      ay += (Math.sin(a.wander) * want * 0.4 - a.vy) * (a.mode === 'dart' ? 4 : 0.9);
-    }
-
-    // walls, surface and sand: a soft push back, stronger the further in
-    const mx = 34, my = 14;
-    if (a.x < a.x0 + mx) ax += (a.x0 + mx - a.x) * 2.2;
-    if (a.x > a.x1 - mx) ax -= (a.x - (a.x1 - mx)) * 2.2;
-    if (a.y < a.y0 + my) ay += (a.y0 + my - a.y) * 3;
-    if (a.y > a.y1 - my) ay -= (a.y - (a.y1 - my)) * 3;
-
-    // personal space, and schooling with fish of the same kind
-    let n = 0, avx = 0, avy = 0, cx = 0, cy = 0;
-    for (const b of agents) {
-      if (b === a || (b.kind === 'far') !== (a.kind === 'far')) continue;
-      const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 0.01;
-      const R = 9 * (a.s + b.s);
-      if (d < R) { const push = ((R - d) / R) * 45; ax += (dx / d) * push; ay += (dy / d) * push; }
-      if (a.kind === 'school' && b.group === a.group && d < 50) { n++; avx += b.vx; avy += b.vy; cx += b.x; cy += b.y; }
-    }
-    if (n && a.mode !== 'dart') {
-      ax += (avx / n - a.vx) * 0.9 + (cx / n - a.x) * 0.35;
-      ay += (avy / n - a.vy) * 0.9 + (cy / n - a.y) * 0.35;
-    }
-
-    a.vx += ax * dt;
-    a.vy += ay * dt;
-    const max = a.cruise * (a.mode === 'dart' ? 4 : 1.8);
-    const v = Math.hypot(a.vx, a.vy);
-    if (v > max) { a.vx *= max / v; a.vy *= max / v; }
-    a.x += a.vx * dt;
-    a.y += a.vy * dt;
-    // wander follows where the fish is actually going (after walls and neighbours have had their say)
-    if (a.mode === 'cruise' && v > 1) a.wander += angleDiff(Math.atan2(a.vy, a.vx), a.wander) * Math.min(1, dt * 1.5);
-
-    // turning round, tilt, tail
-    const face = a.vx > 0.6 ? 1 : a.vx < -0.6 ? -1 : Math.sign(a.facing) || 1;
-    if (a.mode !== 'hover') a.facing += (face - a.facing) * Math.min(1, dt * 4.5);
-    a.pitch += (clamp(Math.atan2(a.vy, Math.abs(a.vx) + 2), -0.5, 0.5) - a.pitch) * Math.min(1, dt * 4);
-    const effort = a.mode === 'glide' ? 0.08 : a.mode === 'hover' ? 0.35 : clamp(v / a.cruise, 0.35, 2.2);
-    a.phase += dt * Math.PI * 2 * (0.9 + 1.7 * effort);
-    a.amp += (effort * 13 - a.amp) * Math.min(1, dt * 3);
+    a.snap += dt;
+    a.flick += dt;
+    a.hideT -= dt;
+    const scared = !!cursor && cursor.speed > 120 && Math.hypot(a.x - cursor.x, a.y - cursor.y) < 65;
+    if (a.kind === 'crawl') crawl(a, dt, scared, cursor, rand);
+    else if (a.kind === 'fixed') fixed(a, dt, scared);
+    else if (a.kind === 'jelly') jelly(a, dt, rand);
+    else swim(a, agents, dt, scared ? cursor : null, visitY, rand, food);
+    a.hide += ((a.hideT > 0 ? 1 : 0) - a.hide) * Math.min(1, dt * (a.hideT > 0 ? 9 : 0.7));
+  }
+  // cleaner shrimps notice passing fish
+  for (const a of agents) if (a.f.has('cleaner')) a.near = agents.some((b) => SWIMMERS.has(b.kind) && Math.hypot(b.x - a.x, b.y - a.y) < 45);
+  // food: sinks slowly; a fish that reaches it eats it
+  for (const p of food) {
+    p.y += 7 * dt;
+    p.x += Math.sin(p.y * 0.2) * 3 * dt;
   }
 }
 
+function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visitY: number, rand: () => number, food: Food[]) {
+  let ax = 0, ay = 0;
+  const sp = Math.hypot(a.vx, a.vy);
+  const k = a.kind;
+  const patrol = k === 'shark' || k === 'giant' || k === 'ray' || k === 'turtle' || k === 'big' || k === 'far' || k === 'rest';
+
+  // food in the water: fish nearby swim over to it
+  if (SWIMMERS.has(k) && food.length && a.mode !== 'dart') {
+    const near = food.reduce<Food | null>((m, p) => (Math.hypot(p.x - a.x, p.y - a.y) < (m ? Math.hypot(m.x - a.x, m.y - a.y) : 170) ? p : m), null);
+    if (near) {
+      a.mode = 'visit'; a.tx = near.x; a.ty = near.y; a.t = -1; // -1: chasing food, so no slowing down on arrival
+      if (Math.hypot(near.x - a.x, near.y - a.y) < 5) { food.splice(food.indexOf(near), 1); a.mode = 'cruise'; a.next = 3; }
+    }
+  }
+
+  // what this animal is doing next
+  if ((a.mode === 'cruise' || a.mode === 'glide') && (a.next -= dt) <= 0) {
+    a.next = 6 + rand() * 14;
+    if (k === 'fish' && rand() < 0.45) {
+      a.mode = 'visit';
+      a.tx = clamp(a.x + (rand() - 0.5) * 160, a.x0 + 30, a.x1 - 30);
+      a.ty = clamp(visitY - rand() * 25, a.y0, a.y1);
+    } else if (k === 'fish' || k === 'school') {
+      a.mode = 'dart';
+      a.t = 0.3 + rand() * 0.2;
+      a.wander += (rand() - 0.5) * 1.2;
+    } else if (k === 'shark') {
+      a.next = 30 + rand() * 40;
+      if (rand() < 0.5) { a.mode = 'burst'; a.t = 2 + rand(); }
+    } else if (k === 'ray' && a.f.has('manta') && rand() < 0.35) {
+      a.mode = 'loop'; a.t = 3; a.loop = 0;
+    } else if (k === 'turtle' && rand() < 0.4) {
+      a.mode = 'breathe'; a.tx = clamp(a.x + (rand() - 0.5) * 120, a.x0 + 40, a.x1 - 40); a.ty = a.y0 + 4;
+    } else if (k === 'giant' && a.f.has('graze') && rand() < 0.5) {
+      a.mode = 'visit'; a.tx = clamp(a.x + (rand() - 0.5) * 140, a.x0 + 40, a.x1 - 40); a.ty = a.y1 - 6;
+    } else if (k === 'rest') {
+      a.mode = 'visit'; a.tx = clamp(a.x + (rand() - 0.5) * 120, 30, a.x1 - 60); a.ty = a.y1;
+    }
+  }
+  if (threat && (k === 'fish' || k === 'school') && a.mode !== 'dart') {
+    a.mode = 'dart';
+    a.t = 0.45;
+    a.wander = Math.atan2((a.y - threat.y) * 0.6, a.x - threat.x);
+  }
+  if (a.mode === 'dart' && a.t <= 0) { a.mode = 'glide'; a.t = 1 + rand() * 1.2; }
+  if (a.mode === 'glide' && k !== 'ray' && k !== 'turtle' && (a.t <= 0 || sp < a.cruise * 0.55)) a.mode = 'cruise';
+  if ((a.mode === 'burst' || a.mode === 'loop') && a.t <= 0) a.mode = 'cruise';
+  if (a.mode === 'hover' && a.t <= 0) {
+    if (k === 'rest') { a.mode = 'cruise'; a.t = 5 + rand() * 4; a.next = a.t; } // off for a short swim
+    else { a.mode = 'cruise'; a.wander = rand() < 0.5 ? -0.5 : Math.PI + 0.5; }
+  }
+  // rays and turtles: beats or strokes, then a glide
+  if (k === 'ray' || k === 'turtle') {
+    if (a.mode === 'cruise' && a.t <= 0) { a.mode = 'glide'; a.t = 1.5 + rand() * 2; }
+    else if (a.mode === 'glide' && a.t <= 0) { a.mode = 'cruise'; a.t = k === 'ray' ? 2.5 + rand() * 2 : 1.6 + rand(); }
+  }
+
+  // the push it gives itself
+  if (a.mode === 'visit' || a.mode === 'breathe') {
+    const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+    const want = a.t === -1 ? a.cruise * 1.4 : a.cruise * (k === 'rest' ? 1 : 0.9) * Math.min(1, d / 30);
+    ax += ((dx / (d || 1)) * want - a.vx) * 1.2;
+    ay += ((dy / (d || 1)) * want - a.vy) * 1.2;
+    if (d < 5) { a.t = k === 'rest' ? 25 + rand() * 40 : a.mode === 'breathe' ? 2.5 : k === 'giant' ? 6 + rand() * 6 : 2.5 + rand() * 4; a.mode = 'hover'; }
+  } else if (a.mode === 'hover') {
+    ax += -a.vx * 2;
+    ay += -a.vy * 2 + (k === 'rest' ? 0 : Math.sin(a.phase * 0.3) * 1.5);
+  } else if (a.mode === 'glide' && SWIMMERS.has(k)) {
+    ax += -a.vx * 0.7;
+    ay += -a.vy * 0.9;
+  } else {
+    // wander: big ones turn slowly and stay level; small fish are livelier
+    a.wander += (rand() - 0.5) * (patrol ? 0.7 : 2.4) * dt;
+    const level = Math.cos(a.wander) >= 0 ? 0 : Math.PI;
+    a.wander += angleDiff(level, a.wander) * (patrol ? 0.6 : 0.25) * dt;
+    const want = a.cruise * (a.mode === 'dart' ? 3.6 : a.mode === 'burst' ? 2.2 : a.mode === 'glide' ? 0.75 : 1);
+    const grip = a.mode === 'dart' ? 4 : patrol ? 0.5 : 0.9;
+    // mostly level: seen from the side, a turn in the open water slows across the screen while the body goes edge-on
+    ax += (Math.cos(a.wander) * want - a.vx) * grip;
+    ay += (Math.sin(a.wander) * want * (patrol ? 0.2 : 0.4) - a.vy) * grip;
+  }
+
+  // walls, surface and sand: a soft push back (big ones start turning earlier, so the turns are wide), and the
+  // heading swings round towards the open water, so nothing stalls nose-first against a wall
+  const mx = patrol ? 70 : 34, my = 14;
+  if (a.x < a.x0 + mx) a.wander += angleDiff(0, a.wander) * Math.min(1, dt * 0.9);
+  if (a.x > a.x1 - mx) a.wander += angleDiff(Math.PI, a.wander) * Math.min(1, dt * 0.9);
+  if (a.x < a.x0 + mx) ax += (a.x0 + mx - a.x) * (patrol ? 0.5 : 2.2);
+  if (a.x > a.x1 - mx) ax -= (a.x - (a.x1 - mx)) * (patrol ? 0.5 : 2.2);
+  if (a.y < a.y0 + my && a.mode !== 'breathe') ay += (a.y0 + my - a.y) * 3;
+  if (a.y > a.y1 - my && a.mode !== 'visit' && a.mode !== 'hover') ay -= (a.y - (a.y1 - my)) * 3;
+
+  // personal space, and schooling with fish of the same kind
+  let n = 0, avx = 0, avy = 0, cx = 0, cy = 0;
+  for (const b of agents) {
+    if (b === a || b.kind === 'crawl' || b.kind === 'fixed' || (b.kind === 'far') !== (k === 'far')) continue;
+    const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 0.01;
+    const R = 9 * (a.s + b.s);
+    if (d < R) { const push = ((R - d) / R) * (patrol ? 15 : 45); ax += (dx / d) * push; ay += (dy / d) * push; }
+    if (k === 'school' && b.group === a.group && d < 50) { n++; avx += b.vx; avy += b.vy; cx += b.x; cy += b.y; }
+  }
+  if (n && a.mode !== 'dart') {
+    ax += (avx / n - a.vx) * 0.9 + (cx / n - a.x) * 0.35;
+    ay += (avy / n - a.vy) * 0.9 + (cy / n - a.y) * 0.35;
+  }
+
+  a.vx += ax * dt;
+  a.vy += ay * dt;
+  const max = a.cruise * (a.mode === 'dart' ? 4 : a.mode === 'burst' ? 2.4 : patrol ? 1.3 : 1.8);
+  const v = Math.hypot(a.vx, a.vy);
+  if (v > max) { a.vx *= max / v; a.vy *= max / v; }
+  a.x += a.vx * dt;
+  a.y += a.vy * dt;
+  if (a.mode === 'cruise' && v > 1) a.wander += angleDiff(Math.atan2(a.vy, a.vx), a.wander) * Math.min(1, dt * 1.5);
+
+  // turning round, tilt, tail; big ones turn and tilt slowly
+  const face = a.vx > 0.6 ? 1 : a.vx < -0.6 ? -1 : Math.sign(a.facing) || 1;
+  if (a.mode !== 'hover') a.facing += (face - a.facing) * Math.min(1, dt * (patrol ? 1.4 : 4.5));
+  const graze = k === 'giant' && a.mode === 'hover' ? 0.3 : 0;
+  const tilt = k === 'rest' && a.mode === 'hover' ? 0 : clamp(Math.atan2(a.vy, Math.abs(a.vx) + 2), -0.5, 0.5) * (patrol ? 0.5 : 1) + graze;
+  a.pitch += (tilt - a.pitch) * Math.min(1, dt * (patrol ? 1.5 : 4));
+  const effort = a.mode === 'glide' ? 0.08 : a.mode === 'hover' ? (k === 'rest' ? 0 : 0.35) : clamp(v / a.cruise, 0.35, 2.2);
+  a.phase += dt * Math.PI * 2 * (patrol ? 0.35 + 0.5 * effort : 0.9 + 1.7 * effort);
+  a.amp += (effort * (patrol ? 9 : 13) - a.amp) * Math.min(1, dt * 3);
+  // wings and flippers beat while swimming, rest while gliding
+  if ((k === 'ray' || k === 'turtle' || k === 'giant') && a.mode !== 'glide') a.flap += dt * Math.PI * 2 * (k === 'ray' ? 0.45 : k === 'giant' ? 0.25 : 0.6);
+  else a.flap += (Math.round(a.flap / Math.PI) * Math.PI - a.flap) * Math.min(1, dt * 2); // settle level
+  if (a.mode === 'loop') a.loop = 1 - a.t / 3;
+}
+
+/** Sand animals: walk, pause, and do their own thing. */
+function crawl(a: Agent, dt: number, scared: boolean, cursor: Cursor | null, rand: () => number) {
+  const hop = a.f.has('hop'); // a fish perching on the sand
+  if (scared && a.hideT <= 0 && a.mode !== 'jet') {
+    if (a.f.has('hide')) a.hideT = 3 + rand() * 3;
+    else if (a.f.has('octo')) startJet(a, cursor!.x);
+    else if (!a.f.has('slow')) { a.mode = 'walk'; a.tx = clamp(a.x + Math.sign(a.x - cursor!.x || 1) * 45, a.x0 + 10, a.x1 - 10); a.t = 1.2; a.next = 3; }
+    if (a.f.has('rings')) a.flash = 1;
+  }
+  if (a.hideT > 0) { a.vx *= 0.8; a.x += a.vx * dt; a.walk *= 0.85; return; }
+
+  if (a.mode === 'pause' && a.t <= 0) {
+    // next: wander somewhere, or a little moment
+    const r = rand();
+    if (a.f.has('octo') && r < 0.25) { a.camo = a.camo > 0.5 ? 0 : 0.9; a.t = 4 + rand() * 6; }
+    else if (a.f.has('octo') && r < 0.35) startJet(a, a.x + (rand() - 0.5) * 40);
+    else if ((a.f.has('claws') || a.f.has('snap') || a.f.has('strike')) && r < 0.45) { a.snap = 0; a.t = 2 + rand() * 4; }
+    else if (a.f.has('ant') && r < 0.55) { a.flick = 0; a.t = 1.5 + rand() * 3; }
+    else {
+      a.mode = 'walk';
+      const reach = hop ? 50 : a.f.has('slow') ? 18 : 45;
+      a.tx = clamp(a.x + (rand() - 0.5) * 2 * reach, a.x0 + 10, a.x1 - 10);
+      a.ty = clamp(a.y + (rand() - 0.5) * 8, a.y0, a.y1);
+      a.t = 12;
+    }
+  }
+  if (a.f.has('rings')) a.flash = Math.max(0, a.flash - dt * 0.5) + (rand() < dt * 0.04 ? 1 : 0);
+
+  const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+  const fast = a.mode === 'jet' ? 9 : a.next === 3 ? 3 : 1; // jet, or scuttling off after a fright (next = 3 marks it)
+  const want = a.mode === 'walk' || a.mode === 'jet' ? Math.min(a.cruise * fast, d * 2) : 0;
+  const k = a.mode === 'jet' ? 6 : 3;
+  a.vx += ((d ? dx / d : 0) * want - a.vx) * Math.min(1, dt * k);
+  a.vy += ((d ? dy / d : 0) * want - a.vy) * Math.min(1, dt * k);
+  a.x += a.vx * dt;
+  a.y += a.vy * dt;
+  if ((a.mode === 'walk' || a.mode === 'jet') && (d < 1.5 || a.t <= 0)) { a.mode = 'pause'; a.next = 0; a.t = 3 + rand() * 8; }
+  const speed = Math.hypot(a.vx, a.vy);
+  a.walk += (clamp(speed / a.cruise, 0, 1) - a.walk) * Math.min(1, dt * 5);
+  a.gait += dt * Math.PI * 2 * (0.6 + 2.4 * a.walk);
+  a.camo += ((a.camo > 0.45 ? 0.9 : 0) - a.camo) * Math.min(1, dt * 0.8);
+  if (!a.f.has('noflip')) {
+    const face = a.vx > 0.4 ? 1 : a.vx < -0.4 ? -1 : Math.sign(a.facing) || 1;
+    a.facing += (face - a.facing) * Math.min(1, dt * 5);
+  }
+  // fish on the sand: tail beats while hopping
+  const effort = hop ? clamp(speed / a.cruise, 0.1, 2) : 0;
+  a.phase += dt * Math.PI * 2 * (0.8 + 1.8 * effort);
+  a.amp += (effort * 12 - a.amp) * Math.min(1, dt * 4);
+}
+
+function startJet(a: Agent, fromX: number) {
+  a.mode = 'jet';
+  a.tx = clamp(a.x + Math.sign(a.x - fromX || 1) * 40, a.x0 + 10, a.x1 - 10);
+  a.ty = a.y;
+  a.t = 1.4;
+  a.camo = 0;
+}
+
+function fixed(a: Agent, dt: number, scared: boolean) {
+  if (scared && a.f.has('hide') && a.hideT <= 0) a.hideT = 3 + Math.random() * 3;
+  a.phase += dt * Math.PI * 2 * 0.9;
+  a.gait += dt;
+}
+
+function jelly(a: Agent, dt: number, rand: () => number) {
+  // a pulse every few seconds pushes it up; in between it sinks slowly and drifts with the water
+  a.pulse += dt / (2.6 + (a.s % 1));
+  if (a.pulse >= 1) a.pulse -= 1;
+  const squeeze = a.pulse < 0.22 ? Math.sin((a.pulse / 0.22) * Math.PI) : 0;
+  a.vy += (-squeeze * 14 + 2.2) * dt;
+  a.vy *= 1 - dt * 0.8;
+  a.wander += (rand() - 0.5) * 0.6 * dt;
+  a.vx += (Math.cos(a.wander) * 2.5 - a.vx) * dt * 0.5;
+  if (a.y < a.y0 + 10) a.vy += (a.y0 + 10 - a.y) * dt * 2;
+  if (a.y > a.y1 - 10) a.vy -= (a.y - (a.y1 - 10)) * dt * 2;
+  if (a.x < a.x0 + 20) a.vx += 4 * dt;
+  if (a.x > a.x1 - 20) a.vx -= 4 * dt;
+  a.x += a.vx * dt;
+  a.y += a.vy * dt;
+  a.flap = squeeze;
+  a.phase += dt * 3;
+}
+
 const f = (n: number) => n.toFixed(2);
+const rot = (deg: number, px: number, py: number) => `rotate(${f(deg)} ${f(px)} ${f(py)})`;
+const about = (px: number, py: number, t: string) => `translate(${f(px)} ${f(py)}) ${t} translate(${f(-px)} ${f(-py)})`;
 
-/** Start the tank's fish swimming. Returns a function that stops them. */
-export function startSwim(svg: SVGSVGElement, W: number, sandY: number): () => void {
+interface Part { el: Element; p: string; px: number; py: number; ph: number; amp: number; sp: number }
+
+/** How a marked part moves this frame: [attribute, value]. */
+export function partAttr(a: Agent, q: Part, t: number): [string, string] | null {
+  const { px, py, ph } = q;
+  switch (q.p) {
+    case 'leg': return ['transform', rot(16 * a.walk * Math.sin(a.gait + ph * Math.PI), px, py)];
+    case 'arm': return ['transform', rot((5 + 10 * a.walk + (a.mode === 'jet' ? 14 : 0)) * Math.sin(a.gait * 0.6 + t * 0.8 + ph * 1.1), px, py)];
+    case 'claw': {
+      const kick = a.snap < 0.35 ? Math.sin((a.snap / 0.35) * Math.PI) : 0;
+      return ['transform', rot(-26 * kick + 4 * Math.sin(t * 0.7 + ph), px, py)];
+    }
+    case 'strike': return ['transform', rot(a.snap < 0.2 ? -45 * Math.sin((a.snap / 0.2) * Math.PI) : 0, px, py)];
+    case 'snapflash': return ['opacity', f(a.snap < 0.3 ? 1 - a.snap / 0.3 : 0)];
+    case 'ant': {
+      const flick = a.flick < 0.4 ? 18 * Math.sin((a.flick / 0.4) * Math.PI) : 0;
+      const wave = a.near ? 16 * Math.sin(t * 7) : 0;
+      return ['transform', rot(5 * Math.sin(t * 1.3 + ph) + flick + wave, px, py)];
+    }
+    case 'tuck': return ['transform', about(px, py, `translate(${f(-3 * a.hide)} ${f(1.5 * a.hide)}) scale(${f(1 - 0.75 * a.hide)})`)];
+    case 'duck': return ['transform', about(px, py, `scale(1 ${f(1 - 0.88 * a.hide + 0.04 * Math.sin(t * 0.9 + ph))})`)];
+    case 'retract': return ['transform', about(px, py, `scale(${f(1 - 0.82 * a.hide)})`)];
+    case 'sway': return ['transform', rot(q.amp * Math.sin(t * q.sp + ph) * (1 - 0.7 * a.hide), px, py)];
+    case 'ripple': return ['transform', about(px, py, `skewX(${f(4 * Math.sin(a.gait))})`)];
+    case 'inch': return ['transform', about(px, py, `scale(${f(1 + 0.07 * Math.sin(a.gait * 0.5))} ${f(1 - 0.05 * Math.sin(a.gait * 0.5))})`)];
+    case 'camo': return ['opacity', f(a.camo)];
+    case 'rings': return ['opacity', f(0.3 + 0.7 * clamp(a.flash, 0, 1))];
+    case 'wing': return ['transform', about(px, py, `scale(1 ${f(0.55 + 0.45 * Math.cos(a.flap))})`)];
+    case 'flip': return ['transform', rot(q.amp * Math.sin(a.flap + ph), px, py)];
+    case 'bell': return ['transform', about(px, py, `scale(${f(1 + 0.1 * a.flap)} ${f(1 - 0.16 * a.flap)})`)];
+    case 'tent': return ['transform', about(px, py, `skewX(${f(clamp(-a.vx * 3 + 6 * Math.sin(t * 1.4 + ph), -20, 20))}) scale(1 ${f(1 + 0.12 * a.flap)})`)];
+    case 'comb': return ['opacity', f(0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 6 + ph)))];
+    case 'head': return ['transform', about(px, py, `rotate(${f(4 * Math.sin(t * 0.9))}) scale(1 ${f(1 + 0.14 * Math.sin(t * 0.9 + 1))})`)];
+    case 'clown': return ['transform', `translate(${f(3 * Math.sin(t * 0.7 + ph))} ${f(2.2 * Math.sin(t * 1.1 + ph * 2))})`];
+    case 'fin': return ['transform', rot(q.amp * Math.sin(t * 1.3 + ph), px, py)];
+    case 'slide': { const s = 0.5 + 0.5 * Math.sin(t * 0.22 + ph); return ['transform', `translate(${f(-6 + 6 * s)} ${f(4 - 4 * s)})`]; }
+    case 'jaw': return ['transform', rot(14 * Math.max(0, Math.sin(t * 1.4)), px, py)];
+  }
+  return null;
+}
+
+/** The tank's running sim, so the full-screen reef can feed the fish and name what's under the cursor. */
+export interface Swim { stop(): void; feed(x: number, y: number): void; at(x: number, y: number): SVGGElement | null }
+
+/** Start the tank's animals moving. */
+export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
   const els = [...svg.querySelectorAll<SVGGElement>('[data-swim]')];
-  const parts = els.map((el) => {
-    const tail = el.querySelector<SVGGElement>('.rf-tail');
-    return { el, flex: el.querySelector<SVGGElement>('.rf-flex'), tail, tailX: Number(tail?.dataset.x ?? 0) };
-  });
+  const parts = els.map((el) => ({
+    el,
+    flex: el.querySelector<SVGGElement>(':scope > .rf-flex'),
+    tails: [...el.querySelectorAll<SVGGElement>('.rf-tail')].map((t) => ({ t, x: Number(t.dataset.x ?? 0) })),
+    bits: [...el.querySelectorAll<SVGElement>('[data-p]')].map((p): Part => ({
+      el: p, p: p.dataset.p!, px: Number(p.dataset.px ?? 0), py: Number(p.dataset.py ?? 0), ph: Number(p.dataset.ph ?? 0),
+      amp: Number(p.dataset.a ?? 6), sp: Number(p.dataset.sp ?? 0.9),
+    })),
+  }));
   const num = (el: SVGGElement, k: string) => Number(el.dataset[k]);
-  const agents = els.map((el) => makeAgent(el.dataset.swim as Kind, el.dataset.group ?? '', num(el, 'x'), num(el, 'y'), num(el, 's'), num(el, 'v'), num(el, 'y0'), num(el, 'y1'), W));
-
+  const agents = els.map((el) => {
+    const a = makeAgent(el.dataset.swim as Kind, el.dataset.group ?? '', num(el, 'x'), num(el, 'y'), num(el, 's'), num(el, 'v'), num(el, 'y0'), num(el, 'y1'), W, Math.random, el.dataset.f ?? '');
+    if (el.dataset.x0) { a.x0 = num(el, 'x0'); a.x1 = num(el, 'x1'); }
+    return a;
+  });
   // a school sets off together
   const lead = new Map<string, Agent>();
   for (const a of agents) {
@@ -157,12 +379,20 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): () => v
     else Object.assign(a, { vx: l.vx, wander: l.wander, facing: l.facing });
   }
 
+  const food: Food[] = [];
+  const foodLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  foodLayer.setAttribute('fill', '#fde68a');
+  svg.appendChild(foodLayer);
+
   let cursor: Cursor | null = null;
   let last = { x: 0, y: 0, at: 0 };
-  const onMove = (e: PointerEvent) => {
+  const toTank = (cx: number, cy: number) => {
     const m = svg.getScreenCTM();
-    if (!m) return;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return m ? new DOMPoint(cx, cy).matrixTransform(m.inverse()) : null;
+  };
+  const onMove = (e: PointerEvent) => {
+    const p = toTank(e.clientX, e.clientY);
+    if (!p) return;
     const now = performance.now();
     const dt = Math.max(0.008, (now - last.at) / 1000);
     const speed = last.at ? Math.hypot(p.x - last.x, p.y - last.y) / dt : 0;
@@ -173,28 +403,66 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): () => v
   svg.addEventListener('pointermove', onMove);
   svg.addEventListener('pointerleave', onLeave);
 
-  let raf = 0, prev = performance.now();
+  let raf = 0, prev = performance.now(), clock = 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - prev) / 1000);
     prev = now;
     if (document.documentElement.classList.contains('reef-still')) return;
-    step(agents, dt, cursor, sandY - 22);
+    clock += dt;
+    step(agents, dt, cursor, sandY - 22, Math.random, food);
     if (cursor) cursor.speed *= 0.9; // a still cursor stops scaring them
+    // food that has been eaten or reached the sand goes
+    for (const p of [...food]) if (p.y > sandY + 4) food.splice(food.indexOf(p), 1);
+    for (const c of [...foodLayer.children]) if (!food.some((p) => p.el === c)) c.remove();
+    for (const p of food) { p.el!.setAttribute('cx', f(p.x)); p.el!.setAttribute('cy', f(p.y)); }
+
     agents.forEach((a, i) => {
-      const { el, flex, tail, tailX } = parts[i];
+      const { el, flex, tails, bits } = parts[i];
       const fs = Math.sign(a.facing) * Math.max(0.12, Math.abs(a.facing));
-      const bob = a.mode === 'hover' ? Math.sin(a.phase * 0.35) * 0.8 : 0;
+      const bob = a.mode === 'hover' && a.kind !== 'rest' ? Math.sin(a.phase * 0.35) * 0.8 : 0;
       el.setAttribute('transform', `translate(${f(a.x)} ${f(a.y + bob)}) rotate(${f((a.pitch * a.facing * 180) / Math.PI)}) scale(${f(fs * a.s)} ${f(a.s)})`);
       const w = Math.sin(a.phase);
-      if (tail) tail.setAttribute('transform', `rotate(${f(a.amp * w)} ${f(tailX)} 0)`);
-      if (flex && a.kind !== 'far') flex.setAttribute('transform', `skewY(${f(-a.amp * 0.2 * Math.sin(a.phase - 0.9))})`);
+      for (const { t, x } of tails) t.setAttribute('transform', rot(a.amp * w, x, 0));
+      if (flex) {
+        if (a.kind === 'fixed' && a.f.has('sway')) flex.setAttribute('transform', rot(5 * Math.sin(clock * 0.6 + a.flap), 0, 0));
+        else if (a.kind === 'ray' && a.mode === 'loop') flex.setAttribute('transform', `scale(1 ${f(Math.cos(a.loop * Math.PI * 2))})`);
+        else if (a.kind === 'crawl' && a.f.has('hop') && a.f.has('hide')) flex.setAttribute('transform', `translate(0 ${f(6 * a.hide)}) scale(1 ${f(1 - 0.8 * a.hide)})`);
+        else if (a.kind !== 'far' && a.kind !== 'fixed' && a.kind !== 'crawl' && a.kind !== 'jelly' && a.kind !== 'ray' && a.kind !== 'turtle') {
+          // the body flexes against the tail (an S down a shark's length; a quick wiggle in a small fish)
+          flex.setAttribute('transform', `skewY(${f(-a.amp * (a.kind === 'shark' || a.kind === 'giant' ? 0.12 : 0.2) * Math.sin(a.phase - 0.9))})`);
+        }
+      }
+      for (const q of bits) {
+        const r = partAttr(a, q, clock);
+        if (r) q.el.setAttribute(r[0], r[1]);
+      }
     });
   };
   raf = requestAnimationFrame(frame);
-  return () => {
-    cancelAnimationFrame(raf);
-    svg.removeEventListener('pointermove', onMove);
-    svg.removeEventListener('pointerleave', onLeave);
+  return {
+    stop() {
+      cancelAnimationFrame(raf);
+      svg.removeEventListener('pointermove', onMove);
+      svg.removeEventListener('pointerleave', onLeave);
+      foodLayer.remove();
+    },
+    feed(x, y) {
+      for (let k = 0; k < 6; k++) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        el.setAttribute('r', '1.1');
+        foodLayer.appendChild(el);
+        food.push({ x: x + (Math.random() - 0.5) * 14, y: y + (Math.random() - 0.5) * 6, el });
+      }
+    },
+    at(x, y) {
+      let best: SVGGElement | null = null, bd = Infinity;
+      agents.forEach((a, i) => {
+        if (a.kind === 'far' || els[i].closest('.rf-night') && !svg.classList.contains('night')) return;
+        const d = Math.hypot(a.x - x, a.y - (a.kind === 'crawl' || a.kind === 'fixed' ? y + 6 * a.s : y));
+        if (d < 10 + 12 * a.s && d < bd) { bd = d; best = els[i]; }
+      });
+      return best;
+    },
   };
 }

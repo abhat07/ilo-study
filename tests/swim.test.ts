@@ -39,3 +39,81 @@ describe('fish steer themselves', () => {
     expect(a.amp).toBeLessThan(6);
   });
 });
+
+const mk = (kind: any, flags = '', y = 100, cruise = 8, y0 = 22, y1 = SAND - 22, r = rng('m' + kind + flags)) => makeAgent(kind, kind, 200, y, 1, cruise, y0, y1, W, r, flags);
+
+describe('every kind moves its own way', () => {
+  it('a shark patrols: keeps moving, stays level, never hovers or darts', () => {
+    const r = rng('shark');
+    const s = mk('shark', '', 100, 7.5);
+    let moving = 0, maxPitch = 0;
+    for (let t = 0; t < 120 * 60; t++) {
+      step([s], 1 / 60, { x: s.x + 5, y: s.y, speed: 900 }, SAND - 22, r);
+      if (Math.hypot(s.vx, s.vy) > 4) moving++;
+      maxPitch = Math.max(maxPitch, Math.abs(s.pitch));
+      expect(['cruise', 'burst']).toContain(s.mode);
+    }
+    expect(moving / (120 * 60)).toBeGreaterThan(0.85); // slows only while turning round
+    expect(maxPitch).toBeLessThan(0.3);
+  });
+  it('sand animals walk the seabed and stay on it; their legs move while walking', () => {
+    const r = rng('crab');
+    const c = mk('crawl', 'claws,ant', SAND + 15, 5, SAND + 6, SAND + 26);
+    c.x0 = 12; c.x1 = W - 12;
+    const xs: number[] = [];
+    let walked = 0;
+    for (let t = 0; t < 90 * 60; t++) {
+      step([c], 1 / 60, null, SAND - 22, r);
+      xs.push(c.x);
+      if (c.walk > 0.5) walked++;
+      expect(c.y).toBeGreaterThanOrEqual(SAND + 5);
+      expect(c.y).toBeLessThanOrEqual(SAND + 27);
+    }
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(30);
+    expect(walked).toBeGreaterThan(60);
+  });
+  it('a startled hermit crab hides, then comes back out', () => {
+    const r = rng('hermit');
+    const c = mk('crawl', 'hide,claws', SAND + 15, 5, SAND + 6, SAND + 26);
+    step([c], 1 / 60, { x: c.x + 10, y: c.y, speed: 500 }, SAND - 22, r);
+    run([c], 1, r);
+    expect(c.hide).toBeGreaterThan(0.9);
+    run([c], 15, r);
+    expect(c.hide).toBeLessThan(0.1);
+  });
+  it('a startled octopus jets away', () => {
+    const r = rng('octo');
+    const o = mk('crawl', 'octo', SAND + 15, 4, SAND + 6, SAND + 26);
+    o.x0 = 12; o.x1 = W - 12;
+    step([o], 1 / 60, { x: o.x + 10, y: o.y, speed: 500 }, SAND - 22, r);
+    expect(o.mode).toBe('jet');
+    run([o], 1.5, r);
+    expect(o.x).toBeLessThan(175);
+  });
+  it('jellies pulse up and sink, staying in the water', () => {
+    const r = rng('jelly');
+    const j = mk('jelly', 'noflip', 80, 2, 18, 140);
+    let up = 0, down = 0;
+    for (let t = 0; t < 60 * 60; t++) {
+      const y = j.y;
+      step([j], 1 / 60, null, SAND - 22, r);
+      if (j.y < y) up++; else down++;
+      expect(j.y).toBeGreaterThan(5); expect(j.y).toBeLessThan(160);
+    }
+    expect(up).toBeGreaterThan(200); expect(down).toBeGreaterThan(200);
+  });
+  it('the wobbegong rests on the sand most of the time', () => {
+    const r = rng('wob');
+    const w = mk('rest', '', SAND + 2, 6, SAND - 70, SAND + 2);
+    let resting = 0;
+    for (let t = 0; t < 300 * 60; t++) { step([w], 1 / 60, null, SAND - 22, r); if (w.mode === 'hover') resting++; }
+    expect(resting / (300 * 60)).toBeGreaterThan(0.5);
+  });
+  it('dropped food sinks and a nearby fish swims over and eats it', () => {
+    const r = rng('food');
+    const fish = mk('fish', '', 100, 12);
+    const food = [{ x: 260, y: 90 }];
+    for (let t = 0; t < 20 * 60 && food.length; t++) step([fish], 1 / 60, null, SAND - 22, r, food);
+    expect(food).toHaveLength(0);
+  });
+});

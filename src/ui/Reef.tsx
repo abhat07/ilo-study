@@ -13,7 +13,7 @@ import { daysUntil } from '../reef/seasons';
 import { Backdrop, Glows, SandDetail, Scenery } from './ReefScenery';
 import { isNightAt } from '../reef/sun';
 import { WEATHER, type Souvenir, type SouvenirKind } from '../reef/extras';
-import { startSwim } from '../reef/swim';
+import { startSwim, type Kind, type Swim } from '../reef/swim';
 
 const W = 480;
 const f = (n: number) => n.toFixed(1);
@@ -21,17 +21,42 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 interface Placed { y: number; el: JSX.Element }
 
-/** Sand creatures that stay in one spot (they sway instead of crawling). */
-const ROOTED = new Set(['giant-clam', 'mushroom', 'garden-eels']);
+/** Sand creatures that stay in one spot. */
+const ROOTED = new Set(['giant-clam', 'mushroom', 'garden-eels', 'moray']);
+
+/** How a seabed creature lives: rooted or crawling, its habits (see src/reef/swim.ts), and its walking pace. Calm. */
+function sandLife(org: Organism): { kind: Kind; f: string; v: number } {
+  const d = org.draw;
+  const fl: string[] = [];
+  if (org.zone === 'plant' || ROOTED.has(org.id)) {
+    if (d.kind === 'duster' || d.kind === 'xmasworm' || d.kind === 'gardeneels' || d.kind === 'clam') fl.push('hide');
+    if (d.kind === 'seahorse') fl.push('sway');
+    return { kind: 'fixed', f: fl.join(','), v: 0 };
+  }
+  let v = 4;
+  switch (d.kind) {
+    case 'fish': fl.push('hop'); if (org.id === 'watchman-goby') fl.push('hide'); v = 10; break;
+    case 'crab': if (d.deco) fl.push('noflip'); else fl.push('hide', 'claws', 'ant'); v = 5; break;
+    case 'lobster': fl.push('ant'); v = 3; break;
+    case 'shrimp': fl.push('ant', ...(d.mantis ? ['strike'] : []), ...(d.claw ? ['claws'] : []), ...(org.id === 'pistol' ? ['snap'] : []), ...(org.id === 'cleaner-shrimp' ? ['cleaner'] : [])); break;
+    case 'octopus': fl.push('octo', ...(d.rings ? ['rings'] : [])); break;
+    case 'star': case 'urchin': fl.push('noflip', 'slow'); v = 1.2; break;
+    case 'nudi': fl.push('slow', 'ant'); v = 1.5; break;
+    default: fl.push('slow'); v = 1.2;
+  }
+  return { kind: 'crawl', f: fl.join(','), v };
+}
 
 /**
  * A swimmer, placed where it starts. src/reef/swim.ts then steers it (reading these data-* attributes): `v` is its
  * cruising speed, y0..y1 the depths it keeps to, and fish of one `group` with kind "school" shoal together.
  */
-function Sw(p: { kind: 'fish' | 'school' | 'big' | 'far'; group: string; x: number; y: number; s: number; v: number; y0: number; y1: number; opacity?: number; children: JSX.Element }) {
+function Sw(p: { kind: Kind; org: Organism; group?: string; x: number; y: number; s: number; v: number; y0: number; y1: number; opacity?: number; f?: string; x0?: number; x1?: number; children: JSX.Element }) {
+  const left = p.f?.includes('left');
   return (
-    <g data-swim={p.kind} data-group={p.group} data-x={f(p.x)} data-y={f(p.y)} data-s={f(p.s)} data-v={f(p.v)} data-y0={f(p.y0)} data-y1={f(p.y1)}
-      transform={`translate(${f(p.x)} ${f(p.y)}) scale(${f(p.s)})`} opacity={p.opacity}>
+    <g data-swim={p.kind} data-group={p.group ?? p.org.id} data-x={f(p.x)} data-y={f(p.y)} data-s={f(p.s)} data-v={f(p.v)} data-y0={f(p.y0)} data-y1={f(p.y1)}
+      data-f={p.f} data-x0={p.x0} data-x1={p.x1} data-name={p.org.name} data-fact={p.org.fact}
+      transform={`translate(${f(p.x)} ${f(p.y)}) scale(${f(left ? -p.s : p.s)} ${f(p.s)})`} opacity={p.opacity}>
       <g class="rf-flex">{p.children}</g>
     </g>
   );
@@ -76,7 +101,7 @@ function scene(reef: ReefState, H: number) {
       const v = 11 + r() * 4;
       for (let i = 0; i < n; i++) {
         const a = r() * Math.PI * 2, d = Math.sqrt(r());
-        waterAll.push(<Sw kind="school" group={org.id} x={x + Math.cos(a) * d * (14 + n)} y={y + Math.sin(a) * d * (6 + n * 0.4)} s={0.7 * size} v={v} y0={25} y1={sandY - 30}><Creature org={org} /></Sw>);
+        waterAll.push(<Sw kind="school" org={org} x={x + Math.cos(a) * d * (14 + n)} y={y + Math.sin(a) * d * (6 + n * 0.4)} s={0.7 * size} v={v} y0={25} y1={sandY - 30}><Creature org={org} /></Sw>);
       }
       continue;
     }
@@ -91,29 +116,32 @@ function scene(reef: ReefState, H: number) {
           const y = 35 + r() * (sandY - 75);
           // depth: the ones further back are smaller, slower, paler and swim behind the kelp and coral
           const back = org.source !== 'night' && depth < 0.92;
-          const el = <Sw kind="fish" group={org.id} x={x} y={y} s={size * (back ? depth * 0.8 : depth)} v={(9 + r() * 7) * (back ? 0.75 : 1)} y0={22} y1={sandY - 22} opacity={back ? 0.72 : undefined}><Creature org={org} /></Sw>;
+          const el = <Sw kind={org.draw.kind === 'shark' ? 'shark' : 'fish'} org={org} x={x} y={y} s={size * (back ? depth * 0.8 : depth)} v={(org.draw.kind === 'shark' ? 7 + r() * 2 : 9 + r() * 7) * (back ? 0.75 : 1)} y0={22} y1={sandY - 22} opacity={back ? 0.72 : undefined}><Creature org={org} /></Sw>;
           (back ? mid : water).push(el);
           break;
         }
         case 'drift': {
           const x = 30 + r() * (W - 100);
           const y = 30 + r() * (sandY * 0.45);
-          water.push(
-            <g transform={`translate(${f(x)} ${f(y)})`}>
-              <g class="rf-swim" style={{ '--dx': `${f(30 + r() * 40)}px`, animationDuration: `${f(25 + r() * 20)}s`, animationDelay: `${f(-r() * 30)}s` }}>
-                <g class="rf-drift" style={{ animationDelay: `${f(-r() * 6)}s` }}><g transform={`scale(${f(size * depth)})`}><Creature org={org} /></g></g>
-              </g>
-            </g>,
-          );
+          water.push(<Sw kind="jelly" org={org} x={x} y={y} s={size * depth} v={2} y0={18} y1={sandY * 0.7} f="noflip"><Creature org={org} /></Sw>);
           break;
         }
         case 'big': {
           const y = 50 + r() * (sandY - 130);
-          water.push(<Sw kind="big" group={org.id} x={r() * W} y={y} s={size} v={6 + r() * 3} y0={40} y1={sandY - 45}><Creature org={org} /></Sw>);
+          const d = org.draw;
+          if (org.id === 'tasselled-wobbegong') {
+            // rests on the sand most of the time
+            water.push(<Sw kind="rest" org={org} x={40 + r() * (W - 120)} y={sandY + 2} s={size} v={6} y0={sandY - 70} y1={sandY + 2}><Creature org={org} /></Sw>);
+            break;
+          }
+          const kind: Kind = d.kind === 'ray' ? 'ray' : d.kind === 'turtle' ? 'turtle' : d.kind === 'shark' && !d.whale ? 'shark' : 'giant';
+          const v = { ray: 7, turtle: 6, shark: 7.5, giant: 4.5 }[kind as 'ray'] + r() * 1.5;
+          const flags = [d.kind === 'ray' && d.manta ? 'manta' : '', org.id === 'dugong' ? 'graze' : ''].filter(Boolean).join(',');
+          water.push(<Sw kind={kind} org={org} x={r() * W} y={y} s={size} v={v} y0={kind === 'turtle' ? 12 : 40} y1={kind === 'giant' && flags ? sandY - 8 : sandY - 45} f={flags}><Creature org={org} /></Sw>);
           break;
         }
         case 'far':
-          far.push(<Sw kind="far" group={org.id} x={r() * W} y={48} s={size} v={4} y0={36} y1={62} opacity={0.28}><Creature org={org} /></Sw>);
+          far.push(<Sw kind="far" org={org} x={r() * W} y={48} s={size} v={4} y0={36} y1={62} opacity={0.28}><Creature org={org} /></Sw>);
           break;
         case 'sand':
         case 'plant': {
@@ -130,21 +158,14 @@ function scene(reef: ReefState, H: number) {
           const { org, size, r } = sandOnes[k];
           const x = 14 + slotW * (slot + 0.5) + (r() - 0.5) * slotW * 0.4;
           const y = sandY + 6 + r() * 20;
-          const sx = 1.3 * size * (0.85 + r() * 0.25) * (r() < 0.5 ? -1 : 1);
-          const delay = -r() * 5;
-          // plants and animals fixed to one spot sway; everything else on the sand creeps to and fro, towards the middle
-          const sway = org.zone === 'plant' || ROOTED.has(org.id);
-          const crawl = { '--dx': `${f((x < W / 2 ? 1 : -1) * Math.sign(sx) * Math.min(slotW * 0.3, 6 + r() * 12))}px`, animationDuration: `${f(9 + r() * 10)}s`, animationDelay: `${f(-r() * 20)}s` };
+          const s = 1.3 * size * (0.85 + r() * 0.25);
+          const { kind, f: flags, v } = sandLife(org);
           ground.push({
             y,
             el: (
-              <g transform={`translate(${f(x)} ${f(y)}) scale(${f(sx)} ${f(1.3 * size * 0.95)})`}>
-                {sway ? (
-                  <g class="rf-sway" style={{ animationDelay: `${f(delay)}s` }}><Creature org={org} b={b} /></g>
-                ) : (
-                  <g class="rf-swim" style={crawl}><g class="rf-bob" style={{ animationDelay: `${f(delay)}s` }}><Creature org={org} b={b} /></g></g>
-                )}
-              </g>
+              <Sw kind={kind} org={org} x={x} y={y} s={s} v={v} y0={sandY + 6} y1={sandY + 26} x0={12} x1={W - 12} f={[flags, r() < 0.5 ? 'left' : 'right'].filter(Boolean).join(',')}>
+                <Creature org={org} b={b} />
+              </Sw>
             ),
           });
   });
@@ -182,21 +203,36 @@ function useNight(): boolean {
   return night;
 }
 
-export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight }: { reef: ReefState; H?: number; onClick?: () => void; onSouvenir?: (s: Souvenir) => void; night?: boolean }) {
+/** `live` (the full-screen reef): click the water to drop food; hover a creature to see its name and a fact. */
+export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight, live }: { reef: ReefState; H?: number; onClick?: () => void; onSouvenir?: (s: Souvenir) => void; night?: boolean; live?: boolean }) {
   const si = reef.game.streakInfo;
   const streak = reef.game.streak;
   const b = si.bleach;
   const { ground, water, far, mid, sandY, nightWater, souv } = useMemo(() => scene(reef, H), [reef, H]);
   const svg = useRef<SVGSVGElement>(null);
   // keep the fish swimming through data refreshes; start again only when the swimmers themselves change
-  const swim = useRef<{ sig: string; stop: () => void } | null>(null);
+  const swim = useRef<{ sig: string; sim: Swim } | null>(null);
   useEffect(() => {
     const sig = [...svg.current!.querySelectorAll<SVGGElement>('[data-swim]')].map((e) => `${e.dataset.group}@${e.dataset.x},${e.dataset.y}`).join() + sandY;
     if (swim.current?.sig === sig) return;
-    swim.current?.stop();
-    swim.current = { sig, stop: startSwim(svg.current!, W, sandY) };
+    swim.current?.sim.stop();
+    swim.current = { sig, sim: startSwim(svg.current!, W, sandY) };
   });
-  useEffect(() => () => swim.current?.stop(), []);
+  useEffect(() => () => swim.current?.sim.stop(), []);
+  const [tip, setTip] = useState<{ name: string; fact: string; x: number; y: number } | null>(null);
+  const tankPoint = (e: MouseEvent) => {
+    const m = svg.current?.getScreenCTM();
+    return m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : null;
+  };
+  const feed = (e: MouseEvent) => {
+    const p = tankPoint(e);
+    if (p && p.y < sandY - 6) swim.current?.sim.feed(p.x, p.y);
+  };
+  const hover = (e: PointerEvent) => {
+    const p = tankPoint(e);
+    const el = p && swim.current?.sim.at(p.x, p.y);
+    setTip(el ? { name: el.dataset.name ?? '', fact: el.dataset.fact ?? '', x: e.clientX, y: e.clientY } : null);
+  };
   const nightNow = useNight();
   const night = forceNight ?? nightNow;
   const wx = reef.weather.level;
@@ -211,7 +247,10 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
   const spawn = streak >= 7 || fx.has('spawn');
   const glow = streak >= 14 || fx.has('glow') || fx.has('bursts');
   return (
-    <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" class={'reef-tank' + (onClick ? ' clickable' : '') + (night ? ' night' : '')} onClick={onClick} role="img"
+    <>
+    {live && tip && createPortal(<div class="reef-tip" style={{ left: `${tip.x + 14}px`, top: `${tip.y + 14}px` }}><b>{tip.name}</b>{tip.fact && <span>{tip.fact}</span>}</div>, svg.current!.parentElement!)}
+    <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" class={'reef-tank' + (onClick || live ? ' clickable' : '') + (night ? ' night' : '')} onClick={live ? feed : onClick}
+      onPointerMove={live ? hover : undefined} onPointerLeave={live ? () => setTip(null) : undefined} role="img"
       aria-label={`Your reef: ${reef.polyps} polyps, ${reef.creatures} creatures, ${streak}-day streak${b > 0 ? ', bleaching' : ''}${night ? ', at night' : ''}${wx ? `, ${WEATHER[wx].toLowerCase()} (${reef.weather.due} reviews overdue)` : ''}`}>
       <defs>
         <linearGradient id={`${id}-w`} x1="0" y1="0" x2="0" y2="1">
@@ -306,6 +345,7 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
       </g>
       {b > 0 && <rect width={W} height={H} fill="#e8e4da" opacity={f(b * 0.12)} />}
     </svg>
+    </>
   );
 }
 
@@ -459,8 +499,8 @@ export function FullReef({ reef, onClose }: { reef: ReefState; onClose: () => vo
   }, []);
   // on <body>, so no card's animation can trap it inside the tile
   return createPortal(
-    <div class="full-reef" ref={box} onClick={close}>
-      <ReefTank reef={reef} H={H} />
+    <div class="full-reef" ref={box}>
+      <ReefTank reef={reef} H={H} live />
       <button class={'full-reef-x' + (showX ? ' on' : '')} onClick={(e) => { e.stopPropagation(); close(); }} aria-label="Exit full screen">✕</button>
     </div>,
     document.body,
