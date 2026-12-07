@@ -69,3 +69,46 @@ describe('reviewing by point', () => {
     expect(b.card.reps).toBe(1);
   });
 });
+
+import { markCore } from '../src/learn/core';
+import { pickTargets } from '../src/engine/generate';
+
+describe('core concepts and fair extras', () => {
+  beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
+  afterEach(() => setBackend(undefined as any));
+
+  const ilo = (id: string, order: number) => ({ id, moduleId: 'M', text: 'Explain ' + id, lecture: 'L1', order });
+  const chunk = (id: string, ilos: string[]) => ({ id, moduleId: 'M', fileId: 'f', fileName: 'x', locator: { kind: 'page', page: 1 }, text: 'x'.repeat(200), hash: id + 'h'.repeat(30), iloIds: ilos, status: 'active' }) as any;
+
+  it('the writer marks core concepts once; their questions come back sooner', async () => {
+    const d = await db();
+    await d.put('ilos', ilo('O1', 1));
+    await d.put('ilos', ilo('O2', 2));
+    await d.put('items', item({ id: 'a', iloIds: ['O1'] }));
+    await d.put('items', item({ id: 'b', iloIds: ['O2'] }));
+    let calls = 0;
+    setBackend(async () => { calls++; return { core: ['O1', 'nonsense'] }; });
+    expect(await markCore('M')).toBe(1);
+    expect((await d.get('items', 'a'))!.core).toBe(true);
+    expect((await d.get('items', 'b'))!.core).toBeUndefined();
+    await d.put('items', item({ id: 'c', iloIds: ['O1'] })); // written later
+    expect(await markCore('M')).toBe(1);
+    expect(calls).toBe(1); // nothing changed in the module, so it isn't asked again
+    const plain = review(answered(T0), 1, 3, new Date(T0 + DAY));
+    const core = review(answered(T0), 1, 3, new Date(T0 + DAY), false, true);
+    expect(+core.due).toBeLessThan(+plain.due);
+  });
+
+  it('extras stop at a fair share per ILO (one per idea, at least 3), doubled and deeper for a core concept', async () => {
+    const d = await db();
+    await d.put('ilos', ilo('O1', 1));
+    await d.put('chunks', chunk('c1', ['O1']));
+    const extras = [1, 2, 3].map((n) => item({ id: 'x' + n, iloIds: ['O1'], level: 1, seenCount: 1, cacheKey: `h${n}|O1|L1` }));
+    for (const x of extras) await d.put('items', x);
+    expect(await pickTargets('M', 4)).toEqual([]); // 3 extras, no lesson yet: at its share
+    for (const x of extras) await d.put('items', { ...x, core: true });
+    const t = await pickTargets('M', 4);
+    expect(t.length).toBe(1);
+    expect(t[0].level).toBe(2); // one level deeper
+  });
+});

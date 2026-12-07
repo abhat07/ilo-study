@@ -22,7 +22,7 @@ export function dueKeys(items: Item[], at: Date = new Date()): Set<string> {
 /** A group's card, from every answer to any of its questions (a lone question: its own answers). */
 function groupCard(members: Item[], byItem: Map<string, Attempt[]>): Item['card'] {
   const hist = members.flatMap((m) => historyOf(m, byItem)).sort((a, b) => a.at - b.at);
-  return hist.length ? replayCard(hist, Math.min(...members.map((m) => m.createdAt))) : newCard();
+  return hist.length ? replayCard(hist, Math.min(...members.map((m) => m.createdAt)), members.some((m) => m.core)) : newCard();
 }
 
 /** After a sync merge or a reset: a group whose questions disagree on the schedule gets one, rebuilt from all its answers. */

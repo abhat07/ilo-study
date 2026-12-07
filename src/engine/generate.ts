@@ -233,21 +233,34 @@ interface Target {
 }
 
 /** Pick the next (ILO, passage, level) combinations worth generating, neediest ILO first. */
+/** Cache keys of questions that aren't extra review questions (lessons, context, evidence, links, past papers). */
+export const NOT_POOL = /^(learn|context|evidence|links|paper)\|/;
+
 export async function pickTargets(moduleId: string, max: number): Promise<Target[]> {
-  const [ilos, chunks, items, attempts, logs] = await Promise.all([
+  const [ilos, chunks, items, attempts, logs, sections] = await Promise.all([
     byModule('ilos', moduleId),
     byModule('chunks', moduleId),
     byModule('items', moduleId),
     byModule('attempts', moduleId),
     byModule('genlog', moduleId),
+    byModule('sections', moduleId),
   ]);
+  // fair share: extras per ILO up to one per idea its lesson teaches (at least 3), double for a core concept,
+  // so lectures you did first don't keep collecting questions while later ones get none
+  const ideas = new Map<string, number>();
+  for (const s of sections) ideas.set(s.iloId, (ideas.get(s.iloId) ?? 0) + s.points.length);
+  const extras = new Map<string, number>();
+  for (const i of items) if (i.status !== 'retired' && !i.lectureId && !NOT_POOL.test(i.cacheKey)) extras.set(i.iloIds[0], (extras.get(i.iloIds[0]) ?? 0) + 1);
   const liveKeys = new Set(items.filter((i) => i.status !== 'retired').map((i) => i.cacheKey));
   const done = new Set(logs.filter((l) => l.accepted === 0 || liveKeys.has(l.cacheKey)).map((l) => l.cacheKey));
   const itemMap = new Map(items.map((i) => [i.id, i]));
   const targets: Target[] = [];
   for (const ilo of ilos) {
+    const core = items.some((i) => i.core && i.iloIds[0] === ilo.id);
+    if ((extras.get(ilo.id) ?? 0) >= Math.max(3, ideas.get(ilo.id) ?? 0) * (core ? 2 : 1)) continue;
     const m = estimateMastery(attempts.filter((a) => a.iloIds.includes(ilo.id)), itemMap);
-    const level = levelFor(m.value);
+    // a core concept's extras go one level deeper (explain, apply, link)
+    const level = core ? (Math.min(3, levelFor(m.value) + 1) as 1 | 2 | 3) : levelFor(m.value);
     const unseen = items.filter((i) => i.status === 'active' && i.seenCount === 0 && i.iloIds.includes(ilo.id) && i.level === level).length;
     if (unseen >= 3) continue;
     const cands = chunks

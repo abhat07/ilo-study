@@ -4,7 +4,10 @@ import type { Confidence } from '../types';
 
 /** Recall the schedule aims for: 85% (90% asked for several hundred reviews a day at 20 lectures a module). */
 export const RETENTION = 0.85;
+/** Core concepts (big ideas an essay could be built on) come back sooner. */
+export const CORE_RETENTION = 0.9;
 const f = new FSRS({ request_retention: RETENTION, enable_fuzz: true, maximum_interval: 180 });
+const fCore = new FSRS({ request_retention: CORE_RETENTION, enable_fuzz: true, maximum_interval: 180 });
 
 export function newCard(now = new Date()): Card {
   return createEmptyCard(now);
@@ -22,8 +25,8 @@ export function gradeFor(score: number, confidence: Confidence, hinted = false):
   return Rating.Good;
 }
 
-export function review(card: Card, score: number, confidence: Confidence, now = new Date(), hinted = false): Card {
-  return f.next(reviveCard(card), now, gradeFor(score, confidence, hinted)).card;
+export function review(card: Card, score: number, confidence: Confidence, now = new Date(), hinted = false, core = false): Card {
+  return (core ? fCore : f).next(reviveCard(card), now, gradeFor(score, confidence, hinted)).card;
 }
 
 export function retrievability(card: Card, now = new Date()): number {
@@ -49,15 +52,16 @@ export function reviveCard(card: Card): Card {
 export { State };
 
 const replayer = new FSRS({ request_retention: RETENTION, enable_fuzz: false, maximum_interval: 180 });
+const replayerCore = new FSRS({ request_retention: CORE_RETENTION, enable_fuzz: false, maximum_interval: 180 });
 
 /**
  * Rebuild a question's FSRS card from its answer history (used when two devices both answered it).
  * No fuzz, so every device computes exactly the same schedule.
  */
-export function replayCard(history: { at: number; score: number; confidence: Confidence; hinted?: boolean }[], createdAt: number): Card {
+export function replayCard(history: { at: number; score: number; confidence: Confidence; hinted?: boolean }[], createdAt: number, core = false): Card {
   let card = createEmptyCard(new Date(createdAt));
   for (const h of [...history].sort((a, b) => a.at - b.at)) {
-    card = replayer.next(card, new Date(h.at), gradeFor(h.score, h.confidence, !!h.hinted)).card;
+    card = (core ? replayerCore : replayer).next(card, new Date(h.at), gradeFor(h.score, h.confidence, !!h.hinted)).card;
   }
   return card;
 }

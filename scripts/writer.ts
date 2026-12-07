@@ -22,6 +22,7 @@ import { addDiagrams, dropNonDrawings } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 import { groupPoints } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
+import { markCore } from '../src/learn/core';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -165,6 +166,12 @@ export async function run({ remote, backend, device, modules = [], log = console
       }
       if (ilos) {
         if (grouped) log(`${mod.name}: ${grouped} questions grouped by the point they test (${ilos} ILO${ilos === 1 ? '' : 's'})`);
+        await syncOnce(remote, device);
+      }
+      // big essay-worthy ideas: reviewed more often, more and deeper extras
+      const cored = await unlessDeclined(`core concepts for ${mod.name}`, () => markCore(mod.id), 0);
+      if (cored) {
+        log(`${mod.name}: ${cored} question${cored === 1 ? '' : 's'} changed core-concept status`);
         await syncOnce(remote, device);
       }
       const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;

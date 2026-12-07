@@ -126,6 +126,8 @@ export interface Item {
   point?: string;
   /** the write-ahead computer has grouped this question's ILO by point */
   pointChecked?: boolean;
+  /** on a core concept (a big idea an essay could be built on): reviewed more often, more and deeper extra questions (learn/core.ts) */
+  core?: boolean;
   /** the write-ahead computer has checked it stands on its own (no lecture-only wording or missing context) */
   qualityChecked?: boolean;
   /** when its content was last changed after it was written (sync keeps the newer content; answers and schedule merge separately) */

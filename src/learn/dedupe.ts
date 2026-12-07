@@ -28,7 +28,7 @@ export function fold(group: Item[], byItem: Map<string, Attempt[]>): Item[] {
   const mergedFrom = [...new Set([...(keep.mergedFrom ?? []), ...rest.flatMap((r) => [r.id, ...(r.mergedFrom ?? [])])])];
   const hist = historyOf({ id: keep.id, mergedFrom }, byItem).sort((a, b) => a.at - b.at);
   return [
-    { ...keep, mergedFrom, ...(hist.length ? { seenCount: hist.length, card: replayCard(hist, keep.createdAt) } : {}) },
+    { ...keep, mergedFrom, ...(hist.length ? { seenCount: hist.length, card: replayCard(hist, keep.createdAt, !!keep.core) } : {}) },
     ...rest.map((r) => ({ ...r, status: 'retired' as const, flagReason: `Repeat of another question (kept ${keep.id})` })),
   ];
 }

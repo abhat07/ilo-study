@@ -19,6 +19,7 @@
  */
 import type { Attempt, Chunk, Dispute, GenLog, Ilo, IngestEvent, Item, LearnSection, Lecture, Module, SessionRecord, SlideImage, SourceFile, SpendRecord } from '../types';
 import { replayCard } from '../engine/scheduler';
+import { NOT_POOL } from '../engine/generate';
 import { historyOf, isSyncedGameKey, RESET_KEY } from './reset';
 import { sharePointCards } from '../learn/points';
 
@@ -123,7 +124,6 @@ export function kvWinner(x: KvRow, y: KvRow): KvRow {
 }
 
 const DUP_REASON = 'Duplicate generated on another device';
-const NOT_POOL = /^(learn|context|evidence|links|paper)\|/;
 
 export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   // snapshots written before lectures existed lack these stores
@@ -181,7 +181,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   items = items.map((it) => {
     const hist = historyOf(it, answersByItem);
     if (hist.length === it.seenCount) return it; // one side already had every answer
-    return { ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt) };
+    return { ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt, !!it.core) };
   });
   items = sharePointCards(items, answersByItem); // questions on one point keep one schedule
 

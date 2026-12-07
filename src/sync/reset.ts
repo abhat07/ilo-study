@@ -48,7 +48,7 @@ export async function enforceReset(at: number): Promise<number> {
   const all = await tx.objectStore('items').getAll();
   const replayed = all.map((it) => {
     const hist = historyOf(it, kept).sort((p, q) => p.at - q.at);
-    return it.seenCount !== hist.length ? { ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt) } : it;
+    return it.seenCount !== hist.length ? { ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt, !!it.core) } : it;
   });
   // questions on one point keep one schedule
   for (const [k, it] of sharePointCards(replayed, kept).entries()) if (it !== all[k]) { await tx.objectStore('items').put(it); changed++; }

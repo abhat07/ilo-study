@@ -249,7 +249,7 @@ export async function recordAttempt(
     ...(hinted ? { hinted: true } : {}),
   };
   const fresh = (await d.get('items', it.id)) ?? it;
-  const updated: Item = { ...fresh, card: review(fresh.card, mark.score, confidence, new Date(), hinted), seenCount: fresh.seenCount + 1 };
+  const updated: Item = { ...fresh, card: review(fresh.card, mark.score, confidence, new Date(), hinted, !!fresh.core), seenCount: fresh.seenCount + 1 };
   // the other questions on its point share the new schedule
   const siblings = fresh.point ? (await byModule('items', fresh.moduleId)).filter((i) => i.point === fresh.point && i.id !== fresh.id) : [];
   const tx = d.transaction(['attempts', 'items', 'sessions'], 'readwrite');
