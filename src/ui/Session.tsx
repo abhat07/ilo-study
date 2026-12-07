@@ -12,6 +12,7 @@ import { Doodles, FootArt } from './Doodles';
 import { confetti, toast } from './fun';
 import { achievements, loadGame, type GameState } from '../engine/game';
 import { QuestionCard } from './QuestionCard';
+import { tipFor } from '../engine/itemText';
 
 type Phase = 'loading' | 'question' | 'empty' | 'summary';
 
@@ -237,15 +238,6 @@ function Summary({ summary, moduleId, xp, game, quick }: { summary: SessionSumma
   );
 }
 
-const TYPE_TIP: Record<Item['type'], string> = {
-  mcq: 'Try to answer before reading the options, then pick the one that matches.',
-  cloze: 'One key term from the lecture. Spelling slips are accepted.',
-  short: 'Say why, not just what: the marker looks for each rubric point.',
-  order: 'Picture the process running, then drag the steps into place.',
-  multi: 'Judge each option on its own: tick only the ones you are sure of, as a wrong tick cancels a right one.',
-  number: 'Write the formula first, then put the numbers in. Round only at the end.',
-};
-
 /** Wide screens: a quiet side panel with session progress and what is being tested. */
 function SessionRail(props: { elapsed: number; answered: number; correct: number; xp: number; combo: number; item: Item; ilos: Map<string, Ilo> }) {
   const pct = Math.min(1, props.elapsed / SESSION_TARGET_MS);
@@ -277,7 +269,7 @@ function SessionRail(props: { elapsed: number; answered: number; correct: number
       </div>
       <div class="rail-card">
         <div class="rail-h">Tip</div>
-        <div class="small">{TYPE_TIP[props.item.type]}</div>
+        <div class="small">{tipFor(props.item)}</div>
       </div>
     </aside>
   );

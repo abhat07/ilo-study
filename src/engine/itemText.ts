@@ -31,3 +31,33 @@ export function parseNumber(s: string): number | null {
   const m = t.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/i);
   return m ? Number(m[0]) : null;
 }
+
+/** What the command word at the start of a question asks for (exam convention). */
+const COMMAND: [RegExp, string][] = [
+  [/^(compare|contrast|distinguish)/i, 'Compare: give similarities AND differences, point by point, not two separate descriptions.'],
+  [/^(evaluate|assess|discuss|to what extent|critically)/i, 'Weigh both sides with evidence, then finish with a clear judgement.'],
+  [/^(explain|why|account for)/i, 'Explain: say how and why it happens, linking each cause to its effect, not just what happens.'],
+  [/^(describe|outline)/i, 'Describe: state what happens in order, with the key terms; no need to explain why.'],
+  [/^(predict|what would|suggest)/i, 'State your prediction first, then the reason it follows from the biology.'],
+  [/^(design|how would you|propose)/i, 'Give the method, the controls, what you would measure, and the result each outcome would mean.'],
+  [/^(calculate|estimate|what is the)/i, 'Write the formula first, then put the numbers in. Round only at the end.'],
+  [/^(define|what is meant)/i, 'A precise definition with the key term, then one example if you can.'],
+];
+
+/** A tip for this particular question, from what it asks and how it is marked. */
+export function tipFor(it: Item): string {
+  const marks = it.rubric.reduce((n, r) => n + r.marks, 0);
+  const cmd = COMMAND.find(([re]) => re.test(it.prompt.trim()))?.[1];
+  if (it.data) return it.type === 'number'
+    ? 'Find the right values in the data first (check the units), then calculate.'
+    : 'Read the axes or headings and units first, and quote actual numbers from the data in your answer.';
+  if (it.diagram) return `Include ${it.diagram.ask} and label every part: the drawing is worth a mark of its own.`;
+  if (it.type === 'short' && marks >= 3) return `${cmd ?? 'Say why, not just what.'} Worth ${marks} marks, so aim for ${marks} distinct points.`;
+  if (it.transfer) return 'A new scenario: first work out which lecture idea it is testing, then apply that idea step by step.';
+  if (it.crossLink?.length) return `This links ${it.crossLink.join(' and ')}: use an idea from each module.`;
+  if (it.type === 'multi') return 'Judge each option on its own: tick only the ones you are sure of, as a wrong tick cancels a right one.';
+  if (it.type === 'mcq') return 'Answer in your head before reading the options, then pick the one that matches.';
+  if (it.type === 'order') return 'Find the first and last steps, then fill in the middle.';
+  if (it.type === 'cloze') return 'One key term from the lecture. Spelling slips are accepted.';
+  return cmd ?? (it.type === 'number' ? 'Write the formula first, then put the numbers in. Round only at the end.' : 'Say why, not just what: the marker looks for each rubric point.');
+}
