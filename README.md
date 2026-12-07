@@ -217,8 +217,10 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    * **Older lessons** (written before 5 Dec 2026) get about 4 context questions per section from the write-ahead
      computer (`src/learn/context.ts`, 12 sections per run, subscription not API): inside the lesson if you haven't
      started the section, otherwise in mixed review. So every outcome is tested in context, not only newer ones.
-3. **Link it back.** From the second step on, a question ties the new step to an earlier one ("Why must
-   denaturation happen before the primers can anneal?", or put the steps so far in order).
+3. **Link it back.** About every third step, where several steps come together, a question ties them up ("Explain
+   how denaturation, annealing and extension together double the target each cycle", or put the steps so far in
+   order). Lessons written before 7 Dec 2026 had one after every step: every 3rd stays, and the rest are asked in
+   review, taking turns with their step's own question.
 4. **Arrow on.** The button names the next step ("Next: Annealing →"). **◀ Back** walks back through the steps
    you've already read (into earlier sections too), with their slides; **Forward ▶** and **Return** bring you back.
    From a question, **◀ Back to the steps** opens the step it's about and keeps your half-typed answer; looking back
@@ -487,7 +489,7 @@ creatures arrive with the next picture. Widgets downloaded before this change ne
 | Principle | Where it lives |
 |---|---|
 | Retrieval practice / pretesting: answer before any explanation; "I don't know — show me" still counts as an attempt | `ui/Session.tsx` |
-| Spaced repetition: FSRS via `ts-fsrs`, one card per question; grade comes from correctness **and** confidence (a correct guess is scheduled sooner) | `engine/scheduler.ts` |
+| Spaced repetition: FSRS via `ts-fsrs`, aiming for 85% recall (90% for core concepts); one schedule per point: a lesson step's questions share one, as do questions the computer groups, and they take turns. Extra review questions stop at a fair share per ILO (one per idea its lesson teaches, at least 3; double for core concepts). Grade comes from correctness **and** confidence (a correct guess is scheduled sooner) | `engine/scheduler.ts` |
 | Spacing per ILO: new questions target the ILOs with the lowest mastery; mastery decays with time since last success | `engine/generate.ts`, `engine/mastery.ts` |
 | Interleaving: the next question avoids the last two ILOs and the last lecture file; wrong answers return once after 4 other questions | `engine/session.ts` (`selectNext`) |
 | Elaboration / self-explanation: "Why does this happen?" prompt after level-2+ questions, compared with the lecture | Feedback in `ui/Session.tsx` |

@@ -112,3 +112,28 @@ describe('core concepts and fair extras', () => {
     expect(t[0].level).toBe(2); // one level deeper
   });
 });
+
+import { movedLinkBack } from '../src/learn/points';
+import { liveItems } from '../src/learn/progress';
+
+describe('one schedule per lesson step', () => {
+  it("a step's questions are one review; an unanswered one takes its turn on the step's schedule", () => {
+    const due = { ...newCard(new Date(T0 - 30 * DAY)), state: 2, due: new Date(T0 - DAY), last_review: new Date(T0 - 10 * DAY), stability: 5 } as any;
+    const qs = [
+      item({ id: 'p', sectionId: 'S', pointIndex: 2, kind: 'point', seenCount: 2, card: due }),
+      item({ id: 'l', sectionId: 'S', pointIndex: 2, kind: 'link', seenCount: 0 }), // never answered: a new card
+      item({ id: 'e', sectionId: 'S', pointIndex: -1, kind: 'link', seenCount: 1, card: due }), // end-of-section link: its own
+    ];
+    expect([...dueKeys(qs, new Date(T0))].sort()).toEqual(['e', 'st_S_2']);
+    expect(selectNext(qs, { served: ['e'], retry: [] }, {}, (i) => i.id, new Date(T0))?.id).toBe('l');
+  });
+
+  it('older lessons keep every 3rd link-back; the rest move to review', () => {
+    const old = (k: number) => item({ id: 'l' + k, sectionId: 'S', pointIndex: k, kind: 'link', createdAt: Date.UTC(2026, 11, 1) });
+    expect([1, 2, 3, 4, 5, 6].map((k) => movedLinkBack(old(k)))).toEqual([true, true, false, true, true, false]);
+    expect(movedLinkBack({ ...old(1), createdAt: Date.UTC(2026, 11, 8) })).toBe(false); // new lessons choose their own
+    expect(movedLinkBack({ ...old(-1) })).toBe(false); // end-of-section links stay
+    const sec = { itemIds: ['l1', 'l3'] } as any;
+    expect(liveItems(sec, new Map([['l1', old(1)], ['l3', old(3)]])).map((i) => i.id)).toEqual(['l3']);
+  });
+});

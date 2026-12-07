@@ -10,7 +10,7 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
 import { estimateMastery } from './mastery';
 import { isDue, retrievability, review } from './scheduler';
-import { pointOf } from '../learn/points';
+import { groupOf, pointCards, pointOf } from '../learn/points';
 import { levelFor } from './generate';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
@@ -93,22 +93,26 @@ export function selectNext(
   const answered = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
   const turn = new Map<string, Item>();
   for (const it of items) {
-    if (!it.point || it.status !== 'active') continue;
-    const t = turn.get(it.point);
-    if (!t || it.seenCount < t.seenCount || (it.seenCount === t.seenCount && hashStr(it.id + n) < hashStr(t.id + n))) turn.set(it.point, it);
+    const g = groupOf(it);
+    if (!g || it.status !== 'active') continue;
+    const t = turn.get(g);
+    if (!t || it.seenCount < t.seenCount || (it.seenCount === t.seenCount && hashStr(it.id + n) < hashStr(t.id + n))) turn.set(g, it);
   }
+  const cards = pointCards(items);
   const examSlot = (n + 1) % EXAM_SLOT_EVERY === 0;
   let best: Item | null = null;
   let bestScore = -Infinity;
   for (const it of items) {
     if (it.status !== 'active' || served.has(pointOf(it))) continue;
-    if (it.point && answered.has(it.point) && turn.get(it.point) !== it) continue;
+    const g = groupOf(it);
+    if (g && answered.has(g) && turn.get(g) !== it) continue;
     // (a question matched to no ILO, e.g. some past-paper ones, counts as middling, not as never-pick)
     const m = it.iloIds.length ? Math.min(...it.iloIds.map((x) => mastery[x] ?? 0)) : 0.5;
     let s: number;
     if (answered.has(pointOf(it))) {
-      if (!isDue(it.card, now)) s = 0.1; // filler only
-      else s = 3 + (1 - retrievability(it.card, now)) * 2 + (isDue(it.card, dayStart) ? 3 : 0); // the backlog (due before today) first
+      const card = cards.get(pointOf(it)) ?? it.card; // the point's schedule
+      if (!isDue(card, now)) s = 0.1; // filler only
+      else s = 3 + (1 - retrievability(card, now)) * 2 + (isDue(card, dayStart) ? 3 : 0); // the backlog (due before today) first
     } else {
       s = 2 + (1 - m) * 1.5;
       if (it.level !== levelFor(m)) s -= 1;
@@ -249,9 +253,11 @@ export async function recordAttempt(
     ...(hinted ? { hinted: true } : {}),
   };
   const fresh = (await d.get('items', it.id)) ?? it;
-  const updated: Item = { ...fresh, card: review(fresh.card, mark.score, confidence, new Date(), hinted, !!fresh.core), seenCount: fresh.seenCount + 1 };
-  // the other questions on its point share the new schedule
-  const siblings = fresh.point ? (await byModule('items', fresh.moduleId)).filter((i) => i.point === fresh.point && i.id !== fresh.id) : [];
+  // the other questions on its point share its schedule: the answer moves the point's schedule (its most-answered question's)
+  const g = groupOf(fresh);
+  const siblings = g ? (await byModule('items', fresh.moduleId)).filter((i) => groupOf(i) === g && i.id !== fresh.id) : [];
+  const base = [fresh, ...siblings].reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
+  const updated: Item = { ...fresh, card: review(base, mark.score, confidence, new Date(), hinted, !!fresh.core), seenCount: fresh.seenCount + 1 };
   const tx = d.transaction(['attempts', 'items', 'sessions'], 'readwrite');
   await tx.objectStore('attempts').put(attempt);
   await tx.objectStore('items').put(updated);

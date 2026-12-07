@@ -8,7 +8,7 @@
  */
 import type { Attempt, Item, LearnSection, Lecture } from '../types';
 import { isDue, retrievability } from '../engine/scheduler';
-import { dueKeys } from './points';
+import { dueKeys, movedLinkBack } from './points';
 
 export const CORRECT = 0.7;
 const EXPLAIN_SHARE = 0.1;
@@ -26,7 +26,7 @@ export function latestScores(attempts: Attempt[]): Latest {
 }
 
 export function liveItems(section: LearnSection, items: Map<string, Item>): Item[] {
-  return section.itemIds.map((id) => items.get(id)).filter((i): i is Item => !!i && i.status === 'active');
+  return section.itemIds.map((id) => items.get(id)).filter((i): i is Item => !!i && i.status === 'active' && !movedLinkBack(i));
 }
 
 export interface SectionState {

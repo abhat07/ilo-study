@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db } from '../db';
+import { movedLinkBack, pointOf } from '../learn/points';
 import type { Attempt, Ilo, Item, MarkDetail } from '../types';
 import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
@@ -65,8 +66,10 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
       startXp.current = gameRef.current.xp;
       // recap: only this lecture's questions you have already met
       // recap: only this lecture's questions you have already met; mixed review: skip lesson questions you haven't reached yet
+      // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
       const started = await startedSections();
-      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 : (i) => !(i.sectionId && i.seenCount === 0) && unlocked(i, started));
+      const reached = new Set((await byModule('items', moduleId)).filter((i) => i.seenCount > 0).map(pointOf));
+      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 : (i) => !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i)))) && unlocked(i, started));
       ctxRef.current = ctx;
       let it = await nextItem(ctx);
       if (!it && !lectureId && !quick) {

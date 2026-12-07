@@ -10,14 +10,31 @@ import { isDue, newCard, replayCard } from '../engine/scheduler';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item } from '../types';
 
+type Keyed = Pick<Item, 'id' | 'point' | 'sectionId' | 'pointIndex'>;
+/** The group a question is reviewed with: a lesson step's questions (its own and its link-back) are one; otherwise the computer's group. */
+export const groupOf = (i: Keyed) => (i.sectionId && (i.pointIndex ?? -1) >= 0 ? `st_${i.sectionId}_${i.pointIndex}` : i.point);
 /** The point a question reviews (itself when it isn't grouped). */
-export const pointOf = (i: Pick<Item, 'id' | 'point'>) => i.point ?? i.id;
+export const pointOf = (i: Keyed) => groupOf(i) ?? i.id;
+
+/** Each point's schedule: its most-answered question's card (a group's cards agree once they've been answered or synced). */
+export function pointCards(items: Item[]): Map<string, Item['card']> {
+  const best = new Map<string, Item>();
+  for (const i of items) { const k = pointOf(i), b = best.get(k); if (!b || i.seenCount > b.seenCount) best.set(k, i); }
+  return new Map([...best].map(([k, i]) => [k, i.card]));
+}
 
 /** Points you've answered that are due at `at`: each counted once, however many questions it has. */
 export function dueKeys(items: Item[], at: Date = new Date()): Set<string> {
   const answered = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
-  return new Set(items.filter((i) => i.status === 'active' && answered.has(pointOf(i)) && isDue(i.card, at)).map(pointOf));
+  const cards = pointCards(items);
+  return new Set(items.filter((i) => i.status === 'active' && answered.has(pointOf(i)) && isDue(cards.get(pointOf(i))!, at)).map(pointOf));
 }
+
+/** Lessons written before this had a link-back question after every step; only every 3rd stays in the lesson. */
+const LINKBACK_CUTOFF = Date.UTC(2026, 11, 7, 18);
+/** An older lesson's link-back that is now asked in review with its step instead of in the lesson. */
+export const movedLinkBack = (i: Pick<Item, 'kind' | 'pointIndex' | 'createdAt' | 'sectionId'>) =>
+  !!i.sectionId && i.kind === 'link' && (i.pointIndex ?? -1) > 0 && i.pointIndex! % 3 !== 0 && i.createdAt < LINKBACK_CUTOFF;
 
 /** A group's card, from every answer to any of its questions (a lone question: its own answers). */
 function groupCard(members: Item[], byItem: Map<string, Attempt[]>): Item['card'] {
@@ -28,13 +45,14 @@ function groupCard(members: Item[], byItem: Map<string, Attempt[]>): Item['card'
 /** After a sync merge or a reset: a group whose questions disagree on the schedule gets one, rebuilt from all its answers. */
 export function sharePointCards(items: Item[], byItem: Map<string, Attempt[]>): Item[] {
   const groups = new Map<string, Item[]>();
-  for (const it of items) if (it.point) groups.set(it.point, [...(groups.get(it.point) ?? []), it]);
+  for (const it of items) { const g = groupOf(it); if (g) groups.set(g, [...(groups.get(g) ?? []), it]); }
   const fix = new Map<string, Item['card']>();
   for (const [k, members] of groups) {
+    if (members.length < 2) continue;
     const same = members.every((m) => String(m.card.due) === String(members[0].card.due) && m.card.reps === members[0].card.reps);
     if (!same) fix.set(k, groupCard(members, byItem));
   }
-  return fix.size ? items.map((it) => (it.point && fix.has(it.point) ? { ...it, card: fix.get(it.point)! } : it)) : items;
+  return fix.size ? items.map((it) => { const g = groupOf(it); return g && fix.has(g) ? { ...it, card: fix.get(g)! } : it; }) : items;
 }
 
 const SCHEMA = {
@@ -49,7 +67,8 @@ export const POINTS_SYSTEM = `You group exam-practice questions on one learning 
 /** Most questions sharing one schedule. */
 export const MAX_GROUP = 4;
 
-const eligible = (i: Item) => i.status === 'active' && !i.paper && !i.evidence && !i.crossLink?.length;
+// lesson steps are grouped by step already
+const eligible = (i: Item) => i.status === 'active' && !i.paper && !i.evidence && !i.crossLink?.length && !(i.sectionId && (i.pointIndex ?? -1) >= 0);
 
 /** Group the next ILO with ungrouped questions. Returns how many questions are now in a group (null: nothing left). */
 export async function groupPoints(moduleId: string): Promise<number | null> {
