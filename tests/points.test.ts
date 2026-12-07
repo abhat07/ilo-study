@@ -137,3 +137,23 @@ describe('one schedule per lesson step', () => {
     expect(liveItems(sec, new Map([['l1', old(1)], ['l3', old(3)]])).map((i) => i.id)).toEqual(['l3']);
   });
 });
+
+import { foldContext } from '../src/learn/points';
+
+describe('context questions join their step', () => {
+  beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
+
+  it('a context question in mixed review takes turns with the step whose passage and quote it uses', async () => {
+    const d = await db();
+    const pt = (text: string, chunkId: string) => ({ text, quote: text, chunkId });
+    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'O1', order: 0, title: '', intro: '', visual: { kind: 'none', title: '', columns: [], items: [] }, chunkIds: [], itemIds: [], updatedAt: 1,
+      points: [pt('Primers anneal at about 55 degrees', 'c1'), pt('Taq polymerase extends primers at 72 degrees', 'c1'), pt('Gels separate fragments by size', 'c2')] } as any);
+    const src = (quote: string, chunkId: string) => ({ chunkId, fileName: 'x', locator: { kind: 'page', page: 1 }, quote, chunkHash: '' }) as any;
+    await d.put('items', item({ id: 'a', cacheKey: 'context|S|1|0', source: src('Taq polymerase extends from the primers', 'c1') }));
+    await d.put('items', item({ id: 'b', cacheKey: 'context|S|1|1', source: src('unrelated', 'c9') })); // no step uses its passage
+    expect(await foldContext('M')).toBe(1);
+    expect((await d.get('items', 'a'))!.point).toBe('st_S_1');
+    expect((await d.get('items', 'b'))!.point).toBeUndefined();
+    expect(await foldContext('M')).toBe(0);
+  });
+});

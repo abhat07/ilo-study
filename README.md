@@ -489,7 +489,7 @@ creatures arrive with the next picture. Widgets downloaded before this change ne
 | Principle | Where it lives |
 |---|---|
 | Retrieval practice / pretesting: answer before any explanation; "I don't know — show me" still counts as an attempt | `ui/Session.tsx` |
-| Spaced repetition: FSRS via `ts-fsrs`, aiming for 85% recall (90% for core concepts); one schedule per point: a lesson step's questions share one, as do questions the computer groups, and they take turns. Extra review questions stop at a fair share per ILO (one per idea its lesson teaches, at least 3; double for core concepts). Grade comes from correctness **and** confidence (a correct guess is scheduled sooner) | `engine/scheduler.ts` |
+| Spaced repetition: FSRS via `ts-fsrs`, aiming for 85% recall (90% for core concepts); one schedule per point: a lesson step's questions share one (including context questions on that step, also those added later to mixed review), as do questions the computer groups, and they take turns. Extra review questions stop at a fair share per ILO (one per idea its lesson teaches, at least 3; double for core concepts). Grade comes from correctness **and** confidence (a correct guess is scheduled sooner) | `engine/scheduler.ts` |
 | Spacing per ILO: new questions target the ILOs with the lowest mastery; mastery decays with time since last success | `engine/generate.ts`, `engine/mastery.ts` |
 | Interleaving: the next question avoids the last two ILOs and the last lecture file; wrong answers return once after 4 other questions | `engine/session.ts` (`selectNext`) |
 | Elaboration / self-explanation: "Why does this happen?" prompt after level-2+ questions, compared with the lecture | Feedback in `ui/Session.tsx` |

@@ -16,6 +16,7 @@ import { itemFields, validateItem } from '../engine/generate';
 import { styleGuide } from '../papers/store';
 import { moduleAims } from '../plan/store';
 import { LEARN_SCHEMA, lectureMaterial, materialText } from './sections';
+import { stepKey } from './points';
 
 export const CONTEXT_PER_SECTION = 4;
 
@@ -94,8 +95,8 @@ export async function addContext(s: LearnSection): Promise<number> {
       source: { chunkId: chunk.id, fileName: chunk.fileName, locator: chunk.locator, quote: g.source_quote, chunkHash: chunk.hash },
       cacheKey: `context|${s.id}|${now}|${made.length}`, model: MODELS.BULK, createdAt: now, status: 'active', card: newCard(), seenCount: 0,
       lectureId: s.lectureId,
-      // unstarted: part of the lesson, after the step it uses; started: mixed review
-      ...(started ? {} : { sectionId: s.id, kind: 'point' as const, pointIndex: g.point_index }),
+      // unstarted: part of the lesson, after the step it uses; started: mixed review, taking turns with that step
+      ...(started ? { point: stepKey(s.id, g.point_index) } : { sectionId: s.id, kind: 'point' as const, pointIndex: g.point_index }),
     });
   }
   const tx = d.transaction(['items', 'sections'], 'readwrite');

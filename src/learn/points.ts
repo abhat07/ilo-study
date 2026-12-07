@@ -12,7 +12,8 @@ import type { Attempt, Item } from '../types';
 
 type Keyed = Pick<Item, 'id' | 'point' | 'sectionId' | 'pointIndex'>;
 /** The group a question is reviewed with: a lesson step's questions (its own and its link-back) are one; otherwise the computer's group. */
-export const groupOf = (i: Keyed) => (i.sectionId && (i.pointIndex ?? -1) >= 0 ? `st_${i.sectionId}_${i.pointIndex}` : i.point);
+export const stepKey = (sectionId: string, k: number) => `st_${sectionId}_${k}`;
+export const groupOf = (i: Keyed) => (i.sectionId && (i.pointIndex ?? -1) >= 0 ? stepKey(i.sectionId, i.pointIndex!) : i.point);
 /** The point a question reviews (itself when it isn't grouped). */
 export const pointOf = (i: Keyed) => groupOf(i) ?? i.id;
 
@@ -68,7 +69,7 @@ export const POINTS_SYSTEM = `You group exam-practice questions on one learning 
 export const MAX_GROUP = 4;
 
 // lesson steps are grouped by step already
-const eligible = (i: Item) => i.status === 'active' && !i.paper && !i.evidence && !i.crossLink?.length && !(i.sectionId && (i.pointIndex ?? -1) >= 0);
+const eligible = (i: Item) => i.status === 'active' && !i.paper && !i.evidence && !i.crossLink?.length && !(i.sectionId && (i.pointIndex ?? -1) >= 0) && !i.point?.startsWith('st_');
 
 /** Group the next ILO with ungrouped questions. Returns how many questions are now in a group (null: nothing left). */
 export async function groupPoints(moduleId: string): Promise<number | null> {
@@ -117,4 +118,35 @@ export async function groupPoints(moduleId: string): Promise<number | null> {
   await tx.done;
   notifyChange();
   return key.size;
+}
+
+const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
+
+/**
+ * Context questions in mixed review (added after you'd started their section) join the turns of the lesson step
+ * they apply, so they don't each need a review of their own. Free: matched by the step's passage and quote.
+ * Returns how many joined a step.
+ */
+export async function foldContext(moduleId: string): Promise<number> {
+  const [items, sections] = await Promise.all([byModule('items', moduleId), byModule('sections', moduleId)]);
+  const secs = new Map(sections.map((s) => [s.id, s]));
+  const d = await db();
+  let n = 0;
+  for (const it of items) {
+    if (it.status !== 'active' || it.sectionId || it.point || !it.cacheKey.startsWith('context|')) continue;
+    const s = secs.get(it.cacheKey.split('|')[1]);
+    if (!s) continue;
+    const q = words(it.source.quote + ' ' + it.prompt);
+    let best = -1, score = -1;
+    s.points.forEach((p, k) => {
+      if (p.chunkId !== it.source.chunkId) return;
+      const w = [...words(p.quote + ' ' + p.text)].filter((x) => q.has(x)).length;
+      if (w > score) { best = k; score = w; }
+    });
+    if (best < 0) continue;
+    await d.put('items', { ...it, point: stepKey(s.id, best), editedAt: Date.now() });
+    n++;
+  }
+  if (n) notifyChange();
+  return n;
 }

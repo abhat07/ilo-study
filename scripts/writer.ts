@@ -20,7 +20,7 @@ import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { addDiagrams, dropNonDrawings } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
-import { groupPoints } from '../src/learn/points';
+import { foldContext, groupPoints } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
 
@@ -157,6 +157,9 @@ export async function run({ remote, backend, device, modules = [], log = console
         if (reps) log(`${mod.name}: folded ${reps} repeat question${reps === 1 ? '' : 's'} into the ones they repeat`);
         await syncOnce(remote, device);
       }
+      // context questions in mixed review take turns with the lesson step they apply (free)
+      const folded = await foldContext(mod.id);
+      if (folded) log(`${mod.name}: ${folded} context question${folded === 1 ? '' : 's'} now take turns with their lesson step`);
       // questions on the same point: one review schedule, taking turns (a few ILOs a run)
       let grouped = 0, ilos = 0;
       for (; ilos < 8; ilos++) {
