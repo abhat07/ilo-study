@@ -271,5 +271,6 @@ export function mockRespond(call: JsonCall): unknown {
   if (call.purpose.startsWith('briefing')) {
     return { headline: '(Demo) Morning! Two short lessons and a quick recap today.', tips: ((u.match(/^- ([A-Z]+-\d+):/gm) ?? []).slice(0, 3).map((x) => ({ ilo_id: x.slice(2, -1), reminder: '(Demo) one-line reminder of the key idea.' }))) };
   }
+  if (call.purpose === 'repeat check') return { groups: [] };
   throw new Error('mock: unknown purpose ' + call.purpose);
 }

@@ -17,7 +17,7 @@ import { styleGuide } from '../papers/store';
 import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { tokens } from '../ingest/lexical';
 import { newCard } from '../engine/scheduler';
-import { GENERIC_BLANKS, dataProblem, itemFields, validateItem } from '../engine/generate';
+import { GENERIC_BLANKS, alreadyAsked, dataProblem, itemFields, validateItem } from '../engine/generate';
 import { moduleAims, type Aim } from '../plan/store';
 
 /** Lesson format version: 3 = slides + transcript + module-wide ILOs. Unstarted older sections are rewritten. */
@@ -269,7 +269,7 @@ export async function prepareSection(lecture: Lecture, ilo: Ilo, order: number):
       tier: 'BULK',
       system: LEARN_SYSTEM,
       prefix: materialText(lecture, mod?.name ?? lecture.moduleId, aims, material),
-      user: sectionUser(ilo, focusFor(ilo, material), earlier.slice(0, 30)) + styleBlock(await styleGuide(lecture.moduleId)),
+      user: sectionUser(ilo, focusFor(ilo, material), earlier.slice(0, 30)) + (await alreadyAsked(lecture.moduleId, ilo.id)) + styleBlock(await styleGuide(lecture.moduleId)),
       schema: LEARN_SCHEMA,
       // Haiku 5.5 always thinks, and thinking counts towards this limit: room for both, so long lectures aren't cut off
       maxTokens: 64_000,

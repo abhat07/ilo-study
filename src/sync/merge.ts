@@ -19,7 +19,7 @@
  */
 import type { Attempt, Chunk, Dispute, GenLog, Ilo, IngestEvent, Item, LearnSection, Lecture, Module, SessionRecord, SlideImage, SourceFile, SpendRecord } from '../types';
 import { replayCard } from '../engine/scheduler';
-import { isSyncedGameKey, RESET_KEY } from './reset';
+import { historyOf, isSyncedGameKey, RESET_KEY } from './reset';
 
 export type SyncFile = Omit<SourceFile, 'blob'>;
 export type SyncImage = Omit<SlideImage, 'blob'>;
@@ -168,10 +168,11 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   let items = unionBy(A.items, B.items, (i) => i.id, (x, y) => {
     const base = y.seenCount > x.seenCount ? y : x;
     const status = SEVERITY[y.status] > SEVERITY[x.status] ? y : x;
-    return { ...base, status: status.status, flagReason: status.flagReason ?? base.flagReason };
+    const mergedFrom = [...new Set([...(x.mergedFrom ?? []), ...(y.mergedFrom ?? [])])];
+    return { ...base, status: status.status, flagReason: status.flagReason ?? base.flagReason, ...(mergedFrom.length ? { mergedFrom } : {}) };
   });
   items = items.map((it) => {
-    const hist = answersByItem.get(it.id) ?? [];
+    const hist = historyOf(it, answersByItem);
     if (hist.length === it.seenCount) return it; // one side already had every answer
     return { ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt) };
   });

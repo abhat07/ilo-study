@@ -69,6 +69,20 @@ export function toData(d: GenDataOut | undefined): QData | undefined {
 /** The marking point a diagram question adds: the drawing itself. */
 export const diagramPoint = (ask: string) => ({ point: `Diagram: ${ask.trim().replace(/^(draw|include)\s+/i, '')}`, marks: 1 });
 
+/**
+ * The questions already written on an ILO, for the question writer, so it doesn't ask the same thing again in
+ * new words. shortcut: the 40 newest only, to bound the prompt; the Mac's repeat check catches anything older.
+ */
+export async function alreadyAsked(moduleId: string, iloId: string): Promise<string> {
+  const qs = (await byModule('items', moduleId))
+    .filter((i) => i.status === 'active' && i.iloIds.includes(iloId))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 40);
+  if (!qs.length) return '';
+  return `\n\nQUESTIONS ALREADY ASKED ON THIS ILO. Don't write another question with the same marking points that only rewords one of these. A new question must test a different point, or put a point into a new scenario, dataset, experiment or calculation, or ask it at a different level or in a different format:\n` +
+    qs.map((i) => `- [${i.type}, L${i.level}] ${i.prompt}${i.rubric.length ? ` (points: ${i.rubric.map((r) => r.point).join('; ')})` : ''}`).join('\n');
+}
+
 /** The type-specific fields of a question (shared by lessons and review questions). */
 export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data' | 'diagram' | 'guide'> {
   const choice = g.type === 'mcq' || g.type === 'multi';
@@ -173,7 +187,7 @@ export async function generateFor(moduleId: string, ilo: Ilo, chunk: Chunk, leve
     purpose: `generate L${level}`,
     tier: 'BULK',
     system: GEN_SYSTEM,
-    user: genUser(ilo, chunk.text, `${chunk.fileName}, ${locatorLabel(chunk.locator)}`, level, types) + styleBlock(await styleGuide(ilo.moduleId)),
+    user: genUser(ilo, chunk.text, `${chunk.fileName}, ${locatorLabel(chunk.locator)}`, level, types) + (await alreadyAsked(moduleId, ilo.id)) + styleBlock(await styleGuide(ilo.moduleId)),
     schema: GEN_SCHEMA,
     maxTokens: 10000,
     expectedOutputTokens: 2500,

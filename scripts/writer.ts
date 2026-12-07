@@ -19,6 +19,7 @@ import { addContext, needsContext } from '../src/learn/context';
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { addDiagrams } from '../src/learn/diagrams';
+import { foldRepeats } from '../src/learn/dedupe';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -112,6 +113,17 @@ export async function run({ remote, backend, device, modules = [], log = console
       if (diag) {
         log(`${mod.name}: ${diag} older question${diag === 1 ? '' : 's'} now ask for a diagram`);
         report.questions += diag;
+        await syncOnce(remote, device);
+      }
+      // questions that only reword another on the same ILO: fold them into one (a few ILOs a run)
+      let reps = 0, checked = 0;
+      for (; checked < 8; checked++) {
+        const n = await foldRepeats(mod.id);
+        if (n === null) break;
+        reps += n;
+      }
+      if (checked) {
+        if (reps) log(`${mod.name}: folded ${reps} repeat question${reps === 1 ? '' : 's'} into the ones they repeat`);
         await syncOnce(remote, device);
       }
       const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;

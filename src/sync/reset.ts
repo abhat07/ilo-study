@@ -8,8 +8,13 @@
  * from answers, so they reset too. The spend log is kept (it is real money).
  */
 import { db, kvGet, notifyChange } from '../db';
-import type { Attempt } from '../types';
+import type { Attempt, Item } from '../types';
 import { replayCard } from '../engine/scheduler';
+
+/** A question's answers, including those of repeats folded into it. */
+export function historyOf(it: Pick<Item, 'id' | 'mergedFrom'>, byItem: Map<string, Attempt[]>): Attempt[] {
+  return [it.id, ...(it.mergedFrom ?? [])].flatMap((id) => byItem.get(id) ?? []);
+}
 
 export const RESET_KEY = 'progressResetAt';
 
@@ -40,7 +45,7 @@ export async function enforceReset(at: number): Promise<number> {
   for (const s of await tx.objectStore('sessions').getAll()) if (s.startedAt < at) { await tx.objectStore('sessions').delete(s.id); changed++; }
   for (const x of await tx.objectStore('disputes').getAll()) if (x.at < at) { await tx.objectStore('disputes').delete(x.id); changed++; }
   for (const it of await tx.objectStore('items').getAll()) {
-    const hist = (kept.get(it.id) ?? []).sort((p, q) => p.at - q.at);
+    const hist = historyOf(it, kept).sort((p, q) => p.at - q.at);
     if (it.seenCount !== hist.length) {
       await tx.objectStore('items').put({ ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt) });
       changed++;
