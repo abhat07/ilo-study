@@ -71,6 +71,10 @@ export const VISUAL_OUT = obj({
 });
 export interface VisualOut { kind: 'none' | 'process' | 'cycle' | 'compare' | 'parts'; title: string; columns: string[]; items: { label: string; detail: string }[] }
 export const VISUAL_RULES = `kind: process = 3-7 ordered steps; cycle = 3-8 repeating stages; parts = 3-8 components and their roles; compare = columns holds 2-3 headings and each item is a row (label = row name, detail = the cells joined with " | "). Labels at most 5 words, details at most 14 words. kind "none" (title "", columns [], items []) when no diagram is needed.`;
+/** Which questions ask for a drawing: real scientific diagrams only, never a flowchart or table. */
+export const DRAWING_RULE = `a real scientific diagram that a biologist would draw by hand: a labelled structure (cell, organelle, membrane, protein, DNA or RNA molecule, chromosome, gene or operon map, plasmid or vector map), an experimental set-up, a gel or blot, a sketched graph with labelled axes, a pedigree, or a mechanism drawn with the molecules themselves (e.g. a replication fork, a ribosome translating mRNA). Never a flowchart of steps, a cycle of stages, a table or a comparison: those are written answers, not diagrams.`;
+/** The model for a drawing: the labelled features it must show. */
+export const DRAWING_MODEL = `3-8 labelled features the drawing must show (label = the feature, at most 5 words; detail = where it is or what it does, at most 14 words)`;
 /** The app draws a visual only when it is a real diagram. */
 export const toVisual = (v: VisualOut | undefined) => (v && v.kind !== 'none' && (v.items ?? []).length >= 2 ? { kind: v.kind, title: v.title ?? '', columns: v.columns ?? [], items: v.items.slice(0, 8) } : undefined);
 
@@ -89,7 +93,7 @@ CONTEXT AND DATA (exam essays are built on these)
 - The concept tested must still come from the material, and source_quote quotes the passage that teaches it; the scenario, organism and numbers may be new.
 
 DIAGRAMS
-- For a written (short) question whose best exam answer would include a labelled diagram (a process, cycle, pathway, mechanism, a structure with parts, or a comparison), fill diagram: ask = what to draw, at most 14 words (e.g. "a labelled diagram of the three steps of one PCR cycle"), plus the model diagram (${VISUAL_RULES}) using only the material. Add nothing about the diagram to prompt or rubric: the app adds both. For every other question, diagram.kind = "none" and ask = "".
+- For a written (short) question whose best exam answer would include ${DRAWING_RULE} Fill diagram: ask = what to draw, at most 14 words (e.g. "a labelled diagram of a lac operon, showing where the repressor binds"), plus the model diagram: kind "parts", title, and items = ${DRAWING_MODEL} using only the material. Add nothing about the diagram to prompt or rubric: the app adds both. For every other question, diagram.kind = "none" and ask = "".
 
 GUIDANCE
 - For a written (short) question worth 3 or more marks, fill guide: a light steer on what to cover, the way past-paper essay questions add "You may wish to consider..." or "Refer to...". At most 18 words, naming 2-3 broad areas (e.g. "Consider the molecular mechanism, the experimental evidence for it, and one consequence for the organism."). Point the direction; never list the marking points or give the answer away. For every other question, guide = "".`;

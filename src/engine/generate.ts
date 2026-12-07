@@ -86,7 +86,7 @@ export async function alreadyAsked(moduleId: string, iloId: string): Promise<str
 /** The type-specific fields of a question (shared by lessons and review questions). */
 export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data' | 'diagram' | 'guide'> {
   const choice = g.type === 'mcq' || g.type === 'multi';
-  const model = g.type === 'short' && g.diagram?.ask?.trim() ? toVisual(g.diagram) : undefined;
+  const model = g.type === 'short' && g.diagram?.ask?.trim() && g.diagram.kind === 'parts' ? toVisual(g.diagram) : undefined; // drawings only: never a flowchart or table
   return {
     options: choice ? g.options : [],
     correctIndex: g.type === 'mcq' ? g.correct_index : 0,

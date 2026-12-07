@@ -5,12 +5,13 @@ import { __resetDbForTests, db } from '../src/db';
 import { itemFields } from '../src/engine/generate';
 import { requestParams, setBackend, type JsonCall } from '../src/ai/client';
 import { markShortAI } from '../src/engine/marking';
-import { addDiagrams } from '../src/learn/diagrams';
+import { addDiagrams, dropNonDrawings } from '../src/learn/diagrams';
 import { newCard } from '../src/engine/scheduler';
 import type { GenItemOut } from '../src/ai/prompts';
 import type { Item } from '../src/types';
 
-const steps = { kind: 'process' as const, title: 'PCR', columns: [], items: [{ label: 'Denature', detail: '95 C' }, { label: 'Anneal', detail: 'primers bind' }, { label: 'Extend', detail: 'Taq copies' }] };
+const steps = { kind: 'parts' as const, title: 'Replication fork', columns: [], items: [{ label: 'Helicase', detail: 'unwinds at the fork' }, { label: 'Leading strand', detail: 'continuous, 5 to 3' }, { label: 'Okazaki fragments', detail: 'lagging strand pieces' }] };
+const flow = { ...steps, kind: 'process' as const };
 const gen = (p: Partial<GenItemOut>): GenItemOut => ({
   type: 'short', transfer: false, prompt: 'Explain one PCR cycle.', options: [], correct_index: 0, option_explanations: [], answer: 'a', accepted_answers: [],
   steps: [], explanation: '', rubric: [{ point: 'Denaturation', marks: 1 }], elaboration_prompt: '', elaboration_answer: '', source_quote: '', beyond_materials: '', ...p,
@@ -22,6 +23,9 @@ describe('diagram questions', () => {
     expect(f.diagram?.ask).toBe('a labelled diagram of one PCR cycle');
     expect(f.diagram?.model.items).toHaveLength(3);
     expect(f.rubric.map((r) => r.point)).toEqual(['Denaturation', 'Diagram: a labelled diagram of one PCR cycle']);
+  });
+  it('a flowchart, cycle or table is not a diagram: no drawing is asked for', () => {
+    for (const kind of ['process', 'cycle', 'compare'] as const) expect(itemFields(gen({ diagram: { ask: 'the steps of PCR', ...steps, kind } })).diagram).toBeUndefined();
   });
   it('no diagram when none is needed, or for other question types', () => {
     expect(itemFields(gen({ diagram: { ask: '', kind: 'none', title: '', columns: [], items: [] } })).diagram).toBeUndefined();
@@ -76,6 +80,23 @@ describe('marking and adding diagrams', () => {
     expect(b!.rubric.at(-1)?.point).toBe('Diagram: the three steps of PCR');
     expect(await addDiagrams('M')).toBeNull();
     expect(calls).toBe(1);
+  });
+
+  it('older questions that asked for a flowchart lose it and its marking point; real drawings stay', async () => {
+    const d = await db();
+    await d.put('items', item({ id: 'f', diagram: { ask: 'the steps of PCR', model: flow }, rubric: [{ point: 'Denaturation', marks: 1 }, { point: 'Diagram: the steps of PCR', marks: 1 }] }));
+    await d.put('items', item({ id: 'p', diagram: { ask: 'a replication fork', model: steps }, rubric: [{ point: 'Diagram: a replication fork', marks: 1 }] }));
+    expect(await dropNonDrawings('M')).toBe(1);
+    const [f, p] = [await d.get('items', 'f'), await d.get('items', 'p')];
+    expect(f!.diagram).toBeUndefined();
+    expect(f!.rubric.map((r) => r.point)).toEqual(['Denaturation']);
+    expect(p!.diagram?.ask).toBe('a replication fork');
+    expect(await dropNonDrawings('M')).toBe(0);
+  });
+  it('the check ignores a flowchart offered for an older question', async () => {
+    await (await db()).put('items', item({ id: 'a' }));
+    setBackend(async () => ({ questions: [{ n: 1, ask: 'the steps of PCR', ...flow }] }));
+    expect(await addDiagrams('M')).toBe(0);
   });
 });
 

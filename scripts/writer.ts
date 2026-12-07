@@ -18,7 +18,7 @@ import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
-import { addDiagrams } from '../src/learn/diagrams';
+import { addDiagrams, dropNonDrawings } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
@@ -103,6 +103,12 @@ export async function run({ remote, backend, device, modules = [], log = console
         ev++;
       }
       if (ev) await syncOnce(remote, device);
+      // a flowchart or table isn't a diagram: those questions go back to plain written answers
+      const dropped = await dropNonDrawings(mod.id);
+      if (dropped) {
+        log(`${mod.name}: ${dropped} question${dropped === 1 ? '' : 's'} no longer ask for a flowchart or table`);
+        await syncOnce(remote, device);
+      }
       // older written questions: add a diagram where the best answer would have one (a few batches a run)
       let diag = 0;
       for (let k = 0; k < 3; k++) {
