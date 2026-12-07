@@ -75,7 +75,7 @@ MODULE-WIDE OUTCOMES
 EXPLANATION
 - title: the topic in 3-8 words.
 - intro: 1-2 sentences on what this section covers and why it matters for the ILO.
-- points: the lesson is taught as small STEPS, one point at a time, each followed by questions on it. Write 5-14 points in teaching order that together cover everything the material says that is relevant to this ILO. Break the content down as finely as the material allows: ONE idea per point (e.g. for PCR: what PCR does, then denaturation, then annealing, then extension, then why it repeats), each building on the one before.
+- points: the lesson is taught as small STEPS, one point at a time, each followed by questions on it. Write one point per distinct idea the material teaches that is relevant to this ILO, in teaching order, together covering everything it says: as many as the material genuinely needs (often 4-25). Never pad with trivial or repeated points to reach a number, and never merge or drop ideas to keep it short. Break the content down as finely as the material allows: ONE idea per point (e.g. for PCR: what PCR does, then denaturation, then annealing, then extension, then why it repeats), each building on the one before.
   label: 1-4 words naming the step (e.g. "Denaturation", "Why Taq?"). text: 1-3 plain sentences (at most 50 words) explaining that one idea clearly, in the lecture's terms.
   Leave out anything not examinable: admin, housekeeping, anecdotes, jokes, history that doesn't explain a mechanism.
 - Every point needs quote (copied verbatim from ONE passage, a contiguous span of 8-40 words that supports it) and passage_id (that passage's id).
@@ -319,7 +319,7 @@ export async function finishSection(job: Omit<SectionJob, 'call'>, out: LearnOut
     ...itemFields(g), answer: g.answer.trim(), acceptedAnswers: g.accepted_answers ?? [], explanation: g.explanation,
     elaborationPrompt: g.elaboration_prompt, elaborationAnswer: g.elaboration_answer, beyondMaterials: g.beyond_materials ?? '',
     source: { chunkId: c.id, fileName: c.fileName, locator: c.locator, quote, chunkHash: c.hash },
-    cacheKey: `learn|${sectionId}|${items.length}`, model: MODELS.BULK, createdAt: now, status: 'active', card: newCard(), seenCount: 0,
+    cacheKey: `learn|${sectionId}|${now}|${items.length}`, model: MODELS.BULK, createdAt: now, status: 'active', card: newCard(), seenCount: 0,
     lectureId: lecture.id, sectionId, ...extra,
   });
   for (const g of out.questions) {
@@ -373,7 +373,7 @@ export async function finishSection(job: Omit<SectionJob, 'call'>, out: LearnOut
   const tx = d.transaction(['sections', 'items'], 'readwrite');
   for (const id of old?.itemIds ?? []) {
     const it = await tx.objectStore('items').get(id);
-    if (it && it.seenCount === 0 && it.status === 'active') await tx.objectStore('items').put({ ...it, status: 'retired', flagReason: 'Lesson rewritten' });
+    if (it && it.seenCount === 0 && it.status === 'active') await tx.objectStore('items').put({ ...it, status: 'retired', flagReason: 'Lesson rewritten', editedAt: Date.now() });
   }
   for (const it of items) await tx.objectStore('items').put(it);
   await tx.objectStore('sections').put(section);

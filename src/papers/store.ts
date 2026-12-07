@@ -149,7 +149,7 @@ export async function markSat(p: PaperRec, short: string): Promise<number> {
 /** Remove a paper (and any of its questions in review). */
 export async function removePaper(p: PaperRec): Promise<void> {
   const d = await db();
-  for (const it of await byModule('items', p.moduleId)) if (it.paper?.id === p.id && it.status === 'active') await d.put('items', { ...it, status: 'retired' });
+  for (const it of await byModule('items', p.moduleId)) if (it.paper?.id === p.id && it.status === 'active') await d.put('items', { ...it, status: 'retired', editedAt: Date.now() });
   await savePaper({ ...p, removed: true });
 }
 

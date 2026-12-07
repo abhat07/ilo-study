@@ -92,7 +92,7 @@ export async function writeLinks(A: Module, B: Module): Promise<number> {
       explanation: l.explanation?.trim() ?? '', rubric: l.rubric.map((r) => ({ point: r.point, marks: r.marks || 1 })),
       elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
       source: { chunkId: chunk.id, fileName: chunk.fileName, locator: chunk.locator, quote: s1.points[0].quote, chunkHash: chunk.hash },
-      cacheKey: `links|${A.id}|${B.id}|${n}`, model: MODELS.BULK, createdAt: now, status: 'active', card: newCard(), seenCount: 0,
+      cacheKey: `links|${A.id}|${B.id}|${now}|${n}`, model: MODELS.BULK, createdAt: now, status: 'active', card: newCard(), seenCount: 0,
       crossLink: [A.short, B.short], needs: [s1.id, s2.id],
     });
   }

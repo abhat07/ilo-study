@@ -309,7 +309,7 @@ export async function retireBadQuestions(): Promise<number> {
     // unseen mixed-review multiple choice whose right answer stands out by length (lesson questions stay put)
     const giveaway = it.type === 'mcq' && !it.sectionId && it.seenCount === 0 && lopsided(it.options, it.correctIndex);
     if (fillerBlank || SPOKEN.test(it.prompt) || giveaway) {
-      await d.put('items', { ...it, status: 'retired', flagReason: 'Badly written (tested wording, not content)' });
+      await d.put('items', { ...it, status: 'retired', flagReason: 'Badly written (tested wording, not content)', editedAt: Date.now() });
       n++;
     }
   }

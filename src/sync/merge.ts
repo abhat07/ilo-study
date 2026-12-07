@@ -122,6 +122,9 @@ export function kvWinner(x: KvRow, y: KvRow): KvRow {
   return JSON.stringify(x.value) >= JSON.stringify(y.value) ? x : y;
 }
 
+const DUP_REASON = 'Duplicate generated on another device';
+const NOT_POOL = /^(learn|context|evidence|links|paper)\|/;
+
 export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   // snapshots written before lectures existed lack these stores
   const A0 = { ...emptySnapshot().stores, ...a.stores }, B0 = { ...emptySnapshot().stores, ...b.stores };
@@ -170,7 +173,8 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
     // content from the newer edit (e.g. the write-ahead computer's fixes); answers and schedule from the side with more answers
     const answered = y.seenCount > x.seenCount ? y : x;
     const base = { ...((y.editedAt ?? 0) > (x.editedAt ?? 0) ? y : x), card: answered.card, seenCount: answered.seenCount };
-    const status = SEVERITY[y.status] > SEVERITY[x.status] ? y : x;
+    // status: the newer edit's (so a repair or rewrite can bring a question back); the stricter one when neither is newer
+    const status = (y.editedAt ?? 0) !== (x.editedAt ?? 0) ? ((y.editedAt ?? 0) > (x.editedAt ?? 0) ? y : x) : SEVERITY[y.status] > SEVERITY[x.status] ? y : x;
     const mergedFrom = [...new Set([...(x.mergedFrom ?? []), ...(y.mergedFrom ?? [])])];
     return { ...base, status: status.status, flagReason: status.flagReason ?? base.flagReason, ...(mergedFrom.length ? { mergedFrom } : {}) };
   });
@@ -184,6 +188,8 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   // Same passage + ILO + level generated on two devices: retire the unanswered duplicates.
   const byKey = new Map<string, Item[]>();
   for (const it of items) {
+    // only review-pool questions (passage + ILO + level); lesson, context, evidence, link and past-paper ones have their own keys
+    if (NOT_POOL.test(it.cacheKey)) continue;
     if (!byKey.has(it.cacheKey)) byKey.set(it.cacheKey, []);
     byKey.get(it.cacheKey)!.push(it);
   }
@@ -201,7 +207,16 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
     );
     for (const batch of ranked.slice(1)) for (const it of batch) if (it.seenCount === 0 && it.status === 'active') retire.add(it.id);
   }
-  items = items.map((it) => (retire.has(it.id) ? { ...it, status: 'retired' as const, flagReason: 'Duplicate generated on another device' } : it));
+  items = items.map((it) => (retire.has(it.id) ? { ...it, status: 'retired' as const, flagReason: DUP_REASON } : it));
+  // repair: lesson questions the duplicate check used to retire by mistake (a rewritten lesson reused the old keys)
+  const liveIlos = new Set(ilos.map((i) => i.id));
+  const sections = unionBy(A.sections, B.sections, (s) => s.id, mergeSection);
+  const inLesson = new Set(sections.filter((s) => liveIlos.has(s.iloId)).flatMap((s) => s.itemIds));
+  items = items.map((it) =>
+    it.status === 'retired' && it.flagReason === DUP_REASON && inLesson.has(it.id) && it.iloIds.every((i) => liveIlos.has(i))
+      ? { ...it, status: 'active' as const, flagReason: undefined, editedAt: Date.now() }
+      : it,
+  );
 
   return {
     app: 'ilo-study', v: 1, at: Math.max(a.at, b.at),
@@ -214,7 +229,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
         uploaded: !!(x.uploaded || y.uploaded) || undefined,
         pruned: !!(x.pruned || y.pruned) || undefined,
       })),
-      sections: unionBy(A.sections, B.sections, (s) => s.id, mergeSection),
+      sections,
     },
   };
 }

@@ -148,9 +148,10 @@ export async function applySnapshot(m: Snapshot): Promise<number> {
     const cur = await tx.objectStore('items').get(it.id);
     if (!cur) { await put('items', it); continue; }
     const newer = (it.editedAt ?? 0) > (cur.editedAt ?? 0), more = it.seenCount > cur.seenCount, stricter = SEV[it.status] > SEV[cur.status];
-    if (!newer && !more && !stricter) continue;
+    if (!newer && !more && !(stricter && (it.editedAt ?? 0) >= (cur.editedAt ?? 0))) continue;
     // content from the newer edit, answers and schedule from the side with more answers, the stricter status
-    const content = newer ? it : cur, sched = more ? it : cur, st = stricter ? it : cur;
+    const older = (it.editedAt ?? 0) < (cur.editedAt ?? 0);
+    const content = newer ? it : cur, sched = more ? it : cur, st = newer || (stricter && !older) ? it : cur;
     await put('items', { ...content, card: sched.card, seenCount: sched.seenCount, status: st.status, flagReason: st.flagReason ?? content.flagReason });
   }
   for (const a of S.attempts) {

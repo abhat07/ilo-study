@@ -167,7 +167,7 @@ async function flagItemsForChunks(moduleId: string, flagged: { chunkId: string; 
   const items = await byModule('items', moduleId);
   for (const it of items) {
     const r = reasons.get(it.source.chunkId);
-    if (r && it.status === 'active') await d.put('items', { ...it, status: 'flagged', flagReason: r });
+    if (r && it.status === 'active') await d.put('items', { ...it, status: 'flagged', flagReason: r, editedAt: Date.now() });
   }
 }
 
@@ -210,7 +210,7 @@ export async function saveConfirmedIlos(moduleId: string, list: { text: string; 
   const items = await byModule('items', moduleId);
   for (const it of items) {
     const live = it.iloIds.filter((x) => keep.has(x));
-    if (live.length === 0 && it.status !== 'retired') await d.put('items', { ...it, status: 'retired', flagReason: 'ILO removed' });
+    if (live.length === 0 && it.status !== 'retired') await d.put('items', { ...it, status: 'retired', flagReason: 'ILO removed', editedAt: Date.now() });
   }
   // Remap everything only when the outcomes themselves changed (an ILO added, removed or reworded). Confirming
   // the same list again, reordering it, relabelling lectures or editing module-wide ILOs costs nothing.
@@ -241,7 +241,7 @@ export async function removeFile(fileId: string): Promise<{ passages: number; qu
   await tx.objectStore('files').put({ ...file, status: 'removed', removedAt: now, blob: undefined });
   // erase the text too, so a removed file's content is gone from this device and from the synced copy
   for (const c of chunks) if (c.status !== 'removed' || c.text) await tx.objectStore('chunks').put({ ...c, status: 'removed', text: '', updatedAt: now });
-  for (const it of items) await tx.objectStore('items').put({ ...it, status: 'retired', flagReason: `File removed: ${file.name}` });
+  for (const it of items) await tx.objectStore('items').put({ ...it, status: 'retired', flagReason: `File removed: ${file.name}`, editedAt: Date.now() });
   await tx.objectStore('events').put({ id: uid('ev_'), moduleId: file.moduleId, at: now, fileName: file.name, summary: `removed: ${chunks.length} passages and ${items.length} questions retired` });
   await tx.done;
   await removeImagesForFile(fileId);

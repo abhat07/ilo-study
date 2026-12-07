@@ -90,4 +90,21 @@ describe('repeat questions', () => {
     expect(await foldRepeats('M')).toBe(0);
     expect((await d.get('items', 'a'))!.dupChecked).toBe(true);
   });
+
+  it("a rewritten lesson's questions are never retired as duplicates, and ones retired that way come back", () => {
+    const snap = (items: Item[], sections: any[] = []) => ({ app: 'ilo-study', v: 1, at: T0, stores: { items, attempts: [], sections, ilos: [{ id: 'O1', moduleId: 'M' }] } }) as any;
+    // the old way: a rewrite reused learn|section|n, so the newer write looked like another device's duplicate
+    const first = item({ id: 'old', cacheKey: 'learn|s1|0', createdAt: T0, sectionId: 's1', status: 'retired', flagReason: 'Lesson rewritten' });
+    const again = item({ id: 'new', cacheKey: 'learn|s1|0', createdAt: T0 + 5 * 60_000, sectionId: 's1' });
+    const section = { id: 's1', moduleId: 'M', lectureId: 'L', iloId: 'O1', order: 0, title: '', intro: '', points: [], itemIds: ['new'], chunkIds: [], updatedAt: T0 };
+    const m = mergeSnapshots(snap([first], [section]), snap([again], [section])).stores.items as Item[];
+    expect(m.find((i) => i.id === 'new')!.status).toBe('active');
+    // one already retired by the old check is restored (it's in a lesson of a live ILO)
+    const hit = { ...again, status: 'retired' as const, flagReason: 'Duplicate generated on another device' };
+    const r = mergeSnapshots(snap([hit], [section]), snap([hit], [section])).stores.items as Item[];
+    expect(r[0]).toMatchObject({ status: 'active', flagReason: undefined });
+    // but not one whose lesson's ILO was removed
+    const gone = mergeSnapshots(snap([hit], [{ ...section, iloId: 'O9' }]), snap([], [])).stores.items as Item[];
+    expect(gone[0].status).toBe('retired');
+  });
 });

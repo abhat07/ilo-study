@@ -105,7 +105,7 @@ export async function writeEvidence(lecture: Lecture): Promise<number | null> {
       ],
       elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
       source: { chunkId: chunk.id, fileName: chunk.fileName, locator: chunk.locator, quote: x.quote, chunkHash: chunk.hash },
-      cacheKey: `evidence|${lecture.id}|${made.length}`, model: MODELS.BULK, createdAt: now, status: 'active', card: newCard(), seenCount: 0,
+      cacheKey: `evidence|${lecture.id}|${now}|${made.length}`, model: MODELS.BULK, createdAt: now, status: 'active', card: newCard(), seenCount: 0,
       lectureId: lecture.id, evidence: true, needs: [sectionIdOf(lecture.id, iloId)],
     });
   }
