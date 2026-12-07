@@ -1230,6 +1230,7 @@ body.dash-enter .home-dash .a-badges { animation-delay: 0.78s; }
 
 /* ============ Diagram questions: drawing box beside the answer, your drawing next to the model ============ */
 .diagram-ask { color: var(--brand); font-weight: 700; }
+.q-guide { margin-top: 6px; font-size: .9em; font-style: italic; color: var(--muted); }
 .answer-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .answer-split textarea { height: 100%; min-height: 220px; }
 .drawpad { display: flex; flex-direction: column; gap: 6px; }

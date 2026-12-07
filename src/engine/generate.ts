@@ -70,7 +70,7 @@ export function toData(d: GenDataOut | undefined): QData | undefined {
 export const diagramPoint = (ask: string) => ({ point: `Diagram: ${ask.trim().replace(/^(draw|include)\s+/i, '')}`, marks: 1 });
 
 /** The type-specific fields of a question (shared by lessons and review questions). */
-export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data' | 'diagram'> {
+export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data' | 'diagram' | 'guide'> {
   const choice = g.type === 'mcq' || g.type === 'multi';
   const model = g.type === 'short' && g.diagram?.ask?.trim() ? toVisual(g.diagram) : undefined;
   return {
@@ -81,6 +81,7 @@ export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex'
     steps: g.type === 'order' ? g.steps : [],
     rubric: g.type === 'short' ? [...g.rubric, ...(model ? [diagramPoint(g.diagram!.ask)] : [])] : [],
     ...(model ? { diagram: { ask: g.diagram!.ask.trim(), model } } : {}),
+    ...(g.type === 'short' && g.guide?.trim() && g.rubric.reduce((n, r) => n + r.marks, 0) >= 3 ? { guide: g.guide.trim() } : {}),
     ...(g.type === 'number' ? { tolerance: Math.max(0, Number(g.tolerance) || 0) } : {}),
     ...(toData(g.data) ? { data: toData(g.data) } : {}),
   };

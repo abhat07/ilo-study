@@ -118,6 +118,8 @@ export interface Item {
   needs?: string[];
   /** a written question that asks for a diagram: what to draw, and the model diagram (shown after marking) */
   diagram?: { ask: string; model: Visual };
+  /** a longer written question: a light steer on what to cover, like a past-paper essay's "consider..." */
+  guide?: string;
   /** the write-ahead computer has checked whether this older question should ask for a diagram */
   diagramChecked?: boolean;
   distractorWhy: string[]; // mcq: why each option is right/wrong

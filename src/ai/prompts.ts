@@ -89,7 +89,10 @@ CONTEXT AND DATA (exam essays are built on these)
 - The concept tested must still come from the material, and source_quote quotes the passage that teaches it; the scenario, organism and numbers may be new.
 
 DIAGRAMS
-- For a written (short) question whose best exam answer would include a labelled diagram (a process, cycle, pathway, mechanism, a structure with parts, or a comparison), fill diagram: ask = what to draw, at most 14 words (e.g. "a labelled diagram of the three steps of one PCR cycle"), plus the model diagram (${VISUAL_RULES}) using only the material. Add nothing about the diagram to prompt or rubric: the app adds both. For every other question, diagram.kind = "none" and ask = "".`;
+- For a written (short) question whose best exam answer would include a labelled diagram (a process, cycle, pathway, mechanism, a structure with parts, or a comparison), fill diagram: ask = what to draw, at most 14 words (e.g. "a labelled diagram of the three steps of one PCR cycle"), plus the model diagram (${VISUAL_RULES}) using only the material. Add nothing about the diagram to prompt or rubric: the app adds both. For every other question, diagram.kind = "none" and ask = "".
+
+GUIDANCE
+- For a written (short) question worth 3 or more marks, fill guide: a light steer on what to cover, the way past-paper essay questions add "You may wish to consider..." or "Refer to...". At most 18 words, naming 2-3 broad areas (e.g. "Consider the molecular mechanism, the experimental evidence for it, and one consequence for the organism."). Point the direction; never list the marking points or give the answer away. For every other question, guide = "".`;
 
 /** The module's exam style guide (from its past papers), added to question-writing requests. */
 export const styleBlock = (guide: string) => guide.trim()
@@ -116,6 +119,7 @@ export const GEN_SCHEMA = obj({
       steps: strArr,
       tolerance: { type: 'number' },
       diagram: obj({ ask: str, ...(VISUAL_OUT as any).properties }),
+      guide: str,
       data: obj({
         kind: { type: 'string', enum: ['none', 'table', 'line', 'bar', 'scatter'] },
         title: str,
@@ -145,6 +149,8 @@ export interface GenItemOut {
   data?: GenDataOut;
   /** short: a diagram the answer should include (kind "none" when it doesn't need one) */
   diagram?: VisualOut & { ask: string };
+  /** short, 3+ marks: a light steer on what to cover ("" otherwise) */
+  guide?: string;
   transfer: boolean;
   prompt: string;
   options: string[];

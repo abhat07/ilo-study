@@ -78,3 +78,15 @@ describe('marking and adding diagrams', () => {
     expect(calls).toBe(1);
   });
 });
+
+describe('guidance on longer written questions', () => {
+  const g3 = { rubric: [{ point: 'a', marks: 2 }, { point: 'b', marks: 1 }], guide: ' Consider the mechanism and the evidence. ' };
+  it('a 3+ mark written question keeps its steer', () => {
+    expect(itemFields(gen(g3)).guide).toBe('Consider the mechanism and the evidence.');
+  });
+  it('no steer on short-mark, empty or non-written questions', () => {
+    expect(itemFields(gen({ ...g3, rubric: [{ point: 'a', marks: 2 }] })).guide).toBeUndefined();
+    expect(itemFields(gen({ ...g3, guide: '' })).guide).toBeUndefined();
+    expect(itemFields(gen({ ...g3, type: 'number' })).guide).toBeUndefined();
+  });
+});

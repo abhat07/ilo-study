@@ -209,6 +209,7 @@ export function QuestionCard(props: {
           {item.iloIds.map((id) => <span key={id}>🎯 <b>{id}</b> {ilos.get(id)?.text}</span>)}
         </div>
         <div class="prompt">{item.prompt}{item.diagram && <span class="diagram-ask"> (include a diagram)</span>}</div>
+        {item.guide && <div class="q-guide">{item.guide}</div>}
         {item.data && <DataView d={item.data} />}
         {item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
 
