@@ -81,12 +81,12 @@ export function step(agents: Agent[], dt: number, cursor: Cursor | null, visitY:
     a.hideT -= dt;
     const scared = !!cursor && cursor.speed > 120 && Math.hypot(a.x - cursor.x, a.y - cursor.y) < 65;
     if (a.kind === 'crawl') crawl(a, dt, scared, cursor, rand);
-    else if (a.kind === 'fixed') fixed(a, dt, scared);
+    else if (a.kind === 'fixed') fixed(a, dt, scared, rand);
     else if (a.kind === 'jelly') jelly(a, dt, rand);
     else swim(a, agents, dt, scared ? cursor : null, visitY, rand, food);
     a.hide += ((a.hideT > 0 ? 1 : 0) - a.hide) * Math.min(1, dt * (a.hideT > 0 ? 9 : 0.7));
   }
-  separate(agents, dt);
+  separate(agents, dt, false, rand);
   // cleaner shrimps notice passing fish
   for (const a of agents) if (a.f.has('cleaner')) a.near = agents.some((b) => SWIMMERS.has(b.kind) && Math.hypot(b.x - a.x, b.y - a.y) < 45);
   // food: sinks slowly; a fish that reaches it eats it
@@ -281,7 +281,7 @@ function crawl(a: Agent, dt: number, scared: boolean, cursor: Cursor | null, ran
  * smaller one moves more; rooted ones don't move at all), and a crawler that has bumped into someone heads elsewhere.
  * Passing swimmers may cross for a moment. `settle` (when the tank opens) moves everyone, rooted ones included, fully.
  */
-export function separate(agents: Agent[], dt: number, settle = false): number {
+export function separate(agents: Agent[], dt: number, settle = false, rand = Math.random): number {
   const live = agents.filter((a) => a.kind !== 'far' && !a.off);
   let overlaps = 0;
   for (let i = 0; i < live.length; i++) {
@@ -313,7 +313,7 @@ export function separate(agents: Agent[], dt: number, settle = false): number {
       }
       if (!settle) for (const [q, o] of [[a, b], [b, a]] as const) {
         // a crawler walking into someone gives up and picks somewhere else
-        if (q.kind === 'crawl' && q.mode === 'walk' && Math.sign(q.tx - q.x) === Math.sign(o.x - q.x)) { q.mode = 'pause'; q.t = 0.3 + Math.random(); q.next = 0; }
+        if (q.kind === 'crawl' && q.mode === 'walk' && Math.sign(q.tx - q.x) === Math.sign(o.x - q.x)) { q.mode = 'pause'; q.t = 0.3 + rand(); q.next = 0; }
       }
     }
   }
@@ -334,8 +334,8 @@ function startJet(a: Agent, fromX: number) {
   a.camo = 0;
 }
 
-function fixed(a: Agent, dt: number, scared: boolean) {
-  if (scared && a.f.has('hide') && a.hideT <= 0) a.hideT = 3 + Math.random() * 3;
+function fixed(a: Agent, dt: number, scared: boolean, rand: () => number) {
+  if (scared && a.f.has('hide') && a.hideT <= 0) a.hideT = 3 + rand() * 3;
   a.phase += dt * Math.PI * 2 * 0.9;
   a.gait += dt;
 }
