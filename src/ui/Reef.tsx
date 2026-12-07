@@ -13,6 +13,7 @@ import { daysUntil } from '../reef/seasons';
 import { Backdrop, Glows, SandDetail, Scenery } from './ReefScenery';
 import { isNightAt } from '../reef/sun';
 import { WEATHER, type Souvenir, type SouvenirKind } from '../reef/extras';
+import { startSwim } from '../reef/swim';
 
 const W = 480;
 const f = (n: number) => n.toFixed(1);
@@ -24,33 +25,14 @@ interface Placed { y: number; el: JSX.Element }
 const ROOTED = new Set(['giant-clam', 'mushroom', 'garden-eels']);
 
 /**
- * A swimmer's loop: out along a wandering line through two waypoints at different depths, a short pause and a
- * smooth turn at the far end, then back by another route. It tilts nose-up or nose-down as it climbs or dives, and
- * (unless bob is off) wiggles a little as it swims. `dy` is how far up or down it may wander. Same every time (seeded).
+ * A swimmer, placed where it starts. src/reef/swim.ts then steers it (reading these data-* attributes): `v` is its
+ * cruising speed, y0..y1 the depths it keeps to, and fish of one `group` with kind "school" shoal together.
  */
-function Swimmer(p: { x: number; y: number; dx: number; dur: number; delay: number; scale: number; opacity?: number; children: JSX.Element; bob?: boolean; dy?: number; seed?: string }) {
-  const r = rng('roam:' + (p.seed ?? `${p.x}:${p.y}`));
-  const wy = p.dy ?? 22;
-  const [y1, y2, y3] = [(r() - 0.5) * 2 * wy, (r() - 0.5) * 2 * wy, (r() - 0.5) * 2 * wy];
-  // nose angle on each leg (a leg's horizontal travel, then its rise or fall)
-  const tilt = (run: number, rise: number) => clamp((Math.atan2(rise, Math.abs(run)) * 180) / Math.PI, -18, 18);
-  const vars = {
-    '--dx': `${f(p.dx)}px`, '--y1': `${f(y1)}px`, '--y2': `${f(y2)}px`, '--y3': `${f(y3)}px`,
-    '--t1': `${f(tilt(p.dx * 0.45, y1))}deg`, '--t2': `${f(tilt(p.dx * 0.55, y2 - y1))}deg`,
-    '--t3': `${f(tilt(p.dx * 0.5, y3 - y2))}deg`, '--t4': `${f(tilt(p.dx * 0.5, -y3))}deg`,
-  };
-  const timing = { animationDuration: `${f(p.dur * 2)}s`, animationDelay: `${f(p.delay)}s` };
+function Sw(p: { kind: 'fish' | 'school' | 'big' | 'far'; group: string; x: number; y: number; s: number; v: number; y0: number; y1: number; opacity?: number; children: JSX.Element }) {
   return (
-    <g transform={`translate(${f(p.x)} ${f(p.y)})`} opacity={p.opacity}>
-      <g class="rf-roam" style={{ ...vars, ...timing }}>
-        <g class="rf-face" style={timing}>
-          <g class="rf-tilt" style={{ ...vars, ...timing }}>
-            <g class={p.bob === false ? undefined : 'rf-wiggle'} style={{ animationDelay: `${f(p.delay / 3)}s`, animationDuration: `${f(0.9 + r() * 0.6)}s` }}>
-              <g transform={`scale(${f(p.scale)})`}>{p.children}</g>
-            </g>
-          </g>
-        </g>
-      </g>
+    <g data-swim={p.kind} data-group={p.group} data-x={f(p.x)} data-y={f(p.y)} data-s={f(p.s)} data-v={f(p.v)} data-y0={f(p.y0)} data-y1={f(p.y1)}
+      transform={`translate(${f(p.x)} ${f(p.y)}) scale(${f(p.s)})`} opacity={p.opacity}>
+      <g class="rf-flex">{p.children}</g>
     </g>
   );
 }
@@ -62,6 +44,7 @@ function scene(reef: ReefState, H: number) {
   const ground: Placed[] = [];
   const waterAll: JSX.Element[] = [];
   const far: JSX.Element[] = [];
+  const mid: JSX.Element[] = [];
   const nightWater: JSX.Element[] = [];
 
   // corals: each module grows its own species in its own stretch of reef
@@ -88,16 +71,13 @@ function scene(reef: ReefState, H: number) {
       // one school per module, swimming together
       const r = rng('school:' + org.id);
       const n = Math.min(o.count, 30);
-      const fish: JSX.Element[] = [];
+      const y = 45 + r() * (sandY - 110);
+      const x = 60 + r() * (W - 120);
+      const v = 11 + r() * 4;
       for (let i = 0; i < n; i++) {
         const a = r() * Math.PI * 2, d = Math.sqrt(r());
-        const fx = Math.cos(a) * d * (20 + n * 1.6), fy = Math.sin(a) * d * (9 + n * 0.5);
-        fish.push(<g transform={`translate(${f(fx)} ${f(fy)})`}><g class="rf-bob" style={{ animationDelay: `${f(-r() * 3)}s` }}><g transform="scale(0.7)"><Creature org={org} /></g></g></g>);
+        waterAll.push(<Sw kind="school" group={org.id} x={x + Math.cos(a) * d * (14 + n)} y={y + Math.sin(a) * d * (6 + n * 0.4)} s={0.7 * size} v={v} y0={25} y1={sandY - 30}><Creature org={org} /></Sw>);
       }
-      const y = 45 + r() * (sandY - 110);
-      const span = 120 + r() * 140;
-      const x = 40 + r() * (W - 80 - span);
-      waterAll.push(<Swimmer x={x} y={y} dx={span} dur={span / 9} delay={-r() * 30} scale={1} bob={false} dy={14} seed={org.id}>{<g>{fish}</g>}</Swimmer>);
       continue;
     }
     for (let i = 0; i < Math.min(o.count, 4); i++) {
@@ -107,10 +87,12 @@ function scene(reef: ReefState, H: number) {
       const water = org.source === 'night' ? nightWater : waterAll;
       switch (org.zone) {
         case 'swim': {
-          const span = 60 + r() * 170;
-          const x = 15 + r() * (W - 30 - span);
+          const x = 30 + r() * (W - 60);
           const y = 35 + r() * (sandY - 75);
-          water.push(<Swimmer x={x} y={y} dx={span} dur={span / (5 + r() * 6)} delay={-r() * 40} scale={size * depth} dy={Math.min(30, y - 20, sandY - 30 - y)} seed={org.id + i}><Creature org={org} /></Swimmer>);
+          // depth: the ones further back are smaller, slower, paler and swim behind the kelp and coral
+          const back = org.source !== 'night' && depth < 0.92;
+          const el = <Sw kind="fish" group={org.id} x={x} y={y} s={size * (back ? depth * 0.8 : depth)} v={(9 + r() * 7) * (back ? 0.75 : 1)} y0={22} y1={sandY - 22} opacity={back ? 0.72 : undefined}><Creature org={org} /></Sw>;
+          (back ? mid : water).push(el);
           break;
         }
         case 'drift': {
@@ -127,11 +109,11 @@ function scene(reef: ReefState, H: number) {
         }
         case 'big': {
           const y = 50 + r() * (sandY - 130);
-          water.push(<Swimmer x={-90} y={y} dx={W + 180} dur={55 + r() * 30} delay={-r() * 80} scale={size} bob={false} dy={18} seed={org.id + i}><Creature org={org} /></Swimmer>);
+          water.push(<Sw kind="big" group={org.id} x={r() * W} y={y} s={size} v={6 + r() * 3} y0={40} y1={sandY - 45}><Creature org={org} /></Sw>);
           break;
         }
         case 'far':
-          far.push(<Swimmer x={-140} y={48} dx={W + 280} dur={140} delay={-r() * 140} scale={size} opacity={0.28} bob={false} dy={8} seed={org.id}><Creature org={org} /></Swimmer>);
+          far.push(<Sw kind="far" group={org.id} x={r() * W} y={48} s={size} v={4} y0={36} y1={62} opacity={0.28}><Creature org={org} /></Sw>);
           break;
         case 'sand':
         case 'plant': {
@@ -172,7 +154,7 @@ function scene(reef: ReefState, H: number) {
     return { s, x: 24 + r() * (W - 48), y: sandY + 12 + r() * 12, flip: r() < 0.5 };
   });
   ground.sort((p, q) => p.y - q.y);
-  return { ground, water: waterAll, far, sandY, nightWater, souv };
+  return { ground, water: waterAll, far, mid, sandY, nightWater, souv };
 }
 
 /** Small seabed objects left by finished sections (about 16 units across). */
@@ -204,7 +186,17 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
   const si = reef.game.streakInfo;
   const streak = reef.game.streak;
   const b = si.bleach;
-  const { ground, water, far, sandY, nightWater, souv } = useMemo(() => scene(reef, H), [reef, H]);
+  const { ground, water, far, mid, sandY, nightWater, souv } = useMemo(() => scene(reef, H), [reef, H]);
+  const svg = useRef<SVGSVGElement>(null);
+  // keep the fish swimming through data refreshes; start again only when the swimmers themselves change
+  const swim = useRef<{ sig: string; stop: () => void } | null>(null);
+  useEffect(() => {
+    const sig = [...svg.current!.querySelectorAll<SVGGElement>('[data-swim]')].map((e) => `${e.dataset.group}@${e.dataset.x},${e.dataset.y}`).join() + sandY;
+    if (swim.current?.sig === sig) return;
+    swim.current?.stop();
+    swim.current = { sig, stop: startSwim(svg.current!, W, sandY) };
+  });
+  useEffect(() => () => swim.current?.stop(), []);
   const nightNow = useNight();
   const night = forceNight ?? nightNow;
   const wx = reef.weather.level;
@@ -219,7 +211,7 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
   const spawn = streak >= 7 || fx.has('spawn');
   const glow = streak >= 14 || fx.has('glow') || fx.has('bursts');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" class={'reef-tank' + (onClick ? ' clickable' : '') + (night ? ' night' : '')} onClick={onClick} role="img"
+    <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" class={'reef-tank' + (onClick ? ' clickable' : '') + (night ? ' night' : '')} onClick={onClick} role="img"
       aria-label={`Your reef: ${reef.polyps} polyps, ${reef.creatures} creatures, ${streak}-day streak${b > 0 ? ', bleaching' : ''}${night ? ', at night' : ''}${wx ? `, ${WEATHER[wx].toLowerCase()} (${reef.weather.due} reviews overdue)` : ''}`}>
       <defs>
         <linearGradient id={`${id}-w`} x1="0" y1="0" x2="0" y2="1">
@@ -246,6 +238,7 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
       </g>
       <Backdrop D={sandY} />
       {far}
+      {mid}
       <Scenery D={sandY} kelp={reef.kelp ?? 0} has={new Set(reef.structures ?? [])} />
       {/* live rock */}
       <path d={`M 0 ${sandY + 6} Q 40 ${sandY - 22} 90 ${sandY - 6} Q 130 ${sandY - 30} 190 ${sandY - 4} Q 250 ${sandY - 18} 300 ${sandY} Q 360 ${sandY - 26} 420 ${sandY - 4} Q 455 ${sandY - 14} ${W} ${sandY} L ${W} ${H} L 0 ${H} Z`} fill="#4d4363" />

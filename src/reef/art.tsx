@@ -150,7 +150,7 @@ function Fish({ s, id }: { s: FishSpec; id: string }) {
           {[0, 1, 2, 3, 4].map((i) => <path d={`M ${f(L * 0.12)} ${f(h * 0.1)} L ${f(-L * (0.15 + i * 0.1))} ${f(h * (1.2 - i * 0.12))}`} />)}
         </g>
       )}
-      <path d={fishTail(s)} fill={s.tailC ?? fin} stroke={OUT} stroke-width="0.4" />
+      <g class="rf-tail" data-x={f(-s.L / 2 + 1)}><path d={fishTail(s)} fill={s.tailC ?? fin} stroke={OUT} stroke-width="0.4" /></g>
       {fishDorsal(s)}
       {s.nose && (
         <path d={`M ${f(L * 0.44)} ${f(-h * 0.07)} L ${f(L * (s.nose === 'long' ? 0.72 : 0.56))} ${f(-h * 0.02)} L ${f(L * (s.nose === 'long' ? 0.72 : 0.56))} ${f(h * 0.04)} L ${f(L * 0.44)} ${f(h * 0.09)} Z`} fill={s.body} />
