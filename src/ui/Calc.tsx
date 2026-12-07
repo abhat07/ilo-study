@@ -1,5 +1,6 @@
 /** A calculator beside data and calculation questions, like the one you'd have in the exam. Keyboard first. */
 import { useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 
 const FN: Record<string, (x: number) => number> = { sqrt: Math.sqrt, ln: Math.log, log: Math.log10, exp: Math.exp };
 
@@ -74,7 +75,9 @@ export function Calc() {
     try { setHist([{ q: line, a: calc(line, ans) }, ...hist].slice(0, 6)); setLine(''); setErr(''); } catch (e) { setErr((e as Error).message); }
   };
   const put = (t: string) => { setLine(line + t); box.current?.focus(); };
-  return (
+  // floating, it's drawn on the page itself: inside the card (which slides in with a transform) fixed positions are off
+  const floating = !!pos || matchMedia('(min-width: 1180px)').matches;
+  const ui = (
     <aside ref={panel} class={'calc card' + (pos ? ' moved' : '')} aria-label="Calculator" style={pos ? { left: clampPos(pos).x + 'px', top: clampPos(pos).y + 'px' } : undefined}>
       <div class="calc-grip" title="Drag to move · double-click to put it back" onPointerDown={drag} onDblClick={reset}>⠿ Calculator</div>
       <div class="calc-hist">
@@ -93,4 +96,5 @@ export function Calc() {
       </div>
     </aside>
   );
+  return floating ? createPortal(ui, document.body) : ui;
 }
