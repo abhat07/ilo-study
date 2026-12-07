@@ -12,7 +12,7 @@ import { styleGuide } from '../papers/store';
 import { db, kvGet, kvSet, sha256 } from '../db';
 import type { Item, MarkDetail } from '../types';
 import { callJSON } from '../ai/client';
-import { MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
+import { toVisual, MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
 
 export async function passageFor(it: Item): Promise<string> {
   const c = await (await db()).get('chunks', it.source.chunkId);
@@ -25,31 +25,37 @@ async function iloText(it: Item): Promise<string> {
 }
 
 /** Marks a written answer like a tutor. Throws AiUnavailableError when AI can't be used. */
-export async function markShortAI(it: Item, response: string): Promise<MarkDetail> {
-  // the same answer to the same question (e.g. retyped on a repeat) is marked once
-  const key = `mark:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' '))).slice(0, 16)}`;
+export async function markShortAI(it: Item, response: string, drawing?: string): Promise<MarkDetail> {
+  // the same answer (and drawing) to the same question, e.g. retyped on a repeat, is marked once
+  const key = `mark:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' ') + (drawing ?? '') + it.rubric.length)).slice(0, 16)}`;
   const cached = await kvGet<MarkOut | null>(key, null);
   if (cached) return markFrom(cached);
-  let out = await markCall(it, response, 'BULK');
+  let out = await markCall(it, response, 'BULK', undefined, drawing);
   if (out.confidence === 'low') {
     // the cheap marker isn't sure: a stronger one checks (keeps the cheap mark if it fails)
-    out = await markCall(it, response, 'MARK').catch(() => out);
+    out = await markCall(it, response, 'MARK', undefined, drawing).catch(() => out);
   }
   await kvSet(key, out);
   return markFrom(out);
 }
 
 /** You disputed a written answer's mark: Sonnet marks it again, reading your reason. */
-export async function remarkShortAI(it: Item, response: string, reason: string): Promise<MarkDetail> {
-  return markFrom(await markCall(it, response, 'MARK', reason));
+export async function remarkShortAI(it: Item, response: string, reason: string, drawing?: string): Promise<MarkDetail> {
+  return markFrom(await markCall(it, response, 'MARK', reason, drawing));
 }
 
-function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute?: string): Promise<MarkOut> {
+/** What the marker is told about a diagram question: what was asked for, the model, and whether one is attached. */
+const diagramNote = (it: Item, drawing?: string) => !it.diagram ? '' :
+  `\n\nDIAGRAM ASKED FOR: ${it.diagram.ask}\nMODEL DIAGRAM (${it.diagram.model.kind}): ${it.diagram.model.title}; ${it.diagram.model.items.map((x) => `${x.label}: ${x.detail}`).join('; ')}\n` +
+  (drawing ? "The student's drawing is attached as an image." : 'The student did not draw a diagram.');
+
+function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute?: string, drawing?: string): Promise<MarkOut> {
   return (async () => callJSON<MarkOut>({
     purpose: tier === 'BULK' ? 'mark short answer' : dispute ? 'mark again (disputed)' : 'mark again (unsure)',
     tier,
     system: MARK_SYSTEM,
-    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it), await styleGuide(it.moduleId)) +
+    ...(drawing ? { images: [drawing.replace(/^data:image\/png;base64,/, '')] } : {}),
+    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it), await styleGuide(it.moduleId)) + diagramNote(it, drawing) +
       (dispute ? `\n\nThe student disputes an earlier mark and says: "${dispute.slice(0, 500)}". Mark the answer afresh and fairly; award marks only for what the answer actually says.` : ''),
     schema: MARK_SCHEMA,
     maxTokens: 6000,
@@ -86,6 +92,7 @@ export function markFrom(out: MarkOut): MarkDetail {
     confidence: out.confidence,
     feedback: out.feedback,
     ...(out.next_level?.trim() ? { nextLevel: out.next_level.trim() } : {}),
+    ...(toVisual(out.next_level_diagram) ? { nextDiagram: toVisual(out.next_level_diagram) } : {}),
     ...examMark(out, avail, score),
   };
 }

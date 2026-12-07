@@ -12,6 +12,7 @@ export interface ChatTurn {
   text: string;
   beyond?: string;
   error?: boolean;
+  diagram?: import('../types').Visual;
 }
 
 /** A lesson step the student is reading (the helper explains it freely). */

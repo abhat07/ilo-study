@@ -8,7 +8,7 @@ import type { Chunk, Ilo, Item, ItemType, QData } from '../types';
 import { AiUnavailableError, callJSON } from '../ai/client';
 import { MODELS } from '../ai/pricing';
 import { styleGuide } from '../papers/store';
-import { GEN_SCHEMA, GEN_SYSTEM, styleBlock, genUser, type GenDataOut, type GenItemOut, type GenOut } from '../ai/prompts';
+import { GEN_SCHEMA, GEN_SYSTEM, styleBlock, toVisual, genUser, type GenDataOut, type GenItemOut, type GenOut } from '../ai/prompts';
 import { parseNumber } from './itemText';
 import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { newCard } from './scheduler';
@@ -66,16 +66,21 @@ export function toData(d: GenDataOut | undefined): QData | undefined {
   return { kind: d.kind, title: d.title.trim(), hypothetical: !!d.hypothetical, xLabel: d.x_label.trim(), yLabel: d.y_label.trim(), columns: d.columns, rows: d.rows };
 }
 
+/** The marking point a diagram question adds: the drawing itself. */
+export const diagramPoint = (ask: string) => ({ point: `Diagram: ${ask.trim().replace(/^(draw|include)\s+/i, '')}`, marks: 1 });
+
 /** The type-specific fields of a question (shared by lessons and review questions). */
-export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data'> {
+export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data' | 'diagram'> {
   const choice = g.type === 'mcq' || g.type === 'multi';
+  const model = g.type === 'short' && g.diagram?.ask?.trim() ? toVisual(g.diagram) : undefined;
   return {
     options: choice ? g.options : [],
     correctIndex: g.type === 'mcq' ? g.correct_index : 0,
     ...(g.type === 'multi' ? { correctIndices: [...new Set(g.correct_indices ?? [])].sort((a, b) => a - b) } : {}),
     distractorWhy: choice ? g.option_explanations : [],
     steps: g.type === 'order' ? g.steps : [],
-    rubric: g.type === 'short' ? g.rubric : [],
+    rubric: g.type === 'short' ? [...g.rubric, ...(model ? [diagramPoint(g.diagram!.ask)] : [])] : [],
+    ...(model ? { diagram: { ask: g.diagram!.ask.trim(), model } } : {}),
     ...(g.type === 'number' ? { tolerance: Math.max(0, Number(g.tolerance) || 0) } : {}),
     ...(toData(g.data) ? { data: toData(g.data) } : {}),
   };

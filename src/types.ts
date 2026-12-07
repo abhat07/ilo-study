@@ -116,6 +116,10 @@ export interface Item {
   crossLink?: string[];
   /** lesson sections you must have started before this is asked in mixed review */
   needs?: string[];
+  /** a written question that asks for a diagram: what to draw, and the model diagram (shown after marking) */
+  diagram?: { ask: string; model: Visual };
+  /** the write-ahead computer has checked whether this older question should ask for a diagram */
+  diagramChecked?: boolean;
   distractorWhy: string[]; // mcq: why each option is right/wrong
   answer: string; // model answer / cloze answer
   acceptedAnswers: string[]; // cloze alternatives
@@ -152,6 +156,8 @@ export interface MarkDetail {
   feedback?: string;
   /** what would lift a written answer towards a first-class exam answer */
   nextLevel?: string;
+  /** the diagram that advice refers to, when it suggests one */
+  nextDiagram?: Visual;
   /** 3+ mark written answers: the exam mark shown to you (100% only for a first-class answer). `score` stays the
    * knowledge score that drives review, XP and mastery, so making every point still counts as right. */
   exam?: { cls: 'first' | '2:1' | '2:2' | 'third' | 'fail'; pct: number };

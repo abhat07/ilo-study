@@ -64,13 +64,16 @@ export interface JsonCall {
    */
   prefix?: string;
   user: string;
+  /** PNG images (base64, no data: prefix) sent before the text, e.g. the student's drawing */
+  images?: string[];
   schema: Record<string, unknown>;
   maxTokens: number;
   expectedOutputTokens: number;
   effort?: 'low' | 'medium' | 'high';
 }
 
-const inputChars = (call: JsonCall) => call.system.length + (call.prefix?.length ?? 0) + call.user.length;
+// an image is roughly 1,500 tokens (~6,000 characters' worth)
+const inputChars = (call: JsonCall) => call.system.length + (call.prefix?.length ?? 0) + call.user.length + (call.images?.length ?? 0) * 6000;
 
 /** Check the spending cap and set the estimate aside while the work runs. Throws if the call would go over the cap. */
 export async function reserveSpend(estimate: number): Promise<() => void> {
@@ -147,8 +150,12 @@ export function requestParams(call: JsonCall) {
     system: [{ type: 'text' as const, text: call.system, cache_control: cache }],
     messages: [{
       role: 'user' as const,
-      content: call.prefix
-        ? [{ type: 'text' as const, text: call.prefix, cache_control: cache }, { type: 'text' as const, text: call.user }]
+      content: call.prefix || call.images?.length
+        ? [
+          ...(call.prefix ? [{ type: 'text' as const, text: call.prefix, cache_control: cache }] : []),
+          ...(call.images ?? []).map((data) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/png' as const, data } })),
+          { type: 'text' as const, text: call.user },
+        ]
         : call.user,
     }],
     output_config: { effort: call.effort ?? ('medium' as const), format: { type: 'json_schema' as const, schema: call.schema } },

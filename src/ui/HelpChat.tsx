@@ -3,6 +3,8 @@
  * question came from. Before you answer it gives hints, not answers (asking marks the answer as
  * "hinted"); after you answer it explains freely.
  */
+import { Visual } from './Visual';
+import { toVisual } from '../ai/prompts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Ilo, Item } from '../types';
 import { AiUnavailableError } from '../ai/client';
@@ -55,7 +57,7 @@ export function HelpChat(props: {
         item: props.item, step: props.step, ilo: props.ilo, answered: props.answered, studentAnswer: props.studentAnswer,
         correctAnswer: props.correctAnswer, history, message: m,
       });
-      setTurns((t) => [...t, { role: 'helper', text: out.reply, beyond: out.beyond_materials || undefined }]);
+      setTurns((t) => [...t, { role: 'helper', text: out.reply, beyond: out.beyond_materials || undefined, diagram: toVisual(out.diagram) }]);
     } catch (e) {
       const msg = e instanceof AiUnavailableError ? e.message : 'The helper could not answer just now.';
       setTurns((t) => [...t, { role: 'helper', text: msg, error: true }]);
@@ -95,6 +97,7 @@ export function HelpChat(props: {
             {turns.map((t, i) => (
               <div key={i} class={`help-msg ${t.role}${t.error ? ' err' : ''}`}>
                 {t.text}
+                {t.diagram && <Visual v={t.diagram} />}
                 {t.beyond && <div class="beyond small" style={{ marginTop: '6px' }}><b>Beyond course materials:</b> {t.beyond}</div>}
               </div>
             ))}

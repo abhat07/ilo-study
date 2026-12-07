@@ -13,6 +13,9 @@ import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, ma
 import { Spinner } from './common';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, seededOrder } from './answers';
 import { DataView } from './DataView';
+import { DrawPad } from './DrawPad';
+import { Visual } from './Visual';
+import { toVisual } from '../ai/prompts';
 import { PaperFigure } from './Papers';
 import { correctTextOf } from '../engine/itemText';
 import { SourceView } from './SourceView';
@@ -51,6 +54,7 @@ export function QuestionCard(props: {
   const [choice, setChoice] = useState<number | null>(null);
   const [picks, setPicks] = useState<number[]>([]);
   const [text, setText] = useState('');
+  const [drawing, setDrawing] = useState<string | null>(null);
   const [order, setOrder] = useState<string[]>(item.type === 'order' ? initialOrder(item) : []);
   const [confidence, setConfidence] = useState<Confidence>(2);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -76,6 +80,7 @@ export function QuestionCard(props: {
     if (item.type === 'mcq') return choice === null ? null : String(choice);
     if (item.type === 'order') return JSON.stringify(order);
     if (item.type === 'multi') return picks.length ? JSON.stringify([...picks].sort()) : null;
+    if (item.type === 'short' && !text.trim() && drawing) return '(diagram only)';
     return text.trim() ? text.trim() : null;
   };
 
@@ -112,7 +117,7 @@ export function QuestionCard(props: {
     if (item.type === 'order') return finishAttempt(resp, conf, markOrder(item, order));
     setPhase('marking');
     try {
-      await finishAttempt(resp, conf, await markShortAI(item, resp));
+      await finishAttempt(resp, conf, await markShortAI(item, resp, drawing ?? undefined));
     } catch (e) {
       setMarkNote(e instanceof AiUnavailableError ? `AI marking unavailable (${e.message}) — mark yourself against the rubric.` : 'AI marking failed — mark yourself against the rubric.');
       setPhase('selfmark');
@@ -200,7 +205,7 @@ export function QuestionCard(props: {
         <div class="ilo-line">
           {item.iloIds.map((id) => <span key={id}>🎯 <b>{id}</b> {ilos.get(id)?.text}</span>)}
         </div>
-        <div class="prompt">{item.prompt}</div>
+        <div class="prompt">{item.prompt}{item.diagram && <span class="diagram-ask"> (include a diagram)</span>}</div>
         {item.data && <DataView d={item.data} />}
         {item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
 
@@ -208,7 +213,12 @@ export function QuestionCard(props: {
           <>
             {item.type === 'mcq' && <McqInput item={item} value={choice} onChange={setChoice} />}
             {item.type === 'cloze' && <ClozeInput value={text} onChange={setText} onEnter={() => {}} />}
-            {item.type === 'short' && <ShortInput value={text} onChange={setText} />}
+            {item.type === 'short' && (item.diagram ? (
+              <div class="answer-split">
+                <ShortInput value={text} onChange={setText} />
+                <DrawPad ask={item.diagram.ask} onChange={setDrawing} />
+              </div>
+            ) : <ShortInput value={text} onChange={setText} />)}
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
             {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} />}
             {item.type === 'number' && <NumberInput value={text} onChange={setText} />}
@@ -239,7 +249,7 @@ export function QuestionCard(props: {
         )}
 
         {phase === 'feedback' && mark && attempt && (
-          <Feedback item={item} mark={mark} attempt={attempt} order={order} choice={choice} picks={picks} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel} />
+          <Feedback item={item} mark={mark} attempt={attempt} order={order} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel} />
         )}
       </div>
       <HelpChat
@@ -291,7 +301,7 @@ function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {
   return { cls: 'bad', txt: `${name} · ${e.pct}%`, emoji: '🧩' };
 }
 
-function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; choice: number | null; picks: number[]; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string }) {
+function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; choice: number | null; picks: number[]; drawing: string | null; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string }) {
   const { item, mark, attempt } = props;
   const v = mark.exam ? examVerdict(mark.exam, attempt.at) : verdict(mark.score, attempt.at);
   const xp = xpForAttempt(attempt);
@@ -307,7 +317,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
     if (item.type !== 'short' || mark.by !== 'ai') return;
     setRemark({ busy: true, before: mark.score });
     try {
-      const m = await remarkShortAI(item, attempt.response, reason.trim());
+      const m = await remarkShortAI(item, attempt.response, reason.trim(), props.drawing ?? undefined);
       await applyRemark(attempt, m);
       setRemark({ busy: false, before: mark.score, after: m });
     } catch {
@@ -403,15 +413,21 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
           </ul>
           {mark.reasoning && mark.by === 'ai' && <div class="muted">{mark.reasoning}</div>}
           <div><b>Model answer:</b> {item.answer}</div>
+          {item.diagram && (
+            <div class="diagram-compare">
+              <div><div class="small muted">Your diagram</div>{props.drawing ? <img class="your-drawing" src={props.drawing} alt="Your drawing" /> : <div class="small muted">None drawn</div>}</div>
+              <div><div class="small muted">Model diagram</div><Visual v={item.diagram.model} /></div>
+            </div>
+          )}
         </div>
       )}
 
       {item.type === 'short' && mark.feedback ? (
         <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}
-          {mark.nextLevel && <div class="next-level"><b>⬆️ For a first:</b> {mark.nextLevel}</div>}
+          {mark.nextLevel && <div class="next-level"><b>⬆️ For a first:</b> {mark.nextLevel}{mark.nextDiagram && <Visual v={mark.nextDiagram} />}</div>}
         </div>
       ) : detail ? (
-        <div class="detail-why"><b>Why:</b> {detail.explanation}</div>
+        <div class="detail-why"><b>Why:</b> {detail.explanation}{toVisual(detail.diagram) && <Visual v={toVisual(detail.diagram)!} />}</div>
       ) : (
         <div><b>{item.type === 'number' ? 'Working:' : 'Why:'}</b> <span class={item.type === 'number' ? 'working' : ''}>{item.explanation}</span>{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}</div>
       )}

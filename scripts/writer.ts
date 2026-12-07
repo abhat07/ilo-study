@@ -18,6 +18,7 @@ import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
+import { addDiagrams } from '../src/learn/diagrams';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -101,6 +102,18 @@ export async function run({ remote, backend, device, modules = [], log = console
         ev++;
       }
       if (ev) await syncOnce(remote, device);
+      // older written questions: add a diagram where the best answer would have one (a few batches a run)
+      let diag = 0;
+      for (let k = 0; k < 3; k++) {
+        const n = await addDiagrams(mod.id);
+        if (n === null) break;
+        diag += n;
+      }
+      if (diag) {
+        log(`${mod.name}: ${diag} older question${diag === 1 ? '' : 's'} now ask for a diagram`);
+        report.questions += diag;
+        await syncOnce(remote, device);
+      }
       const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;
       if (unseen < POOL_LOW) {
         log(`${mod.name}: writing review questions…`);

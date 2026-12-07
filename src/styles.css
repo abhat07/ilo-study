@@ -1227,3 +1227,15 @@ body.dash-enter .home-dash .a-badges { animation-delay: 0.78s; }
 @media (prefers-reduced-motion: reduce) {
   .welcome-title span { animation-duration: 0.01s; animation-delay: 0s !important; }
 }
+
+/* ============ Diagram questions: drawing box beside the answer, your drawing next to the model ============ */
+.diagram-ask { color: var(--brand); font-weight: 700; }
+.answer-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.answer-split textarea { height: 100%; min-height: 220px; }
+.drawpad { display: flex; flex-direction: column; gap: 6px; }
+.drawpad-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); }
+.drawpad-tools { display: flex; gap: 4px; flex: none; }
+.drawpad canvas { width: 100%; aspect-ratio: 560 / 400; background: #fff; border: 1px solid var(--line); border-radius: 12px; cursor: crosshair; touch-action: none; }
+.diagram-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; align-items: start; }
+.your-drawing { width: 100%; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.next-level .vis, .detail-why .vis, .help-msg .vis { margin-top: 8px; }
