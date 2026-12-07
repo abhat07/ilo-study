@@ -122,6 +122,10 @@ export interface Item {
   mergedFrom?: string[];
   /** the write-ahead computer has checked this question for repeats on its ILO */
   dupChecked?: boolean;
+  /** the point it tests, shared with other questions on it: they share one review schedule and take turns (learn/points.ts) */
+  point?: string;
+  /** the write-ahead computer has grouped this question's ILO by point */
+  pointChecked?: boolean;
   /** a longer written question: a light steer on what to cover, like a past-paper essay's "consider..." */
   guide?: string;
   /** the write-ahead computer has checked whether this older question should ask for a diagram */

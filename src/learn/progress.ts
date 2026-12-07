@@ -8,6 +8,7 @@
  */
 import type { Attempt, Item, LearnSection, Lecture } from '../types';
 import { isDue, retrievability } from '../engine/scheduler';
+import { dueKeys } from './points';
 
 export const CORRECT = 0.7;
 const EXPLAIN_SHARE = 0.1;
@@ -76,7 +77,7 @@ export function lectureState(lecture: Lecture, sections: LearnSection[], items: 
   const frac = sum / expected;
   const done = mine.length >= lecture.iloIds.length && mine.length > 0 && !current;
   const due = done
-    ? mine.flatMap((s) => liveItems(s, items)).filter((i) => i.seenCount > 0 && isDue(i.card, now)).length
+    ? dueKeys(mine.flatMap((s) => liveItems(s, items)), now).size
     : 0;
   return { frac: done ? 1 : Math.min(frac, 0.99), done, started, sections: mine.length, expected, currentSectionId: current, due };
 }

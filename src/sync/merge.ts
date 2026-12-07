@@ -20,6 +20,7 @@
 import type { Attempt, Chunk, Dispute, GenLog, Ilo, IngestEvent, Item, LearnSection, Lecture, Module, SessionRecord, SlideImage, SourceFile, SpendRecord } from '../types';
 import { replayCard } from '../engine/scheduler';
 import { historyOf, isSyncedGameKey, RESET_KEY } from './reset';
+import { sharePointCards } from '../learn/points';
 
 export type SyncFile = Omit<SourceFile, 'blob'>;
 export type SyncImage = Omit<SlideImage, 'blob'>;
@@ -176,6 +177,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
     if (hist.length === it.seenCount) return it; // one side already had every answer
     return { ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt) };
   });
+  items = sharePointCards(items, answersByItem); // questions on one point keep one schedule
 
   // Same passage + ILO + level generated on two devices: retire the unanswered duplicates.
   const byKey = new Map<string, Item[]>();

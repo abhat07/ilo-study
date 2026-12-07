@@ -10,6 +10,7 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
 import { estimateMastery } from './mastery';
 import { isDue, retrievability, review } from './scheduler';
+import { pointOf } from '../learn/points';
 import { levelFor } from './generate';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
@@ -87,16 +88,25 @@ export function selectNext(
     if (!it.iloIds.some((x) => recentIlos.has(x)) || items.length < 4) return it;
   }
 
-  const served = new Set(ctx.served);
+  // one question per point a session; a point you've answered offers only its least-answered question (they take turns)
+  const served = new Set(ctx.served.map((id) => (byId.get(id) ? pointOf(byId.get(id)!) : id)));
+  const answered = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
+  const turn = new Map<string, Item>();
+  for (const it of items) {
+    if (!it.point || it.status !== 'active') continue;
+    const t = turn.get(it.point);
+    if (!t || it.seenCount < t.seenCount || (it.seenCount === t.seenCount && hashStr(it.id + n) < hashStr(t.id + n))) turn.set(it.point, it);
+  }
   const examSlot = (n + 1) % EXAM_SLOT_EVERY === 0;
   let best: Item | null = null;
   let bestScore = -Infinity;
   for (const it of items) {
-    if (it.status !== 'active' || served.has(it.id)) continue;
+    if (it.status !== 'active' || served.has(pointOf(it))) continue;
+    if (it.point && answered.has(it.point) && turn.get(it.point) !== it) continue;
     // (a question matched to no ILO, e.g. some past-paper ones, counts as middling, not as never-pick)
     const m = it.iloIds.length ? Math.min(...it.iloIds.map((x) => mastery[x] ?? 0)) : 0.5;
     let s: number;
-    if (it.seenCount > 0) {
+    if (answered.has(pointOf(it))) {
       if (!isDue(it.card, now)) s = 0.1; // filler only
       else s = 3 + (1 - retrievability(it.card, now)) * 2 + (isDue(it.card, dayStart) ? 3 : 0); // the backlog (due before today) first
     } else {
@@ -240,9 +250,12 @@ export async function recordAttempt(
   };
   const fresh = (await d.get('items', it.id)) ?? it;
   const updated: Item = { ...fresh, card: review(fresh.card, mark.score, confidence, new Date(), hinted), seenCount: fresh.seenCount + 1 };
+  // the other questions on its point share the new schedule
+  const siblings = fresh.point ? (await byModule('items', fresh.moduleId)).filter((i) => i.point === fresh.point && i.id !== fresh.id) : [];
   const tx = d.transaction(['attempts', 'items', 'sessions'], 'readwrite');
   await tx.objectStore('attempts').put(attempt);
   await tx.objectStore('items').put(updated);
+  for (const sib of siblings) await tx.objectStore('items').put({ ...sib, card: updated.card });
   ctx.record.attemptIds.push(attempt.id);
   await tx.objectStore('sessions').put(ctx.record);
   await tx.done;

@@ -20,7 +20,7 @@
  */
 import { byModule, db, notifyChange } from '../db';
 import { dayKey } from '../engine/streak';
-import { isDue } from '../engine/scheduler';
+import { dueKeys, pointOf } from '../learn/points';
 import type { Attempt, Item } from '../types';
 
 /**
@@ -29,12 +29,14 @@ import type { Attempt, Item } from '../types';
  */
 export function reviewCounts(items: Item[], attempts: Attempt[], now: number): { dueNow: number; reviewsToday: number; backlog: number } {
   const start = midnight(now);
-  const before = new Set(attempts.filter((a) => a.at < start).map((a) => a.itemId));
-  const seen = items.filter((i) => i.status === 'active' && i.seenCount > 0);
+  // by point: questions on one point share a schedule, so a due point counts once (learn/points.ts)
+  const key = new Map(items.map((i) => [i.id, pointOf(i)]));
+  const k = (id: string) => key.get(id) ?? id;
+  const before = new Set(attempts.filter((a) => a.at < start).map((a) => k(a.itemId)));
   return {
-    dueNow: seen.filter((i) => isDue(i.card, new Date(now))).length,
-    backlog: seen.filter((i) => isDue(i.card, new Date(start))).length,
-    reviewsToday: attempts.filter((a) => a.at >= start && !a.elaboration && before.has(a.itemId)).length,
+    dueNow: dueKeys(items, new Date(now)).size,
+    backlog: dueKeys(items, new Date(start)).size,
+    reviewsToday: attempts.filter((a) => a.at >= start && !a.elaboration && before.has(k(a.itemId))).length,
   };
 }
 

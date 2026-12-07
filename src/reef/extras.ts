@@ -4,7 +4,7 @@
  *  - night dives: answers given between sunset and sunrise bring glowing night creatures (shown only at night)
  *  - souvenirs: every 10 lesson sections you finish leave an object on the seabed, with a memory of them
  */
-import { isDue } from '../engine/scheduler';
+import { dueKeys } from '../learn/points';
 import { sectionState, type Latest } from '../learn/progress';
 import type { Attempt, Item, LearnSection } from '../types';
 import { isNightAt } from './sun';
@@ -14,7 +14,7 @@ export const WEATHER = ['Clear water', 'A bit murky', 'Rain on the surface', 'A 
 
 /** Overdue reviews (questions you've seen whose review date has passed) → 0 clear … 3 storm. */
 export function weatherFrom(items: Item[], now = new Date()): Weather {
-  const due = items.filter((i) => i.status === 'active' && i.seenCount > 0 && isDue(i.card, now)).length;
+  const due = dueKeys(items, now).size;
   return { due, level: due > 60 ? 3 : due > 30 ? 2 : due > 10 ? 1 : 0 };
 }
 

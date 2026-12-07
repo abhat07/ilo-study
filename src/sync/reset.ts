@@ -10,6 +10,7 @@
 import { db, kvGet, notifyChange } from '../db';
 import type { Attempt, Item } from '../types';
 import { replayCard } from '../engine/scheduler';
+import { sharePointCards } from '../learn/points';
 
 /** A question's answers, including those of repeats folded into it. */
 export function historyOf(it: Pick<Item, 'id' | 'mergedFrom'>, byItem: Map<string, Attempt[]>): Attempt[] {
@@ -44,13 +45,13 @@ export async function enforceReset(at: number): Promise<number> {
   }
   for (const s of await tx.objectStore('sessions').getAll()) if (s.startedAt < at) { await tx.objectStore('sessions').delete(s.id); changed++; }
   for (const x of await tx.objectStore('disputes').getAll()) if (x.at < at) { await tx.objectStore('disputes').delete(x.id); changed++; }
-  for (const it of await tx.objectStore('items').getAll()) {
+  const all = await tx.objectStore('items').getAll();
+  const replayed = all.map((it) => {
     const hist = historyOf(it, kept).sort((p, q) => p.at - q.at);
-    if (it.seenCount !== hist.length) {
-      await tx.objectStore('items').put({ ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt) });
-      changed++;
-    }
-  }
+    return it.seenCount !== hist.length ? { ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt) } : it;
+  });
+  // questions on one point keep one schedule
+  for (const [k, it] of sharePointCards(replayed, kept).entries()) if (it !== all[k]) { await tx.objectStore('items').put(it); changed++; }
   for (const s of await tx.objectStore('sections').getAll()) {
     if ((s.seenAt || s.readTo) && s.updatedAt < at) {
       const { seenAt, readTo, ...rest } = s;

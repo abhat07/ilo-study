@@ -20,6 +20,7 @@ import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { addDiagrams, dropNonDrawings } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
+import { groupPoints } from '../src/learn/points';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -130,6 +131,17 @@ export async function run({ remote, backend, device, modules = [], log = console
       }
       if (checked) {
         if (reps) log(`${mod.name}: folded ${reps} repeat question${reps === 1 ? '' : 's'} into the ones they repeat`);
+        await syncOnce(remote, device);
+      }
+      // questions on the same point: one review schedule, taking turns (a few ILOs a run)
+      let grouped = 0, ilos = 0;
+      for (; ilos < 8; ilos++) {
+        const n = await groupPoints(mod.id);
+        if (n === null) break;
+        grouped += n;
+      }
+      if (ilos) {
+        if (grouped) log(`${mod.name}: ${grouped} questions grouped by the point they test (${ilos} ILO${ilos === 1 ? '' : 's'})`);
         await syncOnce(remote, device);
       }
       const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;

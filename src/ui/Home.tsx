@@ -3,7 +3,7 @@ import { fmtMin } from '../learn/progress';
 import { timeText } from './LectureList';
 import { byModule, db, ensureModules, notifyChange } from '../db';
 import type { Module } from '../types';
-import { isDue } from '../engine/scheduler';
+import { dueKeys } from '../learn/points';
 import { masteryMap } from '../engine/session';
 import { TopBar, go, useAi, useLive } from './common';
 import { settings } from '../settings';
@@ -43,7 +43,7 @@ async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: Reef
       m,
       files: files.filter((f) => f.status === 'active').length,
       ilos: ilos.length,
-      due: active.filter((i) => isDue(i.card)).length,
+      due: dueKeys(active).size,
       fresh: active.filter((i) => i.seenCount === 0).length,
       mastery: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0,
       secure: vals.filter((v) => v >= 0.8).length,
