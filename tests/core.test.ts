@@ -219,6 +219,13 @@ describe('session selection', () => {
     expect(selectNext([...due, ev], { served: ['x1'], retry: [] }, {}, fileOf)?.id).toMatch(/^d/);
     expect(selectNext([...due, paperQ], { served: ['x1', 'x2', 'x3'], retry: [] }, {}, fileOf)?.id).toBe('pp');
   });
+  it('the backlog (due before today) comes before reviews that fell due today', () => {
+    const now = new Date(2026, 11, 8, 15);
+    const at = (id: string, due: Date) => item({ id, iloIds: [id], seenCount: 2, card: { ...newCard(due), state: 2, due, last_review: new Date(due.getTime() - 864e5 * 20), stability: 30 } as any });
+    const today = ['t1', 't2', 't3'].map((id) => at(id, new Date(2026, 11, 8, 9)));
+    const old = at('old', new Date(2026, 11, 7, 20));
+    expect(selectNext([...today, old], { served: ['x1'], retry: [] }, {}, (i) => i.id, now)?.id).toBe('old');
+  });
   it('interleaves ILOs rather than blocking', () => {
     const a1 = item({ id: 'a1', iloIds: ['A-01'] });
     const a2 = item({ id: 'a2', iloIds: ['A-01'] });

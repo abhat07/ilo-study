@@ -72,6 +72,7 @@ export function selectNext(
 ): Item | null {
   const byId = new Map(items.map((i) => [i.id, i]));
   const n = ctx.served.length;
+  const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
   const lastItems = ctx.served.slice(-2).map((id) => byId.get(id)).filter(Boolean) as Item[];
   const recentIlos = new Set(lastItems.flatMap((i) => i.iloIds));
   const lastFile = lastItems.length ? fileOf(lastItems[lastItems.length - 1]) : '';
@@ -97,7 +98,7 @@ export function selectNext(
     let s: number;
     if (it.seenCount > 0) {
       if (!isDue(it.card, now)) s = 0.1; // filler only
-      else s = 3 + (1 - retrievability(it.card, now)) * 2;
+      else s = 3 + (1 - retrievability(it.card, now)) * 2 + (isDue(it.card, dayStart) ? 3 : 0); // the backlog (due before today) first
     } else {
       s = 2 + (1 - m) * 1.5;
       if (it.level !== levelFor(m)) s -= 1;

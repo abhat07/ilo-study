@@ -103,16 +103,21 @@ describe('safety of the filler checks', () => {
   });
 });
 
-import { reviewCounts, reviewGoals, REVIEW_CAP } from '../src/plan/target';
+import { reviewCounts, reviewGoals } from '../src/plan/target';
 import { newCard } from '../src/engine/scheduler';
 import type { Attempt, Item } from '../src/types';
 
 describe('due reviews first', () => {
   it('asks for every due review, or a share of 30 when there are more', () => {
     expect(reviewGoals([{ ...mods[0], dueNow: 8, reviewsToday: 2 }, { ...mods[1], dueNow: 5 }])).toEqual({ A: 10, G: 5 });
-    const big = reviewGoals([{ ...mods[0], dueNow: 60 }, { ...mods[1], dueNow: 12 }]);
-    expect(big).toEqual({ A: 25, G: 5 });
-    expect(big.G + big.A).toBeLessThanOrEqual(REVIEW_CAP);
+    // today's newly due: a share of 30
+    expect(reviewGoals([{ ...mods[0], dueNow: 60 }, { ...mods[1], dueNow: 12 }])).toEqual({ A: 25, G: 5 });
+  });
+  it('the whole backlog first, then up to 30 of today\'s', () => {
+    // 48 overdue from before today and 40 newly due today
+    expect(reviewGoals([{ ...mods[0], dueNow: 88, backlog: 48 }, { ...mods[1], dueNow: 0 }]).A).toBe(78);
+    // the backlog alone, when nothing new is due
+    expect(reviewGoals([{ ...mods[0], dueNow: 48, backlog: 48 }, { ...mods[1], dueNow: 0 }]).A).toBe(48);
   });
   it('the target needs the reviews as well as the lectures', () => {
     const withDue = [{ ...mods[0], dueNow: 4 }, { ...mods[1], dueNow: 0 }];
@@ -129,10 +134,10 @@ describe('due reviews first', () => {
     const item = (id: string, due: Date, seen = 1): Item => ({ id, status: 'active', seenCount: seen, card: { ...newCard(), due, state: 2 as const } }) as Item;
     const a = (itemId: string, at: number): Attempt => ({ id: itemId + at, itemId, at } as Attempt);
     const c = reviewCounts(
-      [item('old', new Date(yesterday)), item('new', new Date(now + 1e9)), item('fresh', new Date(yesterday), 0)],
+      [item('old', new Date(yesterday)), item('stale', new Date(now - 3 * 86_400_000)), item('new', new Date(now + 1e9)), item('fresh', new Date(yesterday), 0)],
       [a('old', yesterday), a('old', now - 3600e3), a('new', now - 7200e3), a('new', now - 3600e3)],
       now,
     );
-    expect(c).toEqual({ dueNow: 1, reviewsToday: 1 });
+    expect(c).toEqual({ dueNow: 2, reviewsToday: 1, backlog: 2 }); // both fell due before today
   });
 });

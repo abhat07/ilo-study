@@ -1,6 +1,6 @@
 /** Home, top: today's target in lecture progress, both modules, the lead alternating day by day. */
 import { useState } from 'preact/hooks';
-import { fmtLectures, loadTarget, REVIEW_CAP, TARGET_XP, type Target } from '../plan/target';
+import { fmtLectures, loadTarget, TARGET_XP, type Target } from '../plan/target';
 import { TARGET_VISITORS } from '../reef/catalogue';
 import { go, useLive } from './common';
 import { Ring } from './Visual';
@@ -56,10 +56,11 @@ function TargetView({ t }: { t: Target }) {
               <div class="small muted">{i === 0 ? '① Start with' : '② Then'}</div>
               <b>{m.short}</b> <span class="small">{fmtLectures(m.doneToday)} / {lec(m.goal)}{m.hit ? ' ✓' : ''}</span>
               <div class="small muted tc-detail">{fmtLectures(m.left)} of {m.lectures} lectures left{!m.complete ? ` (${m.uploaded} uploaded, ${m.lectures} assumed)` : ''}</div>
-              {m.reviewGoal > 0 && (
+              {(m.reviewGoal > 0 || (m.dueNow ?? 0) > 0) && (
                 <div class="small tc-reviews">
                   🔁 Reviews first: {m.reviewsDone}/{m.reviewGoal}{m.reviewsHit ? ' ✓' : ''}
-                  {!m.reviewsHit && <button class={'btn sm' + (i === 0 ? ' primary' : '')} onClick={() => go(`/m/${m.id}/study`)}>Review {m.reviewGoal - m.reviewsDone} due →</button>}
+                  {/* stays until nothing is due, even once today's goal is met */}
+                  {(m.dueNow ?? 0) > 0 && <button class={'btn sm' + (i === 0 && !m.reviewsHit ? ' primary' : '')} onClick={() => go(`/m/${m.id}/study`)}>{m.reviewsHit ? `Review ${m.dueNow} more due` : `Review ${Math.max(m.reviewGoal - m.reviewsDone, 1)} due`} →</button>}
                 </div>
               )}
               {m.next && (
@@ -71,7 +72,7 @@ function TargetView({ t }: { t: Target }) {
       </div>
       <details class="small muted tc-foot">
         <summary>How today's target works</summary>
-        Due reviews come first (up to {REVIEW_CAP} a day, so a backlog clears over a few days), then new lectures.
+        Due reviews come first: the whole backlog (anything due before today), then up to 30 of today's, then new lectures. The Review button stays until nothing is due.
         Both modules every day, starting with a different one each day: short gaps help you remember, and one module at a time
         keeps new material clear. All {total} lectures by {fmtDate(t.learnBy)} ({t.daysLeft} day{t.daysLeft === 1 ? '' : 's'} left, {fmtLectures(left)} to go),
         leaving January for review and past papers. Miss a day and the rest is spread over the days left automatically.

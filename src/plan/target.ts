@@ -7,8 +7,9 @@
  *    the days to the learn-by date (31 Dec), so January is free for review and past papers. It's fixed for the
  *    day when you first open the app, and works itself out again tomorrow, so a missed or light day is caught
  *    up automatically over the days remaining.
- *  - Due reviews come first: up to 30 a day (split between the modules by how many each has due), fixed for
- *    the day like the lecture goal. Any answer to a question you've seen before counts, including the recap
+ *  - Due reviews come first: the whole backlog (due before today), then up to 30 of today's newly due ones (split
+ *    between the modules by how many each has), fixed for the day like the lecture goal. Sessions serve the backlog
+ *    first, and the Review button stays until nothing is due. Any answer to a question you've seen before counts, including the recap
  *    questions inside lessons. The target needs both: reviews, then lectures.
  *  - Hitting it: +100 XP, a celebration (and a notification if you allow them), a target streak, and reef
  *    visitors for target streaks of 3, 7, 14 and 21 days.
@@ -26,17 +27,19 @@ import type { Attempt, Item } from '../types';
  * Reviews for the target: questions due now, and answers today to questions you'd already answered on an
  * earlier day (so retrying one you just missed doesn't count, but recap questions inside lessons do).
  */
-export function reviewCounts(items: Item[], attempts: Attempt[], now: number): { dueNow: number; reviewsToday: number } {
+export function reviewCounts(items: Item[], attempts: Attempt[], now: number): { dueNow: number; reviewsToday: number; backlog: number } {
   const start = midnight(now);
   const before = new Set(attempts.filter((a) => a.at < start).map((a) => a.itemId));
+  const seen = items.filter((i) => i.status === 'active' && i.seenCount > 0);
   return {
-    dueNow: items.filter((i) => i.status === 'active' && i.seenCount > 0 && isDue(i.card, new Date(now))).length,
+    dueNow: seen.filter((i) => isDue(i.card, new Date(now))).length,
+    backlog: seen.filter((i) => isDue(i.card, new Date(start))).length,
     reviewsToday: attempts.filter((a) => a.at >= start && !a.elaboration && before.has(a.itemId)).length,
   };
 }
 
 export const TARGET_XP = 100;
-/** Most due reviews a day's target asks for (a backlog clears over a few days). */
+/** Most of today's newly due reviews the target asks for (on top of the whole backlog). */
 export const REVIEW_CAP = 30;
 export const DAY_PREFIX = 'target:day:';
 export const DONE_PREFIX = 'target:done:';
@@ -58,6 +61,8 @@ export interface TargetModuleIn {
   dueNow?: number;
   /** answers today to questions you'd seen before */
   reviewsToday?: number;
+  /** of dueNow, the backlog: those that fell due before today */
+  backlog?: number;
 }
 
 export interface DayRec { at: number; /** last edit, so other devices take it (sync) */ upd?: number; base: Record<string, number>; goal: Record<string, number>; lead: string; lectures?: Record<string, number>; /** due reviews to do today, per module */ reviews?: Record<string, number> }
@@ -101,12 +106,17 @@ export function leadFor(ids: string[], now: number): string {
   return ids.length ? ids[n % ids.length] : '';
 }
 
-/** Today's review goal per module: everything due, or a share of REVIEW_CAP by how much each has due. */
+/**
+ * Today's review goal per module: the whole backlog (everything that fell due before today) first, then up to
+ * REVIEW_CAP of today's newly due ones (split between the modules by how many each has).
+ */
 export function reviewGoals(mods: TargetModuleIn[]): Record<string, number> {
   // what was due at the start of the day: due now plus reviews already done today
   const due = Object.fromEntries(mods.map((m) => [m.id, (m.dueNow ?? 0) + (m.reviewsToday ?? 0)]));
-  const total = Object.values(due).reduce((a, b) => a + b, 0);
-  return Object.fromEntries(mods.map((m) => [m.id, total <= REVIEW_CAP ? due[m.id] : Math.round((REVIEW_CAP * due[m.id]) / total)]));
+  const old = Object.fromEntries(mods.map((m) => [m.id, Math.min(m.backlog ?? 0, due[m.id])]));
+  const fresh = Object.fromEntries(mods.map((m) => [m.id, due[m.id] - old[m.id]]));
+  const total = Object.values(fresh).reduce((a, b) => a + b, 0);
+  return Object.fromEntries(mods.map((m) => [m.id, old[m.id] + (total <= REVIEW_CAP ? fresh[m.id] : Math.round((REVIEW_CAP * fresh[m.id]) / total))]));
 }
 
 /** Today's goal per module: what's left, spread evenly over the days to the learn-by date. */
