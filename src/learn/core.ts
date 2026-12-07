@@ -29,13 +29,14 @@ export async function markCore(moduleId: string): Promise<number | null> {
     const cur = ideas.get(s.iloId) ?? { n: 0, stressed: 0 };
     ideas.set(s.iloId, { n: cur.n + s.points.length, stressed: cur.stressed + s.points.filter((p) => p.stressed).length });
   }
-  const sig = ilos.map((i) => `${i.id}:${ideas.get(i.id)?.n ?? 0}`).sort().join(',');
+  // v2: picks moved to the stronger model, so every module is asked again once
+  const sig = 'v2|' + ilos.map((i) => `${i.id}:${ideas.get(i.id)?.n ?? 0}`).sort().join(',');
   let rec = await kvGet<{ sig: string; ids: string[] } | undefined>(KEY + moduleId, undefined);
   if (rec?.sig !== sig) {
     const style = await styleGuide(moduleId);
     const out = await orSkip(callJSON<{ core: string[] }>({
       purpose: 'core concepts',
-      tier: 'BULK',
+      tier: 'MARK', // on the writer's subscription: Haiku's whole-module picks were too narrow
       system: CORE_SYSTEM,
       user: ilos
         .sort((a, b) => a.order - b.order)

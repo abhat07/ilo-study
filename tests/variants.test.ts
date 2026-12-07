@@ -38,7 +38,7 @@ describe('fresh data for data and context questions', () => {
     await d.put('attempts', att('w', 11, 0));
     await d.put('attempts', att('plain', 10, 1));
     let calls = 0;
-    setBackend(async () => { calls++; return { question: fresh }; });
+    setBackend(async (c: any) => (c.purpose === 'variant check' ? { working: '', correct: true } : (calls++, { question: fresh })));
     expect(await writeVariants('M')).toBe(1);
     expect(calls).toBe(1);
     const all = await d.getAll('items');
@@ -62,5 +62,16 @@ describe('fresh data for data and context questions', () => {
     expect(await writeVariants('M')).toBe(0);
     expect(calls).toBe(1);
     expect((await d.get('items', 'q'))!.status).toBe('active');
+  });
+
+  it('a new version whose answer key the checker gets differently is not used; the original stays', async () => {
+    const d = await db();
+    await d.put('chunks', { id: 'c1', moduleId: 'M', text: PASSAGE } as any);
+    await d.put('items', item({ id: 'q' }));
+    await d.put('attempts', att('q', 10, 1));
+    setBackend(async (c: any) => (c.purpose === 'variant check' ? { working: '5 x 2^3 = 40, not 30', correct: false } : { question: { ...fresh, answer: '30' } }));
+    expect(await writeVariants('M')).toBe(0);
+    expect((await d.get('items', 'q'))!.status).toBe('active');
+    expect((await d.getAll('items')).length).toBe(1);
   });
 });

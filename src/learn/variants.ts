@@ -1,7 +1,7 @@
 /**
  * Fresh data and scenarios for data and context questions, so review can't be passed from memory of the numbers:
  * once you've answered one right, the write-ahead computer (subscription) writes a new version testing the same
- * idea and skill with different data or context. It replaces the old one in review, keeping its answers (as its
+ * idea and skill with different data or context, and a stronger model re-solves it to check the answer key. It replaces the old one in review, keeping its answers (as its
  * history) and its review schedule. Each new version is replaced the same way after you get it right.
  */
 import { byModule, db, notifyChange, uid } from '../db';
@@ -14,7 +14,7 @@ import type { Attempt, Item } from '../types';
 
 /** Questions built on data, a calculation or a new scenario (past-paper, evidence and module-link questions stay as they are). */
 export const isContextual = (i: Item) =>
-  !i.paper && !i.evidence && !i.crossLink?.length && (!!i.data || i.transfer || i.type === 'number' || i.cacheKey.startsWith('context|'));
+  !i.paper && !i.evidence && !i.crossLink?.length && (!!i.data || i.transfer || i.type === 'number' || /^(context|variant)\|/.test(i.cacheKey));
 
 const SCHEMA = {
   type: 'object',
@@ -30,6 +30,30 @@ ${QUESTION_QUALITY}
 ${EXAM_STYLE}
 
 source_quote is copied verbatim (8-40 words) from the PASSAGE and supports the idea being tested.`;
+
+export const CHECK_SYSTEM = `You check the answer key of an exam-practice question for a second-year Biological Sciences undergraduate. Work the question out yourself first, from the passage and sound biology, redoing any calculation step by step. Then say whether the given answer (and, for multiple choice, the marked option) is correct. Say correct = false if it is wrong, if more than one option could be right, or if the question can't be answered from what it gives.`;
+
+const CHECK_SCHEMA = {
+  type: 'object',
+  properties: { working: { type: 'string' }, correct: { type: 'boolean' } },
+  required: ['working', 'correct'],
+  additionalProperties: false,
+};
+
+/** A second, stronger model solves the new version itself; a key it disagrees with is never used. */
+async function keyHolds(g: GenItemOut, passage: string): Promise<boolean> {
+  const out = await orSkip(callJSON<{ correct: boolean }>({
+    purpose: 'variant check',
+    tier: 'MARK',
+    system: CHECK_SYSTEM,
+    user: `PASSAGE:\n${passage}\n\nQUESTION (${g.type}):\n${JSON.stringify({ prompt: g.prompt, data: (g as any).data, options: g.options, correct_index: g.correct_index, correct_indices: g.correct_indices, answer: g.answer, steps: g.steps, rubric: g.rubric })}`,
+    schema: CHECK_SCHEMA,
+    maxTokens: 8000,
+    expectedOutputTokens: 800,
+    effort: 'medium',
+  }), null);
+  return out?.correct === true;
+}
 
 /** Write new versions for up to `max` questions you've just got right. Returns how many were replaced. */
 export async function writeVariants(moduleId: string, max = 10): Promise<number> {
@@ -60,7 +84,7 @@ export async function writeVariants(moduleId: string, max = 10): Promise<number>
       }), null);
       g = out?.question;
     }
-    if (!chunk || !g || g.type !== it.type || validateItem(g, chunk.text)) {
+    if (!chunk || !g || g.type !== it.type || validateItem(g, chunk.text) || !(await keyHolds(g, chunk.text))) {
       await d.put('items', { ...it, variantAt: now }); // try again only after your next right answer
       continue;
     }
