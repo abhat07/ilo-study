@@ -192,7 +192,7 @@ export function mockRespond(call: JsonCall): unknown {
     const title = (iloLine[2] ?? 'Lesson section').replace(/^(Describe|Explain|Interpret|Compare|Outline)\s+/i, '').replace(/^./, (c) => c.toUpperCase()).slice(0, 100);
     return {
       module_aims: [...u.matchAll(/^([A-Z]+-M\d+): /gm)].slice(0, 1).map((m) => m[1]),
-      title, intro: `This part of the lecture in ${points.length} small steps. After each one you answer a question on it, then one linking it back to the step before.`, points, visual, questions,
+      title, intro: `This part of the lecture in ${points.length} small steps. After each one you answer a question on it, and every few steps one linking them together.`, points, visual, questions,
     };
   }
   if (call.purpose.startsWith('tutor')) {

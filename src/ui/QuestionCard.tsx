@@ -95,6 +95,18 @@ export function QuestionCard(props: {
     props.onAnswered(a, m);
   };
 
+  // a written answer starts marking when you press Enter, so it's usually ready by the time you've said how sure you are
+  const early = useRef<{ key: string; p: Promise<MarkDetail> } | null>(null);
+  const markEarly = (resp: string) => {
+    const key = `${item.id}\u0000${resp}\u0000${drawing ?? ''}`;
+    if (early.current?.key !== key) {
+      const p = markShortAI(item, resp, drawing ?? undefined);
+      p.catch(() => {}); // a failure is handled when you submit
+      early.current = { key, p };
+    }
+    return early.current.p;
+  };
+
   const submit = async (conf: Confidence, skipped = false) => {
     setConfidence(conf);
     const resp = skipped ? '' : responseString();
@@ -120,7 +132,7 @@ export function QuestionCard(props: {
     if (item.type === 'order') return finishAttempt(resp, conf, markOrder(item, order));
     setPhase('marking');
     try {
-      await finishAttempt(resp, conf, await markShortAI(item, resp, drawing ?? undefined));
+      await finishAttempt(resp, conf, await markEarly(resp));
     } catch (e) {
       setMarkNote(e instanceof AiUnavailableError ? `AI marking unavailable (${e.message}) — mark yourself against the rubric.` : 'AI marking failed — mark yourself against the rubric.');
       setPhase('selfmark');
@@ -171,6 +183,7 @@ export function QuestionCard(props: {
         if (responseString() === null) return;
         e.preventDefault(); // also stops a focused option clicking again
         setConfirming(true);
+        if (item.type === 'short') void markEarly(responseString()!);
         return;
       }
       if ((item.type === 'mcq' || item.type === 'multi') && !typing) {

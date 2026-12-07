@@ -28,8 +28,8 @@ export function LectureList({ moduleId }: { moduleId: string }) {
         <a class="small" href={`#/m/${moduleId}/lectures`}>Edit lectures</a>
       </div>
       <p class="small muted" style={{ marginTop: '0px' }}>
-        Each lecture is a lesson taught in small steps from your slides and the recording transcript (🎙): one idea, a question on it, a question linking it back,
-        then the next idea. Wrong answers repeat until right; at 100% the lecture moves to spaced recap. Times are estimates
+        Each lecture is a lesson taught in small steps from your slides and the recording transcript (🎙): one idea, a question on it,
+        then the next idea, with a question every few steps linking them together. Wrong answers repeat until right; at 100% the lecture moves to spaced recap. Times are estimates
         and adjust to your own pace once you have answered a few questions.
       </p>
       {totalDue > 0 && <div class="pill-row" style={{ marginBottom: '8px' }}><span class="pill hot">⏰ {totalDue} recap questions due</span></div>}
