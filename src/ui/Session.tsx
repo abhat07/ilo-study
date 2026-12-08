@@ -6,7 +6,7 @@ import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
 import { settings } from '../settings';
 import { FocusMode } from './Focus';
-import { SESSION_TARGET_MS, endSession, nextItem, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
+import { SESSION_TARGET_MS, endSession, nextItem, startSession, startedSections, unlocked, covered, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go, where } from './common';
 import { syncNow } from '../sync/sync';
 import { Doodles, FootArt } from './Doodles';
@@ -69,7 +69,8 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
       // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
       const started = await startedSections();
       const reached = new Set((await byModule('items', moduleId)).filter((i) => i.seenCount > 0).map(pointOf));
-      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 : (i) => !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i)))) && unlocked(i, started));
+      const inCovered = covered(await byModule('sections', moduleId), await byModule('lectures', moduleId), started);
+      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 : (i) => !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i)))) && unlocked(i, started) && inCovered(i));
       ctxRef.current = ctx;
       let it = await nextItem(ctx);
       if (!it && !lectureId && !quick) {

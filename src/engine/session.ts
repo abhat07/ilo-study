@@ -7,7 +7,7 @@
  */
 import { parseNumber } from './itemText';
 import { byModule, db, notifyChange, uid } from '../db';
-import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
+import type { Attempt, Confidence, Ilo, Item, Lecture, LearnSection, MarkDetail, SessionRecord } from '../types';
 import { estimateMastery } from './mastery';
 import { isDue, retrievability, review } from './scheduler';
 import { groupOf, pointCards, pointOf } from '../learn/points';
@@ -41,6 +41,13 @@ export async function masteryMap(moduleId: string): Promise<Record<string, numbe
 export async function startedSections(): Promise<Set<string>> {
   const all = await (await db()).getAll('items');
   return new Set(all.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!));
+}
+
+/** A question you haven't met comes up in review only once you've started its lecture (no lecture: the lectures teaching all its ILOs). */
+export function covered(sections: Pick<LearnSection, 'id' | 'lectureId'>[], lectures: Pick<Lecture, 'id' | 'iloIds'>[], started: Set<string>) {
+  const lecs = new Set(sections.filter((s) => started.has(s.id)).map((s) => s.lectureId));
+  const ilos = new Set(lectures.filter((l) => lecs.has(l.id)).flatMap((l) => l.iloIds));
+  return (i: Item) => i.seenCount > 0 || (i.lectureId ? lecs.has(i.lectureId) : i.iloIds.every((x) => ilos.has(x)));
 }
 
 /** Evidence cards and links between modules wait until you've started the sections they draw on. */
