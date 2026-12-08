@@ -158,7 +158,7 @@ export function QuestionCard(props: {
   keys.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null;
     // keys belong to the help chat, shortcuts, or the lesson steps you went back to (this card is hidden then)
-    if (el?.closest('.help-panel, .calc') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
+    if (el?.closest('.help-panel, .calc, .drawpad') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     if (phase === 'answer') {
       if (confirming) {
