@@ -230,6 +230,8 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    before answering counts like using the helper (half evidence, comes back a little sooner). Before moving on, anything you got wrong
    a little earlier comes back for another try. Every 5th question in a row is a **spaced review** from an
    earlier section or the previous lecture.
+   In any review, a point you've got wrong 3 times since you last got it right first shows its lecture passage
+   (**Re-read this first**), then asks its least-missed question, and a miss then isn't asked again the same session.
 5. **End of section.** Link questions to earlier sections and the previous lecture (essay building blocks), then
    anything still wrong repeats until right. A section is complete only when every step is read **and** the
    latest answer to every question is right. The lecture's **progress ring** averages its sections, so it stalls

@@ -6,7 +6,7 @@ import { estimateMastery } from '../src/engine/mastery';
 import { gradeFor, newCard, review } from '../src/engine/scheduler';
 import { Rating } from 'ts-fsrs';
 import { validateItem, levelFor, lopsided } from '../src/engine/generate';
-import { markCloze, markOrder, selectNext } from '../src/engine/session';
+import { markCloze, markOrder, selectNext, stuckPoints } from '../src/engine/session';
 import { costGBP } from '../src/ai/pricing';
 import type { Attempt, Item } from '../src/types';
 
@@ -341,5 +341,34 @@ describe('help chat hints', () => {
     expect(before).not.toContain('SECRET');
     expect(before).toContain('NOT answered');
     expect(TUTOR_SYSTEM).toMatch(/never state/i);
+  });
+});
+
+describe('stuck points', () => {
+  const a = (n: number, itemId: string, score: number, extra: Partial<Attempt> = {}) => ({ id: `s${n}`, itemId, at: n, score, ...extra }) as Attempt;
+  const miss = (ids: string[], start = 1) => ids.map((id, k) => a(start + k, id, 0));
+  it('is stuck at 3 misses since the last right answer, summed over the point', () => {
+    const [x, y] = [item({ id: 'x', point: 'P' }), item({ id: 'y', point: 'P' })];
+    const s = stuckPoints([x, y], miss(['x', 'x', 'y']));
+    expect(s.get('P')).toEqual(new Map([['x', 2], ['y', 1]]));
+    expect(stuckPoints([x, y], miss(['x', 'x'])).size).toBe(0);
+  });
+  it('a right answer resets it; a disputed miss and an elaboration do not count', () => {
+    const x = item({ id: 'x' });
+    expect(stuckPoints([x], [...miss(['x', 'x']), a(3, 'x', 1), ...miss(['x', 'x'], 4)]).size).toBe(0);
+    expect(stuckPoints([x], [...miss(['x', 'x']), a(3, 'x', 0, { disputed: true }), a(4, 'x', 1, { elaboration: true })]).size).toBe(0);
+  });
+  it('counts misses on a retired older version', () => {
+    const x = item({ id: 'x', mergedFrom: ['old'] });
+    expect(stuckPoints([x], miss(['old', 'old', 'x'])).get('x')?.get('x')).toBe(3);
+  });
+  it('selectNext asks the least-missed question of a stuck point even if it was seen more', () => {
+    const answered = { ...newCard(), state: 2, due: new Date(0), last_review: new Date(0), stability: 1 } as any;
+    const [x, y] = [item({ id: 'x', point: 'P', seenCount: 1, card: answered }), item({ id: 'y', point: 'P', seenCount: 5, card: answered })];
+    const stuck = new Map([['P', new Map([['x', 3], ['y', 0]])]]);
+    expect(selectNext([x, y], { served: [], retry: [] }, {}, (i) => i.id, new Date(), new Map(), stuck)?.id).toBe('y');
+    expect(selectNext([x, y], { served: [], retry: [] }, {}, (i) => i.id)?.id).toBe('x');
+    // a stuck point's pending retry is skipped in favour of its least-missed question
+    expect(selectNext([x, y], { served: ['a', 'b', 'c', 'd', 'e'], retry: [{ itemId: 'x', after: 5 }] }, {}, (i) => i.id, new Date(), new Map(), stuck)?.id).toBe('y');
   });
 });

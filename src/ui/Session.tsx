@@ -14,6 +14,31 @@ import { confetti, toast } from './fun';
 import { achievements, loadGame, type GameState } from '../engine/game';
 import { QuestionCard } from './QuestionCard';
 import { tipFor } from '../engine/itemText';
+import { Highlighted } from './SourceView';
+
+/** The lecture passage around the quote, trimmed to about 600 characters. */
+function RereadCard({ item, onRead }: { item: Item; onRead: () => void }) {
+  const [text, setText] = useState(item.source.quote);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    btn.current?.focus();
+    void (async () => {
+      const full = (await (await db()).get('chunks', item.source.chunkId))?.text ?? item.source.quote;
+      const q = item.source.quote.trim(), i = full.toLowerCase().indexOf(q.toLowerCase());
+      if (i < 0) return; // quote not in the passage: the quote alone is clearer than an arbitrary slice
+      const from = Math.max(0, i - 300), to = Math.min(full.length, i + q.length + 300);
+      setText((from > 0 ? '… ' : '') + full.slice(from, to) + (to < full.length ? ' …' : ''));
+    })();
+  }, [item.id]);
+  return (
+    <div class="card">
+      <h3>Re-read this first</h3>
+      <p class="small muted">You've missed this a few times. Read it, then try again.</p>
+      <div class="passage small"><Highlighted text={text} quote={item.source.quote} /></div>
+      <button ref={btn} class="btn primary" onClick={onRead}>I've read it</button>
+    </div>
+  );
+}
 
 type Phase = 'loading' | 'question' | 'empty' | 'summary';
 
@@ -23,6 +48,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
   const [loadingMsg, setLoadingMsg] = useState('');
   const ctxRef = useRef<SessionCtx | null>(null);
   const [item, setItem] = useState<Item | null>(null);
+  const [readId, setReadId] = useState('');
   const [ilos, setIlos] = useState<Map<string, Ilo>>(new Map());
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [emptyMsg, setEmptyMsg] = useState('');
@@ -158,6 +184,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
 
   if (phase === 'summary' && summary) return <Summary summary={summary} moduleId={moduleId} xp={sessionXp} game={gameRef.current} quick={!!quick} />;
 
+  const rereading = !!item && !item.paper && !!ctxRef.current?.reread?.includes(item.id) && readId !== item.id;
   return (
     <div class="has-doodles">
       <Doodles set="session" rotate={answered} />
@@ -186,7 +213,10 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
           </div>
         )}
 
-        {item && phase === 'question' && ctxRef.current && (
+        {item && phase === 'question' && rereading && (
+          <RereadCard key={item.id} item={item} onRead={() => setReadId(item.id)} />
+        )}
+        {item && phase === 'question' && ctxRef.current && !rereading && (
           <QuestionCard key={item.id} ctx={ctxRef.current} item={item} ilos={ilos} onAnswered={onAnswered} onNext={next} onXp={celebrate}
             tags={ctxRef.current?.paired?.[item.id] ? [{ text: `🔀 often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
         )}

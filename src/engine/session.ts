@@ -15,6 +15,8 @@ import { levelFor } from './generate';
 import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
+import { isMiss } from './boss';
+import { historyOf } from '../sync/reset';
 
 export const SESSION_TARGET_MS = 15 * 60_000;
 export const SESSION_MAX_ITEMS = 24;
@@ -28,6 +30,8 @@ export interface SessionCtx {
   filter?: (i: Item) => boolean;
   /** questions picked to follow one on an ILO you mix up with theirs: item id -> that ILO */
   paired?: Record<string, string>;
+  /** questions served after their point went stuck: the UI shows the passage first, and a miss isn't retried */
+  reread?: string[];
 }
 
 export async function masteryMap(moduleId: string): Promise<Record<string, number>> {
@@ -63,6 +67,26 @@ export const isNewExamStyle = (it: Item) =>
 /** Every 4th mixed-review question is one of those when any is waiting, so a backlog of due reviews can't starve them. */
 export const EXAM_SLOT_EVERY = 4;
 
+/** A point missed this many times since its last right answer is stuck. */
+export const STUCK_AT = 3;
+
+/** Stuck points only: point key -> (active question id -> that question's lifetime misses). */
+export function stuckPoints(items: Item[], attempts: Attempt[]): Map<string, Map<string, number>> {
+  const byItem = new Map<string, Attempt[]>();
+  for (const a of attempts) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
+  const groups = new Map<string, Item[]>();
+  for (const i of items) groups.set(pointOf(i), [...(groups.get(pointOf(i)) ?? []), i]);
+  const out = new Map<string, Map<string, number>>();
+  for (const [k, group] of groups) {
+    const hist = [...new Map(group.flatMap((i) => historyOf(i, byItem)).map((a) => [a.id, a])).values()].sort((p, q) => p.at - q.at);
+    let run = 0;
+    for (const a of hist) if (isMiss(a)) run++; else if (!a.disputed && !a.elaboration) run = 0;
+    if (run < STUCK_AT) continue;
+    out.set(k, new Map(group.filter((i) => i.status === 'active').map((i) => [i.id, historyOf(i, byItem).filter(isMiss).length])));
+  }
+  return out;
+}
+
 /** Pure selection so it can be unit-tested. */
 export function selectNext(
   items: Item[],
@@ -71,6 +95,7 @@ export function selectNext(
   fileOf: (it: Item) => string,
   now = new Date(),
   confusable: Map<string, Set<string>> = new Map(),
+  stuck: Map<string, Map<string, number>> = new Map(),
 ): Item | null {
   const byId = new Map(items.map((i) => [i.id, i]));
   const n = ctx.served.length;
@@ -83,7 +108,8 @@ export function selectNext(
   // pair the last question with one on an ILO you mix it up with (unless the last two were already a pair)
   const partners = prev && !prev2?.iloIds.some((x) => partnersOf(prev).has(x)) ? partnersOf(prev) : new Set<string>();
 
-  const retryReady = ctx.retry.find((r) => r.after <= n && byId.get(r.itemId)?.status === 'active');
+  // a stuck point skips its retry: it comes back through its least-missed question, after the re-read card
+  const retryReady = ctx.retry.find((r) => r.after <= n && byId.get(r.itemId)?.status === 'active' && !stuck.has(pointOf(byId.get(r.itemId)!)));
   if (retryReady) {
     const it = byId.get(retryReady.itemId)!;
     if (!it.iloIds.some((x) => recentIlos.has(x)) || items.length < 4) return it;
@@ -97,7 +123,8 @@ export function selectNext(
     const g = groupOf(it);
     if (!g || it.status !== 'active') continue;
     const t = turn.get(g);
-    if (!t || it.seenCount < t.seenCount || (it.seenCount === t.seenCount && hashStr(it.id + n) < hashStr(t.id + n))) turn.set(g, it);
+    const miss = (x: Item) => stuck.get(g)?.get(x.id) ?? 0; // a stuck point asks its least-missed question
+    if (!t || miss(it) < miss(t) || (miss(it) === miss(t) && (it.seenCount < t.seenCount || (it.seenCount === t.seenCount && hashStr(it.id + n) < hashStr(t.id + n))))) turn.set(g, it);
   }
   const cards = pointCards(items);
   const examSlot = (n + 1) % EXAM_SLOT_EVERY === 0;
@@ -146,8 +173,10 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   const [all, mastery, attempts] = await Promise.all([byModule('items', moduleId), masteryMap(moduleId), byModule('attempts', moduleId)]);
   const items = ctx.filter ? all.filter(ctx.filter) : all;
   const confusable = confusablePairs(attempts, all);
-  const it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable);
+  const stuck = stuckPoints(all, attempts);
+  const it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck);
   if (it) {
+    if (stuck.has(pointOf(it))) (ctx.reread ??= []).push(it.id);
     const prev = all.find((x) => x.id === ctx.served[ctx.served.length - 1]);
     const partner = prev?.iloIds.find((x) => it.iloIds.some((y) => confusable.get(y)?.has(x)));
     if (partner) (ctx.paired ??= {})[it.id] = partner;
@@ -235,6 +264,7 @@ export async function recordAttempt(
   durationMs: number,
   hinted = false,
 ): Promise<Attempt> {
+  hinted ||= !!ctx.reread?.includes(it.id); // answered straight after re-reading the passage: half evidence, like the helper
   const d = await db();
   const attempt: Attempt = {
     id: uid('at_'),
@@ -267,7 +297,7 @@ export async function recordAttempt(
   ctx.record.attemptIds.push(attempt.id);
   await tx.objectStore('sessions').put(ctx.record);
   await tx.done;
-  if (mark.score < 0.7) ctx.retry.push({ itemId: it.id, after: ctx.served.length + RETRY_GAP });
+  if (mark.score < 0.7 && !ctx.reread?.includes(it.id)) ctx.retry.push({ itemId: it.id, after: ctx.served.length + RETRY_GAP });
   notifyChange();
   return attempt;
 }
