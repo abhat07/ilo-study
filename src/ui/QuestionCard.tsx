@@ -10,7 +10,7 @@ import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
 import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
-import { Spinner } from './common';
+import { Spinner, draft } from './common';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, optionOrder } from './answers';
 import { DataView } from './DataView';
 import { Calc } from './Calc';
@@ -54,8 +54,16 @@ export function QuestionCard(props: {
   const [phase, setPhase] = useState<QPhase>('answer');
   const [choice, setChoice] = useState<number | null>(null);
   const [picks, setPicks] = useState<number[]>([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => draft.get('draft:' + item.id) ?? '');
   const [drawing, setDrawing] = useState<string | null>(null);
+  // a typed answer survives a reload: saved as you type, cleared on submit (the drawing restores itself via DrawPad)
+  useEffect(() => {
+    if (phase !== 'answer') return; // leaving the answer phase cancels a pending save, so a submitted answer never comes back
+    const t = setTimeout(() => (text ? draft.set('draft:' + item.id, text) : draft.del('draft:' + item.id)), 500);
+    return () => clearTimeout(t);
+  }, [text, phase]);
+  // moving on or leaving the session drops an unsubmitted draft (a page reload doesn't unmount, so it survives that)
+  useEffect(() => () => { draft.del('draft:' + item.id); draft.del('draw:' + item.id); }, []);
   // rewrite and re-mark (written answers): practice only, it doesn't change the review schedule or mastery
   const [rewriting, setRewriting] = useState(false);
   const [rewrites, setRewrites] = useState(0);
@@ -91,6 +99,8 @@ export function QuestionCard(props: {
   };
 
   const finishAttempt = async (resp: string, conf: Confidence, m: MarkDetail) => {
+    draft.del('draft:' + item.id);
+    draft.del('draw:' + item.id);
     const a = await recordAttempt(props.ctx, item, resp, conf, m, Date.now() - shownAt.current, hintedRef.current || !!props.looked);
     setAttempt(a);
     setMark(m);
@@ -237,7 +247,7 @@ export function QuestionCard(props: {
             {item.type === 'short' && (item.diagram ? (
               <div class="answer-split">
                 <ShortInput value={text} onChange={setText} />
-                <DrawPad ask={item.diagram.ask} onChange={setDrawing} />
+                <DrawPad ask={item.diagram.ask} onChange={setDrawing} draftKey={'draw:' + item.id} />
               </div>
             ) : <ShortInput value={text} onChange={setText} />)}
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}

@@ -46,6 +46,9 @@ Production build: `npm run build` creates static files in `dist/`. `npm run prev
 Hosted on GitHub Pages. Every push to `main` runs the tests, builds, and redeploys
 (`.github/workflows/deploy.yml`). On a phone, open the link and choose **Add to Home Screen** (iPhone: Share →
 Add to Home Screen; Android Chrome: ⋮ → Install app). After the first visit it opens offline.
+A new version waits until you are on Home before it reloads, so it never interrupts a question; elsewhere a
+**New version: reload** chip in the top bar applies it sooner. A half-typed answer or drawing is also kept if the
+page reloads, and cleared once you submit.
 
 Only the app's code is hosted. Each device and browser keeps its **own** data: your key, ILOs, questions and
 progress. To move them, use Settings → **Export backup** on one device and **Restore** on the other. The key

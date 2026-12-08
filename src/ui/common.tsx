@@ -5,6 +5,14 @@ import { aiStatus, type AiStatus } from '../ai/client';
 import { onSyncStatus, syncStatus, type SyncStatus } from '../sync/sync';
 import { locatorLabel } from '../ingest/text';
 import type { Locator } from '../types';
+import { applyUpdate, onUpdatePending, updatePending } from '../update';
+
+/** sessionStorage drafts (typed answers, drawings) that survive a reload; storage errors are ignored. */
+export const draft = {
+  get: (k: string): string | null => { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string): void => { try { sessionStorage.setItem(k, v); } catch { /* full or blocked: just no draft */ } },
+  del: (k: string): void => { try { sessionStorage.removeItem(k); } catch { /* ignore */ } },
+};
 
 export function go(path: string): void {
   location.hash = '#' + path;
@@ -43,9 +51,16 @@ export function useSync(): SyncStatus {
   return s;
 }
 
+function useUpdatePending(): boolean {
+  const [p, setP] = useState(updatePending());
+  useEffect(() => onUpdatePending(setP), []);
+  return p;
+}
+
 export function TopBar(props: { title: string; back?: string; children?: ComponentChildren }) {
   const ai = useAi();
   const sync = useSync();
+  const update = useUpdatePending();
   return (
     <div class="topbar">
       {props.back !== undefined && (
@@ -55,6 +70,11 @@ export function TopBar(props: { title: string; back?: string; children?: Compone
       )}
       <h1>{props.back === undefined && <span class="logo" aria-hidden="true">🧠</span>}{props.title}</h1>
       {props.children}
+      {update && (
+        <button class="chip" title="A new version is ready: reload to get it" aria-label="New version ready, reload" onClick={applyUpdate}>
+          New version: reload
+        </button>
+      )}
       {sync.state !== 'off' && (
         <button
           class={'chip' + (sync.state === 'error' ? ' warn' : '')}

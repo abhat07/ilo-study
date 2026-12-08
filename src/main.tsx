@@ -26,15 +26,27 @@ import { startAutoSync } from './sync/sync';
 import { DemoBanner, DemoGate } from './ui/Demo';
 import { Intro } from './ui/Intro';
 import { isDemo } from './mode';
+import { isHomeRoute, setUpdate, updatePending } from './update';
+// on Home and not mid-typing (e.g. the Add module form)
+const safeToReload = () => isHomeRoute(location.hash) && !document.activeElement?.matches('input, textarea');
 
 applyTheme();
 void scrubRemovedFiles().finally(startAutoSync);
 void retireBadQuestions().catch(console.warn);
 
 // Installed apps keep a cached copy. Check for a new version when the app is opened, every time it comes back
-// to the foreground, and every 30 minutes; with autoUpdate the page reloads itself once the new version is ready.
-registerSW({
+// to the foreground, and every 30 minutes. A new version applies only on Home (never mid-question); elsewhere a
+// TopBar chip lets you reload when ready.
+const updateSW = registerSW({
   immediate: true,
+  onNeedRefresh() {
+    if (safeToReload()) return void updateSW(true);
+    if (!updatePending()) {
+      addEventListener('hashchange', () => safeToReload() && void updateSW(true));
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && safeToReload() && void updateSW(true));
+    }
+    setUpdate(() => void updateSW(true));
+  },
   onRegisteredSW(_url, reg) {
     if (!reg) return;
     const check = () => reg.update().catch(() => {});

@@ -5,15 +5,18 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
+import { draft } from './common';
 
 type Pt = [number, number];
 type Mark = { line: Pt[] } | { text: string; at: Pt };
 type Tool = 'pen' | 'line' | 'text';
 const W = 560, H = 400;
 
-export function DrawPad({ onChange, ask }: { onChange: (png: string | null) => void; ask: string }) {
+export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | null) => void; ask: string; draftKey?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [marks, setMarks] = useState<Mark[]>([]);
+  const [marks, setMarks] = useState<Mark[]>(() => {
+    try { return draftKey ? (JSON.parse(draft.get(draftKey) ?? '[]') as Mark[]) : []; } catch { return []; }
+  });
   const [tool, setTool] = useState<Tool>('pen');
   const [full, setFull] = useState(false);
   const [typing, setTyping] = useState<{ at: Pt; text: string } | null>(null);
@@ -45,6 +48,7 @@ export function DrawPad({ onChange, ask }: { onChange: (png: string | null) => v
   useEffect(() => {
     paint(marks);
     onChange(marks.length ? canvas.current!.toDataURL('image/png') : null);
+    if (draftKey) marks.length ? draft.set(draftKey, JSON.stringify(marks)) : draft.del(draftKey);
   }, [marks]);
   // switching full screen makes a new canvas element: draw on it again
   useEffect(() => paint(marks), [full]);
