@@ -16,8 +16,9 @@ import { loadReef, type ReefState } from '../reef/state';
 import { ReefCard } from './Reef';
 import { ExamCard } from './PlanPage';
 import { TargetCard } from './TargetCard';
+import { uploadsComplete } from '../plan/store';
 import { BriefingCard } from './Briefing';
-import { EssayNudge } from './EssayNudge';
+import { EssayNudge, essayReady } from './EssayNudge';
 import { WeekReportHome } from './WeekReport';
 
 interface CardInfo {
@@ -30,6 +31,7 @@ interface CardInfo {
   secure: number;
   pendingIlos: boolean;
   lectures: LectureRow[];
+  complete: boolean;
 }
 
 async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: ReefState }> {
@@ -50,6 +52,7 @@ async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: Reef
       secure: vals.filter((v) => v >= 0.8).length,
       pendingIlos: m.iloStatus !== 'confirmed',
       lectures: await lectureOverview(m.id),
+      complete: await uploadsComplete(m.id),
     });
   }
   const stats = await loadGame();
@@ -72,7 +75,7 @@ export function Home() {
       {/* wide screens: one screen, reef in the middle (see .home-dash in styles.css); phones: one column, usual order */}
       <div class="wrap home-dash">
         <div class="area a-plan">
-          <O n={1}><EssayNudge /></O>
+          <O n={1}><EssayNudge ready={!!data && essayReady(data.cards)} /></O>
           <O n={2} grow><TargetCard /></O>
           <O n={8}>
         {ai && !ai.ready && ai.reason !== 'offline' && (

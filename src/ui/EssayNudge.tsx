@@ -1,28 +1,26 @@
 /**
- * From 22 Dec (about three weeks before the January exams): a reminder to start essay practice. Essays are two
- * thirds of the marks and the skill needs several attempts, so it shouldn't be left to the last week.
- * Dismissing it hides it on this device.
+ * Once every module is fully uploaded and every lecture learnt, only reviews are left: a reminder to build exam-style
+ * essay practice next. Dismissing it hides it on this device.
  */
 import { useState } from 'preact/hooks';
+import { nextLecture, type LectureRow } from '../learn/overview';
 
-export const ESSAY_FROM = new Date(2026, 11, 22).getTime();
-export const ESSAY_UNTIL = new Date(2027, 0, 15).getTime();
 const KEY = 'ilo.essayNudgeHidden';
 
-export const showEssayNudge = (now = Date.now(), hidden = false) => !hidden && now >= ESSAY_FROM && now < ESSAY_UNTIL;
+/** True when there is at least one module, each has "all lectures uploaded" ticked, and none has a lecture left to learn. */
+export const essayReady = (mods: { complete: boolean; lectures: LectureRow[] }[]) =>
+  mods.length > 0 && mods.every((m) => m.complete && m.lectures.some((r) => r.lecture.iloIds.length) && !nextLecture(m.lectures));
 
-export function EssayNudge() {
+export function EssayNudge({ ready }: { ready: boolean }) {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } });
-  if (!showEssayNudge(Date.now(), hidden)) return null;
+  if (!ready || hidden) return null;
   const hide = () => { try { localStorage.setItem(KEY, '1'); } catch { /* private mode */ } setHidden(true); };
   return (
     <div class="card essay-nudge">
-      <h2>📝 Time to start essay practice</h2>
+      <h2>📝 Every lecture is learnt: build essay practice next</h2>
       <p class="small">
-        Sections 2 and 3 are two thirds of your marks, and essay skill takes several attempts, so start now rather than
-        in the last week. Plan answers to the weighting of each part, cite your evidence cards, explain equations in
-        words, sketch the key diagram and link across lectures and modules. Essay practice in the app (questions in your
-        papers' style, marked part by part) isn't built yet: ask Claude Code to build it.
+        Only reviews are left now, so this is the time for exam-style essay practice. Ask Claude Code to build it:
+        choose 1 of 2 questions, sub-parts weighted like your papers, and each part marked against its own marking points.
       </p>
       <button class="btn ghost sm" onClick={hide}>Hide this</button>
     </div>

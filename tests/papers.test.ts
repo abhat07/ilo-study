@@ -184,7 +184,8 @@ describe('context questions for lessons written before they existed', () => {
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { unlocked } from '../src/engine/session';
-import { showEssayNudge, ESSAY_FROM, ESSAY_UNTIL } from '../src/ui/EssayNudge';
+import { essayReady } from '../src/ui/EssayNudge';
+import type { LectureRow } from '../src/learn/overview';
 import { markFrom } from '../src/engine/marking';
 import { markUser } from '../src/ai/prompts';
 
@@ -260,11 +261,15 @@ describe('links between modules', () => {
 });
 
 describe('essay practice reminder', () => {
-  it('shows from 22 Dec until the exams, unless hidden', () => {
-    expect(showEssayNudge(ESSAY_FROM - 1)).toBe(false);
-    expect(showEssayNudge(ESSAY_FROM + 1)).toBe(true);
-    expect(showEssayNudge(ESSAY_FROM + 1, true)).toBe(false);
-    expect(showEssayNudge(ESSAY_UNTIL)).toBe(false);
+  const row = (done: boolean, ilos = 1) => ({ lecture: { number: 1, iloIds: Array(ilos).fill('i') }, st: { done } }) as unknown as LectureRow;
+  const m = (complete: boolean, lectures: LectureRow[]) => ({ complete, lectures });
+  it('shows only once every module is fully uploaded and every lecture learnt', () => {
+    expect(essayReady([m(true, [row(true), row(true)]), m(true, [row(true)])])).toBe(true);
+    expect(essayReady([m(true, [row(true)]), m(false, [row(true)])])).toBe(false); // a module not ticked as uploaded
+    expect(essayReady([m(true, [row(true), row(false)])])).toBe(false); // a lecture still to learn
+    expect(essayReady([m(true, [row(true), row(false, 0)])])).toBe(true); // lectures with no ILOs don't count
+    expect(essayReady([m(true, [])])).toBe(false); // ILOs not confirmed yet: no lectures
+    expect(essayReady([])).toBe(false);
   });
 });
 

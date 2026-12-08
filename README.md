@@ -361,7 +361,7 @@ default. Both are remembered per device.
   backlog of overdue reviews can't hold them back. The daily target still counts only overdue reviews.
 * **"⬆️ For a first"**: the marker adds one specific sentence on what would lift a written answer towards a first,
   the way this module's mark schemes reward it (from the past papers' style guide). It never changes the mark.
-* **Essay practice reminder** (`src/ui/EssayNudge.tsx`): a home-screen card from 22 Dec until mid-January.
+* **Essay practice reminder** (`src/ui/EssayNudge.tsx`): a home-screen card once every module is ticked as fully uploaded and every lecture is learnt, reminding you to have exam-style essay practice built.
 
 ## Past papers (`src/papers/`, module page)
 
