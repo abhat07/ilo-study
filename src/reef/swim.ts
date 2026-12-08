@@ -2,7 +2,7 @@
  * The living reef: every animal in the tank moves itself, frame by frame (no fixed loops), and so do its parts.
  *
  * How each kind gets around:
- *  - fish: wander on smooth curves, keep their distance, dart and glide, visit the reef, flee a fast cursor
+ *  - fish: wander on smooth curves, keep their distance, dart and glide, visit the reef
  *  - school: the same, matching their neighbours so shoals drift, split and rejoin
  *  - shark: a steady level patrol with wide turns, a slow tail sweep and now and then a smooth burst
  *  - giant (whale shark, dugong, sunfish): very slow; the dugong goes down to graze
@@ -485,25 +485,6 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
   foodLayer.setAttribute('fill', '#fde68a');
   svg.appendChild(foodLayer);
 
-  let cursor: Cursor | null = null;
-  let last = { x: 0, y: 0, at: 0 };
-  const toTank = (cx: number, cy: number) => {
-    const m = svg.getScreenCTM();
-    return m ? new DOMPoint(cx, cy).matrixTransform(m.inverse()) : null;
-  };
-  const onMove = (e: PointerEvent) => {
-    const p = toTank(e.clientX, e.clientY);
-    if (!p) return;
-    const now = performance.now();
-    const dt = Math.max(0.008, (now - last.at) / 1000);
-    const speed = last.at ? Math.hypot(p.x - last.x, p.y - last.y) / dt : 0;
-    cursor = { x: p.x, y: p.y, speed: cursor ? cursor.speed * 0.5 + speed * 0.5 : speed };
-    last = { x: p.x, y: p.y, at: now };
-  };
-  const onLeave = () => { cursor = null; last.at = 0; };
-  svg.addEventListener('pointermove', onMove);
-  svg.addEventListener('pointerleave', onLeave);
-
   let raf = 0, prev = performance.now(), clock = 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
@@ -511,8 +492,7 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
     prev = now;
     if (document.documentElement.classList.contains('reef-still')) return;
     clock += dt;
-    step(agents, dt, cursor, sandY - 22, Math.random, food);
-    if (cursor) cursor.speed *= 0.9; // a still cursor stops scaring them
+    step(agents, dt, null, sandY - 22, Math.random, food); // the mouse never scares them
     // food that has been eaten or reached the sand goes
     for (const p of [...food]) if (p.y > sandY + 4) food.splice(food.indexOf(p), 1);
     for (const c of [...foodLayer.children]) if (!food.some((p) => p.el === c)) c.remove();
@@ -552,8 +532,6 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
   return {
     stop() {
       cancelAnimationFrame(raf);
-      svg.removeEventListener('pointermove', onMove);
-      svg.removeEventListener('pointerleave', onLeave);
       foodLayer.remove();
     },
     feed(x, y) {
