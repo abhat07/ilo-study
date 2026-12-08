@@ -300,18 +300,15 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
           <stop offset="1" stop-color="#c9ad74" />
         </linearGradient>
         {/* looking up: a bright window of sky in the surface, the water around it darker */}
-        <radialGradient id={`${id}-sn`} gradientUnits="userSpaceOnUse" cx={W / 2} cy="-4" r={W * 0.44} gradientTransform={`translate(${W / 2} -4) scale(1 0.16) translate(${-W / 2} 4)`}>
+        <radialGradient id={`${id}-sn`}>
           <stop offset="0" stop-color={warm ? '#fff1d6' : '#f0fbff'} stop-opacity="0.42" />
-          <stop offset="0.75" stop-color="#e0f7ff" stop-opacity="0.12" />
-          <stop offset="1" stop-color="#062a44" stop-opacity="0.32" />
+          <stop offset="0.55" stop-color="#e0f7ff" stop-opacity="0.12" />
+          <stop offset="0.72" stop-color="#062a44" stop-opacity="0.26" />
+          <stop offset="1" stop-color="#062a44" stop-opacity="0" />
         </radialGradient>
-        <linearGradient id={`${id}-snf`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#000" /></linearGradient>
-        <mask id={`${id}-snm`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height="70"><rect width={W} height="70" fill={`url(#${id}-snf)`} /></mask>
-        <filter id={`${id}-far`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.8" /></filter>
+        <filter id={`${id}-far`} filterUnits="userSpaceOnUse" x="-10" y="-10" width={W + 20} height={sandY + 20}><feGaussianBlur stdDeviation="0.8" /></filter>
         <pattern id={`${id}-ca`} width="96" height="48" patternUnits="userSpaceOnUse" patternTransform="scale(1 0.55)"><path d={CAUSTIC} fill="none" stroke={causticInk} stroke-width="0.6" /></pattern>
         <pattern id={`${id}-cb`} width="96" height="48" patternUnits="userSpaceOnUse" patternTransform="scale(1.35 0.75)"><path d={CAUSTIC} fill="none" stroke={causticInk} stroke-width="0.6" /></pattern>
-        <linearGradient id={`${id}-cf`} gradientUnits="userSpaceOnUse" x1="0" y1={sandY - 30} x2="0" y2={H}><stop offset="0" stop-color="#fff" stop-opacity="0.25" /><stop offset="1" stop-color="#fff" /></linearGradient>
-        <mask id={`${id}-cm`} maskUnits="userSpaceOnUse" x="0" y={sandY - 34} width={W} height={H}><rect y={sandY - 34} width={W} height={H} fill={`url(#${id}-cf)`} /></mask>
         <clipPath id={`${id}-rock`}><path d={rockD} /></clipPath>
         <clipPath id={`${id}-sand`}><path d={sandD} /></clipPath>
         {/* sand grain */}
@@ -329,16 +326,15 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
           </g>
         )}
         {gold && <rect width={W} height={H} fill={`url(#${id}-g)`} />}
-        <rect width={W} height="70" fill={`url(#${id}-sn)`} mask={`url(#${id}-snm)`} />
+        <ellipse cx={W / 2} cy="-6" rx={W * 0.62} ry="64" fill={`url(#${id}-sn)`} />
         <g class="rf-surf" fill="none" stroke="#f0fbff" stroke-width="0.7" opacity="0.3">
           {[5, 9, 13].map((y, i) => <path d={`M ${f(W * 0.2 + i * 14)} ${y} q 18 -2.5 36 0 t 36 0 t 36 0 t 36 0 t 36 0`} />)}
         </g>
       </g>
       {/* far away: blurred, and hazed with the water's colour (water absorbs colour with distance) */}
-      <g filter={`url(#${id}-far)`}>
-        <Backdrop D={sandY} warm={warm} />
-        {far}
-      </g>
+      {/* only the still backdrop is blurred: blurring the moving far creatures redrew it every frame and flickered full screen */}
+      <g filter={`url(#${id}-far)`}><Backdrop D={sandY} warm={warm} /></g>
+      {far}
       <Midwater D={sandY} />
       <rect width={W} height={H} fill={`url(#${id}-w)`} opacity="0.35" />
       {mid}
@@ -358,7 +354,7 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
         <rect y={sandY} width={W} height="20" fill={`url(#${id}-ao)`} />
       </g>
       <SandDetail D={sandY} H={H} />
-      <g clip-path={`url(#${id}-rock)`} mask={`url(#${id}-cm)`} opacity={f((night ? 0.12 : 0.45) * murk)}>
+      <g clip-path={`url(#${id}-rock)`} opacity={f((night ? 0.1 : 0.34) * murk)}>
         <rect class="rf-caus-a" x="-140" y={sandY - 40} width={W + 280} height={H - sandY + 60} fill={`url(#${id}-ca)`} />
         <rect class="rf-caus-b" x="-140" y={sandY - 40} width={W + 280} height={H - sandY + 80} fill={`url(#${id}-cb)`} opacity="0.7" />
       </g>
