@@ -20,7 +20,7 @@
  */
 import { byModule, db, notifyChange } from '../db';
 import { dayKey } from '../engine/streak';
-import { dueKeys, pointOf } from '../learn/points';
+import { dueKeys, pointOf, reviewable } from '../learn/points';
 import type { Attempt, Item } from '../types';
 
 /**
@@ -193,6 +193,7 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
     import('../reef/state'), import('./load'), import('../learn/overview'), import('./store'),
   ]);
   const mods: TargetModuleIn[] = [];
+  const ok = await reviewable();
   for (const m of await sortedModules()) {
     if (m.iloStatus !== 'confirmed') continue;
     const rows = await lectureOverview(m.id);
@@ -200,7 +201,7 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
     const next = lectures.find((l) => !l.done);
     const [items, attempts] = await Promise.all([byModule('items', m.id), byModule('attempts', m.id)]);
     mods.push({
-      ...reviewCounts(items, attempts, now),
+      ...reviewCounts(items.filter(ok), attempts, now),
       id: m.id, short: m.short, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),
       next: !next ? undefined : next.placeholder

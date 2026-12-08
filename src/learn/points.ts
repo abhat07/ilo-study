@@ -8,7 +8,7 @@ import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
 import { isDue, newCard, replayCard } from '../engine/scheduler';
 import { historyOf } from '../sync/reset';
-import type { Attempt, Item } from '../types';
+import type { Attempt, Item, Lecture, LearnSection } from '../types';
 
 type Keyed = Pick<Item, 'id' | 'point' | 'sectionId' | 'pointIndex'>;
 /** Neighbouring lesson steps reviewed on one schedule (about a third of the reviews of one per step). */
@@ -62,6 +62,23 @@ export function sharePointCards(items: Item[], byItem: Map<string, Attempt[]>): 
     if (!same) fix.set(k, groupCard(members, byItem));
   }
   return fix.size ? items.map((it) => { const g = groupOf(it); return g && fix.has(g) ? { ...it, card: fix.get(g)! } : it; }) : items;
+}
+
+/**
+ * Review only asks about lectures you've started: a question (answered or not) waits until you've started its lecture
+ * (no lecture: the lectures teaching all its ILOs). Ones answered early don't count as due meanwhile.
+ */
+export function covered(sections: Pick<LearnSection, 'id' | 'lectureId'>[], lectures: Pick<Lecture, 'id' | 'iloIds'>[], started: Set<string>) {
+  const lecs = new Set(sections.filter((s) => started.has(s.id)).map((s) => s.lectureId));
+  const ilos = new Set(lectures.filter((l) => lecs.has(l.id)).flatMap((l) => l.iloIds));
+  return (i: Item) => (i.lectureId ? lecs.has(i.lectureId) : i.iloIds.every((x) => ilos.has(x)));
+}
+
+/** covered(), for every module, from what's stored. */
+export async function reviewable(): Promise<(i: Item) => boolean> {
+  const d = await db();
+  const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
+  return covered(sections, lectures, new Set(items.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!)));
 }
 
 const SCHEMA = {

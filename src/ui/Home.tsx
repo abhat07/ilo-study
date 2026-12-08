@@ -3,7 +3,7 @@ import { fmtMin } from '../learn/progress';
 import { timeText } from './LectureList';
 import { byModule, db, ensureModules, notifyChange } from '../db';
 import type { Module } from '../types';
-import { dueKeys } from '../learn/points';
+import { dueKeys, reviewable } from '../learn/points';
 import { masteryMap } from '../engine/session';
 import { TopBar, go, useAi, useLive } from './common';
 import { settings } from '../settings';
@@ -35,6 +35,7 @@ interface CardInfo {
 async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: ReefState }> {
   const mods = await ensureModules();
   const cards: CardInfo[] = [];
+  const ok = await reviewable();
   for (const m of mods.sort((a, b) => a.createdAt - b.createdAt)) {
     const [files, ilos, items] = await Promise.all([byModule('files', m.id), byModule('ilos', m.id), byModule('items', m.id)]);
     const active = items.filter((i) => i.status === 'active');
@@ -43,7 +44,7 @@ async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: Reef
       m,
       files: files.filter((f) => f.status === 'active').length,
       ilos: ilos.length,
-      due: dueKeys(active).size,
+      due: dueKeys(active.filter(ok)).size,
       fresh: active.filter((i) => i.seenCount === 0).length,
       mastery: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0,
       secure: vals.filter((v) => v >= 0.8).length,

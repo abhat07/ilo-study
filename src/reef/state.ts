@@ -13,6 +13,7 @@ import { earnedStructures, kelpGrowth } from './structures';
 import { BOSS_PREFIX, type BossRec } from '../engine/boss';
 import { nightAnswers, souvenirs, weatherFrom, type Souvenir, type Weather } from './extras';
 import { latestScores } from '../learn/progress';
+import { reviewable } from '../learn/points';
 import { rng } from './art';
 import { seasonStatus, type SeasonStatus } from './seasons';
 import { doneDays, targetStreak } from '../plan/target';
@@ -178,7 +179,7 @@ export async function loadReef(game?: GameState): Promise<ReefState> {
     polyps: modules.reduce((s, m) => s + m.polyps, 0),
     creatures: list.reduce((s, o) => s + o.count, 0),
     season,
-    weather: weatherFrom(items),
+    weather: weatherFrom(items.filter(await reviewable())),
     souvenirs: souvenirs(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)),
     nightAnswers: nights,
     structures,
