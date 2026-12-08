@@ -15,8 +15,21 @@ export function seededOrder(n: number, seed: string): number[] {
   return idx;
 }
 
-export function McqInput({ item, value, onChange }: { item: Item; value: number | null; onChange: (i: number) => void }) {
-  const order = seededOrder(item.options.length, item.id);
+/**
+ * The order options are shown in this time: reshuffled each time you've answered the question again, and for
+ * multiple choice the right answer never sits where it did last time, so you can't answer by position.
+ */
+export function optionOrder(item: Pick<Item, 'id' | 'options' | 'correctIndex' | 'type'>, round: number): number[] {
+  const n = item.options.length;
+  let order = seededOrder(n, `${item.id}:${round}`);
+  if (round > 0 && item.type === 'mcq' && n > 1) {
+    const before = optionOrder(item, round - 1).indexOf(item.correctIndex); // where it was actually shown last time
+    while (order.indexOf(item.correctIndex) === before) order = [...order.slice(1), order[0]];
+  }
+  return order;
+}
+
+export function McqInput({ item, value, onChange, order }: { item: Item; value: number | null; onChange: (i: number) => void; order: number[] }) {
   return (
     <div role="radiogroup">
       {order.map((oi, k) => (
@@ -35,8 +48,7 @@ export function McqInput({ item, value, onChange }: { item: Item; value: number 
 }
 
 /** Select all that apply: options toggle on and off. */
-export function MultiInput({ item, value, onChange }: { item: Item; value: number[]; onChange: (v: number[]) => void }) {
-  const order = seededOrder(item.options.length, item.id);
+export function MultiInput({ item, value, onChange, order }: { item: Item; value: number[]; onChange: (v: number[]) => void; order: number[] }) {
   return (
     <div role="group">
       {order.map((oi, k) => {
@@ -90,8 +102,8 @@ export function ShortInput({ value, onChange }: { value: string; onChange: (s: s
   );
 }
 
-export function initialOrder(item: Item): string[] {
-  let idx = seededOrder(item.steps.length, item.id);
+export function initialOrder(item: Item, round = 0): string[] {
+  let idx = seededOrder(item.steps.length, `${item.id}:${round}`);
   if (idx.every((v, i) => v === i)) idx = [...idx.slice(1), idx[0]];
   return idx.map((i) => item.steps[i]);
 }

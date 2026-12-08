@@ -11,7 +11,7 @@ import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
 import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
 import { Spinner } from './common';
-import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, seededOrder } from './answers';
+import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, optionOrder } from './answers';
 import { DataView } from './DataView';
 import { Calc } from './Calc';
 import { DrawPad } from './DrawPad';
@@ -59,7 +59,9 @@ export function QuestionCard(props: {
   // rewrite and re-mark (written answers): practice only, it doesn't change the review schedule or mastery
   const [rewriting, setRewriting] = useState(false);
   const [rewrites, setRewrites] = useState(0);
-  const [order, setOrder] = useState<string[]>(item.type === 'order' ? initialOrder(item) : []);
+  // options are reshuffled each time it comes round again (fixed while this card is up)
+  const [opts] = useState(() => optionOrder(item, item.seenCount));
+  const [order, setOrder] = useState<string[]>(item.type === 'order' ? initialOrder(item, item.seenCount) : []);
   const [confidence, setConfidence] = useState<Confidence>(2);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [mark, setMark] = useState<MarkDetail | null>(null);
@@ -190,7 +192,7 @@ export function QuestionCard(props: {
       if ((item.type === 'mcq' || item.type === 'multi') && !typing) {
         const k = /^[1-6]$/.test(e.key) ? Number(e.key) - 1 : /^[a-fA-F]$/.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1;
         if (k < 0 || k >= item.options.length) return;
-        const oi = seededOrder(item.options.length, item.id)[k];
+        const oi = opts[k];
         if (item.type === 'mcq') setChoice(oi);
         else setPicks((p) => (p.includes(oi) ? p.filter((x) => x !== oi) : [...p, oi]));
       }
@@ -230,7 +232,7 @@ export function QuestionCard(props: {
 
         {phase === 'answer' && (
           <>
-            {item.type === 'mcq' && <McqInput item={item} value={choice} onChange={setChoice} />}
+            {item.type === 'mcq' && <McqInput item={item} value={choice} onChange={setChoice} order={opts} />}
             {item.type === 'cloze' && <ClozeInput value={text} onChange={setText} onEnter={() => {}} />}
             {item.type === 'short' && (item.diagram ? (
               <div class="answer-split">
@@ -239,7 +241,7 @@ export function QuestionCard(props: {
               </div>
             ) : <ShortInput value={text} onChange={setText} />)}
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
-            {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} />}
+            {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} order={opts} />}
             {item.type === 'number' && <NumberInput value={text} onChange={setText} />}
             <div class="conf-label" aria-live="polite">
               {confirming
@@ -271,7 +273,7 @@ export function QuestionCard(props: {
           <Rewrite item={item} ctx={props.ctx} onCancel={() => setRewriting(false)}
             onMarked={(m, d) => { setMark(m); setDrawing(d); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
         ) : (
-          <Feedback key={rewrites} item={item} mark={mark} attempt={attempt} order={order} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
+          <Feedback key={rewrites} item={item} mark={mark} attempt={attempt} order={order} opts={opts} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
             practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' ? () => setRewriting(true) : undefined} />
         ))}
       </div>
@@ -361,7 +363,7 @@ function Rewrite({ item, ctx, onCancel, onMarked }: { item: Item; ctx: SessionCt
   );
 }
 
-function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; choice: number | null; picks: number[]; drawing: string | null; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string; practice?: boolean; onRewrite?: () => void }) {
+function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; opts: number[]; choice: number | null; picks: number[]; drawing: string | null; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string; practice?: boolean; onRewrite?: () => void }) {
   const { item, mark, attempt } = props;
   const v = mark.exam ? examVerdict(mark.exam, attempt.at) : verdict(mark.score, attempt.at);
   const xp = xpForAttempt(attempt);
@@ -421,7 +423,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
       {item.type === 'mcq' && (
         <div>
-          {seededOrder(item.options.length, item.id).map((oi, k) => (
+          {props.opts.map((oi, k) => (
             <div key={oi} class={'opt' + (oi === item.correctIndex ? ' right' : oi === props.choice ? ' wrong' : '')}>
               <span class="letter">{String.fromCharCode(65 + k)}</span>{item.options[oi]}
               <span class="why">{item.distractorWhy[oi]}</span>
@@ -432,7 +434,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       {item.type === 'multi' && (
         <div>
           <div class="small muted">{mark.reasoning}</div>
-          {seededOrder(item.options.length, item.id).map((oi, k) => {
+          {props.opts.map((oi, k) => {
             const right = (item.correctIndices ?? []).includes(oi);
             const picked = props.picks.includes(oi);
             return (
