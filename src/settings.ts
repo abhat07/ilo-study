@@ -12,6 +12,7 @@ const K = {
   name: 'ilo.name',
   theme: 'ilo.theme',
   wait: 'ilo.waitForComputer',
+  intro: 'ilo.introDay',
 };
 
 export const THEMES = ['brass', 'clay', 'sage', 'tide', 'ember'] as const;
@@ -65,6 +66,13 @@ export const settings = {
   },
   setWaitForComputer(on: boolean): void {
     localStorage.setItem(K.wait, on ? '1' : '0');
+  },
+  /** The opening reef + drawings play once a day; later opens that day go straight to the welcome. */
+  introPlayedToday(): boolean {
+    return localStorage.getItem(K.intro) === new Date().toDateString();
+  },
+  markIntroPlayed(): void {
+    localStorage.setItem(K.intro, new Date().toDateString());
   },
   /** Development only: answers come from a local fake model so the app can be tested without an API key. */
   mock(): boolean {

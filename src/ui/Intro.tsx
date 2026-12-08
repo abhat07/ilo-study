@@ -1,9 +1,10 @@
 /**
- * Opening sequence, every time the app opens (not when you go back to the dashboard inside the app):
+ * Opening sequence when the app opens (not when you go back to the dashboard inside the app). Steps 1–2 play on
+ * the first open of the day only; later opens that day start at the welcome:
  *   1. your reef, full window and animated, for a random 3–8 s
  *   2. it fades to a blank screen and the background diagrams draw themselves in (~2.5 s)
  *   3. "Welcome back, <name>" spells itself out, then today's target, briefing, exams and streak appear together
- *   4. Continue (or Enter) opens the dashboard
+ *   4. Start now (or Enter) opens the lead module's due reviews, else its next lecture; Continue opens the dashboard
  * A small Skip in the bottom right jumps to the welcome.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -15,7 +16,7 @@ import { examDate } from '../plan/store';
 import { settings } from '../settings';
 import { ReefTank, tankH } from './Reef';
 import { Doodles } from './Doodles';
-import { useLive } from './common';
+import { go, useLive } from './common';
 
 type Phase = 'reef' | 'fade' | 'draw' | 'welcome' | 'leave';
 const DRAW_MS = 2600;
@@ -24,7 +25,11 @@ const LEAVE_MS = 750;
 
 
 export function Intro({ onDone }: { onDone: () => void }) {
-  const [phase, setPhase] = useState<Phase>('reef');
+  const [phase, setPhase] = useState<Phase>(() => {
+    if (settings.introPlayedToday()) return 'welcome';
+    settings.markIntroPlayed();
+    return 'reef';
+  });
   const reef = useLive(() => loadReef());
   const reefMs = useRef(3000 + Math.random() * 5000);
   useEffect(() => {
@@ -55,7 +60,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       {(phase === 'draw' || phase === 'welcome' || phase === 'leave') && (
         <div class="intro-stage">
           <Doodles set="intro" />
-          {(phase === 'welcome' || phase === 'leave') && <Welcome onContinue={() => setPhase('leave')} />}
+          {(phase === 'welcome' || phase === 'leave') && <Welcome onContinue={(path) => { if (path) go(path); setPhase('leave'); }} />}
         </div>
       )}
       {phase !== 'leave' && <button class="intro-skip" onClick={skip}>Skip <span aria-hidden="true">›</span></button>}
@@ -67,7 +72,9 @@ const LETTER_MS = 55;
 /** below the greeting, text types out a little faster than a person could type */
 const CHAR_MS = 14;
 
-function Welcome({ onContinue }: { onContinue: () => void }) {
+type OnContinue = (path?: string) => void;
+
+function Welcome({ onContinue }: { onContinue: OnContinue }) {
   const data = useLive(async () => {
     const [target, brief, game, mods] = await Promise.all([loadTarget(), todaysBriefing(), loadGame(), sortedModules()]);
     const today = new Date();
@@ -81,13 +88,16 @@ function Welcome({ onContinue }: { onContinue: () => void }) {
       .filter((e) => e.days >= 0);
     return { target, brief, game, exams };
   });
+  // Start now: the lead module's due reviews, else its next lecture, else mixed review
+  const lead = data?.target?.modules[0];
+  const start = lead && (lead.dueNow ? `/m/${lead.id}/study` : lead.next?.path ?? `/m/${lead.id}/study`);
   useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.key === 'Enter') onContinue(); };
+    const on = (e: KeyboardEvent) => { if (e.key === 'Enter') onContinue(start); };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, []);
+  }, [start]);
   // nothing until the data is in, so the screen is laid out in its final place from the first frame
-  return data ? <WelcomeBody data={data} onContinue={onContinue} /> : null;
+  return data ? <WelcomeBody data={data} start={start} onContinue={onContinue} /> : null;
 }
 
 type Seg = { s: string[]; o: number };
@@ -104,7 +114,7 @@ function Ty({ g, shown }: { g: Seg; shown: number }) {
   );
 }
 
-function WelcomeBody({ data, onContinue }: { data: { target: Awaited<ReturnType<typeof loadTarget>>; brief: Awaited<ReturnType<typeof todaysBriefing>>; game: Awaited<ReturnType<typeof loadGame>>; exams: { short: string; days: number }[] }; onContinue: () => void }) {
+function WelcomeBody({ data, start, onContinue }: { data: { target: Awaited<ReturnType<typeof loadTarget>>; brief: Awaited<ReturnType<typeof todaysBriefing>>; game: Awaited<ReturnType<typeof loadGame>>; exams: { short: string; days: number }[] }; start?: string; onContinue: OnContinue }) {
   const name = settings.getName();
   const text = `Welcome back${name ? `, ${name}` : ''}`;
   const restAt = text.length * LETTER_MS + 300; // typing starts once the greeting has spelled out
@@ -162,7 +172,10 @@ function WelcomeBody({ data, onContinue }: { data: { target: Awaited<ReturnType<
             </ul>
           )}
         </div>
-        <button class={'btn primary welcome-go' + (shown >= total ? ' on' : '')} onClick={onContinue}>Continue <span class="kbd">↵</span></button>
+        <div class={'welcome-go' + (shown >= total ? ' on' : '')}>
+          {start && <button class="btn primary" onClick={() => onContinue(start)}>Start now <span class="kbd">↵</span></button>}
+          <button class={'btn' + (start ? '' : ' primary')} onClick={() => onContinue()}>Continue{!start && <span class="kbd">↵</span>}</button>
+        </div>
       </div>
     </div>
   );
