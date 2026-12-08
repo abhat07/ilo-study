@@ -10,8 +10,8 @@ import { go } from './common';
 import { toast } from './fun';
 import { MotionChip } from './motion';
 import { daysUntil } from '../reef/seasons';
-import { Backdrop, Glows, SandDetail, Scenery } from './ReefScenery';
-import { isNightAt } from '../reef/sun';
+import { Backdrop, Glows, Midwater, SandDetail, Scenery } from './ReefScenery';
+import { isNightAt, warmthAt } from '../reef/sun';
 import { WEATHER, type Souvenir, type SouvenirKind } from '../reef/extras';
 import { startSwim, type Kind, type Swim } from '../reef/swim';
 
@@ -57,6 +57,7 @@ function Sw(p: { kind: Kind; org: Organism; group?: string; x: number; y: number
     <g data-swim={p.kind} data-group={p.group ?? p.org.id} data-x={f(p.x)} data-y={f(p.y)} data-s={f(p.s)} data-v={f(p.v)} data-y0={f(p.y0)} data-y1={f(p.y1)}
       data-f={p.f} data-x0={p.x0} data-x1={p.x1} data-name={p.org.name} data-fact={p.org.fact}
       transform={`translate(${f(p.x)} ${f(p.y)}) scale(${f(left ? -p.s : p.s)} ${f(p.s)})`} opacity={p.opacity}>
+      {(p.kind === 'crawl' || p.kind === 'fixed') && <ellipse class="rf-shadow" rx="0" ry="0" fill="#1c140a" opacity="0.22" />}
       <g class="rf-flex">{p.children}</g>
     </g>
   );
@@ -84,7 +85,7 @@ function scene(reef: ReefState, H: number) {
       const back = j % 2 === 1;
       const x = x0 + r() * (x1 - x0);
       const y = sandY + (back ? 1 + r() * 4 : 9 + r() * 9);
-      ground.push({ y, el: <g transform={`translate(${f(x)} ${f(y)})`} class="rf-grow"><Coral sp={m.coral} s={s * (back ? 0.85 : 1)} seed={m.id + j} b={b} /></g> });
+      ground.push({ y, el: <g transform={`translate(${f(x)} ${f(y)})`} class="rf-grow"><ellipse cy="1.5" rx={f(11 * s)} ry={f(2.2 * s)} fill="#1c140a" opacity="0.2" /><Coral sp={m.coral} s={s * (back ? 0.85 : 1)} seed={m.id + j} b={b} /></g> });
     }
   });
 
@@ -193,15 +194,32 @@ function SouvenirArt({ kind }: { kind: SouvenirKind }) {
   }
 }
 
-/** Night in the app follows the real sunset (rechecked every few minutes while the reef is on screen). */
-function useNight(): boolean {
-  const [night, setNight] = useState(() => isNightAt(Date.now()));
+/** Night and the golden light of sunrise and sunset follow the real sky (rechecked every few minutes while the reef is on screen). */
+function useLight(): { night: boolean; warm: number } {
+  const read = () => ({ night: isNightAt(Date.now()), warm: Math.round(warmthAt(Date.now()) * 20) / 20 });
+  const [light, setLight] = useState(read);
   useEffect(() => {
-    const t = setInterval(() => setNight(isNightAt(Date.now())), 5 * 60_000);
+    const t = setInterval(() => setLight(read()), 3 * 60_000);
     return () => clearInterval(t);
   }, []);
-  return night;
+  return light;
 }
+
+/** The net of light on the seabed: one seamless tile of wobbly, overlapping rings (96 x 48) whose crossing lines make the net; two layers drift apart. */
+const CAUSTIC = (() => {
+  const r = rng('caustic'), tw = 96, th = 48, out: string[] = [];
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
+    const cx = (i + 0.5) * 16 + (r() - 0.5) * 8, cy = (j + 0.5) * 16 + (r() - 0.5) * 8;
+    const pts = Array.from({ length: 7 }, (_, k) => { const a = (k / 7) * Math.PI * 2 + (r() - 0.5) * 0.6, d = 8 + r() * 5; return [Math.cos(a) * d, Math.sin(a) * d]; });
+    // drawn again a tile away on every side, so the pattern has no seams
+    for (const ox of [-tw, 0, tw]) for (const oy of [-th, 0, th]) {
+      const P = pts.map(([x, y]) => [x + cx + ox, y + cy + oy]);
+      const mid = (a: number[], b: number[]) => `${f((a[0] + b[0]) / 2)} ${f((a[1] + b[1]) / 2)}`;
+      out.push(`M ${mid(P[6], P[0])} ` + P.map((p, k) => `Q ${f(p[0])} ${f(p[1])} ${mid(p, P[(k + 1) % 7])}`).join(' ') + ' Z');
+    }
+  }
+  return out.join(' ');
+})();
 
 /** `live` (the full-screen reef): click the water to drop food; hover a creature to see its name and a fact. */
 export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight, live }: { reef: ReefState; H?: number; onClick?: () => void; onSouvenir?: (s: Souvenir) => void; night?: boolean; live?: boolean }) {
@@ -233,8 +251,14 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
     const el = p && swim.current?.sim.at(p.x, p.y);
     setTip(el ? { name: el.dataset.name ?? '', fact: el.dataset.fact ?? '', x: e.clientX, y: e.clientY } : null);
   };
-  const nightNow = useNight();
-  const night = forceNight ?? nightNow;
+  const light = useLight();
+  const night = forceNight ?? light.night;
+  const warm = night ? 0 : light.warm;
+  // marine snow: near specks bigger and fainter, far ones small; swim.ts moves them with the current
+  const snow = useMemo(() => {
+    const q = rng('snow');
+    return Array.from({ length: 46 }, () => { const z = 0.25 + 0.75 * q(); return { z, x: q() * W, y: q() * (H - 34), r: 0.3 + 1.1 * z * z, o: 0.45 - 0.25 * z }; });
+  }, [H]);
   const wx = reef.weather.level;
   const id = `rf${H}`;
   const top = mix('#1b93c9', '#5f7d8c', b * 0.6);
@@ -243,6 +267,12 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
   // seasonal events switch effects on whatever the streak
   const fx = new Set(reef.season.active.map((e) => e.effect));
   const rays = streak >= 3 || fx.has('exam');
+  // the outline of the rock and sand together (caustics fall on both) and of the sand alone
+  const rockD = `M 0 ${sandY + 6} Q 40 ${sandY - 22} 90 ${sandY - 6} Q 130 ${sandY - 30} 190 ${sandY - 4} Q 250 ${sandY - 18} 300 ${sandY} Q 360 ${sandY - 26} 420 ${sandY - 4} Q 455 ${sandY - 14} ${W} ${sandY} L ${W} ${H} L 0 ${H} Z`;
+  const sandD = `M 0 ${sandY + 10} Q 80 ${sandY + 2} 160 ${sandY + 9} T 320 ${sandY + 8} T ${W} ${sandY + 6} L ${W} ${H} L 0 ${H} Z`;
+  const murk = wx >= 2 ? 0.25 : 1 - wx * 0.35;
+  // (a pattern's contents don't inherit colour from where it's used, so the caustics' colour is set on the pattern)
+  const causticInk = night ? '#cfe8ff' : warm ? '#ffe2b3' : '#fffbe8';
   const gold = streak >= 30 || fx.has('exam');
   const spawn = streak >= 7 || fx.has('spawn');
   const glow = streak >= 14 || fx.has('glow') || fx.has('bursts');
@@ -269,6 +299,27 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
           <stop offset="0" stop-color="#e9d6a4" />
           <stop offset="1" stop-color="#c9ad74" />
         </linearGradient>
+        {/* looking up: a bright window of sky in the surface, the water around it darker */}
+        <radialGradient id={`${id}-sn`} gradientUnits="userSpaceOnUse" cx={W / 2} cy="-4" r={W * 0.44} gradientTransform={`translate(${W / 2} -4) scale(1 0.16) translate(${-W / 2} 4)`}>
+          <stop offset="0" stop-color={warm ? '#fff1d6' : '#f0fbff'} stop-opacity="0.42" />
+          <stop offset="0.75" stop-color="#e0f7ff" stop-opacity="0.12" />
+          <stop offset="1" stop-color="#062a44" stop-opacity="0.32" />
+        </radialGradient>
+        <linearGradient id={`${id}-snf`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#000" /></linearGradient>
+        <mask id={`${id}-snm`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height="70"><rect width={W} height="70" fill={`url(#${id}-snf)`} /></mask>
+        <filter id={`${id}-far`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.8" /></filter>
+        <pattern id={`${id}-ca`} width="96" height="48" patternUnits="userSpaceOnUse" patternTransform="scale(1 0.55)"><path d={CAUSTIC} fill="none" stroke={causticInk} stroke-width="0.6" /></pattern>
+        <pattern id={`${id}-cb`} width="96" height="48" patternUnits="userSpaceOnUse" patternTransform="scale(1.35 0.75)"><path d={CAUSTIC} fill="none" stroke={causticInk} stroke-width="0.6" /></pattern>
+        <linearGradient id={`${id}-cf`} gradientUnits="userSpaceOnUse" x1="0" y1={sandY - 30} x2="0" y2={H}><stop offset="0" stop-color="#fff" stop-opacity="0.25" /><stop offset="1" stop-color="#fff" /></linearGradient>
+        <mask id={`${id}-cm`} maskUnits="userSpaceOnUse" x="0" y={sandY - 34} width={W} height={H}><rect y={sandY - 34} width={W} height={H} fill={`url(#${id}-cf)`} /></mask>
+        <clipPath id={`${id}-rock`}><path d={rockD} /></clipPath>
+        <clipPath id={`${id}-sand`}><path d={sandD} /></clipPath>
+        {/* sand grain */}
+        <pattern id={`${id}-gr`} width="9" height="9" patternUnits="userSpaceOnUse">
+          <circle cx="1.5" cy="2.2" r="0.45" fill="#6b5634" opacity="0.3" /><circle cx="6" cy="5" r="0.35" fill="#6b5634" opacity="0.22" />
+          <circle cx="4" cy="7.6" r="0.32" fill="#fff" opacity="0.28" /><circle cx="7.8" cy="1.2" r="0.3" fill="#fff" opacity="0.2" /><circle cx="2.6" cy="6" r="0.25" fill="#3f3320" opacity="0.2" />
+        </pattern>
+        <linearGradient id={`${id}-ao`} gradientUnits="userSpaceOnUse" x1="0" y1={sandY + 2} x2="0" y2={sandY + 18}><stop offset="0" stop-color="#2a2016" stop-opacity="0.32" /><stop offset="1" stop-color="#2a2016" stop-opacity="0" /></linearGradient>
       </defs>
       <rect width={W} height={H} fill={`url(#${id}-w)`} />
       <g class="rf-day">
@@ -278,30 +329,56 @@ export function ReefTank({ reef, H = 230, onClick, onSouvenir, night: forceNight
           </g>
         )}
         {gold && <rect width={W} height={H} fill={`url(#${id}-g)`} />}
+        <rect width={W} height="70" fill={`url(#${id}-sn)`} mask={`url(#${id}-snm)`} />
+        <g class="rf-surf" fill="none" stroke="#f0fbff" stroke-width="0.7" opacity="0.3">
+          {[5, 9, 13].map((y, i) => <path d={`M ${f(W * 0.2 + i * 14)} ${y} q 18 -2.5 36 0 t 36 0 t 36 0 t 36 0 t 36 0`} />)}
+        </g>
       </g>
-      <Backdrop D={sandY} />
-      {far}
+      {/* far away: blurred, and hazed with the water's colour (water absorbs colour with distance) */}
+      <g filter={`url(#${id}-far)`}>
+        <Backdrop D={sandY} warm={warm} />
+        {far}
+      </g>
+      <Midwater D={sandY} />
+      <rect width={W} height={H} fill={`url(#${id}-w)`} opacity="0.35" />
       {mid}
+      <rect width={W} height={H} fill={`url(#${id}-w)`} opacity="0.15" />
       <Scenery D={sandY} kelp={reef.kelp ?? 0} has={new Set(reef.structures ?? [])} />
       {/* live rock */}
-      <path d={`M 0 ${sandY + 6} Q 40 ${sandY - 22} 90 ${sandY - 6} Q 130 ${sandY - 30} 190 ${sandY - 4} Q 250 ${sandY - 18} 300 ${sandY} Q 360 ${sandY - 26} 420 ${sandY - 4} Q 455 ${sandY - 14} ${W} ${sandY} L ${W} ${H} L 0 ${H} Z`} fill="#4d4363" />
+      <path d={rockD} fill="#4d4363" />
       <g fill="#c06c8f" opacity="0.55">
         {[[60, -10], [150, -14], [250, -8], [380, -12], [440, -6]].map(([x, dy]) => <ellipse cx={x} cy={sandY + dy} rx="12" ry="4" />)}
       </g>
-      <path d={`M 0 ${sandY + 10} Q 80 ${sandY + 2} 160 ${sandY + 9} T 320 ${sandY + 8} T ${W} ${sandY + 6} L ${W} ${H} L 0 ${H} Z`} fill={`url(#${id}-s)`} />
+      <path d={sandD} fill={`url(#${id}-s)`} />
+      <g clip-path={`url(#${id}-sand)`}>
+        <g fill="#b39463" opacity="0.22">
+          {[[60, 14, 40], [190, 22, 55], [330, 12, 35], [420, 24, 45]].map(([x, dy, rx]) => <ellipse cx={x} cy={sandY + dy} rx={rx} ry={rx * 0.18} />)}
+        </g>
+        <rect y={sandY} width={W} height={H - sandY} fill={`url(#${id}-gr)`} />
+        <rect y={sandY} width={W} height="20" fill={`url(#${id}-ao)`} />
+      </g>
       <SandDetail D={sandY} H={H} />
+      <g clip-path={`url(#${id}-rock)`} mask={`url(#${id}-cm)`} opacity={f((night ? 0.12 : 0.45) * murk)}>
+        <rect class="rf-caus-a" x="-140" y={sandY - 40} width={W + 280} height={H - sandY + 60} fill={`url(#${id}-ca)`} />
+        <rect class="rf-caus-b" x="-140" y={sandY - 40} width={W + 280} height={H - sandY + 80} fill={`url(#${id}-cb)`} opacity="0.7" />
+      </g>
       {ground.map((p) => p.el)}
       {souv.map(({ s, x, y, flip }) => (
         <g key={s.n} transform={`translate(${f(x)} ${f(y)}) scale(${flip ? -1 : 1} 1)`} class={'rf-souvenir' + (onSouvenir ? ' tappable' : '')}
           onClick={onSouvenir ? (e) => { e.stopPropagation(); onSouvenir(s); } : undefined}>
           <title>{s.memory}</title>
+          <ellipse cy="6" rx="8" ry="1.6" fill="#1c140a" opacity="0.2" />
           <SouvenirArt kind={s.kind} />
         </g>
       ))}
       {water}
+      <g fill="#e6f4ff">
+        {snow.map((p) => <circle data-snow={f(p.z)} cx={f(p.x)} cy={f(p.y)} r={f(p.r)} opacity={f(p.o)} />)}
+      </g>
+      {warm > 0 && <rect width={W} height={H} fill="#ff9d4d" opacity={f(0.18 * warm)} />}
       {/* night: the water darkens, the moon shows through the surface and glowing creatures come out */}
       <g class="rf-night">
-        <rect width={W} height={H} fill="#020617" opacity="0.62" />
+        <rect width={W} height={H} fill="#020b1f" opacity="0.64" />
         <ellipse cx={W * 0.78} cy="-6" rx="46" ry="22" fill="#e0f2fe" opacity="0.12" />
         <g fill="#7ff9ff">
           {Array.from({ length: 40 }, () => <circle class="rf-twinkle" cx={f(r() * W)} cy={f(r() * sandY)} r={f(0.5 + r() * 0.8)} style={{ animationDelay: `${f(-r() * 4)}s` }} />)}

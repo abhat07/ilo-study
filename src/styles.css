@@ -746,7 +746,6 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .rf-swim { animation: rfSwim 20s ease-in-out infinite alternate; }
 .rf-bob { animation: rfBob 3.2s ease-in-out infinite alternate; }
 .rf-drift { animation: rfDrift 6s ease-in-out infinite alternate; }
-.rf-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: rfSway 5s ease-in-out infinite alternate; }
 .rf-grow { animation: rfAppear 0.9s ease both; }
 .rf-rays path { animation: rfRay 7s ease-in-out infinite alternate; }
 .rf-rise { animation: rfRise 9s linear infinite; }
@@ -755,7 +754,6 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 @keyframes rfSwim { from { transform: translateX(0); } to { transform: translateX(var(--dx, 100px)); } }
 @keyframes rfBob { from { transform: translateY(-1.5px); } to { transform: translateY(1.5px); } }
 @keyframes rfDrift { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
-@keyframes rfSway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
 @keyframes rfRay { from { opacity: 0.4; } to { opacity: 1; } }
 @keyframes rfRise { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 0.9; } 100% { transform: translateY(-190px); opacity: 0; } }
 @keyframes rfTwinkle { from { opacity: 0.1; } to { opacity: 0.95; } }
@@ -1239,3 +1237,15 @@ body.dash-enter .home-dash .a-badges { animation-delay: 0.78s; }
 .calc-grip { cursor: grab; user-select: none; touch-action: none; font-size: 0.8em; opacity: .6; text-align: center; margin: -4px 0 2px; }
 .calc-grip:active { cursor: grabbing; }
 .calc.moved { position: fixed; right: auto; width: 240px; z-index: 20; margin: 0; }
+
+/* reef realism: light shafts swaying with the surface, caustics drifting on the seabed, distant fish crossing the haze */
+.rf-shafts { transform-origin: 50% 0; animation: rfShafts 9s ease-in-out infinite alternate; }
+@keyframes rfShafts { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+.rf-caus-a { animation: rfCausA 18s linear infinite; }
+.rf-caus-b { animation: rfCausB 25s linear infinite; }
+@keyframes rfCausA { to { transform: translateX(-96px); } }
+@keyframes rfCausB { to { transform: translate(129.6px, -36px); } }
+.rf-mw-a { animation: rfMwA 150s linear infinite; animation-delay: -20s; }
+.rf-mw-b { animation: rfMwB 210s linear infinite; animation-delay: -130s; }
+@keyframes rfMwA { 0% { transform: translateX(-90px); } 42% { transform: translateX(570px); } 100% { transform: translateX(570px); } }
+@keyframes rfMwB { 0% { transform: translateX(570px); } 36% { transform: translateX(-90px); } 100% { transform: translateX(-90px); } }

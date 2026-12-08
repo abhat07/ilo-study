@@ -8,10 +8,13 @@
  *   <Glows>     night only: vents, the wreck's lamp, moonlit kelp
  * The night overlay darkens everything drawn before it, which turns the structures into silhouettes.
  */
+import { rng } from '../reef/art';
+
 const W = 480;
 const f = (n: number) => n.toFixed(1);
 
-export function Backdrop({ D }: { D: number }) {
+/** `warm` (0..1): sunrise or sunset, when the low sun slants the light shafts further. */
+export function Backdrop({ D, warm = 0 }: { D: number; warm?: number }) {
   return (
     <g>
       {/* two faded layers of distant reef, for depth */}
@@ -19,8 +22,10 @@ export function Backdrop({ D }: { D: number }) {
       <path d={`M 0 ${f(D - 12)} Q 40 ${f(D - 50)} 90 ${f(D - 30)} Q 140 ${f(D - 70)} 200 ${f(D - 40)} Q 260 ${f(D - 62)} 320 ${f(D - 35)} Q 380 ${f(D - 80)} 430 ${f(D - 45)} Q 460 ${f(D - 55)} ${W} ${f(D - 30)} L ${W} ${D} L 0 ${D} Z`} fill="#0b4d6e" opacity="0.4" />
       {/* soft light shafts and the surface */}
       {/* still and faint: the brighter, moving rays come with a 3-day streak */}
-      <g fill="#fff" opacity="0.03">
-        {[70, 210, 330].map((x) => <path d={`M ${x} 0 L ${x + 28} 0 L ${x + 90} ${D} L ${x + 46} ${D} Z`} />)}
+      <g transform={`skewX(${f(-22 * warm)})`}>
+        <g class="rf-shafts" fill="#fff" opacity={f(0.03 + 0.025 * warm)}>
+          {[70, 210, 330].map((x) => <path d={`M ${x} 0 L ${x + 28} 0 L ${x + 90} ${D} L ${x + 46} ${D} Z`} />)}
+        </g>
       </g>
       <rect width={W} height="5" fill="#e0f2fe" opacity="0.07" />
       <path class="rf-surf" d={`M 0 4 Q 30 1 60 4 T 120 4 T 180 4 T 240 4 T 300 4 T 360 4 T 420 4 T ${W} 4`} fill="none" stroke="#bae6fd" stroke-width="0.8" opacity="0.45" />
@@ -60,7 +65,7 @@ function Kelp({ D, k }: { D: number; k: number }) {
         const top = base - h;
         const blades = Math.floor(h / 15);
         return (
-          <g class="rf-sway" style={{ animationDelay: `${-i * 0.8}s`, animationDuration: `${6 + (i % 3)}s` }}>
+          <g data-surge={3.5 - (i % 3) * 0.5}>
             <path d={`M ${x} ${f(base)} Q ${x + 7} ${f(base - h / 2)} ${x + 2} ${f(top)}`} stroke="#6b5d22" stroke-width="1.6" fill="none" />
             {Array.from({ length: blades }, (_, j) => {
               const y = base - (j + 1) * 15;
@@ -129,7 +134,7 @@ function SeaWhips({ D }: { D: number }) {
       {[240, 244, 249, 253, 257, 261, 265].map((x, i) => {
         const h = D * (0.4 + ((i * 37) % 23) / 100);
         return (
-          <g class="rf-sway" style={{ animationDelay: `${-i * 0.6}s` }}>
+          <g data-surge="3">
             <path d={`M ${x} ${f(D + 4)} Q ${x + (i % 2 ? 6 : -6)} ${f(D - h / 2)} ${x + (i % 2 ? 2 : -3)} ${f(D - h)}`} stroke={cols[i % 3]} stroke-width="1.4" fill="none" />
           </g>
         );
@@ -217,7 +222,7 @@ export function SandDetail({ D, H }: { D: number; H: number }) {
         {[[150, 16], [210, 22], [260, 14], [320, 20], [180, 26], [300, 27]].map(([x, dy]) => dy < H - D ? <path d={`M ${x} ${f(D + dy)} q 6 -2 12 0 t 12 0`} /> : null)}
       </g>
       {[134, 296, 362].map((x, k) => (
-        <g class="rf-sway" style={{ animationDelay: `${-k * 1.1}s` }}>
+        <g data-surge="7">
           {[0, 1, 2, 3, 4].map((i) => <path d={`M ${x + i * 2} ${f(D + 12)} q ${i % 2 ? 3 : -3} -6 ${i % 2 ? 1 : -1} ${f(-10 - (i % 3) * 3)}`} stroke="#4f8a3c" stroke-width="1.1" fill="none" />)}
         </g>
       ))}
@@ -236,6 +241,33 @@ export function Glows({ D, kelp, has }: { D: number; kelp: number; has: Set<stri
       })}
       {has.has('vents') && [[98, 46], [112, 64], [126, 34]].map(([x, h]) => <ellipse class="rf-twinkle" cx={x} cy={f(D + 3 - h)} rx="5" ry="3" fill="#fb923c" opacity="0.6" />)}
       {has.has('wreck') && <circle class="rf-twinkle" cx="226" cy={f(D - 26)} r="2.6" fill="#fde68a" />}
+    </g>
+  );
+}
+
+/**
+ * Open water life far off in the haze (scenery, not creatures you've earned): now and then a distant shoal crosses
+ * left to right, and a pair of larger fish comes back the other way, each with a long gap between passes.
+ */
+export function Midwater({ D }: { D: number }) {
+  const r = rng('midwater');
+  const fish = 'M -3 0 Q 0 -1.4 3 0 Q 0 1.4 -3 0 Z M -2.6 0 L -5 -1.4 L -5 1.4 Z';
+  return (
+    <g fill="#0a3a57" opacity="0.5">
+      <g transform={`translate(0 ${f(D * 0.42)})`}>
+        <g class="rf-mw-a">
+          {Array.from({ length: 18 }, (_, i) => {
+            const a = r() * Math.PI * 2, d = Math.sqrt(r());
+            return <g transform={`translate(${f(Math.cos(a) * d * 24)} ${f(Math.sin(a) * d * 8)})`}><path class="rf-bob" d={fish} style={{ animationDelay: `${f(-r() * 3)}s` }} /></g>;
+          })}
+        </g>
+      </g>
+      <g transform={`translate(0 ${f(D * 0.28)})`}>
+        <g class="rf-mw-b">
+          <path d={fish} transform="scale(-2.6 2.6)" />
+          <path d={fish} transform="translate(22 6) scale(-2.3 2.3)" />
+        </g>
+      </g>
     </g>
   );
 }

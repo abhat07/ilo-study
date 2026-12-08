@@ -56,6 +56,13 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const SWIMMERS = new Set<Kind>(['fish', 'school']);
 
+/**
+ * The water's surge (-1..1) at time t (seconds) and x: one slow back-and-forth for the whole tank that reaches the
+ * right-hand side a moment after the left, with a little flutter. Kelp, seagrass, sea whips, swaying animals and the
+ * drifting particles all move with it, so the reef leans together like a real swell.
+ */
+export const current = (t: number, x: number) => 0.8 * Math.sin(0.52 * t - x * 0.006) + 0.2 * Math.sin(1.7 * t + x * 0.04);
+
 export function makeAgent(kind: Kind, group: string, x: number, y: number, s: number, cruise: number, y0: number, y1: number, W: number, rand = Math.random, flags = ''): Agent {
   const f = new Set(flags.split(',').filter(Boolean));
   const still = kind === 'fixed' || kind === 'rest' || kind === 'crawl' || kind === 'jelly';
@@ -385,7 +392,7 @@ export function partAttr(a: Agent, q: Part, t: number): [string, string] | null 
     case 'tuck': return ['transform', about(px, py, `translate(${f(-3 * a.hide)} ${f(1.5 * a.hide)}) scale(${f(1 - 0.75 * a.hide)})`)];
     case 'duck': return ['transform', about(px, py, `scale(1 ${f(1 - 0.88 * a.hide + 0.04 * Math.sin(t * 0.9 + ph))})`)];
     case 'retract': return ['transform', about(px, py, `scale(${f(1 - 0.82 * a.hide)})`)];
-    case 'sway': return ['transform', rot(q.amp * Math.sin(t * q.sp + ph) * (1 - 0.7 * a.hide), px, py)];
+    case 'sway': return ['transform', rot(q.amp * (0.6 * current(t, a.x) + 0.4 * Math.sin(t * q.sp + ph)) * (1 - 0.7 * a.hide), px, py)];
     case 'ripple': return ['transform', about(px, py, `skewX(${f(4 * Math.sin(a.gait))})`)];
     case 'inch': return ['transform', about(px, py, `scale(${f(1 + 0.07 * Math.sin(a.gait * 0.5))} ${f(1 - 0.05 * Math.sin(a.gait * 0.5))})`)];
     case 'camo': return ['opacity', f(a.camo)];
@@ -434,9 +441,18 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
       if (b.width > 0) {
         a.rx = (b.width / 2) * a.s * 0.85; a.ry = (b.height / 2) * a.s * 0.85;
         a.ox = (b.x + b.width / 2) * a.s; a.oy = (b.y + b.height / 2) * a.s;
+        // a seabed animal's contact shadow sits under its feet, as wide as it is
+        const sh = els[i].querySelector(':scope > .rf-shadow');
+        if (sh) for (const [k, v] of [['cx', b.x + b.width / 2], ['cy', b.y + b.height - 0.6], ['rx', b.width * 0.42], ['ry', Math.max(1, b.width * 0.07)]] as const) sh.setAttribute(k, f(v));
       }
     } catch { /* not laid out (hidden): keep the estimate */ }
   });
+  // plants and sea whips lean with the surge from their base
+  const surge = [...svg.querySelectorAll<SVGGElement>('[data-surge]')].map((el) => {
+    try { const b = el.getBBox(); return { el, x: b.x + b.width / 2, y: b.y + b.height, amp: Number(el.dataset.surge) || 4 }; } catch { return null; }
+  }).filter((g): g is NonNullable<typeof g> => !!g);
+  // marine snow: drifts down, pushed to and fro by the surge (nearer specks faster), back to the top when it lands
+  const snow = [...svg.querySelectorAll<SVGCircleElement>('[data-snow]')].map((el) => ({ el, z: Number(el.dataset.snow), x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy')) }));
   for (let k = 0; k < 300 && separate(agents, 0.05, true); k++);
   // a school sets off together
   const lead = new Map<string, Agent>();
@@ -484,6 +500,14 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
     for (const p of [...food]) if (p.y > sandY + 4) food.splice(food.indexOf(p), 1);
     for (const c of [...foodLayer.children]) if (!food.some((p) => p.el === c)) c.remove();
     for (const p of food) { p.el!.setAttribute('cx', f(p.x)); p.el!.setAttribute('cy', f(p.y)); }
+    for (const g of surge) g.el.setAttribute('transform', rot(g.amp * current(clock, g.x), g.x, g.y));
+    for (const p of snow) {
+      p.y += (1.2 + 2.6 * p.z) * dt;
+      p.x += (0.5 + 5 * p.z * current(clock, p.x)) * dt;
+      if (p.y > sandY + 14) { p.y = -2; p.x = Math.random() * W; }
+      p.x = ((p.x % W) + W) % W;
+      p.el.setAttribute('cx', f(p.x)); p.el.setAttribute('cy', f(p.y));
+    }
 
     agents.forEach((a, i) => {
       const { el, flex, tails, bits } = parts[i];
@@ -493,7 +517,7 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
       const w = Math.sin(a.phase);
       for (const { t, x } of tails) t.setAttribute('transform', rot(a.amp * w, x, 0));
       if (flex) {
-        if (a.kind === 'fixed' && a.f.has('sway')) flex.setAttribute('transform', rot(5 * Math.sin(clock * 0.6 + a.flap), 0, 0));
+        if (a.kind === 'fixed' && a.f.has('sway')) flex.setAttribute('transform', rot(5 * (0.65 * current(clock, a.x) + 0.35 * Math.sin(clock * 0.6 + a.flap)), 0, 0));
         else if (a.kind === 'ray' && a.mode === 'loop') flex.setAttribute('transform', `scale(1 ${f(Math.cos(a.loop * Math.PI * 2))})`);
         else if (a.kind === 'crawl' && a.f.has('hop') && a.f.has('hide')) flex.setAttribute('transform', `translate(0 ${f(6 * a.hide)}) scale(1 ${f(1 - 0.8 * a.hide)})`);
         else if (a.kind !== 'far' && a.kind !== 'fixed' && a.kind !== 'crawl' && a.kind !== 'jelly' && a.kind !== 'ray' && a.kind !== 'turtle') {

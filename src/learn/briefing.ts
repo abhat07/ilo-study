@@ -9,7 +9,7 @@
 import { byModule, db, kvGet, notifyChange } from '../db';
 import { callJSON, type JsonCall } from '../ai/client';
 import { estimateMastery } from '../engine/mastery';
-import { loadTarget } from '../plan/target';
+import { fmtLectures, loadTarget } from '../plan/target';
 import { sortedModules } from '../reef/state';
 
 export const BRIEF_PREFIX = 'brief:';
@@ -44,7 +44,7 @@ export async function plainBriefing(now = Date.now()): Promise<Briefing> {
   const top = weak.slice(0, 3).map(({ v, ...w }) => (void v, w));
   return {
     day: dayKey(now),
-    headline: target ? (target.hit ? 'Today’s target is already done. Anything more is a bonus.' : `Today: ${target.reviewGoal ? `${target.reviewGoal} due reviews first, then ` : ''}${target.goal} lecture${target.goal === 1 ? '' : 's'} to hit your target.`) : 'Set up a module to get a daily plan.',
+    headline: target ? (target.hit ? 'Today’s target is already done. Anything more is a bonus.' : `Today: ${target.reviewGoal ? `${target.reviewGoal} due reviews first, then ` : ''}${fmtLectures(target.goal)} lecture${target.goal === 1 ? '' : 's'} to hit your target.`) : 'Set up a module to get a daily plan.',
     today,
     weak: top,
     byComputer: false,
