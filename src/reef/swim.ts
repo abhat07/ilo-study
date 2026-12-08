@@ -127,7 +127,7 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
       a.ty = clamp(visitY - rand() * 25, a.y0, a.y1);
     } else if (k === 'fish' || k === 'school') {
       a.mode = 'dart';
-      a.t = 0.15 + rand() * 0.25;
+      a.t = 0.25 + rand() * 0.2;
       a.wander += (rand() - 0.5) * 2.4; // a sudden change of heading, sometimes nearly about-turn
     } else if (k === 'shark') {
       a.next = 30 + rand() * 40;
@@ -147,7 +147,8 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
     a.t = 0.45;
     a.wander = Math.atan2((a.y - threat.y) * 0.6, a.x - threat.x);
   }
-  if (a.mode === 'dart' && a.t <= 0) { a.mode = 'glide'; a.t = 0.6 + rand() * 1.2; }
+  // commit to where the dart actually went, so it doesn't turn straight back round
+  if (a.mode === 'dart' && a.t <= 0) { a.mode = 'glide'; a.t = 0.6 + rand() * 1.2; a.wander = Math.atan2(a.vy, a.vx); }
   if (a.mode === 'glide' && k !== 'ray' && k !== 'turtle' && (a.t <= 0 || sp < a.cruise * 0.6)) { a.mode = 'cruise'; a.t = 0; }
   if ((a.mode === 'burst' || a.mode === 'loop') && a.t <= 0) a.mode = 'cruise';
   if (a.mode === 'hover' && a.t <= 0) {
@@ -226,13 +227,15 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
   if (a.mode === 'cruise' && v > 1) a.wander += angleDiff(Math.atan2(a.vy, a.vx), a.wander) * Math.min(1, dt * 1.5);
 
   // turning round, tilt, tail; big ones turn and tilt slowly
-  const face = a.vx > 0.6 ? 1 : a.vx < -0.6 ? -1 : Math.sign(a.facing) || 1;
+  const turn = Math.max(0.6, a.cruise * 0.3); // only turn round when clearly swimming the other way
+  const face = a.vx > turn ? 1 : a.vx < -turn ? -1 : Math.sign(a.facing) || 1;
   if (a.mode !== 'hover') a.facing += (face - a.facing) * Math.min(1, dt * (patrol ? 1.4 : 4.5));
   const graze = k === 'giant' && a.mode === 'hover' ? 0.3 : 0;
   const tilt = k === 'rest' && a.mode === 'hover' ? 0 : clamp(Math.atan2(a.vy, Math.abs(a.vx) + 2), -0.5, 0.5) * (patrol ? 0.5 : 1) + graze;
   a.pitch += (tilt - a.pitch) * Math.min(1, dt * (patrol ? 1.5 : 4));
   const effort = a.mode === 'glide' ? 0.08 : a.mode === 'hover' ? (k === 'rest' ? 0 : 0.35) : a.mode === 'dart' ? 4 : clamp(v / a.cruise, 0.35, 2.6);
-  a.phase += dt * Math.PI * 2 * (patrol ? 0.35 + 0.5 * effort : 0.9 + 1.7 * effort);
+  // at most 4 beats a second: faster than the screen can draw smoothly looks like flicker
+  a.phase += dt * Math.PI * 2 * Math.min(4, patrol ? 0.35 + 0.5 * effort : 0.9 + 1.7 * effort);
   a.amp += (Math.min(effort, 2.2) * (patrol ? 9 : 13) - a.amp) * Math.min(1, dt * (a.mode === 'dart' ? 12 : 3));
   // wings and flippers beat while swimming, rest while gliding
   if ((k === 'ray' || k === 'turtle' || k === 'giant') && a.mode !== 'glide') a.flap += dt * Math.PI * 2 * (k === 'ray' ? 0.45 : k === 'giant' ? 0.25 : 0.6);
