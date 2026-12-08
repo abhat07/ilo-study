@@ -8,7 +8,7 @@
  * section of a lecture reads it back at a tenth of the price. Writing is split into prepare → call →
  * finish, so the request can be priced before it is sent (learn/writeAhead.ts).
  */
-import { byModule, db, notifyChange, uid } from '../db';
+import { byModule, db, kvGet, kvSet, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, LearnPoint, LearnSection, Lecture, SourceFile, Visual } from '../types';
 import { AiUnavailableError, callJSON, type JsonCall } from '../ai/client';
 import { MODELS } from '../ai/pricing';
@@ -378,6 +378,7 @@ export async function finishSection(job: Omit<SectionJob, 'call'>, out: LearnOut
   for (const it of items) await tx.objectStore('items').put(it);
   await tx.objectStore('sections').put(section);
   await tx.done;
+  await d.delete('kv', failKey(sectionId));
   notifyChange();
   return section;
 }
@@ -408,13 +409,31 @@ export async function sectionsToWrite(lecture: Lecture): Promise<string[]> {
 
 const generating = new Map<string, Promise<void>>();
 
+/** Paid failures per section are counted on this device only (not in the sync allowlist), so the Mac writer never sees them. */
+export const SECTION_FAIL_LIMIT = 2;
+const failKey = (sectionId: string) => `sectionFail:${sectionId}`;
+const failCount = (lecture: Lecture, id: string) => kvGet(failKey(sectionIdOf(lecture.id, id)), 0);
+
+/** The sections the browser may still pay the API to write (the Mac writer uses sectionsToWrite and writes them all). */
+export async function sectionsForApi(lecture: Lecture): Promise<string[]> {
+  const out: string[] = [];
+  for (const id of await sectionsToWrite(lecture)) if ((await failCount(lecture, id)) < SECTION_FAIL_LIMIT) out.push(id);
+  return out;
+}
+
+/** True when a section of this lecture failed on the API too often and is left for the computer. */
+export async function handedOver(lecture: Lecture): Promise<boolean> {
+  return (await sectionsToWrite(lecture)).length > (await sectionsForApi(lecture)).length;
+}
+
 /**
  * Make sure every ILO of the lecture has a section. The first missing one is awaited (so the lesson can
- * start); the rest are written in the background. Stops quietly if AI is unavailable or over the cap.
+ * start); the rest are written in the background. Stops quietly if AI is unavailable or over the cap; a
+ * section whose paid call failed SECTION_FAIL_LIMIT times is skipped from then on (see handedOver).
  */
 export async function ensureSections(lecture: Lecture): Promise<{ error?: string }> {
   if (generating.has(lecture.id)) return {};
-  const todo = await sectionsToWrite(lecture);
+  const todo = await sectionsForApi(lecture);
   if (!todo.length) return {};
   const ilos = new Map((await byModule('ilos', lecture.moduleId)).map((i) => [i.id, i]));
   let resolveFirst!: (e?: string) => void;
@@ -425,12 +444,20 @@ export async function ensureSections(lecture: Lecture): Promise<{ error?: string
         await generateSection(lecture, ilos.get(id)!, lecture.iloIds.indexOf(id));
         if (k === 0) resolveFirst();
       } catch (e) {
+        if (!(e instanceof AiUnavailableError) || e.paid) {
+          const n = (await failCount(lecture, id)) + 1;
+          await kvSet(failKey(sectionIdOf(lecture.id, id)), n);
+          if (n >= SECTION_FAIL_LIMIT) { // handed to the computer: stop paying, keep going with the others
+            if (k === 0) resolveFirst();
+            continue;
+          }
+        }
         const msg = e instanceof AiUnavailableError ? e.message : `Could not write this lesson: ${(e as Error).message}`;
         if (k === 0) resolveFirst(msg);
         break;
       }
     }
-  })().finally(() => generating.delete(lecture.id));
+  })().finally(() => { generating.delete(lecture.id); notifyChange(); });
   generating.set(lecture.id, job);
   const error = await first;
   return error ? { error } : {};

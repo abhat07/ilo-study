@@ -11,7 +11,7 @@ import { byModule, db, notifyChange } from '../db';
 import type { Ilo, Item, LearnSection, Lecture } from '../types';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
 import { buildLectures } from '../learn/lectures';
-import { ensureSections, isGeneratingLecture, isTranscript } from '../learn/sections';
+import { ensureSections, handedOver, isGeneratingLecture, isTranscript } from '../learn/sections';
 import { TranscriptButton } from './Transcript';
 import { HelpChat } from './HelpChat';
 import { moduleAims } from '../plan/store';
@@ -60,6 +60,7 @@ async function loadAll(moduleId: string, lectureId: string) {
     attempts,
     prediction,
     guess,
+    handedOver: lecture ? await handedOver(lecture) : false,
   };
 }
 type Data = Awaited<ReturnType<typeof loadAll>>;
@@ -80,6 +81,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const data = useLive(() => loadAll(moduleId, lectureId).catch((e) => { console.error(e); setLoadErr(e instanceof Error ? e.message : String(e)); return undefined; }), [lectureId]);
   const [mode, setMode] = useState<Mode>('loading');
   const [error, setError] = useState('');
+  const ensure = (l: Lecture) => void ensureSections(l).then((r) => r.error && setError(r.error));
   const [item, setItem] = useState<{ it: Item; review: boolean } | null>(null);
   const [step, setStep] = useState<{ secId: string; index: number } | null>(null);
   const [nextLabel, setNextLabel] = useState<string | undefined>(undefined);
@@ -101,7 +103,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     if (!data?.lecture || started.current) return;
     started.current = true;
     // with "Let my computer write lessons" on, missing lessons wait for the computer instead of the API
-    if (!settings.waitForComputer()) void ensureSections(data.lecture).then((r) => r.error && setError(r.error));
+    if (!settings.waitForComputer()) ensure(data.lecture);
     void loadGame().then((g) => (gameRef.current = g));
   }, [data?.lecture?.id]);
 
@@ -130,7 +132,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     }
     if (st.done) return setMode('done');
     if (data.sections.length < (data.lecture?.iloIds.length ?? 0))
-      return setMode(error ? 'error' : isGeneratingLecture(lectureId) ? 'waiting' : settings.waitForComputer() ? 'computer' : data.sections.length === 0 ? 'waiting' : 'error');
+      return setMode(error ? 'error' : isGeneratingLecture(lectureId) ? 'waiting' : settings.waitForComputer() || data.handedOver ? 'computer' : data.sections.length === 0 ? 'waiting' : 'error');
     setMode('done');
   }, [data, current?.id, st?.done, error]);
 
@@ -299,12 +301,12 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
           </div>
         )}
         {mode === 'predict' && data.prediction && <PredictCard lectureId={lectureId} questions={data.prediction.questions} />}
-        {mode === 'computer' && <ComputerWait lecture={lecture} more={data.sections.length > 0} onWrite={() => { setError(''); setMode('waiting'); void ensureSections(lecture).then((r) => r.error && setError(r.error)); }} onBack={() => go(`/m/${moduleId}`)} />}
+        {mode === 'computer' && <ComputerWait lecture={lecture} more={data.sections.length > 0} handedOver={data.handedOver} onWrite={() => { setError(''); setMode('waiting'); ensure(lecture); }} onBack={() => go(`/m/${moduleId}`)} />}
         {mode === 'error' && (
           <div class="card">
             <div class="err">{error || 'The lesson could not be written.'}</div>
             <div class="row" style={{ marginTop: '10px' }}>
-              <button class="btn" onClick={() => { setError(''); started.current = false; void ensureSections(lecture).then((r) => r.error && setError(r.error)); setMode('waiting'); }}>Try again</button>
+              <button class="btn" onClick={() => { setError(''); started.current = false; ensure(lecture); setMode('waiting'); }}>Try again</button>
               <button class="btn ghost" onClick={() => go(`/m/${moduleId}`)}>Back</button>
             </div>
           </div>
@@ -726,17 +728,17 @@ function AimsLine({ section }: { section: LearnSection }) {
 }
 
 /** A lecture (or the rest of one) not written yet, with "Let my computer write lessons" on. */
-function ComputerWait({ lecture, more, onWrite, onBack }: { lecture: Lecture; more: boolean; onWrite: () => void; onBack: () => void }) {
-  const est = useLive(() => estimateLecture(lecture), [lecture.id]);
+function ComputerWait({ lecture, more, handedOver, onWrite, onBack }: { lecture: Lecture; more: boolean; handedOver: boolean; onWrite: () => void; onBack: () => void }) {
+  const est = useLive(() => (handedOver ? Promise.resolve(undefined) : estimateLecture(lecture)), [lecture.id, handedOver]);
   return (
     <div class="card">
       <p>
-        🖥️ {more ? 'The rest of this lecture hasn’t' : 'This lecture’s lesson hasn’t'} been written yet. Your computer writes it on your Claude
-        subscription next time it’s on, or straight away if you run <code>npm run write-ahead</code> there.
+        🖥️ {handedOver ? <>Your computer will write this section. It runs on your Claude subscription next time it’s on, or straight away if you run <code>npm run write-ahead</code> there.</> : <>{more ? 'The rest of this lecture hasn’t' : 'This lecture’s lesson hasn’t'} been written yet. Your computer writes it on your Claude
+        subscription next time it’s on, or straight away if you run <code>npm run write-ahead</code> there.</>}
       </p>
       <ComputerLine />
       <div class="row" style={{ marginTop: '10px' }}>
-        <button class="btn primary" onClick={onWrite}>Write it now with the API{est ? ` (≈ £${est.estimate.toFixed(2)})` : ''}</button>
+        {!handedOver && <button class="btn primary" onClick={onWrite}>Write it now with the API{est ? ` (≈ £${est.estimate.toFixed(2)})` : ''}</button>}
         <button class="btn ghost" onClick={onBack}>Back</button>
       </div>
     </div>

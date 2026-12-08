@@ -9,14 +9,14 @@
 import { byModule, notifyChange } from '../db';
 import { estimateCall } from '../ai/client';
 import { buildLectures } from './lectures';
-import { prepareSection, sectionsToWrite, writeLecture } from './sections';
+import { prepareSection, sectionsForApi, writeLecture } from './sections';
 import type { Lecture } from '../types';
 
 /** The sections one lecture still needs written, and roughly what they cost through the API. */
 export async function estimateLecture(L: Lecture): Promise<{ sections: number; estimate: number }> {
   const ilos = new Map((await byModule('ilos', L.moduleId)).map((i) => [i.id, i]));
   let sections = 0, estimate = 0;
-  for (const id of await sectionsToWrite(L)) {
+  for (const id of await sectionsForApi(L)) {
     const ilo = ilos.get(id);
     const job = ilo && (await prepareSection(L, ilo, L.iloIds.indexOf(id)));
     if (job && 'call' in job) { sections++; estimate += estimateCall(job.call); }
@@ -48,7 +48,7 @@ export const writeAheadError = (moduleId: string) => lastError.get(moduleId);
 export async function writeAhead(moduleId: string): Promise<{ lectures: number; error?: string }> {
   if (running.has(moduleId)) return { lectures: 0 };
   const lectures = [];
-  for (const L of (await buildLectures(moduleId)).filter((l) => l.iloIds.length)) if ((await sectionsToWrite(L)).length) lectures.push(L);
+  for (const L of (await buildLectures(moduleId)).filter((l) => l.iloIds.length)) if ((await sectionsForApi(L)).length) lectures.push(L);
   const p = { done: 0, of: lectures.length };
   running.set(moduleId, p);
   lastError.delete(moduleId);

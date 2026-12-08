@@ -22,6 +22,8 @@ export class AiUnavailableError extends Error {
   constructor(
     public reason: 'no-key' | 'no-cap' | 'cap-reached' | 'notice' | 'offline' | 'auth' | 'api',
     message: string,
+    /** true when the call was billed before it failed (cut off, malformed, declined) */
+    public paid = false,
   ) {
     super(message);
   }
@@ -190,8 +192,8 @@ async function readReply<T>(call: JsonCall, response: Pick<Extract<Reply, { usag
   const billModel = costGBP(served, response.usage) > costGBP(model, response.usage) ? served : model;
   await recordSpend(billModel, call.purpose, response.usage);
 
-  if (response.stop_reason === 'refusal') throw new AiUnavailableError('api', 'The model declined this request.');
-  if (response.stop_reason === 'max_tokens') throw new AiUnavailableError('api', 'The model response was cut off.');
+  if (response.stop_reason === 'refusal') throw new AiUnavailableError('api', 'The model declined this request.', true);
+  if (response.stop_reason === 'max_tokens') throw new AiUnavailableError('api', 'The model response was cut off.', true);
   const text = (response.content as { type: string; text?: string }[])
     .filter((b) => b.type === 'text')
     .map((b) => b.text ?? '')
@@ -199,7 +201,7 @@ async function readReply<T>(call: JsonCall, response: Pick<Extract<Reply, { usag
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new AiUnavailableError('api', 'The model returned malformed output.');
+    throw new AiUnavailableError('api', 'The model returned malformed output.', true);
   }
 }
 
