@@ -55,6 +55,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
 
   useEffect(() => {
     (async () => {
+      try {
       const mod = await (await db()).get('modules', moduleId);
       if (!mod || mod.iloStatus !== 'confirmed') return go(`/m/${moduleId}/ilos`);
       setIlos(new Map((await byModule('ilos', moduleId)).map((i) => [i.id, i])));
@@ -97,6 +98,11 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
       }
       setItem(it);
       setPhase('question');
+      } catch (e) {
+        console.error(e);
+        setEmptyMsg(`Couldn't load this session: ${e instanceof Error ? e.message : String(e)}`);
+        setPhase('empty');
+      }
     })();
   }, [moduleId, lectureId]);
 
@@ -123,16 +129,22 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
   };
 
   const next = async () => {
-    const ctx = ctxRef.current!;
-    setPhase('loading');
-    setLoadingMsg('');
-    if (quick && ctx.served.length >= quick) return finish();
-    const it = await nextItem(ctx);
-    if (it) {
-      setItem(it);
-      return setPhase('question');
+    try {
+      const ctx = ctxRef.current!;
+      setPhase('loading');
+      setLoadingMsg('');
+      if (quick && ctx.served.length >= quick) return await finish();
+      const it = await nextItem(ctx);
+      if (it) {
+        setItem(it);
+        return setPhase('question');
+      }
+      await finish();
+    } catch (e) {
+      console.error(e);
+      setEmptyMsg(`Couldn't load the next question: ${e instanceof Error ? e.message : String(e)}`);
+      setPhase('empty');
     }
-    await finish();
   };
 
   const stop = async () => {
@@ -167,7 +179,10 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
         {phase === 'empty' && (
           <div class="card">
             <p>{emptyMsg}</p>
-            <button class="btn" onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>
+            <div class="row">
+              <button class="btn" onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>
+              <button class="btn ghost" onClick={() => go('/')}>Home</button>
+            </div>
           </div>
         )}
 

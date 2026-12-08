@@ -47,6 +47,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
 
   useEffect(() => {
     (async () => {
+      try {
       const d = await db();
       const L = await d.get('lectures', lectureId);
       if (!L) return go(`/m/${moduleId}`);
@@ -60,6 +61,11 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
       if (p.length < BOSS_SIZE) { setMsg(`The boss needs ${BOSS_SIZE} questions you've already met in this lecture. Finish the lesson first.`); return setPhase('blocked'); }
       setPicks(p);
       setPhase('intro');
+      } catch (e) {
+        console.error(e);
+        setMsg(`Couldn't load the boss: ${e instanceof Error ? e.message : String(e)}`);
+        setPhase('blocked');
+      }
     })();
   }, [lectureId]);
 

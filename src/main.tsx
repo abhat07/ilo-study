@@ -1,5 +1,6 @@
-import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { render, type ComponentChildren } from 'preact';
+import { useEffect, useErrorBoundary, useState } from 'preact/hooks';
+import { go } from './ui/common';
 import { registerSW } from 'virtual:pwa-register';
 import './styles.css';
 import { ensureModules, onDataChange } from './db';
@@ -109,6 +110,23 @@ function Screen() {
   return <Home />;
 }
 
+function Safe({ children }: { children: ComponentChildren }) {
+  const [err, reset] = useErrorBoundary((e) => console.error(e));
+  // any route change (browser Back included) clears the crash screen
+  useEffect(() => {
+    if (!err) return;
+    addEventListener('hashchange', reset);
+    return () => removeEventListener('hashchange', reset);
+  }, [err]);
+  if (err) return (
+    <div class="wrap"><div class="card">
+      <p>Something went wrong.</p>
+      <button class="btn" onClick={() => { go('/'); reset(); }}>Back to home</button>
+    </div></div>
+  );
+  return <>{children}</>;
+}
+
 function App() {
   // the opening sequence plays on every launch, over the app (which loads underneath)
   const [intro, setIntro] = useState(true);
@@ -117,7 +135,7 @@ function App() {
       {intro && <Intro onDone={() => setIntro(false)} />}
       <DemoBanner />
       <DemoGate>
-        <Screen />
+        <Safe><Screen /></Safe>
       </DemoGate>
     </>
   );

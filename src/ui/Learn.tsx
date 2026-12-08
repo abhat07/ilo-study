@@ -76,7 +76,8 @@ function stepFor(fresh: Data, sec: LearnSection, asked: string[]) {
 }
 
 export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: string }) {
-  const data = useLive(() => loadAll(moduleId, lectureId), [lectureId]);
+  const [loadErr, setLoadErr] = useState('');
+  const data = useLive(() => loadAll(moduleId, lectureId).catch((e) => { console.error(e); setLoadErr(e instanceof Error ? e.message : String(e)); return undefined; }), [lectureId]);
   const [mode, setMode] = useState<Mode>('loading');
   const [error, setError] = useState('');
   const [item, setItem] = useState<{ it: Item; review: boolean } | null>(null);
@@ -192,6 +193,10 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       setPeekAt(null);
       setItem({ it: next.item, review: next.review });
       setMode('quiz');
+    } catch (e) {
+      console.error(e);
+      setError(`Couldn't load the next step: ${e instanceof Error ? e.message : String(e)}`);
+      setMode('error');
     } finally {
       busy.current = false;
     }
@@ -228,6 +233,20 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     if (before) achievements(before, after).forEach((msg, i) => setTimeout(() => toast(msg), i * 700));
   }
 
+  if (!data && loadErr) {
+    return (
+      <div class="has-doodles">
+        <TopBar title="Lesson" back={`/m/${moduleId}`} />
+        <div class="wrap"><div class="card">
+          <div class="err">Couldn't load this lesson: {loadErr}</div>
+          <div class="row" style={{ marginTop: '10px' }}>
+            <button class="btn" onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>
+            <button class="btn ghost" onClick={() => go('/')}>Home</button>
+          </div>
+        </div></div>
+      </div>
+    );
+  }
   if (!data) return <TopBar title="Lesson" back={`/m/${moduleId}`} />;
   if (!data.lecture) {
     return (
