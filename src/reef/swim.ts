@@ -120,15 +120,15 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
 
   // what this animal is doing next
   if ((a.mode === 'cruise' || a.mode === 'glide') && (a.next -= dt) <= 0) {
-    a.next = 6 + rand() * 14;
-    if (k === 'fish' && rand() < 0.45) {
+    a.next = SWIMMERS.has(k) ? 2 + rand() * 6 : 6 + rand() * 14;
+    if (k === 'fish' && rand() < 0.3) {
       a.mode = 'visit';
       a.tx = clamp(a.x + (rand() - 0.5) * 160, a.x0 + 30, a.x1 - 30);
       a.ty = clamp(visitY - rand() * 25, a.y0, a.y1);
     } else if (k === 'fish' || k === 'school') {
       a.mode = 'dart';
-      a.t = 0.3 + rand() * 0.2;
-      a.wander += (rand() - 0.5) * 1.2;
+      a.t = 0.15 + rand() * 0.25;
+      a.wander += (rand() - 0.5) * 2.4; // a sudden change of heading, sometimes nearly about-turn
     } else if (k === 'shark') {
       a.next = 30 + rand() * 40;
       if (rand() < 0.5) { a.mode = 'burst'; a.t = 2 + rand(); }
@@ -147,8 +147,8 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
     a.t = 0.45;
     a.wander = Math.atan2((a.y - threat.y) * 0.6, a.x - threat.x);
   }
-  if (a.mode === 'dart' && a.t <= 0) { a.mode = 'glide'; a.t = 1 + rand() * 1.2; }
-  if (a.mode === 'glide' && k !== 'ray' && k !== 'turtle' && (a.t <= 0 || sp < a.cruise * 0.55)) a.mode = 'cruise';
+  if (a.mode === 'dart' && a.t <= 0) { a.mode = 'glide'; a.t = 0.6 + rand() * 1.2; }
+  if (a.mode === 'glide' && k !== 'ray' && k !== 'turtle' && (a.t <= 0 || sp < a.cruise * 0.6)) { a.mode = 'cruise'; a.t = 0; }
   if ((a.mode === 'burst' || a.mode === 'loop') && a.t <= 0) a.mode = 'cruise';
   if (a.mode === 'hover' && a.t <= 0) {
     if (k === 'rest') { a.mode = 'cruise'; a.t = 5 + rand() * 4; a.next = a.t; } // off for a short swim
@@ -171,15 +171,23 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
     ax += -a.vx * 2;
     ay += -a.vy * 2 + (k === 'rest' ? 0 : Math.sin(a.phase * 0.3) * 1.5);
   } else if (a.mode === 'glide' && SWIMMERS.has(k)) {
-    ax += -a.vx * 0.7;
-    ay += -a.vy * 0.9;
+    // coasting: water drag bleeds the burst off fast
+    ax += -a.vx * 1.6;
+    ay += -a.vy * 1.8;
   } else {
     // wander: big ones turn slowly and stay level; small fish are livelier
     a.wander += (rand() - 0.5) * (patrol ? 0.7 : 2.4) * dt;
     const level = Math.cos(a.wander) >= 0 ? 0 : Math.PI;
     a.wander += angleDiff(level, a.wander) * (patrol ? 0.6 : 0.25) * dt;
-    const want = a.cruise * (a.mode === 'dart' ? 3.6 : a.mode === 'burst' ? 2.2 : a.mode === 'glide' ? 0.75 : 1);
-    const grip = a.mode === 'dart' ? 4 : patrol ? 0.5 : 0.9;
+    const want = a.cruise * (a.mode === 'dart' ? 7 : a.mode === 'burst' ? 2.2 : a.mode === 'glide' ? 0.75 : 1);
+    const grip = a.mode === 'dart' ? 10 : patrol ? 0.5 : 0.9;
+    // small fish cruise in kick-and-coast: a few hard tail beats surge them forward, then they ease off
+    if (a.mode === 'cruise' && SWIMMERS.has(k) && a.t <= 0) {
+      a.t = 0.5 + rand() * 1.3;
+      const kick = a.cruise * (0.5 + rand() * 1.1);
+      a.vx += Math.cos(a.wander) * kick;
+      a.vy += Math.sin(a.wander) * kick * 0.3;
+    }
     // mostly level: seen from the side, a turn in the open water slows across the screen while the body goes edge-on
     ax += (Math.cos(a.wander) * want - a.vx) * grip;
     ay += (Math.sin(a.wander) * want * (patrol ? 0.2 : 0.4) - a.vy) * grip;
@@ -210,7 +218,7 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
 
   a.vx += ax * dt;
   a.vy += ay * dt;
-  const max = a.cruise * (a.mode === 'dart' ? 4 : a.mode === 'burst' ? 2.4 : patrol ? 1.3 : 1.8);
+  const max = a.cruise * (a.mode === 'dart' ? 7.5 : a.mode === 'burst' ? 2.4 : patrol ? 1.3 : SWIMMERS.has(k) ? 2.6 : 1.8);
   const v = Math.hypot(a.vx, a.vy);
   if (v > max) { a.vx *= max / v; a.vy *= max / v; }
   a.x += a.vx * dt;
@@ -223,9 +231,9 @@ function swim(a: Agent, agents: Agent[], dt: number, threat: Cursor | null, visi
   const graze = k === 'giant' && a.mode === 'hover' ? 0.3 : 0;
   const tilt = k === 'rest' && a.mode === 'hover' ? 0 : clamp(Math.atan2(a.vy, Math.abs(a.vx) + 2), -0.5, 0.5) * (patrol ? 0.5 : 1) + graze;
   a.pitch += (tilt - a.pitch) * Math.min(1, dt * (patrol ? 1.5 : 4));
-  const effort = a.mode === 'glide' ? 0.08 : a.mode === 'hover' ? (k === 'rest' ? 0 : 0.35) : clamp(v / a.cruise, 0.35, 2.2);
+  const effort = a.mode === 'glide' ? 0.08 : a.mode === 'hover' ? (k === 'rest' ? 0 : 0.35) : a.mode === 'dart' ? 4 : clamp(v / a.cruise, 0.35, 2.6);
   a.phase += dt * Math.PI * 2 * (patrol ? 0.35 + 0.5 * effort : 0.9 + 1.7 * effort);
-  a.amp += (effort * (patrol ? 9 : 13) - a.amp) * Math.min(1, dt * 3);
+  a.amp += (Math.min(effort, 2.2) * (patrol ? 9 : 13) - a.amp) * Math.min(1, dt * (a.mode === 'dart' ? 12 : 3));
   // wings and flippers beat while swimming, rest while gliding
   if ((k === 'ray' || k === 'turtle' || k === 'giant') && a.mode !== 'glide') a.flap += dt * Math.PI * 2 * (k === 'ray' ? 0.45 : k === 'giant' ? 0.25 : 0.6);
   else a.flap += (Math.round(a.flap / Math.PI) * Math.PI - a.flap) * Math.min(1, dt * 2); // settle level
