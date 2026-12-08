@@ -443,8 +443,9 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   the new mark replaces the old one (and counts towards mastery again).
 * **Fill-the-gap synonyms:** an answer that isn't the expected word is checked by the cheap model; a correct
   synonym is accepted.
-* **Detailed feedback automatically** for anything not fully right (cheap model, saved per question and answer so
-  it's never paid for twice). There is no "explain more" button any more.
+* **Detailed feedback** for anything not fully right. Fill-the-gap answers get it automatically (cheap model, saved
+  per question and answer so it's never paid for twice); multiple choice, select-all and ordering show the stored
+  explanation, with an "Explain more" button for a fuller one.
 * **Study helper on every lesson step**, not just questions.
 * **Keyboard, start to finish:** type your answer (or pick an option with A–D / 1–4), press **Enter**, then
   **1–4** for how sure you are (1 Guessing, 2 Unsure, 3 Fairly sure, 4 Certain). **Esc** goes back to the answer;

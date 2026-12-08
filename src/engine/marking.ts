@@ -3,14 +3,14 @@
  *  - Written answers are marked like a tutor: judged on the science and the ILO, synonyms and paraphrase
  *    credited, marks to suit the question, detailed feedback in the same call. Haiku marks first (about 0.02p);
  *    Sonnet (about 0.55p) re-marks only when Haiku says its confidence is low, or when you dispute a mark.
- *  - Anything else not answered fully right gets a detailed explanation automatically (BULK tier, Haiku),
- *    saved per question and answer so it is only paid for once. A fill-the-gap answer that is a correct
- *    synonym is accepted by the same call.
+ *  - Anything else not answered fully right can get a detailed explanation (BULK tier, Haiku), saved per
+ *    question and answer so it is only paid for once: automatic for fill-the-gap (the same call accepts a
+ *    correct synonym), on "Explain more" for multiple choice, select-all and ordering.
  */
 import { questionText } from './itemText';
 import { styleGuide } from '../papers/store';
 import { db, kvGet, kvSet, sha256 } from '../db';
-import type { Item, MarkDetail } from '../types';
+import type { Item, ItemType, MarkDetail } from '../types';
 import { callJSON } from '../ai/client';
 import { MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
 
@@ -110,6 +110,12 @@ export function selfMark(it: Item, ticked: boolean[]): MarkDetail {
 }
 
 const TYPE_NAME: Record<Item['type'], string> = { mcq: 'multiple choice', cloze: 'fill-the-gap', short: 'written answer', order: 'put in order', multi: 'select all that apply', number: 'calculation' };
+
+/** Fuller explanation of a wrong answer: cloze is automatic (it is the synonym check, cached); MCQ-style answers wait for a button press. */
+export function explainMode(type: ItemType, score: number): 'auto' | 'button' | 'none' {
+  if (score >= 0.99 || type === 'short' || type === 'number') return 'none';
+  return type === 'cloze' ? 'auto' : 'button';
+}
 
 /**
  * Detailed explanation for an answer that wasn't fully right (and, for fill-the-gap, whether the student's

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
-import { markShortAI, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
+import { explainMode, markShortAI, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
 import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
@@ -386,11 +386,11 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       setRemark({ busy: false, before: mark.score, failed: true });
     }
   };
-  // anything not fully right gets a detailed explanation automatically (written answers get it from the marker)
-  // (a calculation's worked method is already in its explanation, so it stays free)
-  const needDetail = mark.score < 0.99 && item.type !== 'short' && item.type !== 'number';
+  // stored distractorWhy/explanation already cover MCQ-style answers (fuller one on request); cloze review doubles as the synonym check and is cached
+  const mode = explainMode(item.type, mark.score);
   const [detail, setDetail] = useState<ReviewOut | null>(null);
-  const [detailBusy, setDetailBusy] = useState(needDetail);
+  const [detailBusy, setDetailBusy] = useState(mode === 'auto');
+  const [detailFailed, setDetailFailed] = useState(false);
   const [elab, setElab] = useState('');
   const [elabShown, setElabShown] = useState(false);
   const [elabDone, setElabDone] = useState(false);
@@ -398,14 +398,23 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
   const correctText = correctTextOf(item);
 
-  useEffect(() => {
-    if (!needDetail) return;
-    let alive = true;
+  const cur = useRef(''); // the item+attempt on screen, so a late reply for a previous one is ignored
+  const fetchDetail = () => {
+    const id = cur.current;
+    setDetailBusy(true);
+    setDetailFailed(false);
     void reviewAnswer(item, attempt.response, correctText)
-      .then((r) => alive && setDetail(r))
-      .catch(() => {}) // offline or over the limit: the question's own explanation stays
-      .finally(() => alive && setDetailBusy(false));
-    return () => { alive = false; };
+      .then((r) => cur.current === id && setDetail(r))
+      .catch(() => cur.current === id && setDetailFailed(true)) // offline or over the limit: the question's own explanation stays
+      .finally(() => cur.current === id && setDetailBusy(false));
+  };
+  useEffect(() => {
+    cur.current = item.id + attempt.id;
+    setDetail(null);
+    setDetailFailed(false);
+    setDetailBusy(false);
+    if (mode === 'auto') fetchDetail();
+    return () => { cur.current = ''; };
   }, [item.id, attempt.id]);
 
   return (
@@ -494,7 +503,8 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       ) : detail ? (
         <div class="detail-why"><b>Why:</b> {detail.explanation}{toVisual(detail.diagram) && <Visual v={toVisual(detail.diagram)!} />}</div>
       ) : (
-        <div><b>{item.type === 'number' ? 'Working:' : 'Why:'}</b> <span class={item.type === 'number' ? 'working' : ''}>{item.explanation}</span>{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}</div>
+        <div><b>{item.type === 'number' ? 'Working:' : 'Why:'}</b> <span class={item.type === 'number' ? 'working' : ''}>{item.explanation}</span>{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}
+          {mode === 'button' && !detailBusy && <div>{detailFailed && <span class="small muted">Couldn't get a fuller explanation right now. </span>}<button class="btn ghost sm" onClick={fetchDetail}>{detailFailed ? 'Try again' : 'Explain more'}</button></div>}</div>
       )}
       {detail?.beyond_materials && <div class="beyond"><b>Beyond course materials:</b> {detail.beyond_materials}</div>}
       {!item.paper && <SourceView item={item} />}

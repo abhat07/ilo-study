@@ -58,6 +58,7 @@ describe('lecture wrapped', () => {
   });
 });
 
+import { explainMode } from '../src/engine/marking';
 import { conceptGraph } from '../src/learn/map';
 import type { Chunk, Ilo, Lecture } from '../src/types';
 
@@ -215,5 +216,15 @@ describe('desktop widget night switch', () => {
   it('works as a standalone copy (the widget runs isNightAt.toString())', () => {
     const copy = new Function(`return ${isNightAt.toString()}`)() as (t: number) => boolean;
     for (const t of [Date.UTC(2026, 11, 4, 12), Date.UTC(2026, 11, 4, 20), Date.UTC(2027, 5, 21, 22)]) expect(copy(t)).toBe(isNightAt(t));
+  });
+});
+
+describe('explainMode', () => {
+  it('only cloze explains automatically; MCQ-style answers use the button; short and number never call', () => {
+    for (const t of ['mcq', 'multi', 'order'] as const) expect(explainMode(t, 0)).toBe('button');
+    expect(explainMode('cloze', 0)).toBe('auto');
+    expect(explainMode('short', 0)).toBe('none');
+    expect(explainMode('number', 0.5)).toBe('none');
+    for (const t of ['mcq', 'multi', 'order', 'cloze', 'short', 'number'] as const) expect(explainMode(t, 1)).toBe('none');
   });
 });
