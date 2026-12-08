@@ -142,6 +142,26 @@ describe('scheduler', () => {
     const hard = review(newCard(now), 1, 1, now);
     expect(new Date(easy.due).getTime()).toBeGreaterThan(new Date(hard.due).getTime());
   });
+  describe('exam cap', () => {
+    const start = new Date(2027, 0, 2, 10);
+    const cap = new Date(2027, 0, 11); // local midnight, day before the exam
+    const answer = (exam: string) => {
+      let c = newCard(start);
+      for (let i = 0; i < 4; i++) c = review(c, 1, 4, new Date(2027, 0, 2, 10 + i), false, false, exam);
+      return c;
+    };
+    it('lands the next review before the exam', () => {
+      expect(new Date(answer('2027-01-12').due).getTime()).toBeLessThanOrEqual(cap.getTime());
+    });
+    it('does not cap without an exam date', () => {
+      expect(new Date(answer('').due).getTime()).toBeGreaterThan(cap.getTime());
+    });
+    it('never clamps into the past once the day before has started', () => {
+      const now = new Date(2027, 0, 11, 9);
+      const c = review(newCard(now), 1, 4, now, false, false, '2027-01-12');
+      expect(new Date(c.due).getTime()).toBeGreaterThan(now.getTime());
+    });
+  });
   it('picks difficulty from mastery', () => {
     expect(levelFor(0.1)).toBe(1);
     expect(levelFor(0.5)).toBe(2);

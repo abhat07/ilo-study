@@ -12,6 +12,7 @@ import { estimateMastery } from './mastery';
 import { isDue, retrievability, review } from './scheduler';
 import { groupOf, pointCards, pointOf } from '../learn/points';
 import { levelFor } from './generate';
+import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
 
@@ -257,7 +258,8 @@ export async function recordAttempt(
   const g = groupOf(fresh);
   const siblings = g ? (await byModule('items', fresh.moduleId)).filter((i) => groupOf(i) === g && i.id !== fresh.id) : [];
   const base = [fresh, ...siblings].reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
-  const updated: Item = { ...fresh, card: review(base, mark.score, confidence, new Date(), hinted, !!fresh.core), seenCount: fresh.seenCount + 1 };
+  const exam = await examDate(fresh.moduleId); // awaited before the transaction opens
+  const updated: Item = { ...fresh, card: review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam), seenCount: fresh.seenCount + 1 };
   const tx = d.transaction(['attempts', 'items', 'sessions'], 'readwrite');
   await tx.objectStore('attempts').put(attempt);
   await tx.objectStore('items').put(updated);

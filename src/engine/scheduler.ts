@@ -25,8 +25,14 @@ export function gradeFor(score: number, confidence: Confidence, hinted = false):
   return Rating.Good;
 }
 
-export function review(card: Card, score: number, confidence: Confidence, now = new Date(), hinted = false, core = false): Card {
-  return (core ? fCore : f).next(reviveCard(card), now, gradeFor(score, confidence, hinted)).card;
+/** examDate ('YYYY-MM-DD', '' = none): a due date past the exam is pulled to the day before it, so late-learnt points still get a review; skipped once that day has started. */
+// shortcut: replayCard (sync merge, reset, dedupe) rebuilds cards uncapped; the next live answer re-caps. Cap replays too if two-device use grows.
+export function review(card: Card, score: number, confidence: Confidence, now = new Date(), hinted = false, core = false, examDate = ''): Card {
+  const next = (core ? fCore : f).next(reviveCard(card), now, gradeFor(score, confidence, hinted)).card;
+  if (!examDate) return next;
+  const [y, m, d] = examDate.split('-').map(Number);
+  const cap = new Date(y, m - 1, d - 1);
+  return cap > now && next.due > cap ? { ...next, due: cap } : next;
 }
 
 export function retrievability(card: Card, now = new Date()): number {
