@@ -98,3 +98,42 @@ export async function addDiagrams(moduleId: string): Promise<number | null> {
   notifyChange();
   return n;
 }
+
+export const DRAW_SYSTEM = `You draw the model diagram for an exam answer, for a second-year Biological Sciences undergraduate: the labelled scientific drawing a strong student would sketch, as clean textbook-style SVG. Draw the biology itself (molecules, chromosomes, cells, gels, graphs, pedigrees: whatever the question asks for) in a clear schematic style, never a list of boxes or a flowchart. Show every feature listed, each labelled with a short label and a thin leader line to the exact part it names. Get the science right: positions, orientations, order and proportions must match the model answer.
+
+SVG rules: one <svg> element with xmlns="http://www.w3.org/2000/svg" and viewBox="0 0 640 420" (taller up to 640 if needed); first child a white rect filling it; flat fills in a few muted colours with dark (#1f2937) outlines; text in font-family="Helvetica, Arial, sans-serif", at least 13px, dark, never overlapping other text or crossing the drawing; a short title at the top. No scripts, images, links, foreignObject, CSS animations or external fonts. Keep it under 14,000 characters.`;
+
+const DRAW_SCHEMA = { type: 'object', properties: { svg: { type: 'string' } }, required: ['svg'], additionalProperties: false };
+
+/** A drawing is kept only if it is one self-contained SVG with nothing that could run or load. */
+export const safeSvg = (s: string | undefined): string => {
+  const t = (s ?? '').trim();
+  return /^<svg[\s>]/.test(t) && /<\/svg>$/.test(t) && t.length < 20_000 && !/<script|<foreignObject|<image|\son[a-z]+\s*=|href\s*=|@import|url\(\s*['"]?(https?:|\/\/)/i.test(t) ? t : '';
+};
+
+/** Draw the model diagram for up to `max` kept drawing questions that don't have one yet. Returns how many were drawn, and how many tried (null: none left). */
+export async function drawModels(moduleId: string, max = 6): Promise<{ drawn: number; tried: number } | null> {
+  const todo = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && i.diagram && i.drawingKept && i.diagram.svg === undefined).slice(0, max);
+  if (!todo.length) return null;
+  const d = await db();
+  let n = 0, tried = 0;
+  for (const it of todo) {
+    const out = await orSkip(callJSON<{ svg: string }>({
+      purpose: 'model drawing',
+      tier: 'MARK',
+      system: DRAW_SYSTEM,
+      user: `QUESTION: ${it.prompt}\n\nDRAW: ${it.diagram!.ask}\n\nFEATURES TO SHOW:\n${it.diagram!.model.items.map((x) => `- ${x.label}: ${x.detail}`).join('\n')}\n\nMODEL ANSWER: ${it.answer}`,
+      schema: DRAW_SCHEMA,
+      maxTokens: 12_000,
+      expectedOutputTokens: 4000,
+      effort: 'medium',
+    }), null);
+    if (!out) continue; // try again next run
+    const svg = safeSvg(out.svg);
+    await d.put('items', { ...it, diagram: { ...it.diagram!, svg }, editedAt: Date.now() });
+    tried++;
+    if (svg) n++;
+  }
+  notifyChange();
+  return { drawn: n, tried };
+}

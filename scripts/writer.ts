@@ -18,7 +18,7 @@ import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
-import { addDiagrams, dropNonDrawings, dropRedundantDrawings } from '../src/learn/diagrams';
+import { addDiagrams, drawModels, dropNonDrawings, dropRedundantDrawings } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 import { foldContext, groupPoints } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
@@ -156,6 +156,13 @@ export async function run({ remote, backend, device, modules = [], log = console
       if (diag) {
         log(`${mod.name}: ${diag} older question${diag === 1 ? '' : 's'} now ask for a diagram`);
         report.questions += diag;
+        await syncOnce(remote, device);
+      }
+      // the model diagram for each drawing question, drawn as a real labelled diagram
+      // (after new diagram questions are added, so they're drawn in the same run)
+      const drawn = await unlessDeclined(`model drawings for ${mod.name}`, () => drawModels(mod.id, 12), null);
+      if (drawn?.tried) {
+        log(`${mod.name}: ${drawn.drawn} model diagram${drawn.drawn === 1 ? '' : 's'} drawn${drawn.tried > drawn.drawn ? ` (${drawn.tried - drawn.drawn} came out unusable: the feature list stays)` : ''}`);
         await syncOnce(remote, device);
       }
       // questions that only reword another on the same ILO: fold them into one (a few ILOs a run)

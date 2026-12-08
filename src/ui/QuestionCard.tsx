@@ -476,7 +476,10 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
           {item.diagram && (
             <div class="diagram-compare">
               <div><div class="small muted">Your diagram</div>{props.drawing ? <img class="your-drawing" src={props.drawing} alt="Your drawing" /> : <div class="small muted">None drawn</div>}</div>
-              <div><div class="small muted">Model diagram</div><Visual v={item.diagram.model} /></div>
+              <div><div class="small muted">Model diagram</div>
+                {item.diagram.svg && <img class="model-drawing" src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(item.diagram.svg)} alt={item.diagram.ask} />}
+                {item.diagram.svg ? <details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details> : <Visual v={item.diagram.model} />}
+              </div>
             </div>
           )}
         </div>

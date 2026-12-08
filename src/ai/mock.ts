@@ -275,6 +275,7 @@ export function mockRespond(call: JsonCall): unknown {
   if (call.purpose === 'question audit') return { questions: [] };
   if (call.purpose === 'core concepts') return { core: [] };
   if (call.purpose === 'redundant drawings') return { redundant: [] };
+  if (call.purpose === 'model drawing') return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420"><rect width="640" height="420" fill="#fff"/><text x="320" y="210" text-anchor="middle" font-size="16">(Demo) model drawing</text></svg>' };
   if (call.purpose === 'variant check') return { working: '', correct: true };
   throw new Error('mock: unknown purpose ' + call.purpose);
 }

@@ -5,7 +5,7 @@ import { __resetDbForTests, db } from '../src/db';
 import { itemFields } from '../src/engine/generate';
 import { requestParams, setBackend, type JsonCall } from '../src/ai/client';
 import { markShortAI } from '../src/engine/marking';
-import { addDiagrams, dropNonDrawings, dropRedundantDrawings } from '../src/learn/diagrams';
+import { addDiagrams, drawModels, dropNonDrawings, dropRedundantDrawings, safeSvg } from '../src/learn/diagrams';
 import { newCard } from '../src/engine/scheduler';
 import type { GenItemOut } from '../src/ai/prompts';
 import type { Item } from '../src/types';
@@ -110,6 +110,26 @@ describe('marking and adding diagrams', () => {
     expect(k!.diagram?.ask).toBe('a replication fork');
     expect(await dropRedundantDrawings('M')).toBeNull();
     expect(calls).toBe(1);
+  });
+  it('kept drawing questions get their model drawn once; an unsafe drawing is stored as tried, not shown', async () => {
+    const d = await db();
+    const good = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420"><rect width="640" height="420" fill="#fff"/></svg>';
+    await d.put('items', item({ id: 'a', diagram: { ask: 'a replication fork', model: steps }, drawingKept: true }));
+    await d.put('items', item({ id: 'b', diagram: { ask: 'a gel', model: steps }, drawingKept: true }));
+    await d.put('items', item({ id: 'c', diagram: { ask: 'not checked yet', model: steps } }));
+    let calls = 0;
+    setBackend(async (c) => { calls++; return { svg: /replication fork/.test(c.user) ? good : good.replace('<rect', '<script>x</script><rect') }; });
+    expect(await drawModels('M')).toEqual({ drawn: 1, tried: 2 });
+    expect((await d.get('items', 'a'))!.diagram!.svg).toBe(good);
+    expect((await d.get('items', 'b'))!.diagram!.svg).toBe('');
+    expect((await d.get('items', 'c'))!.diagram!.svg).toBeUndefined();
+    expect(await drawModels('M')).toBeNull();
+    expect(calls).toBe(2);
+  });
+  it('only a self-contained SVG counts as a drawing', () => {
+    const ok = '<svg viewBox="0 0 1 1"><rect/></svg>';
+    expect(safeSvg(ok)).toBe(ok);
+    for (const bad of ['<div/>', ok.replace('<rect/>', '<image href="x.png"/>'), ok.replace('<rect/>', '<rect onload="x()"/>'), ok.replace('<rect/>', '<foreignObject/>'), ok + 'junk']) expect(safeSvg(bad)).toBe('');
   });
   it('the check ignores a flowchart offered for an older question', async () => {
     await (await db()).put('items', item({ id: 'a' }));

@@ -117,7 +117,7 @@ export interface Item {
   /** lesson sections you must have started before this is asked in mixed review */
   needs?: string[];
   /** a written question that asks for a diagram: what to draw, and the model diagram (shown after marking) */
-  diagram?: { ask: string; model: Visual };
+  diagram?: { ask: string; model: Visual; /** the model drawn as a labelled SVG (learn/diagrams.ts); '' = tried, couldn't */ svg?: string };
   /** repeats of this question (same marking points, only the wording differed) folded into it: their answers count as its history */
   mergedFrom?: string[];
   /** the write-ahead computer has checked this question for repeats on its ILO */

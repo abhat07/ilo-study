@@ -1217,7 +1217,7 @@ body.dash-enter .home-dash .a-badges { animation-delay: 0.78s; }
 .drawpad-tools { display: flex; gap: 4px; flex: none; }
 .drawpad canvas { width: 100%; aspect-ratio: 560 / 400; background: #fff; border: 1px solid var(--line); border-radius: 12px; cursor: crosshair; touch-action: none; }
 .diagram-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; align-items: start; }
-.your-drawing { width: 100%; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.your-drawing, .model-drawing { width: 100%; display: block; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
 .next-level .vis, .detail-why .vis, .help-msg .vis { margin-top: 8px; }
 
 /* full-screen reef: the name and a fact for the creature under the cursor */
