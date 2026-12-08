@@ -359,21 +359,27 @@ function fixed(a: Agent, dt: number, scared: boolean, rand: () => number) {
 }
 
 function jelly(a: Agent, dt: number, rand: () => number) {
-  // a pulse every few seconds pushes it up; in between it sinks slowly and drifts with the water
-  a.pulse += dt / (2.6 + (a.s % 1));
-  if (a.pulse >= 1) a.pulse -= 1;
-  const squeeze = a.pulse < 0.22 ? Math.sin((a.pulse / 0.22) * Math.PI) : 0;
-  a.vy += (-squeeze * 14 + 2.2) * dt;
-  a.vy *= 1 - dt * 0.8;
-  a.wander += (rand() - 0.5) * 0.6 * dt;
-  a.vx += (Math.cos(a.wander) * 2.5 - a.vx) * dt * 0.5;
+  // a quick contraction drives it the way its bell points; it reopens slowly while it coasts and sinks a little
+  a.pulse += dt / (2.2 + (a.s % 1));
+  if (a.pulse >= 1) {
+    a.pulse -= 1;
+    if ((a.next -= 1) <= 0) { a.next = 3 + rand() * 6; a.ty = a.y0 + 10 + rand() * (a.y1 - a.y0 - 20); a.tx = a.x0 + 30 + rand() * (a.x1 - a.x0 - 60); } // a new depth to drift to
+    a.wander = clamp(a.wander * 0.5 + (rand() - 0.5) * 0.7, -0.4, 0.4); // a new tilt
+  }
+  const c = 0.3, p = a.pulse;
+  a.flap = p < c ? Math.sin((p / c) * Math.PI / 2) : 0.5 + 0.5 * Math.cos(((p - c) / (1 - c)) * Math.PI);
+  // lean towards the chosen depth: pulse harder below it, barely above it
+  const push = p < c ? Math.sin((p / c) * Math.PI) * (a.y > a.ty ? 26 : 3) : 0;
+  a.pitch += (a.wander - a.pitch) * Math.min(1, dt * 0.8);
+  const th = a.pitch * (Math.sign(a.facing) || 1);
+  a.vx += (Math.sin(th) * push + clamp((a.tx - a.x) * 0.02, -0.9, 0.9) + (a.x < a.x0 + 20 ? 6 : a.x > a.x1 - 20 ? -6 : 0)) * dt; // and the water carries it along
+  a.vy += (-Math.cos(th) * push + 1.6) * dt;
+  a.vx *= 1 - dt * 1.1;
+  a.vy *= 1 - dt * 1.1;
   if (a.y < a.y0 + 10) a.vy += (a.y0 + 10 - a.y) * dt * 2;
   if (a.y > a.y1 - 10) a.vy -= (a.y - (a.y1 - 10)) * dt * 2;
-  if (a.x < a.x0 + 20) a.vx += 4 * dt;
-  if (a.x > a.x1 - 20) a.vx -= 4 * dt;
   a.x += a.vx * dt;
   a.y += a.vy * dt;
-  a.flap = squeeze;
   a.phase += dt * 3;
 }
 
@@ -410,7 +416,7 @@ export function partAttr(a: Agent, q: Part, t: number): [string, string] | null 
     case 'rings': return ['opacity', f(0.3 + 0.7 * clamp(a.flash, 0, 1))];
     case 'wing': return ['transform', about(px, py, `scale(1 ${f(0.55 + 0.45 * Math.cos(a.flap))})`)];
     case 'flip': return ['transform', rot(q.amp * Math.sin(a.flap + ph), px, py)];
-    case 'bell': return ['transform', about(px, py, `scale(${f(1 + 0.1 * a.flap)} ${f(1 - 0.16 * a.flap)})`)];
+    case 'bell': return ['transform', about(px, py, `scale(${f(1 - 0.2 * a.flap)} ${f(1 + 0.1 * a.flap)})`)];
     case 'tent': return ['transform', about(px, py, `skewX(${f(clamp(-a.vx * 3 + 6 * Math.sin(t * 1.4 + ph), -20, 20))}) scale(1 ${f(1 + 0.12 * a.flap)})`)];
     case 'comb': return ['opacity', f(0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 6 + ph)))];
     case 'head': return ['transform', about(px, py, `rotate(${f(4 * Math.sin(t * 0.9))}) scale(1 ${f(1 + 0.14 * Math.sin(t * 0.9 + 1))})`)];
