@@ -25,14 +25,23 @@ export function gradeFor(score: number, confidence: Confidence, hinted = false):
   return Rating.Good;
 }
 
-/** examDate ('YYYY-MM-DD', '' = none): a due date past the exam is pulled to the day before it, so late-learnt points still get a review; skipped once that day has started. */
+/** Capped reviews are spread over this many days before the exam, so they don't all land on the day before. */
+export const EXAM_SPREAD_DAYS = 7;
+
+/**
+ * examDate ('YYYY-MM-DD', '' = none): an answer given before the exam's last week whose next review would land after
+ * the day before the exam is pulled to a random day in that week, so every point gets a final review. An answer given
+ * inside the week is that final review, so it isn't capped again (re-capping piles everything onto the day before).
+ */
 // shortcut: replayCard (sync merge, reset, dedupe) rebuilds cards uncapped; the next live answer re-caps. Cap replays too if two-device use grows.
 export function review(card: Card, score: number, confidence: Confidence, now = new Date(), hinted = false, core = false, examDate = ''): Card {
   const next = (core ? fCore : f).next(reviveCard(card), now, gradeFor(score, confidence, hinted)).card;
   if (!examDate) return next;
   const [y, m, d] = examDate.split('-').map(Number);
-  const cap = new Date(y, m - 1, d - 1);
-  return cap > now && next.due > cap ? { ...next, due: cap } : next;
+  const start = new Date(y, m - 1, d - EXAM_SPREAD_DAYS);
+  if (start <= now || next.due <= new Date(y, m - 1, d - 1)) return next;
+  start.setDate(start.getDate() + Math.floor(Math.random() * EXAM_SPREAD_DAYS));
+  return { ...next, due: start };
 }
 
 export function retrievability(card: Card, now = new Date()): number {

@@ -156,6 +156,17 @@ describe('scheduler', () => {
     it('does not cap without an exam date', () => {
       expect(new Date(answer('').due).getTime()).toBeGreaterThan(cap.getTime());
     });
+    it('spreads capped reviews over the last week; an answer inside that week is not capped again', () => {
+      const card = answer(''); // mature card: its next review would land well after the exam
+      const days = (now: Date) => new Set(Array.from({ length: 200 }, () => {
+        const due = new Date(review(card, 1, 4, now, false, false, '2027-01-12').due);
+        expect(due.getHours()).toBe(0);
+        return due.getDate();
+      }));
+      expect([...days(new Date(2027, 0, 2, 10))].sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10, 11]);
+      const late = review(card, 1, 4, new Date(2027, 0, 6, 10), false, false, '2027-01-12');
+      expect(new Date(late.due).getTime()).toBeGreaterThan(new Date(2027, 0, 12).getTime());
+    });
     it('never clamps into the past once the day before has started', () => {
       const now = new Date(2027, 0, 11, 9);
       const c = review(newCard(now), 1, 4, now, false, false, '2027-01-12');
