@@ -1028,17 +1028,18 @@ body.focus .wrap { padding-top: 6vh; }
     display: grid; gap: 16px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
     grid-template-rows: repeat(4, minmax(0, 1fr));
-    grid-template-areas: "plan reef info" "plan reef info" "mods reef quests" "mods me badges";
+    grid-template-areas: "left reef info" "left reef info" "left reef quests" "left me badges";
   }
   .home-dash .area { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; scrollbar-width: none; }
   .home-dash .area::-webkit-scrollbar { display: none; }
-  .a-plan { grid-area: plan; } .a-mods { grid-area: mods; } .a-reef { grid-area: reef; } .a-me { grid-area: me; }
+  /* target and modules share one scrolling column, each card at its natural height (nothing squeezed or cut) */
+  .a-left { grid-area: left; } .a-left > .area { display: contents; }
+  .a-reef { grid-area: reef; } .a-me { grid-area: me; }
   .a-info { grid-area: info; } .a-quests { grid-area: quests; } .a-badges { grid-area: badges; }
   .home-dash .dash-item { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: none; }
   .home-dash .dash-item.grow { flex: 1; }
   .home-dash .dash-item.grow > .card, .home-dash .dash-item.grow > .hero, .home-dash .dash-item.grow > .reef-card { flex: 1; }
-  /* the target card grows when its forecast or footer opens: its column scrolls instead of the card spilling over the next one */
-  .home-dash .dash-item.grow:has(> .target-card), .home-dash .dash-item.grow > .target-card { flex: 1 0 auto; }
+  .home-dash .a-left .dash-item, .home-dash .a-left .dash-item > .card { flex: none; }
 
   /* one calm tile style */
   .home-dash .card, .home-dash .hero {
@@ -1068,7 +1069,7 @@ body.focus .wrap { padding-top: 6vh; }
   .home-dash .tc-mod-main .btn { margin-top: 2px; }
 
   /* modules: one tile each, sharing the space */
-  .a-mods .dash-item.grow > .module-card { flex: 1; display: flex; flex-direction: column; }
+  .a-mods .dash-item.grow > .module-card { display: flex; flex-direction: column; }
   .home-dash .module-card h2 { font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .a-mods .module-card { padding: 12px 14px; min-height: 0; overflow: hidden; }
   .a-mods .module-card .status { font-size: 0.85rem; }
@@ -1184,8 +1185,8 @@ body.focus .wrap { padding-top: 6vh; }
 /* ...and the dashboard's tiles rise in one after another */
 body.dash-enter .home-dash .area, body.dash-enter .topbar { animation: tileIn 0.7s cubic-bezier(.2, .8, .2, 1) both; }
 body.dash-enter .topbar { animation-name: introIn; }
-body.dash-enter .home-dash .a-plan { animation-delay: 0.3s; } body.dash-enter .home-dash .a-reef { animation-delay: 0.38s; } body.dash-enter .home-dash .a-info { animation-delay: 0.46s; }
-body.dash-enter .home-dash .a-mods { animation-delay: 0.54s; } body.dash-enter .home-dash .a-me { animation-delay: 0.62s; } body.dash-enter .home-dash .a-quests { animation-delay: 0.7s; }
+body.dash-enter .home-dash .a-left { animation-delay: 0.3s; } body.dash-enter .home-dash .a-reef { animation-delay: 0.38s; } body.dash-enter .home-dash .a-info { animation-delay: 0.46s; }
+body.dash-enter .home-dash .a-me { animation-delay: 0.62s; } body.dash-enter .home-dash .a-quests { animation-delay: 0.7s; }
 body.dash-enter .home-dash .a-badges { animation-delay: 0.78s; }
 @keyframes tileIn { from { opacity: 0; transform: translateY(24px) scale(0.98); } to { opacity: 1; transform: none; } }
 .welcome-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; color: var(--muted); font-size: 0.92rem; font-weight: 600; }

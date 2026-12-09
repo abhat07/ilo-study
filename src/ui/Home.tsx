@@ -75,6 +75,7 @@ export function Home() {
       <TopBar title="ILO Study" />
       {/* wide screens: one screen, reef in the middle (see .home-dash in styles.css); phones: one column, usual order */}
       <div class="wrap home-dash">
+        <div class="area a-left">
         <div class="area a-plan">
           <O n={1}><EssayNudge ready={!!data && essayReady(data.cards)} /></O>
           <O n={2} grow><TargetCard /></O>
@@ -93,6 +94,7 @@ export function Home() {
               <button class="btn ghost sm" onClick={() => setAdding(true)}><Icon name="plus" /> Add a module</button>
             )}
           </O>
+        </div>
         </div>
         <div class="area a-reef">
           <O n={4} grow>{data && <ReefCard reef={data.reef} />}</O>
