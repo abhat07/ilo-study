@@ -79,7 +79,7 @@ export function mockRespond(call: JsonCall): unknown {
       points,
       overall_reasoning: 'Demo marker: counts key words from the model answer. The real marker judges meaning against the rubric.',
       confidence: 'medium',
-      next_level: '(Demo) For top marks, name the experiment that shows this and say what it found, and draw the steps.',
+      first_gaps: rubric.length >= 3 ? ['(Demo) Name the experiment that shows this and say what it found.', '(Demo) Explain each step rather than listing it.'] : [],
       model_answer: rubric.length >= 3 ? `(Demo full-marks answer) ${model}` : '',
       exam_class: rubric.length >= 3 ? (hit >= 6 ? 'first' : hit >= 2 ? '2:1' : '2:2') : '',
       exam_percent: rubric.length >= 3 ? (hit >= 6 ? 74 : hit >= 2 ? 67 : 55) : 0,

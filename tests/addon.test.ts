@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addOnBase } from '../src/engine/marking';
+import { addOnBase, pastMisses } from '../src/engine/marking';
 import type { Attempt, Item } from '../src/types';
 
 const now = 10_000_000_000;
@@ -19,5 +19,20 @@ describe('addOnBase', () => {
     const old = att({ at: now - 120_000 });
     const latest = att({ at: now - 60_000, cls: 'first' });
     expect(addOnBase([latest, old], item, now)).toBeNull();
+  });
+});
+
+describe('pastMisses', () => {
+  const it2 = { id: 'i', iloIds: ['A', 'B'] } as Item;
+  const pt = (n: string, awarded = false) => ({ point: n, awarded, reasoning: 'r' });
+  const a = (at: number, ilo: string, points: ReturnType<typeof pt>[], by = 'ai'): Attempt => ({ id: String(at), at, itemId: "i", iloIds: [ilo], mark: { by, score: 0, points } }) as unknown as Attempt;
+  it('filters by ILO and ai, newest first, dedupes, limits', () => {
+    const list = [a(1, 'A', [pt('old')]), a(3, 'B', [pt('new'), pt('ok', true)]), a(2, 'Z', [pt('other')]), a(4, 'A', [pt('self')], 'self'), a(5, 'A', [pt('new'), pt('x')])];
+    expect(pastMisses(list, it2)).toEqual(['new (r)', 'x (r)', 'old (r)']);
+    expect(pastMisses(list, it2, 1)).toEqual(['new (r)']);
+  });
+  it('skips the latest attempt at the item when re-marking', () => {
+    const list = [a(1, 'A', [pt('old')]), { ...a(5, 'A', [pt('self')]), itemId: 'i' } as Attempt];
+    expect(pastMisses(list, it2, 5, true)).toEqual(['old (r)']);
   });
 });

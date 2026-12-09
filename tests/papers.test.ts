@@ -281,3 +281,11 @@ describe('"for a first" feedback', () => {
     expect(m.nextLevel).toBe('Name the Bicoid experiment.');
   });
 });
+
+describe('first_gaps', () => {
+  const base = { marks_awarded: 2, points: [], overall_reasoning: '', confidence: 'high' as const, feedback: 'ok', first_gaps: [' Name the Bicoid experiment. ', ' '] };
+  it('maps for 3+ marks only', () => {
+    expect(markFrom({ ...base, marks_available: 4 }).firstGaps).toEqual(['Name the Bicoid experiment.']);
+    expect(markFrom({ ...base, marks_available: 2 }).firstGaps).toBeUndefined();
+  });
+});

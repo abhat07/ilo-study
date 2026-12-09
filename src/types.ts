@@ -174,7 +174,11 @@ export interface MarkDetail {
   reasoning?: string;
   confidence?: 'low' | 'medium' | 'high';
   feedback?: string;
-  /** what would lift a written answer towards a first-class exam answer */
+  /** every gap between a written answer and a first (70%+): doing all of them earns a first */
+  firstGaps?: string[];
+  /** marks got and available, for the verdict line of AI-marked written answers */
+  marks?: { got: number; of: number };
+  /** one-sentence version saved before firstGaps existed */
   nextLevel?: string;
   /** 3+ mark written answers: a model answer that would earn 100% (shown instead of the stored one) */
   modelAnswer?: string;

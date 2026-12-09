@@ -128,7 +128,7 @@ export function QuestionCard(props: {
   const markEarly = (resp: string) => {
     const key = `${item.id}\u0000${resp}\u0000${drawing ?? ''}`;
     if (early.current?.key !== key) {
-      const p = markShortAI(item, resp, drawing ?? undefined, addOn ? { before: addOn.response, beforeExam: addOn.mark.exam! } : undefined);
+      const p = markShortAI(item, resp, drawing ?? undefined, addOn ? { before: addOn.response, beforeExam: addOn.mark.exam!, beforeGaps: addOn.mark.firstGaps } : undefined);
       p.catch(() => {}); // a failure is handled when you submit
       early.current = { key, p };
     }
@@ -302,7 +302,7 @@ export function QuestionCard(props: {
         )}
 
         {phase === 'feedback' && mark && attempt && (rewriting ? (
-          <Rewrite item={item} ctx={props.ctx} onCancel={() => setRewriting(false)}
+          <Rewrite item={item} ctx={props.ctx} prev={{ exam: mark.exam, firstGaps: mark.firstGaps }} onCancel={() => setRewriting(false)}
             onMarked={(m, d) => { setMark(m); setDrawing(d); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
         ) : (<>
           {addedTo?.mark.exam && rewrites === 0 && <div class="small muted">Last time {examText(addedTo.mark.exam)} → now {mark.exam ? `${examText(mark.exam)} (${mark.exam.pct >= addedTo.mark.exam.pct ? '+' : ''}${mark.exam.pct - addedTo.mark.exam.pct})` : `${Math.round(mark.score * 100)}%`}</div>}
@@ -363,7 +363,7 @@ function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {
 }
 
 /** Rewrite a written answer from memory (feedback and model answer hidden) and have it marked again: practice only. */
-function Rewrite({ item, ctx, onCancel, onMarked }: { item: Item; ctx: SessionCtx; onCancel: () => void; onMarked: (m: MarkDetail, drawing: string | null) => void }) {
+function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: SessionCtx; prev: { exam?: MarkDetail['exam']; firstGaps?: string[] }; onCancel: () => void; onMarked: (m: MarkDetail, drawing: string | null) => void }) {
   const [text, setText] = useState('');
   const [drawing, setDrawing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -372,7 +372,7 @@ function Rewrite({ item, ctx, onCancel, onMarked }: { item: Item; ctx: SessionCt
     setBusy(true);
     setErr('');
     try {
-      const m = await markShortAI(item, text.trim() || '(diagram only)', drawing ?? undefined);
+      const m = await markShortAI(item, text.trim() || '(diagram only)', drawing ?? undefined, undefined, prev);
       await recordElaboration(ctx, item, text.trim(), m.score);
       onMarked(m, drawing);
     } catch (e) {
@@ -455,7 +455,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
   return (
     <div class="stack">
-      <div class={'verdict ' + v.cls}><span class="big-emoji">{v.emoji}</span>{v.txt}{!props.practice && <span class="xp-chip">+{xp.total} XP</span>}</div>
+      <div class={'verdict ' + v.cls}><span class="big-emoji">{v.emoji}</span>{v.txt}{item.type === 'short' && mark.by === 'ai' && mark.marks && ` · ${mark.marks.got}/${mark.marks.of} marks`}{!props.practice && <span class="xp-chip">+{xp.total} XP</span>}</div>
       {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You used the helper or looked back at the lesson before answering, so this counts as half evidence and comes back a little sooner.</div>}
       {!props.practice && <div class="xp-parts">{xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}</div>}
 
@@ -508,37 +508,49 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
           <ol class="small">{item.steps.map((s) => <li key={s}>{s}</li>)}</ol>
         </div>
       )}
-      {item.type === 'short' && (
-        <div class="small stack">
-          <div><b>Your answer:</b> {attempt.response || '—'}</div>
-          <div><b>What the marker looked for</b> {mark.by === 'ai' && <span class="tag">tutor-marked · confidence {mark.confidence}</span>}{mark.by === 'self' && <span class="tag warn">self-marked</span>}</div>
+      {item.type === 'short' && (() => {
+        const ai = mark.by === 'ai';
+        const folded = ai && !!mark.feedback; // the tutor block below holds the points and model answer, folded
+        const points = (
           <ul class="rubric">
             {(mark.points ?? item.rubric.map((r) => ({ point: r.point, awarded: false, reasoning: '' }))).map((p, i) => (
               <li key={i}>
                 <span class={p.awarded ? 'yes' : 'no'}><Icon name={p.awarded ? 'check' : 'close'} size={14} /></span> {p.point}
-                {p.reasoning && mark.by === 'ai' && <div class="muted">{p.reasoning}</div>}
+                {p.reasoning && ai && <div class="muted">{p.reasoning}</div>}
               </li>
             ))}
           </ul>
-          {mark.reasoning && mark.by === 'ai' && <div class="muted">{mark.reasoning}</div>}
-          <div><b>{mark.modelAnswer ? 'Model answer (100%):' : 'Model answer:'}</b> {mark.modelAnswer ?? item.answer}</div>
-          {item.diagram && (
-            <div class="diagram-compare">
-              <div><div class="small muted">Your diagram</div>{props.drawing ? <img class="your-drawing" src={props.drawing} alt="Your drawing" /> : <div class="small muted">None drawn</div>}</div>
-              <div><div class="small muted">Model diagram</div>
-                {item.diagram.svg && <img class="model-drawing" src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(item.diagram.svg)} alt={item.diagram.ask} />}
-                {item.diagram.svg ? <details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details> : <Visual v={item.diagram.model} />}
+        );
+        const model = <div><b>{mark.modelAnswer ? 'Model answer (100%):' : 'Model answer:'}</b> {mark.modelAnswer ?? item.answer}</div>;
+        return (<>
+          <div class="small stack">
+            <div><b>Your answer:</b> {attempt.response || '—'}</div>
+            {!folded && (<>
+              <div><b>What the marker looked for</b> {!ai && <span class="tag warn">self-marked</span>}</div>
+              {points}
+              {model}
+            </>)}
+            {item.diagram && (
+              <div class="diagram-compare">
+                <div><div class="small muted">Your diagram</div>{props.drawing ? <img class="your-drawing" src={props.drawing} alt="Your drawing" /> : <div class="small muted">None drawn</div>}</div>
+                <div><div class="small muted">Model diagram</div>
+                  {item.diagram.svg && <img class="model-drawing" src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(item.diagram.svg)} alt={item.diagram.ask} />}
+                  {item.diagram.svg ? <details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details> : <Visual v={item.diagram.model} />}
+                </div>
               </div>
+            )}
+          </div>
+          {mark.feedback && (
+            <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}
+              {mark.firstGaps?.length && (mark.exam?.pct ?? 0) < 90 ? <div class="next-level"><b>{mark.exam?.cls === 'first' ? 'To reach 80%+:' : 'For a first:'}</b><ul>{mark.firstGaps.map((g, i) => <li key={i}>{g}</li>)}</ul></div>
+                : !mark.firstGaps?.length && mark.nextLevel && <div class="next-level"><b>For a first:</b> {mark.nextLevel}</div>}
+              {ai && <details class="next-level"><summary>Marking points and model answer</summary>{points}{model}</details>}
             </div>
           )}
-        </div>
-      )}
+        </>);
+      })()}
 
-      {item.type === 'short' && mark.feedback ? (
-        <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}
-          {mark.nextLevel && <div class="next-level"><b>For a first:</b> {mark.nextLevel}</div>}
-        </div>
-      ) : detail ? (
+      {item.type === 'short' && mark.feedback ? null : detail ? (
         <div class="detail-why"><b>Why:</b> {detail.explanation}{toVisual(detail.diagram) && <Visual v={toVisual(detail.diagram)!} />}</div>
       ) : (
         <div><b>{item.type === 'number' ? 'Working:' : 'Why:'}</b> <span class={item.type === 'number' ? 'working' : ''}>{item.explanation}</span>{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}

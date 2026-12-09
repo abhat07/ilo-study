@@ -367,8 +367,10 @@ default. Both are remembered per device.
 * **New questions get a turn** (`selectNext`): every 4th mixed-review question is a new exam-style one (evidence
   card, link, past-paper question, or a context, data, calculation or select-all question) when one is waiting, so a
   backlog of overdue reviews can't hold them back. The daily target still counts only overdue reviews.
-* **"⬆️ For a first"**: the marker adds one specific sentence on what would lift a written answer towards a first,
-  the way this module's mark schemes reward it (from the past papers' style guide). It never changes the mark.
+* **"⬆️ For a first"**: under the tutor paragraph, a checklist of every gap between a 3+ mark written answer and a first
+  (70%+): doing all of them should earn a first. The marker also sees your earlier misses on the same ILO and names a
+  mistake you keep repeating. A rewrite or add-on is marked knowing the earlier class, percentage and checklist, so it
+  is credited for each item it covers. The points and model answer are folded away. It never changes the marks.
 * **Essay practice reminder** (`src/ui/EssayNudge.tsx`): a home-screen card once every module is ticked as fully uploaded and every lecture is learnt, reminding you to have exam-style essay practice built.
 
 ## Past papers (`src/papers/`, module page)
