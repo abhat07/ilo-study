@@ -539,7 +539,7 @@ The research on colour and learning is uneven, so each choice notes how strong i
 | Partly right | Amber | Between the two | Convention |
 | "Think it through" | Teal panel | Marks a different mental task (elaborating), signalling | Signalling theory. "Blue boosts creativity" (Mehta & Zhu 2009) **failed direct replication** (Steele 2014), so it is not relied on |
 | Session summary | Gold glow | Reward moment | Design choice |
-| **21:00–06:00** | Paper turns dark-warm, less blue, dimmer | Evening short-wavelength (blue) light suppresses melatonin and delays sleep; sleep is when memories consolidate | **Strong**: Chellappa et al. 2013; Schöllhorn et al. 2023 (melanopic display light) |
+| **20:30–06:00** | Night shift: the whole app goes warmer and dimmer (less blue); paper turns dark-warm | Evening short-wavelength (blue) light suppresses melatonin and delays sleep; sleep is when memories consolidate | **Strong**: Chellappa et al. 2013; Schöllhorn et al. 2023 (melanopic display light) |
 
 By default the app follows the Mac's light or dark setting; Settings → Look has an Appearance control (System, Light, Dark) that overrides it on this device. The dark colours are defined once, under `data-scheme='dark'` on the page root, and a small script in `index.html` sets the scheme before the first paint so there is no flash. The app is styled to Apple's design guidelines:
 grouped cards on a pale grey window in light mode, elevated dark-grey cards on black in dark mode, system green, red,
@@ -552,7 +552,7 @@ is a small dot or ring; its button is a flat accent fill with near-black text (4
 Bars and rings use colours that hold 3:1 against a white card. The keyboard focus ring is 2px in the accent colour.
 Text sizes come from a small scale (`--fs-caption` 11px, `--fs-footnote` 12px, `--fs-callout` 13px, `--fs-body` and
 `--fs-headline` 15px, `--fs-title` 20px, `--fs-large` 28px), and card titles are sentence-case 13px semibold.
-The five palettes (Settings → Look) now only supply the accent. The paper treatment and the 21:00–06:00 night paper
+The five palettes (Settings → Look) now only supply the accent. The paper treatment and the 20:30–06:00 night paper
 work as before in both schemes: the paper card stays warm off-white by day and dark-warm at night, even in light mode.
 
 On the study screens, the four confidence buttons are one quiet grey segmented control (label and percentage, no emoji

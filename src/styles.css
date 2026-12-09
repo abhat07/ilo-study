@@ -389,7 +389,18 @@ body[data-stage='reward']::before { opacity: 1; background: radial-gradient(1000
 .paper .xp-parts { color: var(--muted); }
 .paper .notice { background: var(--warn-bg); color: #713f12; }
 
-/* Night (21:00–06:00): less short-wavelength light, lower luminance. Paper turns dark-warm; blues/violets soften. */
+/* Night (20:30–06:00): less short-wavelength light, lower luminance. Paper turns dark-warm; blues/violets soften. */
+/* Night shift over the whole app: multiply by warm amber cuts blue ~45% and dims a little. An overlay, not a filter on body, so fixed elements keep working. */
+[data-time='night']::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  background: rgb(240, 196, 140);
+  mix-blend-mode: multiply;
+}
+[data-time='night'] dialog { filter: sepia(0.4) brightness(0.92); } /* top layer sits above the overlay */
 [data-time='night'] .paper {
   --card: #1f1a15;
   --card-2: #29221b;

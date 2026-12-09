@@ -56,10 +56,11 @@ const updateSW = registerSW({
   },
 });
 
-// Night palette 21:00–06:00: less short-wavelength (blue) light and lower luminance in the evening.
+// Night shift 20:30–06:00: less short-wavelength (blue) light and lower luminance in the evening.
 function setTimeOfDay(): void {
-  const h = new Date().getHours();
-  document.documentElement.dataset.time = h >= 21 || h < 6 ? 'night' : 'day';
+  const d = new Date();
+  const m = d.getHours() * 60 + d.getMinutes();
+  document.documentElement.dataset.time = m >= 20 * 60 + 30 || m < 6 * 60 ? 'night' : 'day';
 }
 setTimeOfDay();
 setInterval(setTimeOfDay, 5 * 60_000);
