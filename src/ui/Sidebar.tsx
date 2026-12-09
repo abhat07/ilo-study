@@ -24,7 +24,7 @@ export function Sidebar({ route }: { route: string }) {
         <Item href="/" icon="home" label="Home" on={route === '/' || route === ''} />
         <Item href="/plan" icon="plan" label="Plan" on={top === 'plan'} />
         <Item href="/reef" icon="reef" label="Reef" on={top === 'reef'} />
-        {!!mods?.length && <h2 class="side-h">Modules</h2>}
+        {!!mods?.length && <div class="side-h">Modules</div>}
         {mods?.map((m) => (
           <Item key={m.id} href={`/m/${encodeURIComponent(m.id)}`} icon="book" label={m.short} title={m.name} on={modId === m.id} />
         ))}

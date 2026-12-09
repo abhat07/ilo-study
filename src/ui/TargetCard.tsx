@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { fmtLectures, loadTarget, TARGET_XP, type Target } from '../plan/target';
 import { TARGET_VISITORS } from '../reef/catalogue';
 import { go, useLive } from './common';
+import { themeFor } from './fun';
 import { Icon } from './Icon';
 import { Ring } from './Visual';
 
@@ -26,20 +27,20 @@ function Forecast({ mods }: { mods: Target['modules'] }) {
   const week = tot.reduce((a, b) => a + b, 0);
   const label = (d: number) => (d === 0 ? 'Tmrw' : wday(d + 1));
   return (
-    <details class="tc-forecast">
+    <details class="tc-forecast" onToggle={(e) => { const d = e.currentTarget as HTMLDetailsElement; if (d.open) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }}>
       <summary class="small">Forecast: {tot[0]} due tomorrow · {week} this week</summary>
       <div class="tcf-chart" role="img" aria-label={`Reviews due: ${tot.map((n, d) => `${label(d)} ${n}`).join(', ')}`}>
         {tot.map((n, d) => (
           <div key={d} class={'tcf-col' + (d === 0 ? ' tmrw' : '')} aria-hidden="true">
             <span class="small">{n}</span>
             <div class="tcf-bar" style={{ height: n ? `max(2px, ${(n / max) * 100}%)` : '0' }}>
-              {mods.map((m, i) => (f[i][d] ?? 0) > 0 && <i key={m.id} style={{ flex: f[i][d], background: `var(--mod${i + 1}a)` }} />)}
+              {mods.map((m, i) => (f[i][d] ?? 0) > 0 && <i key={m.id} style={{ flex: f[i][d], background: themeFor(m).accent }} />)}
             </div>
             <span class="small muted">{label(d)}</span>
           </div>
         ))}
       </div>
-      {mods.length > 1 && <div class="tcf-legend small">{mods.map((m, i) => <span key={m.id}><i style={{ background: `var(--mod${i + 1}a)` }} /> {m.short}</span>)}</div>}
+      {mods.length > 1 && <div class="tcf-legend small">{mods.map((m, i) => <span key={m.id}><i style={{ background: themeFor(m).accent }} /> {m.short}</span>)}</div>}
       <div class="small muted">Next 7 days: {week} reviews</div>
       <div class="small muted">Reviews that newly fall due each day if you do nothing more (questions you have already, not new lectures).</div>
     </details>

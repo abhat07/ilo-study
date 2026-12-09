@@ -139,7 +139,7 @@ function App() {
     <>
       {intro && <Intro onDone={() => setIntro(false)} />}
       <div class={'app' + (side ? ' with-side' : '')}>
-        {side && <Sidebar route={route} />}
+        {side && <Safe><Sidebar route={route} /></Safe>}
         <main class="app-main">
           <DemoBanner />
           <DemoGate>

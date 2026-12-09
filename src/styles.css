@@ -302,8 +302,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; }
 .doodle.l { right: calc(50% + 378px); }
 .doodle.r { left: calc(50% + 378px); }
 .doodle text { stroke: none; fill: currentColor; }
-.doodle text.lbl { fill: var(--brand-soft); }
-.doodle text.ttl { fill: var(--brand-3); }
+.doodle text.lbl, .doodle text.ttl { fill: var(--brand-2); }
 .doodle path:not([stroke-dasharray]), .doodle circle:not([stroke-dasharray]), .doodle ellipse, .doodle rect:not([stroke-dasharray]), .doodle polyline {
   stroke-dasharray: 1400; stroke-dashoffset: 1400;
   animation: draw 3s ease-out var(--delay) forwards;
@@ -1038,6 +1037,8 @@ body.focus .wrap { padding-top: 6vh; }
   .home-dash .dash-item { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: none; }
   .home-dash .dash-item.grow { flex: 1; }
   .home-dash .dash-item.grow > .card, .home-dash .dash-item.grow > .hero, .home-dash .dash-item.grow > .reef-card { flex: 1; }
+  /* the target card grows when its forecast or footer opens: its column scrolls instead of the card spilling over the next one */
+  .home-dash .dash-item.grow:has(> .target-card), .home-dash .dash-item.grow > .target-card { flex: 1 0 auto; }
 
   /* one calm tile style */
   .home-dash .card, .home-dash .hero {
@@ -1247,7 +1248,7 @@ body.dash-enter .home-dash .a-badges { animation-delay: 0.78s; }
 @media (min-width: 1180px) { .calc { position: fixed; right: 16px; top: 120px; width: 240px; z-index: 5; margin: 0; } }
 .calc-hist { display: flex; flex-direction: column; gap: 2px; max-height: 150px; overflow: auto; }
 .calc-row { all: unset; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; font-size: 0.85em; padding: 2px 4px; border-radius: 6px; }
-.calc-row:hover { background: var(--hl, rgba(0,0,0,.06)); }
+.calc-row:hover { background: var(--hl, var(--fill)); }
 .calc-row span { opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calc-in { font: inherit; font-variant-numeric: tabular-nums; padding: 6px 8px; width: 100%; box-sizing: border-box; }
 .calc-err { min-height: 1em; color: var(--bad, #c0392b); }
