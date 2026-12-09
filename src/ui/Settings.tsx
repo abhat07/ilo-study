@@ -5,7 +5,7 @@ import { db, notifyChange } from '../db';
 import { monthKey } from '../ai/client';
 import { MODELS, USD_TO_GBP } from '../ai/pricing';
 import { exportBackup, importBackup } from '../backup';
-import { THEMES, settings, type ThemeName } from '../settings';
+import { APPEARANCES, THEMES, settings, type Appearance, type ThemeName } from '../settings';
 import { SyncCard } from './SyncCard';
 import { DemoCard } from './Demo';
 import { StartAgain } from './StartAgain';
@@ -26,9 +26,16 @@ const THEME_INFO: Record<ThemeName, { name: string; desc: string; sw: string[] }
 
 function LookCard() {
   const [t, setT] = useState(settings.getTheme());
+  const [ap, setAp] = useState<Appearance>(settings.getAppearance());
   return (
     <div class="card">
       <h2><Icon name="palette" /> Look</h2>
+      <div class="small muted" id="appearance-label">Appearance</div>
+      <div class="seg" role="group" aria-labelledby="appearance-label">
+        {APPEARANCES.map((a) => (
+          <button key={a} aria-pressed={ap === a} onClick={() => { settings.setAppearance(a); setAp(a); notifyChange(); }}>{a[0].toUpperCase() + a.slice(1)}</button>
+        ))}
+      </div>
       <p class="muted small">Colour palette for the app. Reading cards, feedback colours and night mode stay the same in every palette.</p>
       <div class="theme-pick">
         {THEMES.map((name) => (

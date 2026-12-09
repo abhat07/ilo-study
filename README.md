@@ -534,7 +534,7 @@ The research on colour and learning is uneven, so each choice notes how strong i
 | Session summary | Gold glow | Reward moment | Design choice |
 | **21:00–06:00** | Paper turns dark-warm, less blue, dimmer | Evening short-wavelength (blue) light suppresses melatonin and delays sleep; sleep is when memories consolidate | **Strong**: Chellappa et al. 2013; Schöllhorn et al. 2023 (melanopic display light) |
 
-The app follows the Mac's light or dark setting (`prefers-color-scheme`) and is styled to Apple's design guidelines:
+By default the app follows the Mac's light or dark setting; Settings → Look has an Appearance control (System, Light, Dark) that overrides it on this device. The dark colours are defined once, under `data-scheme='dark'` on the page root, and a small script in `index.html` sets the scheme before the first paint so there is no flash. The app is styled to Apple's design guidelines:
 grouped cards on a pale grey window in light mode, elevated dark-grey cards on black in dark mode, system green, red,
 orange and violet for status, thin line icons in the toolbar, sidebar and buttons (emoji stay for celebrations, the
 reef, rewards and toasts), and a translucent toolbar. A left sidebar (Home, Plan, Reef, each module, Settings) handles

@@ -11,11 +11,16 @@ const K = {
   mock: 'ilo.mock',
   name: 'ilo.name',
   theme: 'ilo.theme',
+  appearance: 'ilo.appearance', // also read by the inline script in index.html: keep both in sync
   wait: 'ilo.waitForComputer',
   intro: 'ilo.introDay',
 };
 
 export const THEMES = ['brass', 'clay', 'sage', 'tide', 'ember'] as const;
+export type Appearance = 'system' | 'light' | 'dark';
+export const APPEARANCES: Appearance[] = ['system', 'light', 'dark'];
+/** The scheme to show for a choice, given whether the Mac is in dark mode. */
+export const resolveScheme = (a: Appearance, systemDark: boolean): 'light' | 'dark' => (a === 'system' ? (systemDark ? 'dark' : 'light') : a);
 export type ThemeName = (typeof THEMES)[number];
 
 export const settings = {
@@ -48,6 +53,14 @@ export const settings = {
   },
   setTheme(t: ThemeName): void {
     localStorage.setItem(K.theme, t);
+    applyTheme();
+  },
+  getAppearance(): Appearance {
+    const a = localStorage.getItem(K.appearance) as Appearance | null;
+    return a && APPEARANCES.includes(a) ? a : 'system';
+  },
+  setAppearance(a: Appearance): void {
+    localStorage.setItem(K.appearance, a);
     applyTheme();
   },
   noticeAccepted(): boolean {
@@ -91,11 +104,18 @@ export const settings = {
   },
 };
 
-/** Apply the chosen palette to <html data-theme> and the browser UI colour. */
+const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+let watching = false;
+/** Apply the chosen palette and light/dark scheme to <html>, and the browser UI colour. */
 export function applyTheme(): void {
-  const t = settings.getTheme();
-  document.documentElement.dataset.theme = t;
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  const root = document.documentElement;
+  root.dataset.theme = settings.getTheme();
+  root.dataset.scheme = resolveScheme(settings.getAppearance(), !!darkQuery?.matches);
+  if (darkQuery && !watching) {
+    watching = true;
+    darkQuery.addEventListener('change', () => { if (settings.getAppearance() === 'system') applyTheme(); });
+  }
+  const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#0c0e12');
 }
 

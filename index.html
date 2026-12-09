@@ -7,6 +7,13 @@
     <meta name="description" content="Retrieval practice built from your own lecture materials." />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
+    <script>
+      // Set the scheme before first paint. Key 'ilo.appearance' matches src/settings.ts.
+      (function () {
+        var a = localStorage.getItem('ilo.appearance');
+        document.documentElement.dataset.scheme = a === 'light' || a === 'dark' ? a : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      })();
+    </script>
     <title>ILO Study</title>
   </head>
   <body>

@@ -2,7 +2,7 @@
    Scheme tokens (surfaces, text, status colours) are defined once for light and once for dark.
    The five palettes further down (Settings → Look) only supply the accent tint. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f2f2f7; --bg-2: #e9e9ee; --card: #ffffff; --card-2: #f2f2f7;
   --line: rgba(60, 60, 67, 0.18);
   --ink: #000000;
@@ -32,23 +32,22 @@
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000; --bg-2: #161618; --card: #1c1c1e; --card-2: #2c2c2e;
-    --line: rgba(84, 84, 88, 0.6);
-    --ink: #ffffff;
-    --muted: rgba(235, 235, 245, 0.6);
-    --fill: rgba(120, 120, 128, 0.32);
-    --on-brand: #1c1917;
-    --ok: #30d158; --ok-bg: rgba(48, 209, 88, 0.16);
-    --bad: #ff6961; --bad-bg: rgba(255, 69, 58, 0.16);
-    --warn: #ff9f0a; --warn-bg: rgba(255, 159, 10, 0.16);
-    --miss: #c9a0ff; --miss-bg: rgba(191, 90, 242, 0.2);
-    --reflect: #5eead4; --reflect-bg: rgba(94, 234, 212, 0.1);
-    --mark: rgba(var(--brand-rgb), 0.35);
-    --shadow: none;
-    --shadow-lg: none;
-  }
+:root[data-scheme='dark'] {
+  color-scheme: dark;
+  --bg: #000000; --bg-2: #161618; --card: #1c1c1e; --card-2: #2c2c2e;
+  --line: rgba(84, 84, 88, 0.6);
+  --ink: #ffffff;
+  --muted: rgba(235, 235, 245, 0.6);
+  --fill: rgba(120, 120, 128, 0.32);
+  --on-brand: #1c1917;
+  --ok: #30d158; --ok-bg: rgba(48, 209, 88, 0.16);
+  --bad: #ff6961; --bad-bg: rgba(255, 69, 58, 0.16);
+  --warn: #ff9f0a; --warn-bg: rgba(255, 159, 10, 0.16);
+  --miss: #c9a0ff; --miss-bg: rgba(191, 90, 242, 0.2);
+  --reflect: #5eead4; --reflect-bg: rgba(94, 234, 212, 0.1);
+  --mark: rgba(var(--brand-rgb), 0.35);
+  --shadow: none;
+  --shadow-lg: none;
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: var(--bg); }
@@ -415,7 +414,7 @@ body[data-stage='reward']::before { opacity: 1; background: radial-gradient(1000
 [data-time='night'] .paper .btn.ghost, [data-time='night'] .paper details > summary, [data-time='night'] .paper .ilo-id { color: var(--brand-soft); }
 [data-time='night'] body, [data-time='night'] .doodle { filter: none; }
 [data-time='night'] .doodles { opacity: 0.7; }
-@media (prefers-color-scheme: dark) { [data-time='night'] { --ink: #efe6da; } }
+[data-scheme='dark'][data-time='night'] { --ink: #efe6da; }
 
 /* Text on accent fills: --on-brand is white in light mode (accent is dark there) and near-black in dark mode (accent is light); see the contrast table in the README */
 .paper { --warn: #854d0e; }
@@ -457,13 +456,11 @@ body[data-stage='reward']::before { opacity: 1; background: radial-gradient(1000
   --mod1a: #f97316; --mod1b: #fbbf24; --mod2a: #ea580c; --mod2b: #f43f5e; --mod3a: #f59e0b; --mod3b: #fde047;
 }
 /* Light mode: accent as text and as a fill under white text, 5.1:1 or better on #f2f2f7 (README has the table) */
-@media (prefers-color-scheme: light) {
-  :root, [data-theme='brass'] { --brand: #80621a; --brand-2: #80621a; --brand-deep: #6f5525; --brand-rgb: 128, 98, 26; }
-  [data-theme='clay'] { --brand: #a8452a; --brand-2: #a8452a; --brand-deep: #8f3a22; --brand-rgb: 168, 69, 42; }
-  [data-theme='sage'] { --brand: #456a3f; --brand-2: #456a3f; --brand-deep: #3a5934; --brand-rgb: 69, 106, 63; }
-  [data-theme='tide'] { --brand: #2a6f69; --brand-2: #2a6f69; --brand-deep: #225c57; --brand-rgb: 42, 111, 105; }
-  [data-theme='ember'] { --brand: #b93c08; --brand-2: #b93c08; --brand-deep: #a23407; --brand-rgb: 185, 60, 8; }
-}
+[data-scheme='light'] { --brand: #80621a; --brand-2: #80621a; --brand-deep: #6f5525; --brand-rgb: 128, 98, 26; }
+[data-scheme='light'][data-theme='clay'] { --brand: #a8452a; --brand-2: #a8452a; --brand-deep: #8f3a22; --brand-rgb: 168, 69, 42; }
+[data-scheme='light'][data-theme='sage'] { --brand: #456a3f; --brand-2: #456a3f; --brand-deep: #3a5934; --brand-rgb: 69, 106, 63; }
+[data-scheme='light'][data-theme='tide'] { --brand: #2a6f69; --brand-2: #2a6f69; --brand-deep: #225c57; --brand-rgb: 42, 111, 105; }
+[data-scheme='light'][data-theme='ember'] { --brand: #b93c08; --brand-2: #b93c08; --brand-deep: #a23407; --brand-rgb: 185, 60, 8; }
 .theme-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 10px; }
 .theme-pick button { text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card-2); cursor: pointer; }
 .theme-pick button.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
@@ -1331,3 +1328,8 @@ dialog.sheet form { display: flex; gap: 8px; }
 dialog.sheet .btn { flex: 1; }
 dialog.sheet .btn.bad-fill { background: var(--bad); border-color: transparent; color: #fff; box-shadow: none; font-weight: 600; }
 dialog.sheet .btn.bad-fill:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 88%, #000); }
+
+/* Appearance (Settings → Look): macOS-style segmented control */
+.seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin-top: 8px; padding: 2px; background: var(--fill); border-radius: 10px; }
+.seg button { min-height: 32px; padding: 4px 18px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-callout); font-weight: 600; cursor: pointer; }
+.seg button[aria-pressed='true'] { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
