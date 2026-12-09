@@ -3,18 +3,20 @@ import { deleteDemoDb } from '../db';
 import { isDemo, setDemo } from '../mode';
 import { seedDemoIfEmpty } from '../demo/seed';
 import { Spinner } from './common';
+import { Icon } from './Icon';
+import { ask } from './Confirm';
 
 /** Strip shown on every screen while in demo mode. */
 export function DemoBanner() {
   if (!isDemo()) return null;
   const reset = async () => {
-    if (!confirm('Start the demo again from scratch? Only the demo sandbox is cleared; your real data is not touched.')) return;
+    if (!(await ask({ title: 'Start the demo again from scratch?', body: 'Only the demo sandbox is cleared; your real data is not touched.', confirm: 'Start again', destructive: true }))) return;
     await deleteDemoDb();
     setDemo(true);
   };
   return (
     <div class="demo-banner" role="status">
-      <span>🧪 <b>Demo mode</b>: sample lectures, fake AI (free), kept apart from your real data. Nothing syncs.</span>
+      <span><Icon name="flask" /> <b>Demo mode</b>: sample lectures, fake AI (free), kept apart from your real data. Nothing syncs.</span>
       <span class="demo-actions">
         <button class="btn sm ghost" onClick={reset}>Reset</button>
         <button class="btn sm" onClick={() => setDemo(false)}>Exit demo</button>
@@ -38,7 +40,7 @@ export function DemoGate({ children }: { children: preact.ComponentChildren }) {
   return (
     <div class="wrap demo-seed">
       <div class="card">
-        <h2>🧪 Building your demo module</h2>
+        <h2><Icon name="flask" /> Building your demo module</h2>
         <p class="small">
           Making three sample lectures (a PDF with its transcript, and two PowerPoints with diagrams) and uploading them
           through the normal pipeline: reading, ILOs, slide matching and lecture grouping. This takes a few seconds.
@@ -55,7 +57,7 @@ export function DemoCard() {
   if (isDemo()) return null;
   return (
     <div class="card">
-      <h2>🧪 Demo mode</h2>
+      <h2><Icon name="flask" /> Demo mode</h2>
       <p class="small">
         Try every feature on three sample lectures (PCR, restriction cloning, gel electrophoresis): lessons with diagrams
         and slide pictures, every question type, forced repeats, link questions, the progress ring, recap, help chat, marking

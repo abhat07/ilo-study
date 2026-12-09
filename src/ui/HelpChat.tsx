@@ -4,6 +4,7 @@
  * "hinted"); after you answer it explains freely.
  */
 import { Visual } from './Visual';
+import { Icon } from './Icon';
 import { toVisual } from '../ai/prompts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Ilo, Item } from '../types';
@@ -72,7 +73,7 @@ export function HelpChat(props: {
     <>
       {!open && (
         <button class="help-fab" onClick={() => setOpen(true)} aria-label="Ask the study helper">
-          <span aria-hidden="true">💬</span>
+          <Icon name="chat" size={18} />
           <b>Ask</b>
         </button>
       )}
@@ -85,7 +86,7 @@ export function HelpChat(props: {
                 {props.step ? 'Ask anything about this step.' : props.answered ? 'Ask anything about this question.' : 'Hints only until you answer.'}
               </div>
             </div>
-            <button class="btn sm ghost" onClick={() => setOpen(false)} aria-label="Close helper">✕</button>
+            <button class="btn sm ghost" onClick={() => setOpen(false)} aria-label="Close helper"><Icon name="close" size={14} /></button>
           </div>
           <div class="help-list" ref={listRef}>
             {turns.length === 0 && (

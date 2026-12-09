@@ -5,6 +5,7 @@ import { Ring } from './Visual';
 import { lectureReward, sortedModules } from '../reef/state';
 import { TranscriptButton } from './Transcript';
 import { Icon } from './Icon';
+import { EmptyState } from './EmptyState';
 
 /** The module's lectures, each with its progress ring, and what to do next. */
 export function LectureList({ moduleId }: { moduleId: string }) {
@@ -14,34 +15,34 @@ export function LectureList({ moduleId }: { moduleId: string }) {
   if (!rows) return null;
   if (!rows.length) {
     return (
-      <div class="card">
-        <h2><Icon name="book" /> Lectures</h2>
-        <p class="small muted">Confirm the ILOs first, then each lecture gets its own lesson.</p>
-      </div>
+      <>
+        <div class="group-label">Lectures</div>
+        <div class="group"><EmptyState icon="book" text="Confirm the ILOs first, then each lecture gets its own lesson." /></div>
+      </>
     );
   }
   const next = nextLecture(rows);
   const totalDue = rows.reduce((n, r) => n + r.st.due, 0);
   return (
-    <div class="card">
-      <div class="row spread">
-        <h2><Icon name="book" /> Lectures</h2>
+    <>
+      <div class="row spread group-head">
+        <div class="group-label">Lectures</div>
         <a class="small" href={`#/m/${moduleId}/lectures`}>Edit lectures</a>
       </div>
-      <p class="small muted" style={{ marginTop: '0px' }}>
-        Each lecture is a lesson taught in small steps from your slides and the recording transcript (🎙): one idea, a question on it,
+      <p class="small muted group-note">
+        Each lecture is a lesson taught in small steps from your slides and the recording transcript: one idea, a question on it,
         then the next idea, with a question every few steps linking them together. Wrong answers repeat until right; at 100% the lecture moves to spaced recap. Times are estimates
         and adjust to your own pace once you have answered a few questions.
       </p>
-      {totalDue > 0 && <div class="pill-row" style={{ marginBottom: '8px' }}><span class="pill hot">⏰ {totalDue} recap questions due</span></div>}
-      <div class="lec-list">
+      {totalDue > 0 && <div class="pill-row" style={{ marginBottom: '8px' }}><span class="pill hot"><Icon name="clock" size={13} /> {totalDue} recap questions due</span></div>}
+      <div class="group lec-list">
         {rows.map((r) => {
           const L = r.lecture;
           const isNext = next?.lecture.id === L.id;
           const label = r.st.done ? (r.st.due ? `Recap (${r.st.due})` : 'Review') : r.st.started ? 'Continue' : 'Start';
           const path = r.st.done && r.st.due ? `/m/${moduleId}/l/${L.id}/recap` : `/m/${moduleId}/l/${L.id}`;
           return (
-            <div key={L.id} class={'lec-row' + (isNext ? ' next' : '') + (r.st.done ? ' done' : '')}>
+            <div key={L.id} class={'group-row lec-row' + (isNext ? ' next' : '') + (r.st.done ? ' done' : '')}>
               <Ring value={r.st.frac} size={52} stroke={6} />
               <div class="lec-main">
                 <div class="small muted">{L.number ? `Lecture ${L.number}` : 'Not tied to a lecture'}{isNext ? ' · up next' : ''}</div>
@@ -51,7 +52,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
                   {r.questions ? ` · ${r.correct}/${r.questions} questions right` : ''}
                   {' · '}<TranscriptButton lecture={L} compact />
                 </div>
-                {L.iloIds.length > 0 && <div class="small lec-time">⏱ {timeText(r)}</div>}
+                {L.iloIds.length > 0 && <div class="small lec-time"><Icon name="clock" size={13} /> {timeText(r)}</div>}
                 {L.iloIds.length > 0 && mi !== undefined && mi >= 0 && <RewardLine moduleIndex={mi} lectureIndex={withIlos.indexOf(L.id)} done={r.st.done} />}
               </div>
               {L.iloIds.length > 0 ? (
@@ -63,7 +64,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
           );
         })}
       </div>
-    </div>
+    </>
   );
 }
 

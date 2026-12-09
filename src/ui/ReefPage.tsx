@@ -1,6 +1,7 @@
 /** #/reef: the big tank, your collection, and everything about the streak. */
 import { useState } from 'preact/hooks';
 import { TopBar, useLive } from './common';
+import { PageTitle } from './EmptyState';
 import { FullReef, ReefNotice, ReefTank, PickModal, SeasonNote } from './Reef';
 import { WeekSoFar } from './WeekReport';
 import { SEASONAL } from '../reef/seasons';
@@ -26,8 +27,9 @@ export function ReefPage() {
   const si = g.streakInfo;
   return (
     <>
-      <TopBar title="🪸 Your reef" back="/" />
+      <TopBar title="Your reef" back="/" />
       <div class="wrap">
+        <PageTitle title="Your reef" />
         <div class="reef-card">
           <div class="reef-wrap">
             <ReefTank reef={reef} H={300} onSouvenir={setMemory} />

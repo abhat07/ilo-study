@@ -5,9 +5,10 @@ import { estimateMastery, type MasteryEstimate } from '../engine/mastery';
 import { conceptGraph, type MapNode } from '../learn/map';
 import { moduleAims } from '../plan/store';
 import { TopBar, go, useLive } from './common';
+import { PageTitle } from './EmptyState';
 
 const COLOUR: Record<MasteryEstimate['label'], string> = {
-  Secure: '#4ade80', 'Getting there': 'var(--brand-3)', Shaky: 'var(--brand)', 'Not yet': 'var(--miss)', 'No evidence': 'var(--line)',
+  Secure: 'var(--ok)', 'Getting there': 'var(--brand-3)', Shaky: 'var(--brand)', 'Not yet': 'var(--miss)', 'No evidence': 'var(--line)',
 };
 const COL_W = 170, ROW_H = 78, TOP = 120, PAD = 50;
 
@@ -39,6 +40,7 @@ export function MapPage({ moduleId }: { moduleId: string }) {
     <div>
       <TopBar title={`Concept map · ${mod?.short ?? ''}`} back={`/m/${moduleId}`} />
       <div class="wrap">
+        <PageTitle title="Concept map" sub={mod?.name} />
         <p class="small muted">
           Each dot is an ILO, coloured by how well you know it, in its lecture's column{hasAims ? ', with the module-wide ILOs on top' : ''}.
           Lines join ILOs taught by the same slides or transcript{hasAims ? ', and dashed lines show which module-wide ILO each one feeds' : ''}. Tap a dot.

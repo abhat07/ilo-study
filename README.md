@@ -160,6 +160,9 @@ Your answers are never deleted.
 * **🗺️ Concept map** (`#/m/<module>/map`). Every ILO as a dot in its lecture's column, coloured by mastery, with
   the module-wide ILOs on top. Lines join ILOs taught by the same passages (2 or more), dashed lines show which
   module-wide ILO a lesson feeds. Tap a dot for its details and its lesson.
+* **Module pages.** Each page opens with a large title. Outcomes, material, lectures, papers and sync use Mac-style
+  grouped lists, empty lists show a short placeholder, and every "are you sure?" is a Mac-style alert sheet
+  (`src/ui/Confirm.tsx`, a native dialog, so Esc cancels).
 * **🔀 Outcomes you mix up** (`src/engine/confusion.ts`). Two slips between the same pair of ILOs (a written answer
   that is another ILO's answer, or a wrong multiple-choice pick that reads like another ILO) make them a pair. Mixed
   review then asks them back to back, tagged "often mixed up with …", so you have to tell them apart.

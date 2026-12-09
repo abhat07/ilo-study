@@ -4,6 +4,8 @@ import { db } from '../db';
 import { addPaper, figureOf, markSat, papersFor, paperLabel, removePaper, type PaperRec } from '../papers/store';
 import { toast } from './fun';
 import { Spinner, useLive } from './common';
+import { Icon } from './Icon';
+import { ask } from './Confirm';
 
 // toasts show HTML: a paper's title comes from the document, so it's escaped
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -13,7 +15,7 @@ export function PapersCard({ moduleId }: { moduleId: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  if (!data) return null;
+  if (!data) return <div class="center"><Spinner /></div>;
   const short = data.mod?.short ?? moduleId;
   const upload = async (files: FileList | null) => {
     setErr('');
@@ -21,7 +23,7 @@ export function PapersCard({ moduleId }: { moduleId: string }) {
     try {
       for (const f of [...(files ?? [])]) {
         const p = await addPaper(moduleId, f);
-        toast(`📜 ${esc(paperLabel(p, short))}: ${p.mcqs.length} multiple-choice, ${p.essays.length} essay${p.essays.length === 1 ? '' : 's'} read`);
+        toast(`${esc(paperLabel(p, short))}: ${p.mcqs.length} multiple-choice, ${p.essays.length} essay${p.essays.length === 1 ? '' : 's'} read`);
       }
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -31,19 +33,19 @@ export function PapersCard({ moduleId }: { moduleId: string }) {
     }
   };
   return (
-    <div class="card">
-      <h2>📜 Past papers</h2>
-      <p class="small muted">
+    <>
+      <div class="group-label"><Icon name="doc" size={13} /> Past papers</div>
+      <p class="small muted group-note">
         Used for the <b>style</b> of the exam, not its topics: future papers can test quite different content. Each paper
         is read once to learn how questions are asked and marked, and every new lesson and review question follows that
         style. Papers stay <b>unseen</b> so you can sit them as mocks: nothing from a paper is shown until you tap
         "I've sat it", then its multiple-choice questions join mixed review and the outcomes it examined get a tag.
       </p>
-      {data.papers.map((p) => <PaperRow key={p.id} p={p} short={short} />)}
+      {data.papers.length > 0 && <div class="group">{data.papers.map((p) => <PaperRow key={p.id} p={p} short={short} />)}</div>}
       <input ref={input} type="file" accept=".docx" multiple hidden onChange={(e) => void upload(e.currentTarget.files)} />
       <button class="btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? <><Spinner /> Reading…</> : '＋ Upload a past paper (.docx, answers highlighted)'}</button>
       {err && <p class="small notice">{err}</p>}
-    </div>
+    </>
   );
 }
 
@@ -51,16 +53,20 @@ function PaperRow({ p, short }: { p: PaperRec; short: string }) {
   const answered = p.mcqs.filter((m) => m.correct.length).length;
   const sat = !!p.sat;
   const sit = async () => {
-    if (!confirm(`Mark ${paperLabel(p, short)} as sat? Its ${answered} multiple-choice questions join your mixed review and the outcomes it examined get a tag. Do this after you've done it as a mock.`)) return;
+    if (!(await ask({
+      title: `Mark ${paperLabel(p, short)} as sat?`,
+      body: `Its ${answered} multiple-choice questions join your mixed review and the outcomes it examined get a tag. Do this after you've done it as a mock.`,
+      confirm: 'Mark as sat',
+    }))) return;
     const n = await markSat(p, short);
-    toast(`📜 ${n} questions from ${esc(paperLabel(p, short))} added to review`);
+    toast(`${n} questions from ${esc(paperLabel(p, short))} added to review`);
   };
   const remove = async () => {
-    if (!confirm(`Remove ${paperLabel(p, short)}${sat ? ' and its questions in review' : ''}?`)) return;
+    if (!(await ask({ title: `Remove ${paperLabel(p, short)}${sat ? ' and its questions in review' : ''}?`, confirm: 'Remove', destructive: true }))) return;
     await removePaper(p);
   };
   return (
-    <div class="paper-row">
+    <div class="group-row paper-row">
       <div>
         <b>{paperLabel(p, short)}</b> <span class="small muted">{p.fileName}</span>
         <div class="small">
@@ -75,7 +81,7 @@ function PaperRow({ p, short }: { p: PaperRec; short: string }) {
       </div>
       <div class="row">
         {!sat && <button class="btn sm" onClick={sit}>I've sat it</button>}
-        <button class="btn sm danger" onClick={remove}>Remove</button>
+        <button class="quiet-danger" onClick={remove}>Remove</button>
       </div>
     </div>
   );

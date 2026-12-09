@@ -14,6 +14,9 @@ import { AimsCard, WriteAheadCard } from './PlanPage';
 import { SplitCards } from './Split';
 import { PapersCard } from './Papers';
 import { examinedTags } from '../papers/store';
+import { Icon } from './Icon';
+import { ask } from './Confirm';
+import { EmptyState, PageTitle } from './EmptyState';
 
 async function load(moduleId: string) {
   const d = await db();
@@ -60,8 +63,8 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
       <Doodles set="module" />
       <TopBar title={`What I know · ${mod?.short ?? ''}`} back="/" />
       <div class="wrap">
+        <PageTitle title={mod?.name ?? ''} sub={mod?.short} />
         <div class="card">
-          <h2>{mod?.name}</h2>
           <p class="small">{headline(rows)}</p>
           {cal.n >= 5 && (
             <p class="small muted">
@@ -76,7 +79,7 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
             <button class="btn primary" onClick={() => go(`/m/${moduleId}/study`)}>Start a session</button>
             <button class="btn" onClick={() => go(`/m/${moduleId}/upload`)}>Upload</button>
             <button class="btn" onClick={() => go(`/m/${moduleId}/ilos`)}>Edit ILOs</button>
-            <button class="btn" onClick={() => go(`/m/${moduleId}/map`)}>🗺️ Concept map</button>
+            <button class="btn" onClick={() => go(`/m/${moduleId}/map`)}><Icon name="map" /> Concept map</button>
           </div>
           {isGenerating(moduleId) && <p class="small muted">Writing new questions in the background…</p>}
         </div>
@@ -94,37 +97,42 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
 
         <CalibrationCard attempts={attempts} ilos={ilos} />
 
-        <div class="card">
-          <h2>Outcomes</h2>
-          {rows.length === 0 && <p class="small muted">No confirmed ILOs yet.</p>}
-          {rows.map((r) => <IloRow key={r.ilo.id} {...r} />)}
-        </div>
-
-        {flagged.length > 0 && (
-          <div class="card">
-            <h2>Held back ({flagged.length})</h2>
-            <p class="small muted">These questions are paused because their source changed. Your past answers are kept; new questions are made from the new version.</p>
-            <ul class="small">{flagged.slice(0, 20).map((i) => <li key={i.id}>{i.prompt.slice(0, 90)} — <i>{i.flagReason}</i></li>)}</ul>
-          </div>
+        <div class="group-label">Outcomes</div>
+        {rows.length === 0 ? (
+          <div class="group"><EmptyState icon="target" text="No confirmed ILOs yet." action={<button class="btn sm" onClick={() => go(`/m/${moduleId}/ilos`)}>Edit ILOs</button>} /></div>
+        ) : (
+          <div class="group">{rows.map((r) => <IloRow key={r.ilo.id} {...r} />)}</div>
         )}
 
-        <div class="card">
-          <h2>Material ({active.length} files)</h2>
-          <ul class="small">
-            {active.map((f) => (
-              <li key={f.id} class="file-row">
-                <span>
-                  <b>{f.name}</b> — {f.chunkCount} passages{f.ocrCount ? `, ${f.ocrCount} with OCR text` : ''}{f.version > 1 ? `, version ${f.version}` : ''}
-                  {f.hasIlos && <span class="tag ok"> ILOs</span>}
-                </span>
-                <button class="btn sm danger" onClick={() => confirmRemove(f)} aria-label={`Remove ${f.name}`}>Remove</button>
-              </li>
-            ))}
-          </ul>
+        {flagged.length > 0 && (
+          <>
+            <div class="group-label">Held back ({flagged.length})</div>
+            <p class="small muted group-note">These questions are paused because their source changed. Your past answers are kept; new questions are made from the new version.</p>
+            <div class="group">
+              {flagged.slice(0, 20).map((i) => <div key={i.id} class="group-row small"><span>{i.prompt.slice(0, 90)}</span><i class="muted">{i.flagReason}</i></div>)}
+            </div>
+          </>
+        )}
+
+        <div class="group-label">Material ({active.length} files)</div>
+        <div class="group">
+          {active.length === 0 && <EmptyState icon="folder" text="No files yet." action={<button class="btn sm" onClick={() => go(`/m/${moduleId}/upload`)}>Upload</button>} />}
+          {active.map((f) => (
+            <div key={f.id} class="group-row small">
+              <span>
+                <b>{f.name}</b>
+                <span class="muted"> · {f.chunkCount} passages{f.ocrCount ? `, ${f.ocrCount} with OCR text` : ''}{f.version > 1 ? `, version ${f.version}` : ''}</span>
+              </span>
+              <span class="row-end">
+                {f.hasIlos && <span class="tag ok">ILOs</span>}
+                <button class="quiet-danger" onClick={() => confirmRemove(f)} aria-label={`Remove ${f.name}`}>Remove</button>
+              </span>
+            </div>
+          ))}
           {events.length > 0 && (
-            <details>
+            <details class="group-row col small">
               <summary>Upload history</summary>
-              <ul class="small">
+              <ul>
                 {events.sort((a, b) => b.at - a.at).map((e) => (
                   <li key={e.id}>{new Date(e.at).toLocaleDateString('en-GB')} · {e.fileName}: {e.summary}</li>
                 ))}
@@ -134,12 +142,12 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
         </div>
 
         {disputes.length > 0 && (
-          <div class="card">
-            <h2>Disputed marks ({disputes.length})</h2>
-            <ul class="small">
-              {disputes.map((d) => <li key={d.id}>{new Date(d.at).toLocaleDateString('en-GB')}: “{d.reason}” (was {Math.round(d.originalScore * 100)}%)</li>)}
-            </ul>
-          </div>
+          <>
+            <div class="group-label">Disputed marks ({disputes.length})</div>
+            <div class="group">
+              {disputes.map((d) => <div key={d.id} class="group-row small"><span>“{d.reason}”</span><span class="muted">{new Date(d.at).toLocaleDateString('en-GB')} · was {Math.round(d.originalScore * 100)}%</span></div>)}
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -148,7 +156,7 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
 
 function IloRow({ ilo, m, cov, items, examined }: { ilo: Ilo; m: MasteryEstimate; cov?: { chunks: number; thin: boolean }; items: number; examined: number[] }) {
   return (
-    <div class="ilo-row">
+    <div class="group-row col">
       <div class="row spread">
         <span class="ilo-id">{ilo.id}{ilo.lecture ? ` · ${ilo.lecture}` : ''}{examined.length > 0 && <span class="tag" title="Examined in a past paper you've sat. Future papers can differ, so this is for information only.">examined {examined.join(', ')}</span>}</span>
         <span class={'tag ' + (m.label === 'Secure' ? 'ok' : m.label === 'Not yet' ? 'bad' : m.label === 'No evidence' ? '' : 'warn')}>{m.label}</span>
@@ -169,14 +177,18 @@ function IloRow({ ilo, m, cov, items, examined }: { ilo: Ilo; m: MasteryEstimate
 
 async function confirmRemove(f: SourceFile) {
   const synced = syncSettings.configured();
-  const ok = confirm(
-    `Remove “${f.name}”?\n\nIts ${f.chunkCount} passages and any questions built on them will stop being used. Your past answers are kept.` +
+  const ok = await ask({
+    title: `Remove “${f.name}”?`,
+    confirm: 'Remove',
+    destructive: true,
+    body:
+    `Its ${f.chunkCount} passages and any questions built on them will stop being used. Your past answers are kept.` +
       (synced ? '\n\nIt will also be removed on your other devices, and its PDF deleted from your sync repository.' : '') +
       '\n\nYou can upload it again later.',
-  );
+  });
   if (!ok) return;
   const r = await removeFile(f.id);
-  toast(`🗑 Removed ${f.name}: ${r.questions} question${r.questions === 1 ? '' : 's'} retired`);
+  toast(`Removed ${f.name}: ${r.questions} question${r.questions === 1 ? '' : 's'} retired`);
   if (synced) void syncNow('file removed');
 }
 
@@ -186,7 +198,7 @@ const LABELS = ['Secure', 'Getting there', 'Shaky', 'Not yet', 'No evidence'] as
 function MasteryOverview({ rows }: { rows: { ilo: Ilo; m: MasteryEstimate; cov?: { chunks: number; thin: boolean } }[] }) {
   if (!rows.length) return null;
   const counts = LABELS.map((l) => rows.filter((r) => r.m.label === l).length);
-  const colours = ['#4ade80', 'var(--brand-3)', 'var(--brand)', 'var(--miss)', 'var(--line)'];
+  const colours = ['var(--ok)', 'var(--brand-3)', 'var(--brand)', 'var(--miss)', 'var(--line)'];
   const byLecture = new Map<string, number[]>();
   for (const r of rows) {
     const k = r.ilo.lecture || 'Other';
@@ -196,7 +208,7 @@ function MasteryOverview({ rows }: { rows: { ilo: Ilo; m: MasteryEstimate; cov?:
   lectures.sort((a, b) => a.k.localeCompare(b.k, undefined, { numeric: true }));
   return (
     <div class="card">
-      <h2>📊 Overview</h2>
+      <h2><Icon name="chart" /> Overview</h2>
       <div class="stack-bar" role="img" aria-label={LABELS.map((l, i) => `${counts[i]} ${l}`).join(', ')}>
         {counts.map((c, i) => (c ? <span style={{ flex: c, background: colours[i] }} title={`${c} ${LABELS[i]}`} /> : null))}
       </div>

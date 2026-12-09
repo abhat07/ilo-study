@@ -4,6 +4,7 @@
  */
 import { useState } from 'preact/hooks';
 import type { QData } from '../types';
+import { EmptyState } from './EmptyState';
 
 const num = (s: string) => {
   const n = Number(String(s).replace(/[,\s%]/g, '').replace(/[−–]/g, '-'));
@@ -96,6 +97,7 @@ export function DataChart({ d }: { d: QData }) {
 
 export function DataView({ d }: { d: QData }) {
   const [showNums, setShowNums] = useState(false);
+  if (!d.rows.length) return <EmptyState icon="chart" text="No data to show." />;
   const chart = d.kind !== 'table';
   return (
     <figure class="data-view">

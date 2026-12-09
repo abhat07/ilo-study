@@ -9,6 +9,7 @@ import { THEMES, settings, type ThemeName } from '../settings';
 import { SyncCard } from './SyncCard';
 import { DemoCard } from './Demo';
 import { StartAgain } from './StartAgain';
+import { ask } from './Confirm';
 import { TopBar, useAi, useLive } from './common';
 import { Doodles } from './Doodles';
 import { DataNotice, KeyAndCap } from './Setup';
@@ -74,7 +75,7 @@ export function Settings() {
   };
   const doImport = async (f: File | undefined) => {
     if (!f) return;
-    if (!confirm('Restoring replaces ALL data on this device with the backup. Continue?')) return;
+    if (!(await ask({ title: 'Restoring replaces ALL data on this device with the backup. Continue?', confirm: 'Restore', destructive: true }))) return;
     try {
       const r = await importBackup(f);
       setMsg(`Restored: ${r.counts.items ?? 0} questions, ${r.counts.attempts ?? 0} answers, ${r.counts.files ?? 0} files.`);

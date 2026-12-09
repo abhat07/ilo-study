@@ -4,6 +4,7 @@ import { resetProgress } from '../sync/reset';
 import { syncNow, syncSettings } from '../sync/sync';
 import { isDemo } from '../mode';
 import { useLive } from './common';
+import { Icon } from './Icon';
 
 /** Settings card: clear all study progress, keep every upload, ILO, lecture, question and lesson. */
 export function StartAgain({ onBackup }: { onBackup: () => Promise<void> }) {
@@ -31,7 +32,7 @@ export function StartAgain({ onBackup }: { onBackup: () => Promise<void> }) {
 
   return (
     <div class="card">
-      <h2>🧹 Start again</h2>
+      <h2><Icon name="repeat" /> Start again</h2>
       <p class="small">
         Clears everything you've answered: every answer, study session and dispute, each question's review schedule,
         lesson progress (steps read, rings), mastery, XP, level, streak, badges and your reef (it regrows as you answer).

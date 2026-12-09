@@ -4,6 +4,7 @@ import { syncNow, syncSettings } from '../sync/sync';
 import { useSync } from './common';
 import { isDemo } from '../mode';
 import { Icon } from './Icon';
+import { ask } from './Confirm';
 
 /** Pre-filled fine-grained token form (GitHub ignores any parameter it doesn't support). */
 const TOKEN_URL =
@@ -52,28 +53,32 @@ export function SyncCard() {
       ? `Last synced ${new Date(status.last).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`
       : 'Not synced yet.';
     return (
-      <div class="card">
-        <h2><Icon name="sync" /> Sync across devices</h2>
-        <p class="small">
-          Connected to <code>{syncSettings.repo()}</code> on this {syncSettings.device()}. {status.state === 'syncing' ? 'Syncing…' : last}
-          {status.detail && status.state === 'idle' ? ` (${status.detail})` : ''}
-        </p>
-        {status.state === 'error' && <div class="err small" style={{ marginBottom: '8px' }}>{status.error}</div>}
-        <p class="muted small">
-          Syncs automatically when you open the app, after you study or upload, and every 5 minutes. Your API key is not synced: add it on each device.
-        </p>
-        <div class="row">
+      <>
+        <div class="group-label"><Icon name="sync" size={13} /> Sync across devices</div>
+        <div class="group">
+          <div class="group-row small"><span>Repository</span><code>{syncSettings.repo()}</code></div>
+          <div class="group-row small"><span>This device</span><span class="muted">{syncSettings.device()}</span></div>
+          <div class="group-row small">
+            <span>Status</span>
+            <span class="muted">{status.state === 'syncing' ? 'Syncing…' : last}{status.detail && status.state === 'idle' ? ` (${status.detail})` : ''}</span>
+          </div>
+          <div class="group-row buttons">
           <button class="btn sm primary" disabled={status.state === 'syncing'} onClick={() => syncNow('manual')}>Sync now</button>
           <button
-            class="btn sm danger"
-            onClick={() => {
-              if (confirm('Stop syncing on this device? Your data stays on this device and in the repository.')) syncSettings.disconnect();
+            class="quiet-danger"
+            onClick={async () => {
+              if (await ask({ title: 'Stop syncing on this device?', body: 'Your data stays on this device and in the repository.', confirm: 'Disconnect', destructive: true })) syncSettings.disconnect();
             }}
           >
             Disconnect this device
           </button>
+          </div>
         </div>
-      </div>
+        {status.state === 'error' && <div class="err small" style={{ marginBottom: '8px' }}>{status.error}</div>}
+        <p class="muted small group-note">
+          Syncs automatically when you open the app, after you study or upload, and every 5 minutes. Your API key is not synced: add it on each device.
+        </p>
+      </>
     );
   }
 

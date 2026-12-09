@@ -5,6 +5,7 @@ import { fmtTime } from '../ingest/text';
 import type { Chunk } from '../types';
 import { useLive } from './common';
 import { toast } from './fun';
+import { Icon } from './Icon';
 
 const where = (c: Chunk, i: number, n: number) => (c.locator.kind === 'time' ? fmtTime(c.locator.start) : `passage ${i + 1} of ${n}`);
 
@@ -47,7 +48,7 @@ function SplitCard({ p, chunks, cands }: { p: SplitProposal; chunks: Chunk[]; ca
 
   return (
     <div class="card split-card">
-      <h2>✂️ Two lectures in one transcript?</h2>
+      <h2><Icon name="scissors" /> Two lectures in one transcript?</h2>
       <p class="small">
         <b>{p.fileName}</b>{' '}
         {index === p.index
@@ -86,10 +87,10 @@ function SplitCard({ p, chunks, cands }: { p: SplitProposal; chunks: Chunk[]; ca
         <label class="small">Second part → Lecture <input type="number" min={1} max={99} value={b} onInput={(e) => setB(Number(e.currentTarget.value))} /></label>
       </div>
       {busy ? (
-        <p class="small">⏳ {busy}</p>
+        <p class="small muted">{busy}</p>
       ) : (
         <div class="row">
-          <button class="btn primary" onClick={() => void split()}>✓ Split here</button>
+          <button class="btn primary" onClick={() => void split()}><Icon name="check" /> Split here</button>
           <button class="btn ghost" onClick={() => void dismissSplit(p.fileId)}>Not two lectures</button>
         </div>
       )}

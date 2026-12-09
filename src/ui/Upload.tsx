@@ -8,6 +8,8 @@ import { fileKind } from '../ingest/extract';
 import { settings } from '../settings';
 import { TopBar, go, useAi, useLive } from './common';
 import { Doodles } from './Doodles';
+import { Icon } from './Icon';
+import { PageTitle } from './EmptyState';
 import { DataNotice, KeyAndCap } from './Setup';
 import { SplitCards } from './Split';
 import { checkNewTranscripts } from '../learn/split';
@@ -91,6 +93,7 @@ export function Upload({ moduleId }: { moduleId: string }) {
       <Doodles set="upload" />
       <TopBar title={`Upload · ${mod?.short ?? ''}`} back="/" />
       <div class="wrap">
+        <PageTitle title="Upload" sub={mod?.name} />
         {needsNotice && <DataNotice onAccept={() => setNoticeDismissed(true)} onDecline={() => setNoticeDismissed(true)} />}
         {needsSetup && (
           <div class="card">
@@ -105,14 +108,13 @@ export function Upload({ moduleId }: { moduleId: string }) {
           onDragLeave={() => setDragOver(false)}
           onDrop={onDrop}
         >
-          <h2>{mod?.name}</h2>
           <p class="muted small">
             Add lecture slides (PDF or PPTX), transcripts (VTT, SRT or TXT), documents (DOCX) and the module's ILO list.
             Upload a <b>whole folder</b> to add a module's lectures, transcripts and ILOs in one go, or drag them here.
             Re-uploading a changed file updates it and keeps your history.
           </p>
           <label class={'btn primary big' + (busy ? ' disabled' : '')} aria-disabled={busy}>
-            {busy ? 'Reading files…' : '📁 Upload a whole folder'}
+            {busy ? 'Reading files…' : <><Icon name="folder" /> Upload a whole folder</>}
             <input
               type="file"
               hidden
@@ -122,7 +124,7 @@ export function Upload({ moduleId }: { moduleId: string }) {
             />
           </label>
           <label class={'btn big' + (busy ? ' disabled' : '')} aria-disabled={busy} style={{ marginTop: '8px' }}>
-            📄 Choose files
+            <Icon name="doc" /> Choose files
             <input
               type="file"
               multiple
@@ -198,7 +200,7 @@ function UploadsComplete({ moduleId }: { moduleId: string }) {
     <div class="card">
       <label class="row complete-tick">
         <input type="checkbox" checked={done} onChange={(e) => void setUploadsComplete(moduleId, e.currentTarget.checked)} />
-        <span><b>✅ All of this module's lectures are uploaded</b></span>
+        <span><b>All of this module's lectures are uploaded</b></span>
       </label>
       <p class="small muted" style={{ margin: '6px 0 0' }}>
         {done

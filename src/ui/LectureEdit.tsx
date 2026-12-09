@@ -5,6 +5,8 @@ import type { Ilo, Lecture, SourceFile } from '../types';
 import { buildLectures, saveLecture } from '../learn/lectures';
 import { Spinner, TopBar, go } from './common';
 import { Doodles } from './Doodles';
+import { ask } from './Confirm';
+import { PageTitle } from './EmptyState';
 
 export function LectureEdit({ moduleId }: { moduleId: string }) {
   const [lectures, setLectures] = useState<Lecture[] | null>(null);
@@ -43,7 +45,7 @@ export function LectureEdit({ moduleId }: { moduleId: string }) {
     setSaved('Saved. Lessons follow the new grouping; sections already written for moved ILOs stay where they were taught.');
   };
   const reset = async () => {
-    if (!confirm('Forget your changes and group lectures automatically again?')) return;
+    if (!(await ask({ title: 'Forget your changes and group lectures automatically again?', confirm: 'Regroup' }))) return;
     const d = await db();
     for (const l of await byModule('lectures', moduleId)) await d.put('lectures', { ...l, userEdited: false, updatedAt: Date.now() });
     notifyChange();
@@ -57,6 +59,7 @@ export function LectureEdit({ moduleId }: { moduleId: string }) {
       <Doodles set="settings" />
       <TopBar title="Edit lectures" back={`/m/${moduleId}`} />
       <div class="wrap">
+        <PageTitle title="Edit lectures" sub="Fix the automatic grouping" />
         <div class="card">
           <h2>Lectures</h2>
           <p class="small muted">Grouped automatically from file names and from which slides each ILO was matched to. Rename lectures, or move files and ILOs if anything is in the wrong place.</p>

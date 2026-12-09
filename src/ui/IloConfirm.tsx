@@ -8,6 +8,8 @@ import { moduleAims, setModuleAims } from '../plan/store';
 import { redoUnstartedSections } from '../learn/sections';
 import { Spinner, TopBar, go, useLive } from './common';
 import { Doodles } from './Doodles';
+import { Icon } from './Icon';
+import { PageTitle } from './EmptyState';
 
 interface Row extends IloCandidate {
   isNew: boolean;
@@ -101,8 +103,8 @@ export function IloConfirm({ moduleId }: { moduleId: string }) {
         <Doodles set="module" />
         <TopBar title={`ILOs · ${mod?.short ?? ''}`} back="/" />
         <div class="wrap">
+          <PageTitle title="ILOs confirmed" sub={mod?.name} />
           <div class="card">
-            <h2>ILOs confirmed</h2>
             {done.note && <p class="notice small">Matched passages to ILOs with a local keyword method because: {done.note}</p>}
             <p class="small">{done.cov.length} ILOs. {thin.length ? `${thin.length} have thin coverage in the uploaded material:` : 'Every ILO is covered by at least two passages.'}</p>
             {thin.length > 0 && (
@@ -125,14 +127,14 @@ export function IloConfirm({ moduleId }: { moduleId: string }) {
       <Doodles set="module" />
       <TopBar title={`ILOs · ${mod?.short ?? ''}`} back="/" />
       <div class="wrap">
+        <PageTitle title="Check the ILOs" sub={mod?.name} />
         <div class="card">
-          <h2>Check the ILOs</h2>
           <p class="muted small">
             These are the outcomes every question will be built on. Edit, reorder, delete or add — nothing is generated until
             you confirm. ILOs are copied from your files, not written by AI.
           </p>
           <p class="muted small">
-            Tick <b>🧭 Module-wide ILO</b> for the module's overarching outcomes (the ones for the whole course, not one lecture).
+            Tick <b>Module-wide ILO</b> for the module's overarching outcomes (the ones for the whole course, not one lecture).
             They don't get lessons of their own: every lesson says which of them it feeds into and asks an essay-style question
             connecting the two.
           </p>
@@ -148,18 +150,18 @@ export function IloConfirm({ moduleId }: { moduleId: string }) {
           {rows?.map((r, i) => (
             <div class="ilo-row" key={r.key}>
               <div class="row spread small">
-                <span class="ilo-id">{r.wide ? "🧭" : `#${i + 1}`} {r.isNew && <span class="tag warn">new</span>}</span>
+                <span class="ilo-id">{r.wide ? <Icon name="compass" /> : `#${i + 1}`} {r.isNew && <span class="tag warn">new</span>}</span>
                 <span class="row">
                   <button class="btn sm" aria-label="Move up" onClick={() => move(r.key, -1)}>↑</button>
                   <button class="btn sm" aria-label="Move down" onClick={() => move(r.key, 1)}>↓</button>
-                  <button class="btn sm danger" onClick={() => remove(r.key)}>Delete</button>
+                  <button class="quiet-danger" onClick={() => remove(r.key)}>Delete</button>
                 </span>
               </div>
               <textarea style={{ minHeight: '60px', marginTop: '6px' }} value={r.text} onInput={(e) => update(r.key, { text: e.currentTarget.value })} />
               <div class="row" style={{ marginTop: '4px', gap: '8px' }}>
                 {!r.wide && <input type="text" class="small" style={{ flex: '1' }} placeholder="Lecture (optional)" value={r.lecture} onInput={(e) => update(r.key, { lecture: e.currentTarget.value })} />}
                 <label class="small wide-toggle" title="An overarching outcome for the whole module. Lessons say how each lecture ILO feeds into it, and ask essay-style questions that connect them.">
-                  <input type="checkbox" checked={!!r.wide} onChange={(e) => update(r.key, { wide: e.currentTarget.checked })} /> 🧭 Module-wide ILO
+                  <input type="checkbox" checked={!!r.wide} onChange={(e) => update(r.key, { wide: e.currentTarget.checked })} /> <Icon name="compass" /> Module-wide ILO
                 </label>
               </div>
             </div>
@@ -169,7 +171,7 @@ export function IloConfirm({ moduleId }: { moduleId: string }) {
             <textarea placeholder="One ILO per line" value={paste} onInput={(e) => setPaste(e.currentTarget.value)} />
             <div class="row" style={{ marginTop: '6px' }}>
               <button class="btn sm" onClick={() => addPasted(false)}>Add as lecture ILOs</button>
-              <button class="btn sm" onClick={() => addPasted(true)}>Add as 🧭 module-wide ILOs</button>
+              <button class="btn sm" onClick={() => addPasted(true)}>Add as module-wide ILOs</button>
             </div>
           </details>
           {err && <div class="err" style={{ marginTop: '10px' }}>{err}</div>}
