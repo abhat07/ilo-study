@@ -1237,6 +1237,9 @@ body.dash-enter .home-dash .c1 { animation-delay: 0.3s; } body.dash-enter .home-
 .drawpad.full .drawpad-sheet { width: min(100%, calc((100vh - 80px) * 1.4)); }
 .diagram-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; align-items: start; }
 .your-drawing, .model-drawing { width: 100%; display: block; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.model-full { position: fixed; inset: 0; z-index: 1000; background: var(--bg); padding: 12px 16px; display: flex; flex-direction: column; }
+.model-full-bar { display: flex; justify-content: flex-end; }
+.model-full img { flex: 1; min-height: 0; width: 100%; object-fit: contain; border-radius: 10px; background: #fff; }
 .next-level .vis, .detail-why .vis, .help-msg .vis { margin-top: 8px; }
 
 /* full-screen reef: the name and a fact for the creature under the cursor */

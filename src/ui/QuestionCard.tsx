@@ -3,6 +3,7 @@
  * Shared by mixed sessions, lecture lessons and recaps. Remount with key={item.id} for each question.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
 import { addOnBase, explainMode, markShortAI, markShortFast, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
@@ -357,6 +358,29 @@ export function QuestionCard(props: {
   );
 }
 
+/** The model diagram, with a full-screen view (drawn on the page, like DrawPad's, so the card's transform doesn't trap it). */
+function ModelDiagram(props: { svg: string; alt: string }) {
+  const [full, setFull] = useState(false);
+  const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(props.svg);
+  useEffect(() => {
+    if (!full) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [full]);
+  return (<>
+    <img class="model-drawing" src={src} alt={props.alt} />
+    <button class="btn ghost sm" onClick={() => setFull(true)}><Icon name="expand" size={13} /> Full screen</button>
+    {full && createPortal(
+      <div class="model-full" role="dialog" aria-label="Model diagram, full screen">
+        <div class="model-full-bar"><button class="btn ghost sm" onClick={() => setFull(false)}><Icon name="close" size={13} /> Done</button></div>
+        <img src={src} alt={props.alt} />
+      </div>,
+      document.body,
+    )}
+  </>);
+}
+
 function SelfMark(props: { item: Item; answer: string; note: string; ticks: boolean[]; setTicks: (t: boolean[]) => void; onDone: () => void }) {
   const { item } = props;
   return (
@@ -572,7 +596,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
               <div class="diagram-compare">
                 <div><div class="small muted">Your diagram</div>{props.drawing ? <img class="your-drawing" src={props.drawing} alt="Your drawing" /> : <div class="small muted">None drawn</div>}</div>
                 <div><div class="small muted">Model diagram</div>
-                  {item.diagram.svg && <img class="model-drawing" src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(item.diagram.svg)} alt={item.diagram.ask} />}
+                  {item.diagram.svg && <ModelDiagram svg={item.diagram.svg} alt={item.diagram.ask} />}
                   {item.diagram.svg ? <details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details> : <Visual v={item.diagram.model} />}
                 </div>
               </div>
