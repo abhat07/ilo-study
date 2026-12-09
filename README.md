@@ -457,8 +457,9 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   like that are retired on start (your answers are kept).
 * **Multiple-choice options are the same length.** No option may stand out as the longest or most detailed one:
   the model is told to write all four alike, and on the device a question whose longest option is noticeably longer
-  than its shortest (over 25% and 8+ characters longer) is rejected, whichever option it is. Unseen mixed-review
-  questions like that are retired on start and rewritten when needed; lesson questions you already have stay.
+  than its shortest (over 25% and 8+ characters longer) is rejected, whichever option it is. Questions you already
+  have like that are retired, and the Mac write-ahead run rewrites just their four options to a similar length (the
+  question, the order and the right answer stay), then reactivates them; a rewrite that still fails stays retired.
 * **Marking like a tutor** (Haiku 5.5 first, about 0.02p; `src/engine/marking.ts`): judged on the science and the ILO,
   synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
   detailed tutor feedback in the same call. The marks, class and feedback show as soon as they're written; the

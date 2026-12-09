@@ -24,6 +24,7 @@ import { foldContext, groupPoints } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
 import { writeVariants } from '../src/learn/variants';
+import { evenOptions } from '../src/learn/lengths';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -200,6 +201,19 @@ export async function run({ remote, backend, device, modules = [], log = console
       const cored = await unlessDeclined(`core concepts for ${mod.name}`, () => markCore(mod.id), 0);
       if (cored) {
         log(`${mod.name}: ${cored} question${cored === 1 ? '' : 's'} changed core-concept status`);
+        await syncOnce(remote, device);
+      }
+      // multiple choice with options of uneven length: retired, then the options rewritten to a similar length (a few batches a run)
+      let even = 0, touched = false;
+      for (let k = 0; k < 6; k++) {
+        const n = await unlessDeclined(`option lengths for ${mod.name}`, () => evenOptions(mod.id), null);
+        if (n === null) break;
+        touched = true;
+        even += n;
+        if (!n) break;
+      }
+      if (touched) {
+        if (even) log(`${mod.name}: ${even} multiple-choice question${even === 1 ? '' : 's'} given options of similar length`);
         await syncOnce(remote, device);
       }
       const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;
