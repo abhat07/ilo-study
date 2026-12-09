@@ -421,6 +421,17 @@ and past papers.
 * Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
   removed by "Start again".
 
+## Progress (`src/learn/tracker.ts`, `src/ui/Progress.tsx`, `#/progress`)
+
+Opened from the **Progress** button on Home. Nothing new is stored: every number comes from the answers already saved.
+
+- **Study time**: each answer's time, capped at five minutes, so time on the home screen does not count. Reading lessons is not timed, so it is not counted.
+- **Answers, reviews, new**: reviews are answers to questions seen before; new are first-time questions. Elaboration answers are left out.
+- **Lectures done**: lectures whose every ILO lesson is read through and whose questions are all right.
+- **Accuracy**: share of answers scored 70% or more. **Confidence**: mean of the 1–4 picks.
+
+The page shows all time for all modules, one row per module, and the last seven days.
+
 ## Exam plan (`src/plan/`, `#/plan`)
 
 Exam dates (AMB 12 Jan 2027, Genetics 14 Jan 2027 to start with; change them on the plan page, synced as

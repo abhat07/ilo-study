@@ -74,7 +74,9 @@ export function Home() {
     <>
       <div class="has-doodles home-page">
       <Doodles />
-      <TopBar title="ILO Study" />
+      <TopBar title="ILO Study">
+        <button class="btn sm ghost" onClick={() => go('/progress')}><Icon name="chart" size={13} /> Progress</button>
+      </TopBar>
       <div class="wrap home-dash">
         {/* wide screens: three columns that each fit the window; what is left at the foot of a column shows a diagram */}
         <div class="dash-col c1">

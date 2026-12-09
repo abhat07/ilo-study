@@ -6,6 +6,7 @@ import { registerSW } from 'virtual:pwa-register';
 import './styles.css';
 import { ensureModules, onDataChange } from './db';
 import { Home } from './ui/Home';
+import { ProgressPage } from './ui/Progress';
 import { Settings } from './ui/Settings';
 import { Upload } from './ui/Upload';
 import { IloConfirm } from './ui/IloConfirm';
@@ -97,6 +98,7 @@ function Screen() {
   if (parts[0] === 'settings') return <Settings />;
   if (parts[0] === 'reef') return <ReefPage />;
   if (parts[0] === 'plan') return <PlanPage />;
+  if (parts[0] === 'progress') return <ProgressPage />;
   if (parts[0] === 'm' && parts[1]) {
     const id = parts[1];
     if (parts[2] === 'upload') return <Upload key={id} moduleId={id} />;
