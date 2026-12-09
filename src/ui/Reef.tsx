@@ -435,8 +435,8 @@ export function ReefCard({ reef }: { reef: ReefState }) {
   return (
     <div class="reef-card">
       <div class="reef-wrap">
-        {/* taller on a wide screen, where it fills the middle of the dashboard */}
-        <ReefTank reef={reef} H={typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1100px)').matches ? 430 : 250} onClick={() => go('/reef')} />
+        {/* wide screens: a landscape 480×300 tile at the top of the dashboard's middle column */}
+        <ReefTank reef={reef} H={typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1320px)').matches ? 300 : 250} onClick={() => go('/reef')} />
         <div class="reef-hud top">
           <span class="rchip" title="Every 50 XP lays down a polyp">🪸 {reef.polyps} polyps</span>
           <span class="rchip" title="Creatures living in your reef">🐠 {reef.creatures}</span>

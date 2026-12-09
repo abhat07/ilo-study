@@ -95,3 +95,12 @@ export function FootArt({ rotate = 0 }: { rotate?: number }) {
     </div>
   );
 }
+
+/** Home, wide screens: a faint diagram that fills the leftover space at the foot of a column (hidden by CSS when it is under ~120px tall). */
+export function DoodleFill({ art, delay = 0 }: { art: Art; delay?: number }) {
+  return (
+    <div class="dash-fill" aria-hidden="true">
+      <svg class="doodle" viewBox={`-6 -6 ${art.w + 12} ${art.h + 12}`} style={{ '--delay': `${delay}s` }}>{art.el}</svg>
+    </div>
+  );
+}

@@ -9,7 +9,9 @@ import { TopBar, go, useAi, useLive } from './common';
 import { Icon } from './Icon';
 import { settings } from '../settings';
 import { MasteryRing, greeting, themeFor, themeStyle } from './fun';
-import { Doodles } from './Doodles';
+import { Doodles, DoodleFill } from './Doodles';
+import { nucleosome, ribosome } from './artHome';
+import { crossingOver } from './artGenetics';
 import { Ring } from './Visual';
 import { QUEST_XP, loadGame, type GameState } from '../engine/game';
 import { lectureOverview, nextLecture, type LectureRow } from '../learn/overview';
@@ -73,9 +75,9 @@ export function Home() {
       <div class="has-doodles home-page">
       <Doodles />
       <TopBar title="ILO Study" />
-      {/* wide screens: one screen, reef in the middle (see .home-dash in styles.css); phones: one column, usual order */}
       <div class="wrap home-dash">
-        <div class="area a-left">
+        {/* wide screens: three columns that each fit the window; what is left at the foot of a column shows a diagram */}
+        <div class="dash-col c1">
         <div class="area a-plan">
           <O n={1}><EssayNudge ready={!!data && essayReady(data.cards)} /></O>
           <O n={2} grow><TargetCard /></O>
@@ -87,20 +89,8 @@ export function Home() {
         )}
           </O>
         </div>
-        <div class="area a-mods">
-          <O n={9} grow>
-            {data?.cards.map((c) => <ModuleCard key={c.m.id} c={c} />)}
-            {adding ? <AddModule onDone={() => setAdding(false)} /> : (
-              <button class="btn ghost sm" onClick={() => setAdding(true)}><Icon name="plus" /> Add a module</button>
-            )}
-          </O>
-        </div>
-        </div>
-        <div class="area a-reef">
-          <O n={4} grow>{data && <ReefCard reef={data.reef} />}</O>
-        </div>
         <div class="area a-me">
-          <O n={5} grow>
+          <O n={5}>
         <div class="hero">
           <h2>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''}</h2>
           <p>
@@ -127,16 +117,35 @@ export function Home() {
         </div>
           </O>
         </div>
+        <div class="area a-badges">
+          <O n={11}>{stats && <BadgeShelf g={stats} />}</O>
+        </div>
+          <DoodleFill art={ribosome} delay={0.4} />
+        </div>
+        <div class="dash-col c2">
+        <div class="area a-reef">
+          <O n={4}>{data && <ReefCard reef={data.reef} />}</O>
+        </div>
+        <div class="area a-mods">
+          <O n={9} grow>
+            {data?.cards.map((c) => <ModuleCard key={c.m.id} c={c} />)}
+            {adding ? <AddModule onDone={() => setAdding(false)} /> : (
+              <button class="btn ghost sm" onClick={() => setAdding(true)}><Icon name="plus" /> Add a module</button>
+            )}
+          </O>
+        </div>
+          <DoodleFill art={crossingOver} delay={0.8} />
+        </div>
+        <div class="dash-col c3">
         <div class="area a-info">
-          <O n={3} grow><BriefingCard /></O>
+          <O n={3}><BriefingCard /></O>
           <O n={7}><ExamCard /></O>
           <O n={6}><WeekReportHome /></O>
         </div>
         <div class="area a-quests">
-          <O n={10} grow>{stats && <Quests g={stats} />}</O>
+          <O n={10}>{stats && <Quests g={stats} />}</O>
         </div>
-        <div class="area a-badges">
-          <O n={11} grow>{stats && <BadgeShelf g={stats} />}</O>
+          <DoodleFill art={nucleosome} delay={1.2} />
         </div>
       </div>
       </div>
