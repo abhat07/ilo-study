@@ -519,6 +519,13 @@ rings, which to start with, overall progress and the target streak; click it to 
 every 2 minutes. After midnight it asks you to open the app so the new day's target can be set. The same
 read-only token works for both widgets.
 
+Both widgets are 170 x 170 squares, the size of a native macOS "Small" widget (22 px corners, soft shadow). They
+follow the Mac's light or dark look (white or near-black card; the reef's water keeps its own colours and night
+mode). The reef fills the square from the middle of the tank. Übersicht widgets can't be dragged, so each
+`index.jsx` starts with `CORNER` and `SLOT` settings: by default the target sits top-right and the reef next to it,
+16 px apart. Anyone with an older download needs to download again once and copy their existing `token.txt` into
+the new folder.
+
 The reef picture is saved by day. The widget switches it to night itself at sunset with its own copy of
 `isNightAt` (`src/reef/sun.ts`), so night arrives on time even with the app closed. Weather, souvenirs and new
 creatures arrive with the next picture. Widgets downloaded before this change need downloading again for night.

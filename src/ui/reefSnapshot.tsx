@@ -155,9 +155,10 @@ Shows today's target (both modules, which to start with, progress rings and your
    reef widget's token: GitHub → Settings → Developer settings → Fine-grained tokens.
 3. Übersicht menu-bar icon → Open Widgets Folder, and move this whole "target.widget" folder into it.
 
-It sits above the reef widget and refreshes every 2 minutes. The study app updates it as you study (after
+It is a 170 x 170 square like a native "Small" widget, top-right, and refreshes every 2 minutes. The study app updates it as you study (after
 each sync, at most every 2 minutes). Click it to open the app. At midnight it asks you to open the app so the
-new day's target can be set. To move or resize it, edit left/bottom/width in index.jsx.
+new day's target can be set. To move it, edit CORNER and SLOT at the top of index.jsx (SLOT 0 = in the corner, 1 = next to it).
+If you had an earlier version of this widget, copy your existing token.txt into the new folder and keep using it.
 Keep the token private: it can read your study data (and nothing else).
 `;
 
@@ -185,27 +186,40 @@ curl -sf -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.ra
 
 export const refreshFrequency = 10 * 60 * 1000; // every 10 minutes
 
-// Where it sits and how big it is: change left/bottom/width to move or resize it.
+// Where it sits (like a native "Small" widget, 170 x 170): the corner, and which place along the edge.
+const CORNER = 'top-right'; // top-left, top-right, bottom-left, bottom-right
+const SLOT = 1; // 0 = in the corner, 1 = next to it (the target widget uses 0)
+const [V, H] = CORNER.split('-');
+
 export const className = \`
-  left: 28px;
-  bottom: 28px;
-  width: 440px;
+  \${V}: \${V === 'top' ? 44 : 20}px;
+  \${H}: \${20 + SLOT * 186}px;
+  width: 170px;
+  height: 170px;
   border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 4px 14px rgba(0, 0, 0, 0.18);
   font-family: -apple-system, sans-serif;
+  @media (prefers-color-scheme: dark) {
+    background: #1c1c1e;
+    box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 4px 14px rgba(0, 0, 0, 0.5);
+  }
+  svg.reef-tank { width: 100%; height: 100%; }
 \`;
 
 export const render = ({ output, error }) => {
   if (error || !output || !output.trim().startsWith('<svg')) {
     return (
-      <div style={{ padding: '16px', background: 'rgba(10, 60, 90, 0.85)', color: 'white', fontSize: '13px' }}>
+      <div style={{ padding: '14px', fontSize: '12px', lineHeight: 1.35, color: '#8e8e93' }}>
         🪸 Can't load your reef yet. Check token.txt (a read-only token for {REPO}), and open the study app once so it saves the picture.
       </div>
     );
   }
-  const svg = isNight(Date.now()) ? output.replace('class="reef-tank"', 'class="reef-tank night"') : output;
-  return <div dangerouslySetInnerHTML={{ __html: svg }} />;
+  // fill the square from the middle of the tank, cropping the sides
+  let svg = output.replace('xMidYMax slice', 'xMidYMid slice');
+  if (isNight(Date.now())) svg = svg.replace('class="reef-tank"', 'class="reef-tank night"');
+  return <div style={{ width: '100%', height: '100%' }} dangerouslySetInnerHTML={{ __html: svg }} />;
 };
 `;
 
@@ -221,9 +235,10 @@ const WIDGET_README = `Reef widget for the Mac desktop
 3. Open token.txt in this folder, replace the placeholder with the token, and save.
 4. Übersicht menu-bar icon → Open Widgets Folder, and move this whole "reef.widget" folder into it.
 
-The reef appears bottom-left and refreshes every 10 minutes. The study app saves a new picture after it syncs
+The reef is a 170 x 170 square like a native "Small" widget, top-right next to the target widget, and refreshes every 10 minutes. The study app saves a new picture after it syncs
 (at most every 15 minutes), so open the app now and then to keep it up to date.
-To move or resize it, edit left/bottom/width in index.jsx.
+To move it, edit CORNER and SLOT at the top of index.jsx (SLOT 0 = in the corner, 1 = next to it).
+If you had an earlier version of this widget, copy your existing token.txt into the new folder and keep using it.
 Keep the token private: it can read your study data (and nothing else).
 `;
 
@@ -249,13 +264,13 @@ export function WidgetCard({ repo, connected }: { repo: string; connected: boole
       <p class="small">
         Two widgets for the Mac desktop, using the free app Übersicht: your <b>animated reef</b> (refreshes every 10 minutes)
         and <b>today's target</b> (both modules' rings, which to start with and your target streak, refreshing every 2 minutes;
-        click it to open the app). After each sync this app saves them to your private sync repo, and the widgets read them from there.
+        click it to open the app). Both are small square cards that follow the Mac's light or dark look; to move one, edit CORNER and SLOT at the top of its index.jsx. After each sync this app saves them to your private sync repo, and the widgets read them from there.
       </p>
       {connected ? (
         <>
           <ol class="small">
             <li>Install <a href="https://tracesof.net/uebersicht/" target="_blank" rel="noopener">Übersicht</a> on your Mac.</li>
-            <li>Download one or both widgets below and unzip them.</li>
+            <li>Download one or both widgets below and unzip them. If you already have them, download again and copy your existing <code>token.txt</code> into the new folders.</li>
             <li>Make a <b>read-only</b> GitHub token for {repo} (Contents: Read-only) and paste it into each widget's <code>token.txt</code> (the same token works for both). Full steps are in README.txt.</li>
             <li>Move the <code>reef.widget</code> and <code>target.widget</code> folders into Übersicht's widgets folder (menu-bar icon → Open Widgets Folder).</li>
           </ol>
