@@ -40,6 +40,20 @@ export function reviewCounts(items: Item[], attempts: Attempt[], now: number): {
   };
 }
 
+/** Reviews newly falling due on each of the next `days` days (tomorrow first), by point, if nothing more is answered. */
+export function reviewForecast(items: Item[], now: number, days = 7): number[] {
+  const t = new Date(now);
+  // local-calendar day boundaries (not +24h), so a DST change doesn't shift them
+  const endOfDay = (n: number) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + n + 1).getTime() - 1;
+  let prev = dueKeys(items, new Date(endOfDay(0))).size;
+  return Array.from({ length: days }, (_, i) => {
+    const n = dueKeys(items, new Date(endOfDay(i + 1))).size;
+    const c = Math.max(0, n - prev);
+    prev = n;
+    return c;
+  });
+}
+
 export const TARGET_XP = 100;
 /** Most of today's newly due reviews the target asks for (on top of the whole backlog). */
 export const REVIEW_CAP = 30;
@@ -65,6 +79,8 @@ export interface TargetModuleIn {
   reviewsToday?: number;
   /** of dueNow, the backlog: those that fell due before today */
   backlog?: number;
+  /** reviews newly due on each of the next 7 days, tomorrow first */
+  forecast?: number[];
 }
 
 export interface DayRec { at: number; /** last edit, so other devices take it (sync) */ upd?: number; base: Record<string, number>; goal: Record<string, number>; lead: string; lectures?: Record<string, number>; /** due reviews to do today, per module */ reviews?: Record<string, number> }
@@ -200,8 +216,10 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
     const { lectures, complete } = await plannedLectures(m.id, rows);
     const next = lectures.find((l) => !l.done);
     const [items, attempts] = await Promise.all([byModule('items', m.id), byModule('attempts', m.id)]);
+    const live = items.filter(ok);
     mods.push({
-      ...reviewCounts(items.filter(ok), attempts, now),
+      ...reviewCounts(live, attempts, now),
+      forecast: reviewForecast(live, now),
       id: m.id, short: m.short, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),
       next: !next ? undefined : next.placeholder

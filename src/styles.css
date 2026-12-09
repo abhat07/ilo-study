@@ -872,6 +872,15 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .tc-mod-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tc-mod-main .btn { margin-top: 4px; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tc-foot { margin: 10px 0 4px; }
+.tc-forecast { margin: 10px 0 4px; }
+.tc-forecast summary { cursor: pointer; }
+.tcf-chart { display: flex; gap: 6px; align-items: flex-end; height: 110px; margin: 10px 0 6px; }
+.tcf-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; border-radius: var(--radius); padding: 2px; }
+.tcf-col.tmrw { background: var(--card-2); outline: 1px solid var(--brand); }
+.tcf-bar { width: 100%; max-width: 28px; display: flex; flex-direction: column-reverse; overflow: hidden; border-radius: 4px; border-bottom: 1px solid var(--line); box-sizing: content-box; }
+.tcf-bar i { display: block; }
+.tcf-legend { display: flex; gap: 12px; margin: 4px 0; }
+.tcf-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
 .tc-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: -4px 0 12px; }
 .detail-why { background: var(--card-2); border-left: 4px solid var(--brand-2); border-radius: 0 12px 12px 0; padding: 10px 12px; }
 .complete-tick { gap: 10px; align-items: center; cursor: pointer; }

@@ -14,6 +14,37 @@ export function TargetCard() {
   return <TargetView t={t} />;
 }
 
+const wday = (n: number) => (() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate() + n); })().toLocaleDateString('en-GB', { weekday: 'short' });
+
+function Forecast({ mods }: { mods: Target['modules'] }) {
+  const f = mods.map((m) => m.forecast ?? []);
+  const days = Math.max(0, ...f.map((x) => x.length));
+  if (!days) return null;
+  const tot = Array.from({ length: days }, (_, d) => f.reduce((s, x) => s + (x[d] ?? 0), 0));
+  const max = Math.max(1, ...tot);
+  const week = tot.reduce((a, b) => a + b, 0);
+  const label = (d: number) => (d === 0 ? 'Tmrw' : wday(d + 1));
+  return (
+    <details class="tc-forecast">
+      <summary class="small">Forecast: {tot[0]} due tomorrow · {week} this week</summary>
+      <div class="tcf-chart" role="img" aria-label={`Reviews due: ${tot.map((n, d) => `${label(d)} ${n}`).join(', ')}`}>
+        {tot.map((n, d) => (
+          <div key={d} class={'tcf-col' + (d === 0 ? ' tmrw' : '')} aria-hidden="true">
+            <span class="small">{n}</span>
+            <div class="tcf-bar" style={{ height: n ? `max(2px, ${(n / max) * 100}%)` : '0' }}>
+              {mods.map((m, i) => (f[i][d] ?? 0) > 0 && <i key={m.id} style={{ flex: f[i][d], background: `var(--mod${i + 1}a)` }} />)}
+            </div>
+            <span class="small muted">{label(d)}</span>
+          </div>
+        ))}
+      </div>
+      {mods.length > 1 && <div class="tcf-legend small">{mods.map((m, i) => <span key={m.id}><i style={{ background: `var(--mod${i + 1}a)` }} /> {m.short}</span>)}</div>}
+      <div class="small muted">Next 7 days: {week} reviews</div>
+      <div class="small muted">Reviews that newly fall due each day if you do nothing more (questions you have already, not new lectures).</div>
+    </details>
+  );
+}
+
 function TargetView({ t }: { t: Target }) {
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
   const total = t.modules.reduce((s, m) => s + m.lectures, 0);
@@ -70,6 +101,7 @@ function TargetView({ t }: { t: Target }) {
           </div>
         ))}
       </div>
+      {t.modules.some((m) => m.forecast?.length) && <Forecast mods={t.modules} />}
       <details class="small muted tc-foot">
         <summary>How today's target works</summary>
         Due reviews come first: the whole backlog (anything due before today), then up to 30 of today's, then new lectures. The Review button stays until nothing is due.

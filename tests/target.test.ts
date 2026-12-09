@@ -103,7 +103,7 @@ describe('safety of the filler checks', () => {
   });
 });
 
-import { reviewCounts, reviewGoals } from '../src/plan/target';
+import { reviewCounts, reviewForecast, reviewGoals } from '../src/plan/target';
 import { newCard } from '../src/engine/scheduler';
 import type { Attempt, Item } from '../src/types';
 
@@ -140,4 +140,16 @@ describe('due reviews first', () => {
     );
     expect(c).toEqual({ dueNow: 2, reviewsToday: 1, backlog: 2 }); // both fell due before today
   });
+});
+
+describe('review forecast', () => {
+  const item = (id: string, due: Date, seen = 1): Item => ({ id, status: 'active', seenCount: seen, card: { ...newCard(), due, state: 2 as const } }) as Item;
+  const at = (now: number, n: number, h = 12) => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, h); };
+  // 25 Oct 2026 spans the UK clock change (night of 24/25 Oct), 28 Mar 2026 the spring one
+  for (const now of [new Date('2026-11-30T09:00:00').getTime(), new Date('2026-10-23T09:00:00').getTime(), new Date('2026-03-27T23:30:00').getTime()]) {
+    it('counts points newly due on each of the next 7 days, from ' + new Date(now).toDateString(), () => {
+      const f = reviewForecast([item('today', at(now, 0, 8)), item('tmrw', at(now, 1, 0)), item('d3', at(now, 3, 23)), item('unseen', at(now, 2), 0)], now);
+      expect(f).toEqual([1, 0, 1, 0, 0, 0, 0]);
+    });
+  }
 });

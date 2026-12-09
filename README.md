@@ -399,6 +399,8 @@ and past papers.
   with a button into mixed review (which asks due questions first). An answer today to a question you'd already
   answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
+* **Forecast.** Under the modules, a "Forecast" row (closed until you tap it) charts the reviews that will newly
+  fall due on each of the next 7 days, split by module, counting only the questions you already have.
 * **⚡ Just 5 questions** (low-energy days): 5 questions you've seen before, due ones first, from the module with
   the most reviews left (`#/m/<id>/study/5`). About 2 minutes; it counts as a study day for the streak and towards
   the day's reviews, and ends with "Keep going →" into the full review.
