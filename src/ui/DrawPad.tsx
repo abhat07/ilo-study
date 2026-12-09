@@ -1,7 +1,7 @@
 /**
  * A plain white drawing box for questions that ask for a diagram; the drawing goes to the marker as a PNG.
  * Pen (press and move), straight Line (press, drag, let go: for leader lines to labels), Text (click where the label
- * goes, type; Enter finishes it, Cmd+Enter starts a new line), Move (drag a label or drawing to move it; hold Option
+ * goes, type; Enter finishes it, Cmd+Enter starts a new line; double-click a label to edit it), Move (drag a label or drawing to move it; hold Option
  * to drag a copy instead), Undo, Clear, and Full screen, where the same finger movement moves the pen less.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -30,14 +30,18 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
   });
   const [tool, setTool] = useState<Tool>('pen');
   const [full, setFull] = useState(false);
-  const [typing, setTyping] = useState<{ at: Pt; text: string } | null>(null);
+  // from: the label being edited, which is hidden from the picture until it is finished
+  const [typing, setTyping] = useState<{ at: Pt; text: string; from?: Mark } | null>(null);
   const drawing = useRef<Pt[] | null>(null);
   // the mark being moved (the copy, when Option was held), and the pointer's last position
   const dragging = useRef<{ m: Mark; last: Pt } | null>(null);
   const label = useRef<HTMLTextAreaElement>(null);
-  const placing = !!typing && !typing.text;
-  // focus the label box once it's on the page (a click on the canvas would otherwise leave focus on a button)
-  useEffect(() => { if (!placing) return; const t = setTimeout(() => label.current?.focus()); return () => clearTimeout(t); }, [placing, typing?.at]);
+  // focus the label box once it's on the page (a click on the canvas would otherwise leave focus on a button); the caret goes to the end
+  useEffect(() => {
+    if (!typing) return;
+    const t = setTimeout(() => { const el = label.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); });
+    return () => clearTimeout(t);
+  }, [!!typing, typing?.at]);
 
   const paint = (list: Mark[]) => {
     const g = canvas.current?.getContext('2d');
@@ -63,13 +67,14 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
       g.stroke();
     }
   };
+  const shown = marks.filter((m) => m !== typing?.from);
   useEffect(() => {
-    paint(marks);
+    paint(shown);
     onChange(marks.length ? canvas.current!.toDataURL('image/png') : null);
     if (draftKey) marks.length ? draft.set(draftKey, JSON.stringify(marks)) : draft.del(draftKey);
-  }, [marks]);
+  }, [marks, typing?.from]);
   // switching full screen makes a new canvas element: draw on it again
-  useEffect(() => paint(marks), [full]);
+  useEffect(() => paint(shown), [full]);
   useEffect(() => {
     if (!full) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !typing) { e.stopPropagation(); setFull(false); } };
@@ -82,7 +87,12 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
     return [((e.clientX - r.left) * W) / r.width, ((e.clientY - r.top) * H) / r.height];
   };
   const commit = () => {
-    if (typing?.text.trim()) setMarks((l) => [...l, { text: typing.text.trim(), at: typing.at }]);
+    if (typing) {
+      const t = typing.text.trim(), from = typing.from;
+      // an emptied label that was being edited is deleted
+      if (from) setMarks((l) => (t ? l.map((m) => (m === from ? { text: t, at: typing.at } : m)) : l.filter((m) => m !== from)));
+      else if (t) setMarks((l) => [...l, { text: t, at: typing.at }]);
+    }
     setTyping(null);
   };
   // the topmost label or drawing under the point, or undefined
@@ -102,8 +112,10 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
   };
   const down = (e: PointerEvent) => {
     const p = at(e);
+    const m = hitMark(p);
+    // double-click a label to edit its text
+    if (m && 'text' in m && e.detail === 2) { e.preventDefault(); commit(); setTyping({ at: m.at, text: m.text, from: m }); return; }
     if (tool === 'move') {
-      const m = hitMark(p);
       if (!m) return;
       e.preventDefault(); commit(); canvas.current!.setPointerCapture(e.pointerId);
       // Option-drag leaves the original where it is and moves a copy
