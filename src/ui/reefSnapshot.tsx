@@ -10,6 +10,8 @@ import { loadReef } from '../reef/state';
 import { db, sha256 } from '../db';
 import type { GitHubRemote } from '../sync/remote';
 import { ReefTank } from './Reef';
+import { setupAgents, bakeSwim, bakeCss } from '../reef/swim';
+import { rng } from '../reef/art';
 import { loadTarget, TARGET_XP } from '../plan/target';
 import TARGET_JSX from '../widgets/target-widget.jsx.txt?raw';
 import { isNightAt } from '../reef/sun';
@@ -51,7 +53,12 @@ export async function reefSvg(H = 250): Promise<string> {
     svg.setAttribute('width', '100%');
     svg.removeAttribute('class');
     svg.setAttribute('class', 'reef-tank');
-    const style = `<style>${reefCss()}\nsvg.reef-tank{display:block;width:100%;height:auto}</style>`;
+    // bake the swimming into CSS keyframes (a fixed seed, so the file only changes when the reef does)
+    const r = rng('widget-swim');
+    const { els, agents } = setupAgents(svg as SVGSVGElement, 480, r);
+    const css = bakeCss(bakeSwim(agents, H - 34, r));
+    els.forEach((el, i) => el.classList.add('bk' + i));
+    const style = `<style>${reefCss()}\n${css}\nsvg.reef-tank{display:block;width:100%;height:auto}</style>`;
     return svg.outerHTML.replace(/^(<svg[^>]*>)/, `$1${style}`);
   } finally {
     render(null, host);

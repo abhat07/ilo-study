@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeAgent, separate, step } from '../src/reef/swim';
+import { makeAgent, separate, step, pose, bakeSwim, bakeCss } from '../src/reef/swim';
 import { rng } from '../src/reef/art';
 
 const W = 480, SAND = 200;
@@ -145,5 +145,23 @@ describe('animals keep out of each other', () => {
       }
     }
     expect(worst).toBeLessThan(1);
+  });
+});
+
+describe('baked widget swimming', () => {
+  const build = () => {
+    const r = rng('bake');
+    const agents = [makeAgent('fish', 'a', 100, 80, 1, 12, 22, SAND - 22, W, r), makeAgent('fixed', 'b', 50, 190, 1, 0, 22, SAND - 22, W, r)];
+    const start = agents.map(pose);
+    return { start, poses: bakeSwim(agents, SAND, r, 12, 1.5), css: "" };
+  };
+  it('is deterministic, starts where the animals start, and replays as CSS keyframes', () => {
+    const a = build(), b = build();
+    a.css = bakeCss(a.poses); b.css = bakeCss(b.poses);
+    expect(a.poses).toEqual(b.poses);
+    expect(a.css).toEqual(b.css);
+    expect(a.poses.map((p) => p[0])).toEqual(a.start);
+    expect(a.poses[0]).toHaveLength(8);
+    expect(a.css).toMatch(/^@keyframes bk0\{0%\{transform:translate\(/);
   });
 });

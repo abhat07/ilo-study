@@ -431,21 +431,19 @@ export function partAttr(a: Agent, q: Part, t: number): [string, string] | null 
 /** The tank's running sim, so the full-screen reef can feed the fish and name what's under the cursor. */
 export interface Swim { stop(): void; feed(x: number, y: number): void; at(x: number, y: number): SVGGElement | null }
 
-/** Start the tank's animals moving. */
-export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
+/** An animal's body pose: x, y, rotation (degrees), and the x and y scale (negative x when facing left). */
+export function pose(a: Agent): [number, number, number, number, number] {
+  const fs = Math.sign(a.facing) * Math.max(0.12, Math.abs(a.facing));
+  const bob = a.mode === 'hover' && a.kind !== 'rest' ? Math.sin(a.phase * 0.35) * 0.8 : 0;
+  return [a.x, a.y + bob, (a.pitch * a.facing * 180) / Math.PI, fs * a.s, a.s];
+}
+
+/** Build the agents for a tank's [data-swim] animals, size them from their drawn shapes and spread them out. */
+export function setupAgents(svg: SVGSVGElement, W: number, rand: () => number) {
   const els = [...svg.querySelectorAll<SVGGElement>('[data-swim]')];
-  const parts = els.map((el) => ({
-    el,
-    flex: el.querySelector<SVGGElement>(':scope > .rf-flex'),
-    tails: [...el.querySelectorAll<SVGGElement>('.rf-tail')].map((t) => ({ t, x: Number(t.dataset.x ?? 0) })),
-    bits: [...el.querySelectorAll<SVGElement>('[data-p]')].map((p): Part => ({
-      el: p, p: p.dataset.p!, px: Number(p.dataset.px ?? 0), py: Number(p.dataset.py ?? 0), ph: Number(p.dataset.ph ?? 0),
-      amp: Number(p.dataset.a ?? 6), sp: Number(p.dataset.sp ?? 0.9),
-    })),
-  }));
   const num = (el: SVGGElement, k: string) => Number(el.dataset[k]);
   const agents = els.map((el) => {
-    const a = makeAgent(el.dataset.swim as Kind, el.dataset.group ?? '', num(el, 'x'), num(el, 'y'), num(el, 's'), num(el, 'v'), num(el, 'y0'), num(el, 'y1'), W, Math.random, el.dataset.f ?? '');
+    const a = makeAgent(el.dataset.swim as Kind, el.dataset.group ?? '', num(el, 'x'), num(el, 'y'), num(el, 's'), num(el, 'v'), num(el, 'y0'), num(el, 'y1'), W, rand, el.dataset.f ?? '');
     if (el.dataset.x0) { a.x0 = num(el, 'x0'); a.x1 = num(el, 'x1'); }
     return a;
   });
@@ -454,7 +452,7 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
   agents.forEach((a, i) => {
     a.off = !night && !!els[i].closest('.rf-night');
     try {
-      const b = (parts[i].flex ?? els[i]).getBBox();
+      const b = (els[i].querySelector<SVGGElement>(':scope > .rf-flex') ?? els[i]).getBBox();
       if (b.width > 0) {
         a.rx = (b.width / 2) * a.s * 0.85; a.ry = (b.height / 2) * a.s * 0.85;
         a.ox = (b.x + b.width / 2) * a.s; a.oy = (b.y + b.height / 2) * a.s;
@@ -464,12 +462,6 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
       }
     } catch { /* not laid out (hidden): keep the estimate */ }
   });
-  // plants and sea whips lean with the surge from their base
-  const surge = [...svg.querySelectorAll<SVGGElement>('[data-surge]')].map((el) => {
-    try { const b = el.getBBox(); return { el, x: b.x + b.width / 2, y: b.y + b.height, amp: Number(el.dataset.surge) || 4 }; } catch { return null; }
-  }).filter((g): g is NonNullable<typeof g> => !!g);
-  // marine snow: drifts down, pushed to and fro by the surge (nearer specks faster), back to the top when it lands
-  const snow = [...svg.querySelectorAll<SVGCircleElement>('[data-snow]')].map((el) => ({ el, z: Number(el.dataset.snow), x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy')) }));
   for (let k = 0; k < 300 && separate(agents, 0.05, true); k++);
   // a school sets off together
   const lead = new Map<string, Agent>();
@@ -479,7 +471,63 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
     if (!l) lead.set(a.group, a);
     else Object.assign(a, { vx: l.vx, wander: l.wander, facing: l.facing });
   }
+  return { els, agents };
+}
 
+/**
+ * Run the swimming with no screen for `secs` seconds and record every animal's body pose each `every` seconds
+ * (the first sample is the start). Used to bake the motion into a still SVG file (the desktop widget).
+ */
+export function bakeSwim(agents: Agent[], sandY: number, rand: () => number, secs = 120, every = 2, dt = 0.05): Pose[][] {
+  const out: Pose[][] = agents.map(() => []);
+  const per = Math.round(every / dt);
+  for (let n = 0, total = Math.round(secs / dt); n < total; n++) {
+    if (n % per === 0) agents.forEach((a, i) => out[i].push(pose(a)));
+    step(agents, dt, null, sandY - 22, rand);
+  }
+  return out;
+}
+export type Pose = ReturnType<typeof pose>;
+
+/**
+ * CSS that replays baked poses forever: one @keyframes per moving animal (class `bk<i>`). CSS transform syntax needs
+ * units and commas, unlike the SVG attribute; transform-origin 0 0 makes it act on the animal's own coordinates.
+ */
+export function bakeCss(poses: Pose[][], every = 2): string {
+  const r = (n: number) => String(Math.round(n * 10) / 10);
+  return poses.map((fr, i) => {
+    const tf = ([x, y, d, sx, sy]: Pose) => `translate(${r(x)}px,${r(y)}px) rotate(${r(d)}deg) scale(${r(sx)},${r(sy)})`;
+    const t = fr.map(tf);
+    if (t.every((v) => v === t[0])) return '';
+    const pct = (k: number) => Math.round((k / (t.length - 1)) * 10000) / 100;
+    // a turn flips just before the next sample, rather than squashing through zero width over the whole gap
+    const kf = t.map((v, k) => {
+      const prev = fr[k - 1];
+      const flip = prev && Math.sign(prev[3]) !== Math.sign(fr[k][3]) ? `${pct(k) - 0.05}%{transform:${tf([fr[k][0], fr[k][1], fr[k][2], prev[3], prev[4]])}}` : '';
+      return `${flip}${pct(k)}%{transform:${v}}`;
+    }).join('');
+    return `@keyframes bk${i}{${kf}}.bk${i}{transform-origin:0 0;animation:bk${i} ${(t.length - 1) * every}s linear infinite}`;
+  }).join('');
+}
+
+/** Start the tank's animals moving. */
+export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
+  const { els, agents } = setupAgents(svg, W, Math.random);
+  const parts = els.map((el) => ({
+    el,
+    flex: el.querySelector<SVGGElement>(':scope > .rf-flex'),
+    tails: [...el.querySelectorAll<SVGGElement>('.rf-tail')].map((t) => ({ t, x: Number(t.dataset.x ?? 0) })),
+    bits: [...el.querySelectorAll<SVGElement>('[data-p]')].map((p): Part => ({
+      el: p, p: p.dataset.p!, px: Number(p.dataset.px ?? 0), py: Number(p.dataset.py ?? 0), ph: Number(p.dataset.ph ?? 0),
+      amp: Number(p.dataset.a ?? 6), sp: Number(p.dataset.sp ?? 0.9),
+    })),
+  }));
+  // plants and sea whips lean with the surge from their base
+  const surge = [...svg.querySelectorAll<SVGGElement>('[data-surge]')].map((el) => {
+    try { const b = el.getBBox(); return { el, x: b.x + b.width / 2, y: b.y + b.height, amp: Number(el.dataset.surge) || 4 }; } catch { return null; }
+  }).filter((g): g is NonNullable<typeof g> => !!g);
+  // marine snow: drifts down, pushed to and fro by the surge (nearer specks faster), back to the top when it lands
+  const snow = [...svg.querySelectorAll<SVGCircleElement>('[data-snow]')].map((el) => ({ el, z: Number(el.dataset.snow), x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy')) }));
   const food: Food[] = [];
   const foodLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   foodLayer.setAttribute('fill', '#fde68a');
@@ -508,9 +556,8 @@ export function startSwim(svg: SVGSVGElement, W: number, sandY: number): Swim {
 
     agents.forEach((a, i) => {
       const { el, flex, tails, bits } = parts[i];
-      const fs = Math.sign(a.facing) * Math.max(0.12, Math.abs(a.facing));
-      const bob = a.mode === 'hover' && a.kind !== 'rest' ? Math.sin(a.phase * 0.35) * 0.8 : 0;
-      el.setAttribute('transform', `translate(${f(a.x)} ${f(a.y + bob)}) rotate(${f((a.pitch * a.facing * 180) / Math.PI)}) scale(${f(fs * a.s)} ${f(a.s)})`);
+      const [px, py, deg, sx, sy] = pose(a);
+      el.setAttribute('transform', `translate(${f(px)} ${f(py)}) rotate(${f(deg)}) scale(${f(sx)} ${f(sy)})`);
       const w = Math.sin(a.phase);
       for (const { t, x } of tails) t.setAttribute('transform', rot(a.amp * w, x, 0));
       if (flex) {
