@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { fmtLectures, loadTarget, TARGET_XP, type Target } from '../plan/target';
 import { TARGET_VISITORS } from '../reef/catalogue';
 import { go, useLive } from './common';
+import { Icon } from './Icon';
 import { Ring } from './Visual';
 
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -60,7 +61,7 @@ function TargetView({ t }: { t: Target }) {
     <div class={'card target-card' + (t.hit ? ' hit' : '')}>
       <div class="tc-head">
         <div>
-          <div class="tc-k">🎯 Today's target</div>
+          <div class="tc-k"><Icon name="target" /> Today's target</div>
           <div class="tc-big">{t.reviewGoal > 0 && <>{t.reviewGoal} review{t.reviewGoal === 1 ? '' : 's'}{t.goal > 0 ? ' + ' : ''}</>}{t.goal > 0 ? lec(t.goal) : t.reviewGoal > 0 ? '' : 'All caught up'}</div>
           <div class="tc-sub">
             {t.hit ? <>✅ Hit! <b>+{TARGET_XP} XP</b>. Anything more today counts towards tomorrow.</> : <>{t.reviewGoal > 0 && `Reviews ${t.reviewsDone}/${t.reviewGoal} · `}{`${fmtLectures(t.doneToday)} of ${fmtLectures(t.goal)} lectures · ${Math.round(frac * 100)}%`}</>}
@@ -75,7 +76,7 @@ function TargetView({ t }: { t: Target }) {
       {!t.hit && quickMod && (
         <div class="tc-quick small">
           <span class="muted">Not feeling it today?</span>
-          <button class="btn sm" onClick={() => go(`/m/${quickMod.id}/study/5`)}>⚡ Just 5 questions</button>
+          <button class="btn sm" onClick={() => go(`/m/${quickMod.id}/study/5`)}><Icon name="bolt" /> Just 5 questions</button>
           <span class="muted tc-detail">About 2 minutes. It still counts as a study day for your streak.</span>
         </div>
       )}
@@ -89,7 +90,7 @@ function TargetView({ t }: { t: Target }) {
               <div class="small muted tc-detail">{fmtLectures(m.left)} of {m.lectures} lectures left{!m.complete ? ` (${m.uploaded} uploaded, ${m.lectures} assumed)` : ''}</div>
               {(m.reviewGoal > 0 || (m.dueNow ?? 0) > 0) && (
                 <div class="small tc-reviews">
-                  🔁 Reviews first: {m.reviewsDone}/{m.reviewGoal}{m.reviewsHit ? ' ✓' : ''}
+                  <Icon name="repeat" /> Reviews first: {m.reviewsDone}/{m.reviewGoal}{m.reviewsHit ? ' ✓' : ''}
                   {/* stays until nothing is due, even once today's goal is met */}
                   {(m.dueNow ?? 0) > 0 && <button class={'btn sm' + (i === 0 && !m.reviewsHit ? ' primary' : '')} onClick={() => go(`/m/${m.id}/study`)}>{m.reviewsHit ? `Review ${m.dueNow} more due` : `Review ${Math.max(m.reviewGoal - m.reviewsDone, 1)} due`} →</button>}
                 </div>
@@ -112,7 +113,7 @@ function TargetView({ t }: { t: Target }) {
         {assumed.length > 0 && <> {assumed.map((m) => m.short).join(' and ')}: {assumed.length === 1 ? 'assumes' : 'assume'} 20 lectures until you tick "all lectures uploaded" on the upload page.</>}
       </details>
       {perm === 'default' && (
-        <button class="btn ghost sm" onClick={() => void Notification.requestPermission().then(setPerm)}>🔔 Notify me when I hit it</button>
+        <button class="btn ghost sm" onClick={() => void Notification.requestPermission().then(setPerm)}><Icon name="bell" /> Notify me when I hit it</button>
       )}
     </div>
   );
