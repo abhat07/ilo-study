@@ -1230,7 +1230,7 @@ body.dash-enter .home-dash .c1 { animation-delay: 0.3s; } body.dash-enter .home-
 .drawpad canvas.tool-text { cursor: text; }
 .drawpad-tools { flex-wrap: wrap; justify-content: flex-end; }
 .drawpad-sheet { position: relative; }
-.drawpad-label { position: absolute; transform: translateY(-50%); min-width: 9em; font-family: Helvetica, Arial, sans-serif; color: #111; background: #fffbe6; border: 1px solid #c9a227; border-radius: 4px; padding: 1px 4px; }
+.drawpad-label { position: absolute; transform: translateY(-50%); font-family: Helvetica, Arial, sans-serif; color: #111; background: #fffbe6; border: 1px solid #c9a227; border-radius: 4px; padding: 1px 4px; margin: 0; resize: none; overflow: hidden; white-space: pre; }
 .drawpad.full { position: fixed; inset: 0; z-index: 1000; background: var(--bg); padding: 12px 16px; }
 .drawpad.full .drawpad-box { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .drawpad.full { display: flex; flex-direction: column; }

@@ -1,7 +1,8 @@
 /**
  * A plain white drawing box for questions that ask for a diagram; the drawing goes to the marker as a PNG.
  * Pen (press and move), straight Line (press, drag, let go: for leader lines to labels), Text (click where the label
- * goes, type, Enter), Undo, Clear, and Full screen, where the same finger movement moves the pen less, for finer labels.
+ * goes, type; Enter starts a new line, Cmd+Enter finishes), drag any label to move it, Undo, Clear, and Full screen,
+ * where the same finger movement moves the pen less, for finer labels.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
@@ -11,7 +12,7 @@ import { Icon } from './Icon';
 type Pt = [number, number];
 type Mark = { line: Pt[] } | { text: string; at: Pt };
 type Tool = 'pen' | 'line' | 'text';
-const W = 560, H = 400;
+const W = 560, H = 400, LINE = 19, FONT = '15px Helvetica, Arial, sans-serif';
 
 export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | null) => void; ask: string; draftKey?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -22,7 +23,8 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
   const [full, setFull] = useState(false);
   const [typing, setTyping] = useState<{ at: Pt; text: string } | null>(null);
   const drawing = useRef<Pt[] | null>(null);
-  const label = useRef<HTMLInputElement>(null);
+  const dragging = useRef<{ i: number; off: Pt } | null>(null);
+  const label = useRef<HTMLTextAreaElement>(null);
   const placing = !!typing && !typing.text;
   // focus the label box once it's on the page (a click on the canvas would otherwise leave focus on a button)
   useEffect(() => { if (!placing) return; const t = setTimeout(() => label.current?.focus()); return () => clearTimeout(t); }, [placing, typing?.at]);
@@ -35,10 +37,15 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
     g.strokeStyle = g.fillStyle = '#111';
     g.lineWidth = 2.6;
     g.lineCap = g.lineJoin = 'round';
-    g.font = '15px Helvetica, Arial, sans-serif';
+    g.font = FONT;
     g.textBaseline = 'middle';
     for (const m of list) {
-      if ('text' in m) { g.fillText(m.text, m.at[0], m.at[1]); continue; }
+      if ('text' in m) {
+        // the block of lines is centred on the point the label was placed at
+        const lines = m.text.split('\n');
+        lines.forEach((s, k) => g.fillText(s, m.at[0], m.at[1] - ((lines.length - 1) * LINE) / 2 + k * LINE));
+        continue;
+      }
       const s = m.line;
       g.beginPath();
       s.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -68,18 +75,47 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
     if (typing?.text.trim()) setMarks((l) => [...l, { text: typing.text.trim(), at: typing.at }]);
     setTyping(null);
   };
+  // index of the topmost label under the point, or -1
+  const hit = (p: Pt) => {
+    const g = canvas.current!.getContext('2d')!;
+    g.font = FONT;
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const m = marks[i];
+      if (!('text' in m)) continue;
+      const lines = m.text.split('\n');
+      const w = Math.max(...lines.map((s) => g.measureText(s).width));
+      const h = lines.length * LINE;
+      const [x, y] = m.at;
+      if (p[0] >= x - 4 && p[0] <= x + w + 4 && p[1] >= y - h / 2 - 4 && p[1] <= y + h / 2 + 4) return i;
+    }
+    return -1;
+  };
   const down = (e: PointerEvent) => {
-    if (tool === 'text') { e.preventDefault(); commit(); setTyping({ at: at(e), text: '' }); return; }
+    const p = at(e);
+    const i = hit(p);
+    if (i >= 0) {
+      e.preventDefault(); commit(); canvas.current!.setPointerCapture(e.pointerId);
+      dragging.current = { i, off: [p[0] - (marks[i] as { at: Pt }).at[0], p[1] - (marks[i] as { at: Pt }).at[1]] };
+      return;
+    }
+    if (tool === 'text') { e.preventDefault(); commit(); setTyping({ at: p, text: '' }); return; }
     canvas.current!.setPointerCapture(e.pointerId);
-    drawing.current = [at(e)];
+    drawing.current = [p];
   };
   const move = (e: PointerEvent) => {
+    if (dragging.current) {
+      const { i, off } = dragging.current;
+      const [x, y] = at(e);
+      setMarks((l) => l.map((m, j) => (j === i && 'text' in m ? { ...m, at: [x - off[0], y - off[1]] } : m)));
+      return;
+    }
     if (!drawing.current) return;
     if (tool === 'line') drawing.current = [drawing.current[0], at(e)];
     else drawing.current.push(at(e));
     paint([...marks, { line: drawing.current }]);
   };
   const up = () => {
+    dragging.current = null;
     if (!drawing.current) return;
     const s = drawing.current;
     drawing.current = null;
@@ -106,10 +142,14 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
         <canvas ref={canvas} width={W} height={H} aria-label={`Drawing box: ${ask}`} class={'tool-' + tool}
           onPointerDown={down} onMouseDown={(e) => tool === 'text' && e.preventDefault()} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
         {typing && (
-          <input ref={label} class="drawpad-label" value={typing.text} placeholder="Label, then Enter" aria-label="Label text"
-            style={{ left: `${(typing.at[0] / W) * 100}%`, top: `${(typing.at[1] / H) * 100}%`, fontSize: `${((canvas.current?.clientWidth ?? W) / W) * 15}px` }}
-            onInput={(e) => setTyping({ ...typing, text: (e.target as HTMLInputElement).value })}
-            onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setTyping(null); }}
+          <textarea ref={label} class="drawpad-label" rows={typing.text.split('\n').length} cols={Math.max(9, ...typing.text.split('\n').map((l) => l.length)) + 1} wrap="off" value={typing.text} placeholder="Label" aria-label="Label text"
+            style={{ left: `${(typing.at[0] / W) * 100}%`, top: `${(typing.at[1] / H) * 100}%`, fontSize: `${((canvas.current?.clientWidth ?? W) / W) * 15}px`, lineHeight: LINE / 15 }}
+            onInput={(e) => setTyping({ ...typing, text: (e.target as HTMLTextAreaElement).value })}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); commit(); }
+              if (e.key === 'Escape') setTyping(null);
+            }}
             onBlur={commit} />
         )}
       </div></div>
