@@ -6,6 +6,7 @@ import type { Module } from '../types';
 import { dueKeys, reviewable } from '../learn/points';
 import { masteryMap } from '../engine/session';
 import { TopBar, go, useAi, useLive } from './common';
+import { Icon } from './Icon';
 import { settings } from '../settings';
 import { MasteryRing, greeting, themeFor, themeStyle } from './fun';
 import { Doodles } from './Doodles';
@@ -89,7 +90,7 @@ export function Home() {
           <O n={9} grow>
             {data?.cards.map((c) => <ModuleCard key={c.m.id} c={c} />)}
             {adding ? <AddModule onDone={() => setAdding(false)} /> : (
-              <button class="btn ghost sm" onClick={() => setAdding(true)}>＋ Add a module</button>
+              <button class="btn ghost sm" onClick={() => setAdding(true)}><Icon name="plus" /> Add a module</button>
             )}
           </O>
         </div>
@@ -145,13 +146,13 @@ function ModuleCard({ c }: { c: CardInfo }) {
   const theme = themeFor(c.m);
   const ready = !c.pendingIlos && c.ilos > 0;
   let status: preact.ComponentChildren;
-  let action: { label: string; path: string };
+  let action: { label: preact.ComponentChildren; path: string };
   if (c.files === 0) {
     status = <span class="muted">No material yet. Upload slides, transcripts and the ILO list.</span>;
-    action = { label: '📤 Upload material', path: `/m/${c.m.id}/upload` };
+    action = { label: <><Icon name="upload" /> Upload material</>, path: `/m/${c.m.id}/upload` };
   } else if (!ready) {
     status = <span class="muted">Check and confirm the ILOs so questions can be made.</span>;
-    action = { label: '✅ Confirm ILOs', path: `/m/${c.m.id}/ilos` };
+    action = { label: <><Icon name="check" /> Confirm ILOs</>, path: `/m/${c.m.id}/ilos` };
   } else {
     const nl = nextLecture(c.lectures);
     const doneN = c.lectures.filter((r) => r.st.done).length;
@@ -177,7 +178,7 @@ function ModuleCard({ c }: { c: CardInfo }) {
     );
     action = nl
       ? { label: `▶  ${nl.st.started ? 'Continue' : 'Start'} L${nl.lecture.number} · ${nl.lecture.title} · ≈${fmtMin(nl.st.started ? nl.mins.left : nl.mins.total)}`, path: `/m/${c.m.id}/l/${nl.lecture.id}` }
-      : { label: recapDue ? `🔁 Recap (${recapDue} due)` : '🔀 Mixed review', path: `/m/${c.m.id}/study` };
+      : { label: recapDue ? <><Icon name="repeat" /> Recap ({recapDue} due)</> : <><Icon name="repeat" /> Mixed review</>, path: `/m/${c.m.id}/study` };
   }
   return (
     <div class="card module-card" style={themeStyle(theme)}>
@@ -193,9 +194,9 @@ function ModuleCard({ c }: { c: CardInfo }) {
       <button class={'btn primary big' + (ready && c.due > 0 ? ' glow' : '')} onClick={() => go(action.path)}>{action.label}</button>
       {c.files > 0 && (
         <div class="row" style={{ marginTop: '10px' }}>
-          <button class="btn sm" onClick={() => go(`/m/${c.m.id}/upload`)}>📤 Upload</button>
-          <button class="btn sm" onClick={() => go(`/m/${c.m.id}`)}>📚 Lectures & progress</button>
-          {ready && <button class="btn sm" onClick={() => go(`/m/${c.m.id}/study`)}>🔀 Mixed review</button>}
+          <button class="btn sm" onClick={() => go(`/m/${c.m.id}/upload`)}><Icon name="upload" /> Upload</button>
+          <button class="btn sm" onClick={() => go(`/m/${c.m.id}`)}><Icon name="book" /> Lectures & progress</button>
+          {ready && <button class="btn sm" onClick={() => go(`/m/${c.m.id}/study`)}><Icon name="repeat" /> Mixed review</button>}
         </div>
       )}
     </div>

@@ -11,6 +11,7 @@ import { Bar, TopBar, go, useLive } from './common';
 import { toast } from './fun';
 import { settings } from '../settings';
 import { ComputerLine } from './Computer';
+import { Icon } from './Icon';
 
 const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opts);
 
@@ -42,7 +43,7 @@ export function ExamCard() {
   return (
     <div class="card exam-card">
       <div class="row spread">
-        <h2>🗓 Exam countdown</h2>
+        <h2><Icon name="plan" /> Exam countdown</h2>
         <a class="small" href="#/plan">Full plan</a>
       </div>
       <div class="countdowns">
@@ -77,7 +78,7 @@ export function PlanPage() {
         {!plan && <p class="muted">Working out your plan…</p>}
         {plan && <Overview plan={plan} />}
         <div class="card">
-          <h2>📅 Exam dates</h2>
+          <h2><Icon name="plan" /> Exam dates</h2>
           {mods?.map(({ m, date }) => (
             <label key={m.id} class="row spread exam-date">
               <span><b>{m.short}</b> <span class="small muted">{m.name}</span></span>
@@ -159,7 +160,7 @@ function Calendar({ plan }: { plan: Plan }) {
   if (!days.length) return null;
   return (
     <div class="card">
-      <h2>🗓 Day by day</h2>
+      <h2><Icon name="plan" /> Day by day</h2>
       <p class="small muted">Recap questions come on top, timed by spaced repetition. This updates itself as you go.</p>
       <ol class="cal">
         {days.map((d, i) => (

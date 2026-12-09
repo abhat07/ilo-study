@@ -4,6 +4,7 @@ import { go, useLive } from './common';
 import { Ring } from './Visual';
 import { lectureReward, sortedModules } from '../reef/state';
 import { TranscriptButton } from './Transcript';
+import { Icon } from './Icon';
 
 /** The module's lectures, each with its progress ring, and what to do next. */
 export function LectureList({ moduleId }: { moduleId: string }) {
@@ -14,7 +15,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
   if (!rows.length) {
     return (
       <div class="card">
-        <h2>📚 Lectures</h2>
+        <h2><Icon name="book" /> Lectures</h2>
         <p class="small muted">Confirm the ILOs first, then each lecture gets its own lesson.</p>
       </div>
     );
@@ -24,7 +25,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
   return (
     <div class="card">
       <div class="row spread">
-        <h2>📚 Lectures</h2>
+        <h2><Icon name="book" /> Lectures</h2>
         <a class="small" href={`#/m/${moduleId}/lectures`}>Edit lectures</a>
       </div>
       <p class="small muted" style={{ marginTop: '0px' }}>

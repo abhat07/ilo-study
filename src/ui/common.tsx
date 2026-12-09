@@ -5,6 +5,7 @@ import { aiStatus, type AiStatus } from '../ai/client';
 import { onSyncStatus, syncStatus, type SyncStatus } from '../sync/sync';
 import { locatorLabel } from '../ingest/text';
 import type { Locator } from '../types';
+import { Icon } from './Icon';
 import { applyUpdate, onUpdatePending, updatePending } from '../update';
 
 /** sessionStorage drafts (typed answers, drawings) that survive a reload; storage errors are ignored. */
@@ -16,6 +17,17 @@ export const draft = {
 
 export function go(path: string): void {
   location.hash = '#' + path;
+}
+
+/** The current hash route, e.g. '/m/LIFE50016/study'; re-renders on navigation. */
+export function useRoute(): string {
+  const [r, setR] = useState(location.hash.slice(1) || '/');
+  useEffect(() => {
+    const on = () => setR(location.hash.slice(1) || '/');
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  return r;
 }
 
 /** Runs an async loader on mount, when deps change, and whenever stored data changes. */
@@ -65,10 +77,10 @@ export function TopBar(props: { title: string; back?: string; children?: Compone
     <div class="topbar">
       {props.back !== undefined && (
         <button class="back" aria-label="Back" onClick={() => go(props.back!)}>
-          ‹
+          <Icon name="chevron-left" size={18} />
         </button>
       )}
-      <h1>{props.back === undefined && <span class="logo" aria-hidden="true">🧠</span>}{props.title}</h1>
+      <h1>{props.back === undefined && <span class="logo" aria-hidden="true"><Icon name="book" size={15} /></span>}{props.title}</h1>
       {props.children}
       {update && (
         <button class="chip" title="A new version is ready: reload to get it" aria-label="New version ready, reload" onClick={applyUpdate}>
@@ -82,7 +94,7 @@ export function TopBar(props: { title: string; back?: string; children?: Compone
           title={sync.state === 'error' ? sync.error : sync.state === 'syncing' ? 'Syncing…' : `Synced${sync.last ? ' ' + new Date(sync.last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}`}
           aria-label="Sync status"
         >
-          {sync.state === 'syncing' ? <span class="spin-i">⟳</span> : sync.state === 'error' ? '⚠' : '☁✓'}
+          {sync.state === 'syncing' ? <span class="spin-i"><Icon name="sync" /></span> : <Icon name={sync.state === 'error' ? 'cloud-alert' : 'cloud-check'} />}
         </button>
       )}
       {ai && (
@@ -95,7 +107,7 @@ export function TopBar(props: { title: string; back?: string; children?: Compone
         </button>
       )}
       <button class="chip" aria-label="Settings" onClick={() => go('/settings')}>
-        ⚙
+        <Icon name="gear" />
       </button>
     </div>
   );

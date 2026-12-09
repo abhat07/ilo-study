@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks';
 import { todaysBriefing } from '../learn/briefing';
 import { useLive } from './common';
+import { Icon } from './Icon';
 
 export function BriefingCard() {
   const b = useLive(() => todaysBriefing(), []);
@@ -11,7 +12,7 @@ export function BriefingCard() {
   return (
     <div class="card brief-card">
       <div class="row spread">
-        <h2>☀️ Today’s briefing</h2>
+        <h2><Icon name="bell" /> Today’s briefing</h2>
         <button class="btn sm ghost" onClick={hide} aria-label="Hide the briefing">✕</button>
       </div>
       <p>{b.headline}</p>

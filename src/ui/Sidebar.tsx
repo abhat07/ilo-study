@@ -1,0 +1,37 @@
+import { sortedModules } from '../reef/state';
+import { useLive } from './common';
+import { Icon, type IconName } from './Icon';
+
+/** Study routes that take the whole window (the back button is how you leave): no sidebar there. */
+export const hidesSidebar = (route: string): boolean => /^\/m\/[^/]+\/(study|l\/)/.test(route);
+
+function Item({ href, icon, label, title, on }: { href: string; icon: IconName; label: string; title?: string; on: boolean }) {
+  return (
+    <a class="side-item" href={'#' + href} title={title} aria-current={on ? 'page' : undefined}>
+      <Icon name={icon} size={17} />
+      <span>{label}</span>
+    </a>
+  );
+}
+
+export function Sidebar({ route }: { route: string }) {
+  const mods = useLive(sortedModules);
+  const top = route.split('/')[1] ?? '';
+  const modId = top === 'm' ? decodeURIComponent(route.split('/')[2] ?? '') : '';
+  return (
+    <nav class="sidebar" aria-label="Main">
+      <div class="side-scroll">
+        <Item href="/" icon="home" label="Home" on={route === '/' || route === ''} />
+        <Item href="/plan" icon="plan" label="Plan" on={top === 'plan'} />
+        <Item href="/reef" icon="reef" label="Reef" on={top === 'reef'} />
+        {!!mods?.length && <h2 class="side-h">Modules</h2>}
+        {mods?.map((m) => (
+          <Item key={m.id} href={`/m/${encodeURIComponent(m.id)}`} icon="book" label={m.short} title={m.name} on={modId === m.id} />
+        ))}
+      </div>
+      <div class="side-foot">
+        <Item href="/settings" icon="gear" label="Settings" on={top === 'settings'} />
+      </div>
+    </nav>
+  );
+}

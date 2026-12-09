@@ -529,8 +529,29 @@ The research on colour and learning is uneven, so each choice notes how strong i
 | Session summary | Gold glow | Reward moment | Design choice |
 | **21:00–06:00** | Paper turns dark-warm, less blue, dimmer | Evening short-wavelength (blue) light suppresses melatonin and delays sleep; sleep is when memories consolidate | **Strong**: Chellappa et al. 2013; Schöllhorn et al. 2023 (melanopic display light) |
 
-All text and background pairs meet WCAG AA contrast (4.5:1 for body text). Buttons use near-black text on orange
-(about 6:1) because white on orange fails.
+The app follows the Mac's light or dark setting (`prefers-color-scheme`) and is styled to Apple's design guidelines:
+grouped cards on a pale grey window in light mode, elevated dark-grey cards on black in dark mode, system green, red,
+orange and violet for status, thin line icons in the toolbar, sidebar and buttons (emoji stay for celebrations, the
+reef, rewards and toasts), and a translucent toolbar. A left sidebar (Home, Plan, Reef, each module, Settings) handles
+navigation; it hides on the study, lesson, recap and boss screens so they keep the full width, and below 800px.
+The five palettes (Settings → Look) now only supply the accent. The paper treatment and the 21:00–06:00 night paper
+work as before in both schemes: the paper card stays warm off-white by day and dark-warm at night, even in light mode.
+
+All text and background pairs meet WCAG AA contrast (4.5:1 for body text). Each accent has a darker light-mode
+variant, so accent text and white-on-accent buttons pass on white and on the light grey window; in dark mode buttons
+use near-black text on the lighter accent. Contrast ratios (accent against `#f2f2f7` in light mode, against `#1c1c1e`
+in dark mode):
+
+| Palette | Light mode accent | Ratio | Dark mode accent | Ratio |
+|---|---|---|---|---|
+| Ink & brass | `#80621a` | 5.1 | `#c9a45c` | 7.3 |
+| Terracotta | `#a8452a` | 5.3 | `#c8775a` | 5.1 |
+| Sage | `#456a3f` | 5.6 | `#8fae8b` | 7.0 |
+| Tide | `#2a6f69` | 5.3 | `#5fa8a0` | 6.2 |
+| Ember | `#b93c08` | 5.1 | `#f97316` | 6.1 |
+
+Apple's secondary label colour (60% alpha) is only about 3.6:1 on white, so secondary text uses a solid grey
+(`#6c6c70`, 4.6:1) in light mode instead.
 
 The biology drawings on the home page (ATP, the electron transport chain and ATP synthase, the TCA cycle, B-DNA,
 CRISPR–Cas9, Michaelis–Menten with a Lineweaver–Burk inset, translation, Gs/cAMP/PKA signalling, the nucleosome,

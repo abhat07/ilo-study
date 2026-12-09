@@ -1,6 +1,7 @@
 import { render, type ComponentChildren } from 'preact';
 import { useEffect, useErrorBoundary, useState } from 'preact/hooks';
-import { go } from './ui/common';
+import { go, useRoute } from './ui/common';
+import { Sidebar, hidesSidebar } from './ui/Sidebar';
 import { registerSW } from 'virtual:pwa-register';
 import './styles.css';
 import { ensureModules, onDataChange } from './db';
@@ -80,16 +81,6 @@ addEventListener('target-hit', () => {
 // Ask the browser not to evict our data under storage pressure.
 navigator.storage?.persist?.();
 
-function useRoute(): string {
-  const [r, setR] = useState(location.hash.slice(1) || '/');
-  useEffect(() => {
-    const on = () => setR(location.hash.slice(1) || '/');
-    addEventListener('hashchange', on);
-    return () => removeEventListener('hashchange', on);
-  }, []);
-  return r;
-}
-
 function Screen() {
   const route = useRoute();
   useEffect(() => {
@@ -142,13 +133,20 @@ function Safe({ children }: { children: ComponentChildren }) {
 function App() {
   // the opening sequence plays on every launch, over the app (which loads underneath)
   const [intro, setIntro] = useState(true);
+  const route = useRoute();
+  const side = !hidesSidebar(route);
   return (
     <>
       {intro && <Intro onDone={() => setIntro(false)} />}
-      <DemoBanner />
-      <DemoGate>
-        <Safe><Screen /></Safe>
-      </DemoGate>
+      <div class={'app' + (side ? ' with-side' : '')}>
+        {side && <Sidebar route={route} />}
+        <main class="app-main">
+          <DemoBanner />
+          <DemoGate>
+            <Safe><Screen /></Safe>
+          </DemoGate>
+        </main>
+      </div>
     </>
   );
 }

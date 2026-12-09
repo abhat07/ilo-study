@@ -3,6 +3,7 @@ import { GitHubRemote } from '../sync/remote';
 import { syncNow, syncSettings } from '../sync/sync';
 import { useSync } from './common';
 import { isDemo } from '../mode';
+import { Icon } from './Icon';
 
 /** Pre-filled fine-grained token form (GitHub ignores any parameter it doesn't support). */
 const TOKEN_URL =
@@ -40,7 +41,7 @@ export function SyncCard() {
   if (isDemo()) {
     return (
       <div class="card">
-        <h2>🔄 Sync across devices</h2>
+        <h2><Icon name="sync" /> Sync across devices</h2>
         <p class="small muted">Off in demo mode: demo data stays on this device and never touches your synced copy.</p>
       </div>
     );
@@ -52,7 +53,7 @@ export function SyncCard() {
       : 'Not synced yet.';
     return (
       <div class="card">
-        <h2>🔄 Sync across devices</h2>
+        <h2><Icon name="sync" /> Sync across devices</h2>
         <p class="small">
           Connected to <code>{syncSettings.repo()}</code> on this {syncSettings.device()}. {status.state === 'syncing' ? 'Syncing…' : last}
           {status.detail && status.state === 'idle' ? ` (${status.detail})` : ''}
@@ -78,7 +79,7 @@ export function SyncCard() {
 
   return (
     <div class="card">
-      <h2>🔄 Sync across devices</h2>
+      <h2><Icon name="sync" /> Sync across devices</h2>
       <p class="small">
         Keep uploads, ILOs, questions and progress the same on your Mac, phone and anywhere else. Everything is stored in a
         <b> private GitHub repository</b> that only you can see, with full history. Your API key never leaves each device.

@@ -1,6 +1,7 @@
 /** How well your confidence matches your answers, and the outcomes that feel known but aren't. */
 import { blindSpots, calibrationCurve, CONF_LABEL } from '../engine/mastery';
 import type { Attempt, Ilo } from '../types';
+import { Icon } from './Icon';
 
 export function CalibrationCard({ attempts, ilos }: { attempts: Attempt[]; ilos: Ilo[] }) {
   const curve = calibrationCurve(attempts);
@@ -10,7 +11,7 @@ export function CalibrationCard({ attempts, ilos }: { attempts: Attempt[]; ilos:
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   return (
     <div class="card">
-      <h2>🎯 How sure vs how right</h2>
+      <h2><Icon name="target" /> How sure vs how right</h2>
       <p class="small muted">Each bar is how often you were right when you picked that confidence. The line marks where it should be.</p>
       <div class="calib">
         {curve.map((b) => {
