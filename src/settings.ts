@@ -67,7 +67,7 @@ export const settings = {
   setWaitForComputer(on: boolean): void {
     localStorage.setItem(K.wait, on ? '1' : '0');
   },
-  /** The opening reef + drawings play once a day; later opens that day go straight to the welcome. */
+  /** The opening splash + drawings play once a day; later opens that day go straight to the welcome. */
   introPlayedToday(): boolean {
     return localStorage.getItem(K.intro) === new Date().toDateString();
   },

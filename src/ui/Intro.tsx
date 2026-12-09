@@ -1,26 +1,24 @@
 /**
  * Opening sequence when the app opens (not when you go back to the dashboard inside the app). Steps 1–2 play on
  * the first open of the day only; later opens that day start at the welcome:
- *   1. your reef, full window and animated, for a random 3–8 s
- *   2. it fades to a blank screen and the background diagrams draw themselves in (~2.5 s)
+ *   1. the app's mark and name over a thin loading bar while the background diagrams draw themselves in (~2.6 s)
  *   3. "Welcome back, <name>" spells itself out, then today's target, briefing, exams and streak appear together
  *   4. Start now (or Enter) opens the lead module's due reviews, else its next lecture; Continue opens the dashboard
  * A small Skip in the bottom right jumps to the welcome.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { loadReef, sortedModules } from '../reef/state';
+import { useEffect, useState } from 'preact/hooks';
+import { sortedModules } from '../reef/state';
 import { loadTarget, fmtLectures } from '../plan/target';
 import { todaysBriefing } from '../learn/briefing';
 import { loadGame } from '../engine/game';
 import { examDate } from '../plan/store';
 import { settings } from '../settings';
-import { ReefTank, tankH } from './Reef';
 import { Doodles } from './Doodles';
+import { Icon } from './Icon';
 import { go, useLive } from './common';
 
-type Phase = 'reef' | 'fade' | 'draw' | 'welcome' | 'leave';
+type Phase = 'draw' | 'welcome' | 'leave';
 const DRAW_MS = 2600;
-const FADE_MS = 700;
 const LEAVE_MS = 750;
 
 
@@ -28,10 +26,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
   const [phase, setPhase] = useState<Phase>(() => {
     if (settings.introPlayedToday()) return 'welcome';
     settings.markIntroPlayed();
-    return 'reef';
+    return 'draw';
   });
-  const reef = useLive(() => loadReef());
-  const reefMs = useRef(3000 + Math.random() * 5000);
   useEffect(() => {
     if (phase === 'leave') {
       // the welcome lifts away while the dashboard's tiles rise in underneath, one after another
@@ -40,29 +36,25 @@ export function Intro({ onDone }: { onDone: () => void }) {
       const t = setTimeout(onDone, LEAVE_MS);
       return () => clearTimeout(t);
     }
-    const next: Partial<Record<Phase, [Phase, number]>> = { reef: ['fade', reefMs.current], fade: ['draw', FADE_MS], draw: ['welcome', DRAW_MS] };
-    const step = next[phase];
-    if (!step) return;
-    const t = setTimeout(() => setPhase(step[0]), step[1]);
+    if (phase !== 'draw') return;
+    const t = setTimeout(() => setPhase('welcome'), DRAW_MS);
     return () => clearTimeout(t);
   }, [phase]);
-  // Skip: from the reef or the drawings to the welcome; from the welcome straight to the dashboard
+  // Skip: from the drawings to the welcome; from the welcome straight to the dashboard
   const skip = () => setPhase(phase === 'welcome' ? 'leave' : 'welcome');
   return (
     <div class={`intro intro-${phase}`}>
-      {(phase === 'reef' || phase === 'fade') && (
-        <div class="intro-reef">
-          {reef && <ReefTank reef={reef} H={tankH()} />}
-          <h1 class="intro-brand">ILO Study</h1>
-          <div class="intro-load" aria-hidden="true"><span style={{ animationDuration: `${reefMs.current}ms` }} /></div>
-        </div>
-      )}
-      {(phase === 'draw' || phase === 'welcome' || phase === 'leave') && (
-        <div class="intro-stage">
-          <Doodles set="intro" />
-          {(phase === 'welcome' || phase === 'leave') && <Welcome onContinue={(path) => { if (path) go(path); setPhase('leave'); }} />}
-        </div>
-      )}
+      <div class="intro-stage">
+        <Doodles set="intro" />
+        {phase === 'draw' && (
+          <div class="intro-splash">
+            <span class="intro-mark" aria-hidden="true"><Icon name="book" size={40} /></span>
+            <h1 class="intro-brand">ILO Study</h1>
+            <div class="intro-load" aria-hidden="true"><span style={{ animationDuration: `${DRAW_MS}ms` }} /></div>
+          </div>
+        )}
+        {phase !== 'draw' && <Welcome onContinue={(path) => { if (path) go(path); setPhase('leave'); }} />}
+      </div>
       {phase !== 'leave' && <button class="intro-skip" onClick={skip}>Skip <span aria-hidden="true">›</span></button>}
     </div>
   );
@@ -122,14 +114,14 @@ function WelcomeBody({ data, start, onContinue }: { data: { target: Awaited<Retu
   // every piece of text below the greeting, in reading order (offsets in characters)
   let cursor = 0;
   const seg = (str: string): Seg => { const s = Array.from(str); const g = { s, o: cursor }; cursor += s.length + 2; return g; };
-  const meta = [`🔥 ${data.game.streak}-day streak`, `Level ${data.game.level.level} · ${data.game.level.title}`, ...data.exams.map((e) => `📅 ${e.days} day${e.days === 1 ? '' : 's'} to ${e.short}`)].map(seg);
+  const meta = [`🔥 ${data.game.streak}-day streak`, `Level ${data.game.level.level} · ${data.game.level.title}`, ...data.exams.map((e) => `${e.days} day${e.days === 1 ? '' : 's'} to ${e.short}`)].map(seg);
   const tg = t && {
-    k: seg("🎯 Today's target"),
+    k: seg("Today's target"),
     big: seg(t.hit ? 'Done for today ✓' : [t.reviewGoal > 0 ? `${t.reviewGoal} reviews` : '', t.goal > 0 ? `${fmtLectures(t.goal)} lecture${t.goal === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ')),
     mods: t.modules.map((m) => ({ short: seg(m.short), label: seg(m.next ? m.next.label : 'review') })),
   };
   const br = {
-    k: seg("☀️ Today's briefing"),
+    k: seg("Today's briefing"),
     head: seg(data.brief.headline),
     weak: data.brief.weak.map((w) => ({ id: seg(w.iloId), rem: seg(w.reminder) })),
   };
@@ -152,11 +144,11 @@ function WelcomeBody({ data, start, onContinue }: { data: { target: Awaited<Retu
       </h1>
       <div class="welcome-rest">
         <div class="welcome-meta">
-          {meta.map((g) => <span class={'w-chip' + on(g)}><Ty g={g} shown={shown} /></span>)}
+          {meta.map((g, i) => <span class={'w-chip' + on(g)}>{i > 1 && <Icon name="plan" size={14} />}<Ty g={g} shown={shown} /></span>)}
         </div>
         {tg && (
           <div class={'welcome-card' + on(tg.k)}>
-            <div class="welcome-k"><Ty g={tg.k} shown={shown} /></div>
+            <div class="welcome-k"><Icon name="target" size={13} /><Ty g={tg.k} shown={shown} /></div>
             <div class="welcome-big"><Ty g={tg.big} shown={shown} /></div>
             <div class="welcome-mods">
               {tg.mods.map((m) => <span><b><Ty g={m.short} shown={shown} /></b> <Ty g={m.label} shown={shown} /></span>)}
@@ -164,7 +156,7 @@ function WelcomeBody({ data, start, onContinue }: { data: { target: Awaited<Retu
           </div>
         )}
         <div class={'welcome-card' + on(br.k)}>
-          <div class="welcome-k"><Ty g={br.k} shown={shown} /></div>
+          <div class="welcome-k"><Icon name="bell" size={13} /><Ty g={br.k} shown={shown} /></div>
           <p class="welcome-head"><Ty g={br.head} shown={shown} /></p>
           {br.weak.length > 0 && (
             <ul class="welcome-weak">
