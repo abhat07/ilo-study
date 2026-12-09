@@ -10,7 +10,7 @@
 import { questionText } from './itemText';
 import { styleGuide } from '../papers/store';
 import { db, kvGet, kvSet, sha256 } from '../db';
-import type { Item, ItemType, MarkDetail } from '../types';
+import type { Attempt, Item, ItemType, MarkDetail } from '../types';
 import { callJSON } from '../ai/client';
 import { MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
 
@@ -24,16 +24,28 @@ async function iloText(it: Item): Promise<string> {
   return ilo ? `${ilo.id}: ${ilo.text}` : '';
 }
 
+/** A written answer that was marked before and now has additions after it. */
+export interface AddOn { before: string; beforeExam: NonNullable<MarkDetail['exam']> }
+
+/** The last attempt to add to instead of rewriting: an AI-marked 3+ mark written answer, not a First, within 2 hours. */
+export function addOnBase(attempts: Attempt[], item: Item, now: number): Attempt | null {
+  if (item.type !== 'short' || item.diagram) return null;
+  const last = attempts.reduce<Attempt | null>((b, a) => (!b || a.at > b.at ? a : b), null);
+  if (!last || last.mark.by !== 'ai' || !last.mark.exam || last.mark.exam.cls === 'first') return null;
+  if (!last.response.trim() || last.response === '(diagram only)' || now - last.at > 2 * 3600_000) return null;
+  return last;
+}
+
 /** Marks a written answer like a tutor. Throws AiUnavailableError when AI can't be used. */
-export async function markShortAI(it: Item, response: string, drawing?: string): Promise<MarkDetail> {
-  // the same answer (and drawing) to the same question, e.g. retyped on a repeat, is marked once
-  const key = `mark:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' ') + (drawing ?? '') + it.rubric.length)).slice(0, 16)}`;
+export async function markShortAI(it: Item, response: string, drawing?: string, addOn?: AddOn): Promise<MarkDetail> {
+  // the same answer (and drawing) to the same question, e.g. retyped on a repeat, is marked once; an add-on never shares an entry with a plain mark
+  const key = `${addOn ? 'markadd' : 'mark'}:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' ') + (drawing ?? '') + it.rubric.length)).slice(0, 16)}`;
   const cached = await kvGet<MarkOut | null>(key, null);
   if (cached) return markFrom(cached);
-  let out = await markCall(it, response, 'BULK', undefined, drawing);
+  let out = await markCall(it, response, 'BULK', undefined, drawing, addOn);
   if (out.confidence === 'low') {
     // the cheap marker isn't sure: a stronger one checks (keeps the cheap mark if it fails)
-    out = await markCall(it, response, 'MARK', undefined, drawing).catch(() => out);
+    out = await markCall(it, response, 'MARK', undefined, drawing, addOn).catch(() => out);
   }
   await kvSet(key, out);
   return markFrom(out);
@@ -49,13 +61,14 @@ const diagramNote = (it: Item, drawing?: string) => !it.diagram ? '' :
   `\n\nDIAGRAM ASKED FOR: ${it.diagram.ask}\nMODEL DIAGRAM (${it.diagram.model.kind}): ${it.diagram.model.title}; ${it.diagram.model.items.map((x) => `${x.label}: ${x.detail}`).join('; ')}\n` +
   (drawing ? "The student's drawing is attached as an image." : 'The student did not draw a diagram.');
 
-function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute?: string, drawing?: string): Promise<MarkOut> {
+function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute?: string, drawing?: string, addOn?: AddOn): Promise<MarkOut> {
   return (async () => callJSON<MarkOut>({
     purpose: tier === 'BULK' ? 'mark short answer' : dispute ? 'mark again (disputed)' : 'mark again (unsure)',
     tier,
     system: MARK_SYSTEM,
     ...(drawing ? { images: [drawing.replace(/^data:image\/png;base64,/, '')] } : {}),
     user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it), await styleGuide(it.moduleId)) + diagramNote(it, drawing) +
+      (addOn ? `\n\nThe answer above is the student's earlier answer (marked ${addOn.beforeExam.cls} · ${addOn.beforeExam.pct}%) followed by additions written now. THE ADDITIONS:\n<additions>\n${response.slice(addOn.before.length).trim()}\n</additions>\nMark the combined answer as usual. In feedback: first say what the additions earned (or that they added nothing creditable), then what is still missing, and end with one line starting 'Remember:' naming the single most important thing to remember.` : '') +
       (dispute ? `\n\nThe student disputes an earlier mark and says: "${dispute.slice(0, 500)}". Mark the answer afresh and fairly; award marks only for what the answer actually says.` : ''),
     schema: MARK_SCHEMA,
     maxTokens: 6000,

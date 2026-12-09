@@ -5,12 +5,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
-import { explainMode, markShortAI, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
+import { addOnBase, explainMode, markShortAI, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
 import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
 import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
 import { Spinner, draft } from './common';
+import { db } from '../db';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, optionOrder } from './answers';
 import { DataView } from './DataView';
 import { Calc } from './Calc';
@@ -50,6 +51,8 @@ export function QuestionCard(props: {
   nextLabel?: string;
   /** you looked back at the lesson steps: before answering, that counts like a hint */
   looked?: boolean;
+  /** never offer "add to your last answer" (boss fights test full recall) */
+  noAddOn?: boolean;
 }) {
   const { item, ilos } = props;
   const [phase, setPhase] = useState<QPhase>('answer');
@@ -78,6 +81,15 @@ export function QuestionCard(props: {
   const [ticks, setTicks] = useState<boolean[]>(item.rubric.map(() => false));
   const shownAt = useRef(Date.now());
   const hintedRef = useRef(false);
+  // add to your last answer: a recent AI-marked essay that wasn't a First is shown, and you write only what was missing
+  const [base, setBase] = useState<Attempt | null>(null);
+  const [fresh, setFresh] = useState(false);
+  const [addedTo, setAddedTo] = useState<Attempt | null>(null);
+  useEffect(() => {
+    if (item.type !== 'short' || props.noAddOn) return;
+    void db().then((d) => d.getAllFromIndex('attempts', 'byItem', item.id)).then((all) => setBase(addOnBase(all, item, Date.now())));
+  }, []);
+  const addOn = base && !fresh ? base : null;
 
   // Colour by learning stage: calm while retrieving, outcome-coloured feedback.
   useEffect(() => {
@@ -96,6 +108,7 @@ export function QuestionCard(props: {
     if (item.type === 'order') return JSON.stringify(order);
     if (item.type === 'multi') return picks.length ? JSON.stringify([...picks].sort()) : null;
     if (item.type === 'short' && !text.trim() && drawing) return '(diagram only)';
+    if (addOn) return text.trim() ? addOn.response + '\n\n' + text.trim() : null;
     return text.trim() ? text.trim() : null;
   };
 
@@ -103,6 +116,7 @@ export function QuestionCard(props: {
     draft.del('draft:' + item.id);
     draft.del('draw:' + item.id);
     const a = await recordAttempt(props.ctx, item, resp, conf, m, Date.now() - shownAt.current, hintedRef.current || !!props.looked);
+    setAddedTo(addOn);
     setAttempt(a);
     setMark(m);
     setPhase('feedback');
@@ -114,7 +128,7 @@ export function QuestionCard(props: {
   const markEarly = (resp: string) => {
     const key = `${item.id}\u0000${resp}\u0000${drawing ?? ''}`;
     if (early.current?.key !== key) {
-      const p = markShortAI(item, resp, drawing ?? undefined);
+      const p = markShortAI(item, resp, drawing ?? undefined, addOn ? { before: addOn.response, beforeExam: addOn.mark.exam! } : undefined);
       p.catch(() => {}); // a failure is handled when you submit
       early.current = { key, p };
     }
@@ -144,6 +158,7 @@ export function QuestionCard(props: {
       }
     }
     if (item.type === 'order') return finishAttempt(resp, conf, markOrder(item, order));
+    if (addOn) hintedRef.current = true; // weaker evidence: part of the answer was already written
     setPhase('marking');
     try {
       await finishAttempt(resp, conf, await markEarly(resp));
@@ -250,6 +265,13 @@ export function QuestionCard(props: {
                 <ShortInput value={text} onChange={setText} />
                 <DrawPad ask={item.diagram.ask} onChange={setDrawing} draftKey={'draw:' + item.id} />
               </div>
+            ) : addOn ? (
+              <div class="stack">
+                <div class="small"><b>Your last answer</b> <span class="muted">· {examText(addOn.mark.exam!)}. Add only what was missing.</span></div>
+                <div class="prev-answer small">{addOn.response}</div>
+                <ShortInput value={text} onChange={setText} placeholder="Add what was missing…" />
+                <div><button class="btn ghost sm" onClick={() => { setFresh(true); setConfirming(false); }}>Write it fresh instead</button></div>
+              </div>
             ) : <ShortInput value={text} onChange={setText} />)}
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
             {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} order={opts} />}
@@ -268,7 +290,7 @@ export function QuestionCard(props: {
                 </button>
               ))}
             </div>
-            <button class="btn ghost sm" style={{ marginTop: '6px' }} onClick={() => submit(1, true)}>I don't know — show me</button>
+            {!addOn && <button class="btn ghost sm" style={{ marginTop: '6px' }} onClick={() => submit(1, true)}>I don't know — show me</button>}
           </>
         )}
 
@@ -282,10 +304,11 @@ export function QuestionCard(props: {
         {phase === 'feedback' && mark && attempt && (rewriting ? (
           <Rewrite item={item} ctx={props.ctx} onCancel={() => setRewriting(false)}
             onMarked={(m, d) => { setMark(m); setDrawing(d); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
-        ) : (
+        ) : (<>
+          {addedTo?.mark.exam && rewrites === 0 && <div class="small muted">Last time {examText(addedTo.mark.exam)} → now {mark.exam ? `${examText(mark.exam)} (${mark.exam.pct >= addedTo.mark.exam.pct ? '+' : ''}${mark.exam.pct - addedTo.mark.exam.pct})` : `${Math.round(mark.score * 100)}%`}</div>}
           <Feedback key={rewrites} item={item} mark={mark} attempt={attempt} order={order} opts={opts} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
             practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' ? () => setRewriting(true) : undefined} />
-        ))}
+        </>))}
       </div>
       <HelpChat
         item={item}
@@ -327,6 +350,9 @@ function verdict(score: number, seed: number) {
   if (score >= 0.5) return { cls: 'part', txt: `Partly right (${Math.round(score * 100)}%)`, emoji: '🌗' };
   return { cls: 'bad', txt: score > 0 ? `Not quite (${Math.round(score * 100)}%)` : 'Not this time', emoji: '🧩' };
 }
+
+/** "2:1 · 64%", no praise */
+const examText = (e: NonNullable<MarkDetail['exam']>) => `${e.cls === 'first' ? 'First' : e.cls === 'fail' ? 'Fail' : e.cls === 'third' ? 'Third' : e.cls} · ${e.pct}%`;
 
 /** 3+ mark written answers: the class and exam mark ("2:1 · 68%"); 100% only for a first. */
 function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {

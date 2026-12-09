@@ -1332,3 +1332,4 @@ dialog.sheet .btn.bad-fill:hover:not(:disabled) { background: color-mix(in srgb,
 .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin-top: 8px; padding: 2px; background: var(--fill); border-radius: 10px; }
 .seg button { min-height: 32px; padding: 4px 18px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-callout); font-weight: 600; cursor: pointer; }
 .seg button[aria-pressed='true'] { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.prev-answer { white-space: pre-wrap; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }

@@ -118,7 +118,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
             <div class="boss-hp" aria-label={`Question ${k + 1} of ${BOSS_SIZE}`}>
               {picks.map((_, i) => <span key={i} class={i < k ? (scores.current[i] >= 0.7 ? 'hit' : 'miss') : i === k ? 'now' : ''} />)}
             </div>
-            <QuestionCard key={picks[k].id} ctx={ctx.current} item={picks[k]} ilos={ilos} tags={[{ icon: 'shield', text: `${k + 1} / ${BOSS_SIZE}` }]} onXp={() => {}}
+            <QuestionCard key={picks[k].id} ctx={ctx.current} item={picks[k]} ilos={ilos} tags={[{ icon: 'shield', text: `${k + 1} / ${BOSS_SIZE}` }]} noAddOn onXp={() => {}}
               onAnswered={(_a, m) => { scores.current[k] = m.score; if (m.score < 0.7) void save(false); /* leaving now doesn't reset the boss */ }}
               onNext={() => (k + 1 < BOSS_SIZE ? setK(k + 1) : void finish())} />
           </>

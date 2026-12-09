@@ -93,10 +93,10 @@ export function ClozeInput({ value, onChange, onEnter }: { value: string; onChan
   );
 }
 
-export function ShortInput({ value, onChange }: { value: string; onChange: (s: string) => void }) {
+export function ShortInput({ value, onChange, placeholder = 'Answer in your own words (1–4 sentences)' }: { value: string; onChange: (s: string) => void; placeholder?: string }) {
   return (
     <textarea
-      placeholder="Answer in your own words (1–4 sentences)"
+      placeholder={placeholder}
       value={value}
       onInput={(e) => onChange(e.currentTarget.value)}
     />

@@ -451,6 +451,11 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   detailed tutor feedback in the same call. If Haiku says its confidence is low, Sonnet 5.5 marks it again (about
   0.55p) and its mark counts. **Dispute this mark** on a written answer has Sonnet re-mark it, reading your reason;
   the new mark replaces the old one (and counts towards mastery again).
+* **Add to your last answer.** When a 3+ mark written answer comes round again within two hours of an AI-marked
+  attempt that wasn't a First, you see that answer and its grade and write only what was missing. The old answer
+  and your additions are marked together in the same call, and the feedback says what the additions earned, what is
+  still missing and one thing to remember. It counts as weaker evidence for the review schedule. **Write it fresh
+  instead** gives the usual blank box. Diagram questions always start blank.
 * **Fill-the-gap synonyms:** an answer that isn't the expected word is checked by the cheap model; a correct
   synonym is accepted.
 * **Detailed feedback** for anything not fully right. Fill-the-gap answers get it automatically (cheap model, saved
