@@ -222,16 +222,17 @@ If a type does not fit this passage, replace it with multi or short. About one i
 
 // ---------- 4. Marking written answers (like a tutor) ----------
 
+// Written in this order, so the marks, class and feedback can be shown before the checklist and model answer arrive.
 export const MARK_SCHEMA = obj({
+  points: { type: 'array', items: obj({ point: str, awarded: { type: 'boolean' }, reasoning: str }) },
   marks_available: { type: 'integer' },
   marks_awarded: { type: 'number' },
-  points: { type: 'array', items: obj({ point: str, awarded: { type: 'boolean' }, reasoning: str }) },
+  exam_class: { type: 'string', enum: ['first', '2:1', '2:2', 'third', 'fail', ''] },
+  exam_percent: { type: 'integer' },
   overall_reasoning: str,
   confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
   feedback: str,
   first_gaps: { type: 'array', items: str },
-  exam_class: { type: 'string', enum: ['first', '2:1', '2:2', 'third', 'fail', ''] },
-  exam_percent: { type: 'integer' },
   model_answer: str,
 });
 export interface MarkOut {

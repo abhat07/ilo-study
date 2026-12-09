@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
-import { addOnBase, explainMode, markShortAI, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
+import { addOnBase, explainMode, markShortAI, markShortFast, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
 import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
@@ -123,19 +123,29 @@ export function QuestionCard(props: {
     setMark(m);
     setPhase('feedback');
     props.onAnswered(a, m);
+    return a;
   };
 
-  // a written answer starts marking when you press Enter, so it's usually ready by the time you've said how sure you are
-  const early = useRef<{ key: string; p: Promise<MarkDetail> } | null>(null);
+  // a written answer starts marking when you press Enter, so it's usually ready by the time you've said how sure you are;
+  // `first` is the marks and feedback as soon as they're written, `full` adds the checklist and model answer
+  type Early = { key: string; first: Promise<MarkDetail>; full: Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }>; done?: boolean };
+  const early = useRef<Early | null>(null);
   const markEarly = (resp: string) => {
     const key = `${item.id}\u0000${resp}\u0000${drawing ?? ''}`;
     if (early.current?.key !== key) {
-      const p = markShortAI(item, resp, drawing ?? undefined, addOn ? { before: addOn.response, beforeExam: addOn.mark.exam!, beforeGaps: addOn.mark.firstGaps } : undefined);
-      p.catch(() => {}); // a failure is handled when you submit
-      early.current = { key, p };
+      let show!: (m: MarkDetail) => void;
+      const shown = new Promise<MarkDetail>((r) => { show = r; });
+      const full = markShortFast(item, resp, drawing ?? undefined, addOn ? { before: addOn.response, beforeExam: addOn.mark.exam!, beforeGaps: addOn.mark.firstGaps } : undefined, undefined, show);
+      const e: Early = { key, first: Promise.race([shown, full.then((r) => r.mark)]), full };
+      full.then(() => { e.done = true; }, () => {}); // a failure is handled when you submit
+      e.first.catch(() => {});
+      early.current = e;
     }
-    return early.current.p;
+    return early.current;
   };
+  // what is still on its way after the mark is shown: the rest of the reply, or a stronger marker's check
+  const [pending, setPending] = useState<'' | 'rest' | 'check'>('');
+  const [checkedFrom, setCheckedFrom] = useState<MarkDetail | null>(null);
 
   const submit = async (conf: Confidence, skipped = false) => {
     setConfidence(conf);
@@ -162,11 +172,32 @@ export function QuestionCard(props: {
     if (item.type === 'order') return finishAttempt(resp, conf, markOrder(item, order));
     if (addOn) hintedRef.current = true; // weaker evidence: part of the answer was already written
     setPhase('marking');
+    const e = markEarly(resp);
+    let a: Attempt;
     try {
-      await finishAttempt(resp, conf, await markEarly(resp));
-    } catch (e) {
-      setMarkNote(e instanceof AiUnavailableError ? `AI marking unavailable (${e.message}) — mark yourself against the rubric.` : 'AI marking failed — mark yourself against the rubric.');
+      a = await finishAttempt(resp, conf, await e.first);
+    } catch (err) {
+      setMarkNote(err instanceof AiUnavailableError ? `AI marking unavailable (${err.message}) — mark yourself against the rubric.` : 'AI marking failed — mark yourself against the rubric.');
       setPhase('selfmark');
+      return;
+    }
+    const upgrade = async (m: MarkDetail) => { a = await applyRemark(a, m); setAttempt(a); setMark(m); };
+    if (!e.done) setPending('rest');
+    try {
+      const r = await e.full;
+      if (r.mark !== a.mark) await upgrade(r.mark); // same marks, now with the checklist and model answer
+      if (!r.check) return;
+      setPending('check');
+      const c = await r.check;
+      if (c && (c.score !== r.mark.score || c.exam?.cls !== r.mark.exam?.cls || c.exam?.pct !== r.mark.exam?.pct)) {
+        await upgrade(c);
+        setCheckedFrom(r.mark);
+        props.onXp();
+      }
+    } catch {
+      // the rest of the reply failed: the marks and feedback already shown stay
+    } finally {
+      setPending('');
     }
   };
 
@@ -308,8 +339,10 @@ export function QuestionCard(props: {
             onMarked={(m, d) => { setMark(m); setDrawing(d); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
         ) : (<>
           {addedTo?.mark.exam && rewrites === 0 && <div class="small muted">Last time {examText(addedTo.mark.exam)} → now {mark.exam ? `${examText(mark.exam)} (${mark.exam.pct >= addedTo.mark.exam.pct ? '+' : ''}${mark.exam.pct - addedTo.mark.exam.pct})` : `${Math.round(mark.score * 100)}%`}</div>}
+          {pending && <div class="small muted"><Spinner /> {pending === 'rest' ? 'Writing the checklist and model answer…' : 'A stronger marker is double-checking this mark…'}</div>}
+          {checkedFrom && rewrites === 0 && <div class="small notice">A stronger marker checked this and changed it from {checkedFrom.exam ? examText(checkedFrom.exam) : `${Math.round(checkedFrom.score * 100)}%`} to {mark.exam ? examText(mark.exam) : `${Math.round(mark.score * 100)}%`}. The new mark is the one that counts.</div>}
           <Feedback key={rewrites} item={item} mark={mark} attempt={attempt} order={order} opts={opts} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
-            practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' ? () => setRewriting(true) : undefined} />
+            practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' && !pending ? () => setRewriting(true) : undefined} />
         </>))}
       </div>
       <HelpChat

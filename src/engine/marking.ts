@@ -2,7 +2,8 @@
  * Model-backed marking and feedback.
  *  - Written answers are marked like a tutor: judged on the science and the ILO, synonyms and paraphrase
  *    credited, marks to suit the question, detailed feedback in the same call. Haiku marks first (about 0.02p);
- *    Sonnet (about 0.55p) re-marks only when Haiku says its confidence is low, or when you dispute a mark.
+ *    Sonnet (about 0.55p) re-marks only when Haiku says its confidence is low (in the background, while you read
+ *    Haiku's mark), or when you dispute a mark. The marks and feedback show as soon as they're written.
  *  - Anything else not answered fully right can get a detailed explanation (BULK tier, Haiku), saved per
  *    question and answer so it is only paid for once: automatic for fill-the-gap (the same call accepts a
  *    correct synonym), on "Explain more" for multiple choice, select-all and ordering.
@@ -54,20 +55,49 @@ export function addOnBase(attempts: Attempt[], item: Item, now: number): Attempt
   return last;
 }
 
-/** Marks a written answer like a tutor. Throws AiUnavailableError when AI can't be used. */
+/** Marks a written answer like a tutor, waiting for any second check. Throws AiUnavailableError when AI can't be used. */
 export async function markShortAI(it: Item, response: string, drawing?: string, addOn?: AddOn, prev?: PrevMark): Promise<MarkDetail> {
+  const r = await markShortFast(it, response, drawing, addOn, prev);
+  return (await r.check) ?? r.mark;
+}
+
+/**
+ * Marks a written answer without making you wait for the extras. `onEarly` gets the marks and feedback as soon as
+ * they are written (the checklist and model answer still to come); the result is the cheap marker's full mark. If it
+ * was unsure, `check` is the stronger marker's mark (null if that failed), arriving a few seconds later.
+ */
+export async function markShortFast(it: Item, response: string, drawing?: string, addOn?: AddOn, prev?: PrevMark, onEarly?: (m: MarkDetail) => void): Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }> {
   // the same answer (and drawing) to the same question, e.g. retyped on a repeat, is marked once; an add-on never shares an entry with a plain mark
   const misses = await missesFor(it, !!(prev || addOn));
   const key = `${addOn ? 'markadd' : 'mark'}:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' ') + (drawing ?? '') + it.rubric.length + (prev ? JSON.stringify(prev) : addOn?.beforeGaps ? JSON.stringify(addOn.beforeGaps) : '') + misses.join('|'))).slice(0, 16)}`;
   const cached = await kvGet<MarkOut | null>(key, null);
-  if (cached) return markFrom(cached);
-  let out = await markCall(it, response, 'BULK', undefined, drawing, addOn, prev, misses);
-  if (out.confidence === 'low') {
-    // the cheap marker isn't sure: a stronger one checks (keeps the cheap mark if it fails)
-    out = await markCall(it, response, 'MARK', undefined, drawing, addOn, prev, misses).catch(() => out);
+  if (cached) return { mark: markFrom(cached) };
+  let shown = false;
+  const onText = onEarly && ((soFar: string) => {
+    const e = shown ? null : earlyMark(soFar);
+    if (e) { shown = true; onEarly(markFrom(e)); }
+  });
+  const out = await markCall(it, response, 'BULK', undefined, drawing, addOn, prev, misses, onText);
+  if (out.confidence !== 'low') {
+    await kvSet(key, out);
+    return { mark: markFrom(out) };
   }
-  await kvSet(key, out);
-  return markFrom(out);
+  // the cheap marker isn't sure: a stronger one checks while you read (the cheap mark stays if it fails)
+  const check = markCall(it, response, 'MARK', undefined, drawing, addOn, prev, misses)
+    .then(async (o) => { await kvSet(key, o); return markFrom(o); }, async () => { await kvSet(key, out); return null; });
+  return { mark: markFrom(out), check };
+}
+
+/** The marks, class and feedback from a reply still streaming in, once the feedback is complete (MARK_SCHEMA writes them first). */
+export function earlyMark(soFar: string): MarkOut | null {
+  const at = /,\s*"first_gaps"\s*:/.exec(soFar);
+  if (!at) return null;
+  try {
+    const o = JSON.parse(soFar.slice(0, at.index) + '}') as MarkOut;
+    return Array.isArray(o.points) && typeof o.feedback === 'string' && 'marks_awarded' in o && 'exam_class' in o ? o : null;
+  } catch {
+    return null; // not the field boundary after all: wait for the whole reply
+  }
 }
 
 /** You disputed a written answer's mark: Sonnet marks it again, reading your reason. */
@@ -84,7 +114,7 @@ async function missesFor(it: Item, skipLatest: boolean) {
   return pastMisses(await (await db()).getAllFromIndex('attempts', 'byModule', it.moduleId), it, 5, skipLatest);
 }
 
-function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute: string | undefined, drawing: string | undefined, addOn: AddOn | undefined, prev: PrevMark | undefined, misses: string[]): Promise<MarkOut> {
+function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute: string | undefined, drawing: string | undefined, addOn: AddOn | undefined, prev: PrevMark | undefined, misses: string[], onText?: (soFar: string) => void): Promise<MarkOut> {
   return (async () => callJSON<MarkOut>({
     purpose: tier === 'BULK' ? 'mark short answer' : dispute ? 'mark again (disputed)' : 'mark again (unsure)',
     tier,
@@ -99,6 +129,7 @@ function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute: st
     maxTokens: 6000,
     expectedOutputTokens: 600,
     effort: 'low',
+    onText,
   }))();
 }
 

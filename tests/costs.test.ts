@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { saveConfirmedIlos } from '../src/ingest/pipeline';
 import { monthKey, reserveSpend, setBackend } from '../src/ai/client';
-import { markShortAI, remarkShortAI } from '../src/engine/marking';
+import { earlyMark, markShortAI, markShortFast, remarkShortAI } from '../src/engine/marking';
 import { newCard } from '../src/engine/scheduler';
 import type { Chunk, Item, Module } from '../src/types';
 
@@ -102,6 +102,22 @@ describe('marking a written answer', () => {
     setBackend(async (c) => { calls.push(c.tier); return c.tier === 'BULK' ? out('low', 0) : out('high', 2); });
     expect((await markShortAI(q, 'Taq comes from Thermus aquaticus')).score).toBe(1);
     expect(calls).toEqual(['BULK', 'MARK']);
+  });
+  it("an unsure mark shows at once; the stronger marker's check follows and is what a retyped answer gets", async () => {
+    setBackend(async (c) => (c.tier === 'BULK' ? out('low', 0) : out('high', 2)));
+    const r = await markShortFast(q, 'Taq is from a hot spring');
+    expect(r.mark.score).toBe(0);
+    expect((await r.check)?.score).toBe(1);
+    const again = await markShortFast(q, 'taq is from a hot spring');
+    expect(again.mark.score).toBe(1);
+    expect(again.check).toBeUndefined();
+  });
+  it('reads the marks and feedback from a reply still streaming, once the feedback is finished', () => {
+    const full = JSON.stringify({ points: [{ point: 'p', awarded: true, reasoning: 'r' }], marks_available: 4, marks_awarded: 3, exam_class: '2:1', exam_percent: 64, overall_reasoning: 'x', confidence: 'high', feedback: 'Says "first_gaps": no, then more.', first_gaps: ['a'], model_answer: 'm' });
+    const cut = full.indexOf(',"first_gaps"');
+    expect(earlyMark(full.slice(0, cut))).toBeNull(); // feedback may still be going
+    expect(earlyMark(full.slice(0, cut + 20))).toMatchObject({ marks_awarded: 3, exam_class: '2:1', feedback: 'Says "first_gaps": no, then more.' });
+    expect(earlyMark(full.slice(0, full.indexOf('"feedback"') + 25))).toBeNull();
   });
   it('a dispute is re-marked by the stronger marker, with the reason', async () => {
     const seen: string[] = [];

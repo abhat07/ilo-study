@@ -86,6 +86,8 @@ export interface JsonCall {
   maxTokens: number;
   expectedOutputTokens: number;
   effort?: 'low' | 'medium' | 'high';
+  /** Called with the reply so far as it streams in (real calls only), e.g. to show part of a mark early. */
+  onText?: (soFar: string) => void;
 }
 
 // an image is roughly 1,500 tokens (~6,000 characters' worth)
@@ -211,7 +213,9 @@ async function realCall<T>(call: JsonCall): Promise<T> {
   try {
     // Streamed, then collected: the SDK refuses large non-streaming requests (lessons ask for 24k tokens)
     // because they could outlast its 10-minute HTTP timeout. Same result and cost either way.
-    response = await client.beta.messages.stream(requestParams(call)).finalMessage();
+    const stream = client.beta.messages.stream(requestParams(call));
+    if (call.onText) stream.on('text', (_delta, soFar) => call.onText!(soFar));
+    response = await stream.finalMessage();
   } catch (err) {
     throw apiError(Anthropic, err);
   }

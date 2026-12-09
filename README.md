@@ -461,8 +461,10 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   questions like that are retired on start and rewritten when needed; lesson questions you already have stay.
 * **Marking like a tutor** (Haiku 5.5 first, about 0.02p; `src/engine/marking.ts`): judged on the science and the ILO,
   synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
-  detailed tutor feedback in the same call. If Haiku says its confidence is low, Sonnet 5.5 marks it again (about
-  0.55p) and its mark counts. **Dispute this mark** on a written answer has Sonnet re-mark it, reading your reason;
+  detailed tutor feedback in the same call. The marks, class and feedback show as soon as they're written; the
+  "For a first" checklist and model answer fill in a few seconds later. If Haiku says its confidence is low, you see
+  its mark straight away while Sonnet 5.5 marks it again in the background (about 0.55p); if Sonnet disagrees, its mark
+  replaces Haiku's (with a note saying so) and counts. **Dispute this mark** on a written answer has Sonnet re-mark it, reading your reason;
   the new mark replaces the old one (and counts towards mastery again).
 * **Add to your last answer.** When a 3+ mark written answer comes round again within two hours of an AI-marked
   attempt that wasn't a First, you see that answer and its grade and write only what was missing. The old answer
