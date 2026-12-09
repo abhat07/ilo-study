@@ -1,6 +1,7 @@
 /** Answer inputs for each item type. Each reports its current response string (or null if empty). */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Item } from '../types';
+import { Icon } from './Icon';
 
 /** Deterministic shuffle so an item always shows the same order (and the correct MCQ option isn't always first). */
 export function seededOrder(n: number, seed: string): number[] {
@@ -152,6 +153,7 @@ export function OrderInput({ order, onChange, result }: { order: string[]; onCha
           >
             <span class="grip" onPointerDown={(e) => onDown(e as unknown as PointerEvent, i)} aria-hidden="true">⠿</span>
             <span class="txt">{i + 1}. {s}</span>
+            {result && <span class="res"><Icon name={result[i] === s ? 'check' : 'close'} size={18} /></span>}
             {!result && (
               <>
                 <button class="mv" aria-label={`Move "${s}" up`} onClick={() => move(i, i - 1)}>↑</button>

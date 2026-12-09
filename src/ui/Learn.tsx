@@ -32,6 +32,7 @@ import { ComputerLine } from './Computer';
 import { WrappedCards } from './Wrapped';
 import { FocusMode } from './Focus';
 import { BossButton } from './Boss';
+import { Icon } from './Icon';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'predict' | 'error';
@@ -218,7 +219,6 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   }
 
   async function onAnswered(_a: unknown, m: { score: number }) {
-    if (m.score >= 0.99) confetti(window.innerWidth / 2, 180, 30);
     // label the "next" button with where it goes: the next step's name, or a retry
     const fresh = await loadAll(moduleId, lectureId);
     const sec = fresh.sections.find((x) => x.id === activeSec.current);
@@ -348,7 +348,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
         )}
 
         {mode === 'quiz' && item && ctxRef.current && canBack && !peek && (
-          <button class="btn sm ghost back-steps" onClick={back} title="Look back at the steps you've read. Before you answer, this counts like a hint.">◀ Back to the steps</button>
+          <button class="btn sm ghost back-steps" onClick={back} title="Look back at the steps you've read. Before you answer, this counts like a hint."><Icon name="chevron-left" size={14} /> Back to the steps</button>
         )}
         {mode === 'quiz' && item && ctxRef.current && (
           <div hidden={!!peek}>
@@ -358,9 +358,9 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             item={item.it}
             ilos={data.ilos}
             tags={[
-              ...(item.review ? [{ text: '🔁 spaced review', cls: 'warn' }] : []),
-              ...(item.it.kind === 'link' ? [{ text: (item.it.pointIndex ?? -1) >= 0 ? '🔗 links back' : '🔗 links topics', cls: 'ok' }] : []),
-              ...(!item.review && current && (item.it.pointIndex ?? -1) >= 0 && item.it.kind !== 'link' ? [{ text: `📍 ${labelOf(current, item.it.pointIndex!)}`, cls: '' }] : []),
+              ...(item.review ? [{ icon: 'repeat' as const, text: 'spaced review', cls: 'warn' }] : []),
+              ...(item.it.kind === 'link' ? [{ icon: 'link' as const, text: (item.it.pointIndex ?? -1) >= 0 ? 'links back' : 'links topics', cls: 'ok' }] : []),
+              ...(!item.review && current && (item.it.pointIndex ?? -1) >= 0 && item.it.kind !== 'link' ? [{ icon: 'pin' as const, text: labelOf(current, item.it.pointIndex!), cls: '' }] : []),
               ...(!item.review && (data.latest.get(item.it.id)?.score ?? 1) < CORRECT ? [{ text: '↻ try again', cls: 'warn' }] : []),
             ]}
             onAnswered={onAnswered}
@@ -511,7 +511,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   const nextLabel = index + 1 < n ? section.points[index + 1].label || `Step ${index + 2}` : null;
   return (
     <div class="card paper explain step-card">
-      <div class="row small"><span class="tag">{review ? '◀ Looking back' : '📖 Learn'}</span>{ilo && <span class="tag ok">🎯 {ilo.id}</span>}</div>
+      <div class="row small"><span class="tag"><Icon name={review ? 'chevron-left' : 'book'} size={12} /> {review ? 'Looking back' : 'Learn'}</span>{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
       {index === 0 && (
         <>
           <h2 class="ex-title">{section.title}</h2>
@@ -524,7 +524,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
         {section.points.map((_, k) => <span key={k} class={k < index ? 'read' : k === index ? 'now' : ''} />)}
       </div>
       <div class="step-k">Step {index + 1} of {n}</div>
-      <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording">⭐ Lecturer stressed this</span>}</h3>
+      <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording"><Icon name="star" size={12} /> Lecturer stressed this</span>}</h3>
       <p class="step-text">{p.text}</p>
       <SourceQuote chunkId={p.chunkId} quote={p.quote} open={quote} onToggle={() => setQuote(!quote)} />
       <Visual v={section.visual} active={p.visualItem} />
@@ -537,13 +537,13 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
       )}
       {review ? (
         <div class="row step-nav">
-          <button class="btn" disabled={!review.back} onClick={review.back}>◀ Back</button>
-          {review.forward && <button class="btn" onClick={review.forward}>Forward ▶</button>}
+          <button class="btn" disabled={!review.back} onClick={review.back}><Icon name="chevron-left" size={14} /> Back</button>
+          {review.forward && <button class="btn" onClick={review.forward}>Forward <Icon name="chevron-right" size={14} /></button>}
           <button class="btn primary" onClick={review.close}>{review.to} →</button>
         </div>
       ) : (
         <div class="row step-nav">
-          {onBack && <button class="btn" onClick={onBack} aria-label="Back to the previous step">◀ Back</button>}
+          {onBack && <button class="btn" onClick={onBack} aria-label="Back to the previous step"><Icon name="chevron-left" size={14} /> Back</button>}
           <button class="btn primary big" onClick={onNext}>
             {questions ? `Got it: question on ${label} →` : nextLabel ? `Next: ${nextLabel} →` : 'Finish this section →'}
           </button>
@@ -609,7 +609,7 @@ function ExplainCard({ section, ilo, onDone }: { section: LearnSection; ilo?: Il
   const [openQuote, setOpenQuote] = useState<number | null>(null);
   return (
     <div class="card paper explain">
-      <div class="row small"><span class="tag">📖 Re-read</span>{ilo && <span class="tag ok">🎯 {ilo.id}</span>}</div>
+      <div class="row small"><span class="tag"><Icon name="book" size={12} /> Re-read</span>{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
       <h2 class="ex-title">{section.title}</h2>
       {ilo && <div class="ilo-line">ILO: {ilo.text}</div>}
       <AimsLine section={section} />
@@ -618,7 +618,7 @@ function ExplainCard({ section, ilo, onDone }: { section: LearnSection; ilo?: Il
         <ol class="ex-points">
           {section.points.map((p, i) => (
             <li key={i} style={{ '--i': i }}>
-              <span>{p.label && <b>{p.label}: </b>}{p.text}{p.stressed && <span class="tag warn stressed">⭐ stressed</span>}</span>
+              <span>{p.label && <b>{p.label}: </b>}{p.text}{p.stressed && <span class="tag warn stressed"><Icon name="star" size={12} /> stressed</span>}</span>
               <SourceQuote chunkId={p.chunkId} quote={p.quote} open={openQuote === i} onToggle={() => setOpenQuote(openQuote === i ? null : i)} />
             </li>
           ))}
@@ -724,7 +724,7 @@ function AimsLine({ section }: { section: LearnSection }) {
   const aims = useLive(() => moduleAims(section.moduleId), [section.moduleId]);
   const mine = (aims ?? []).filter((a) => section.aims?.includes(a.id));
   if (!mine.length) return null;
-  return <div class="ilo-line aim-line">{mine.map((a) => <div key={a.id}>🧭 Module-wide {a.id}: {a.text}</div>)}</div>;
+  return <div class="ilo-line aim-line">{mine.map((a) => <div key={a.id}><Icon name="compass" size={13} /> Module-wide {a.id}: {a.text}</div>)}</div>;
 }
 
 /** A lecture (or the rest of one) not written yet, with "Let my computer write lessons" on. */
@@ -733,7 +733,7 @@ function ComputerWait({ lecture, more, handedOver, onWrite, onBack }: { lecture:
   return (
     <div class="card">
       <p>
-        🖥️ {handedOver ? <>Your computer will write this section. It runs on your Claude subscription next time it’s on, or straight away if you run <code>npm run write-ahead</code> there.</> : <>{more ? 'The rest of this lecture hasn’t' : 'This lecture’s lesson hasn’t'} been written yet. Your computer writes it on your Claude
+        <Icon name="computer" size={16} /> {handedOver ? <>Your computer will write this section. It runs on your Claude subscription next time it’s on, or straight away if you run <code>npm run write-ahead</code> there.</> : <>{more ? 'The rest of this lecture hasn’t' : 'This lecture’s lesson hasn’t'} been written yet. Your computer writes it on your Claude
         subscription next time it’s on, or straight away if you run <code>npm run write-ahead</code> there.</>}
       </p>
       <ComputerLine />
@@ -750,7 +750,7 @@ function PredictCard({ lectureId, questions }: { lectureId: string; questions: P
   const [answers, setAnswers] = useState<string[]>(questions.map(() => ''));
   return (
     <div class="card predict-card">
-      <h2>🔮 Before you start: make a guess</h2>
+      <h2><Icon name="sparkle" size={20} /> Before you start: make a guess</h2>
       <p class="small muted">You haven't been taught this yet, and that's the point: guessing first, even wrongly, makes the real answer stick. Your guess comes back next to the answer when you finish the lecture.</p>
       {questions.map((q, i) => (
         <label key={i} class="predict-q">

@@ -15,6 +15,7 @@ import { achievements, loadGame, type GameState } from '../engine/game';
 import { QuestionCard } from './QuestionCard';
 import { tipFor } from '../engine/itemText';
 import { Highlighted } from './SourceView';
+import { Icon } from './Icon';
 
 /** The lecture passage around the quote, trimmed to about 600 characters. */
 function RereadCard({ item, onRead }: { item: Item; onRead: () => void }) {
@@ -137,7 +138,6 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
     if (m.score >= 0.99 && _a.response) {
       const nextCombo = combo + 1;
       setCombo(nextCombo);
-      confetti(window.innerWidth / 2, 180, nextCombo >= 3 ? 70 : 34);
     } else setCombo(0);
     celebrate();
     if (!lectureId && !quick) {
@@ -196,8 +196,8 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
       <div class="wrap">
         <div class="session-top small muted">
           <Bar value={elapsed / SESSION_TARGET_MS} thin />
-          {combo >= 2 && <span class="combo" key={combo}>🔥 {combo} in a row</span>}
-          {sessionXp > 0 && <span class="tag">⚡ {sessionXp} XP</span>}
+          {combo >= 2 && <span class="combo" key={combo}><Icon name="flame" size={13} /> {combo} in a row</span>}
+          {sessionXp > 0 && <span class="tag"><Icon name="bolt" size={12} /> {sessionXp} XP</span>}
           <span>{answered} done</span>
           <button class="btn sm" onClick={stop}>End</button>
         </div>
@@ -218,7 +218,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
         )}
         {item && phase === 'question' && ctxRef.current && !rereading && (
           <QuestionCard key={item.id} ctx={ctxRef.current} item={item} ilos={ilos} onAnswered={onAnswered} onNext={next} onXp={celebrate}
-            tags={ctxRef.current?.paired?.[item.id] ? [{ text: `🔀 often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
+            tags={ctxRef.current?.paired?.[item.id] ? [{ icon: 'shuffle', text: `often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
         )}
         {item && phase === 'question' && <FootArt rotate={answered} />}
       </div>
@@ -261,7 +261,7 @@ function Summary({ summary, moduleId, xp, game, quick }: { summary: SessionSumma
           {summary.underconfident > 0 && (
             <p class="small">You knew {summary.underconfident} answer{summary.underconfident === 1 ? '' : 's'} you weren't sure about.</p>
           )}
-          <h3>📈 What changed</h3>
+          <h3><Icon name="chart" size={18} /> What changed</h3>
           {summary.changes.length === 0 && <p class="small muted">No change in mastery estimates this time (repeats of seen questions count only a little).</p>}
           {summary.changes.slice(0, 8).map((c) => (
             <div key={c.ilo.id} class="ilo-row">

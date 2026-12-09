@@ -539,6 +539,12 @@ navigation; it hides on the study, lesson, recap and boss screens so they keep t
 The five palettes (Settings → Look) now only supply the accent. The paper treatment and the 21:00–06:00 night paper
 work as before in both schemes: the paper card stays warm off-white by day and dark-warm at night, even in light mode.
 
+On the study screens, the four confidence buttons are one quiet grey segmented control (label and percentage, no emoji
+or colours); the picked segment takes the accent colour. Right and wrong answers also get a tick or cross, so colour is
+never the only cue. While you answer, motion is a short fade only: no shake on a miss, no pop on the verdict, no
+confetti per answer (confetti stays for the end of a session, level-ups and finishing a lecture or section). Prompts and
+lesson text are capped at about 65 characters a line.
+
 All text and background pairs meet WCAG AA contrast (4.5:1 for body text). Each accent has a darker light-mode
 variant, so accent text and white-on-accent buttons pass on white and on the light grey window; in dark mode buttons
 use near-black text on the lighter accent. Contrast ratios (accent against `#f2f2f7` in light mode, against `#1c1c1e`

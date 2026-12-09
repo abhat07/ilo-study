@@ -1,8 +1,9 @@
 /**
- * Focus mode (press F, or the 🎧 button): hides everything but the question. Optional ocean sound, made in
+ * Focus mode (press F, or the headphones button): hides everything but the question. Optional ocean sound, made in
  * the browser (filtered noise that swells like waves), so there's nothing to download. Remembered on this device.
  */
 import { useEffect, useState } from 'preact/hooks';
+import { Icon } from './Icon';
 
 const KEY = 'ilo.focus';
 const SOUND = 'ilo.focusSound';
@@ -69,8 +70,8 @@ export function FocusMode() {
   }, []);
   return (
     <div class={'focus-pill' + (on ? ' on' : '')}>
-      <button class="btn sm ghost" onClick={() => setOn(!on)} aria-pressed={on} title="Focus mode (F)">{on ? '✕ Leave focus' : '🎧 Focus'} <kbd>F</kbd></button>
-      {on && <button class="btn sm ghost" onClick={() => setSound(!sound)} aria-pressed={sound}>{sound ? '🌊 Sound on' : '🔇 Sound off'}</button>}
+      <button class="btn sm ghost" onClick={() => setOn(!on)} aria-pressed={on} title="Focus mode (F)">{on ? <><Icon name="close" size={13} /> Leave focus</> : <><Icon name="headphones" size={13} /> Focus</>} <kbd>F</kbd></button>
+      {on && <button class="btn sm ghost" onClick={() => setSound(!sound)} aria-pressed={sound}>{sound ? <><Icon name="waves" size={13} /> Sound on</> : <><Icon name="speaker-off" size={13} /> Sound off</>}</button>}
     </div>
   );
 }

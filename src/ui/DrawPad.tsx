@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { draft } from './common';
+import { Icon } from './Icon';
 
 type Pt = [number, number];
 type Mark = { line: Pt[] } | { text: string; at: Pt };
@@ -89,7 +90,7 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
   const ui = (
     <div class={'drawpad' + (full ? ' full' : '')}>
       <div class="drawpad-head">
-        <span class="small">✏️ {ask}</span>
+        <span class="small"><Icon name="pencil" size={13} /> {ask}</span>
         <span class="drawpad-tools">
           {(['pen', 'line', 'text'] as Tool[]).map((t) => (
             <button key={t} class={'btn sm ' + (tool === t ? 'primary' : 'ghost')} aria-pressed={tool === t} onClick={() => pick(t)}>
@@ -98,7 +99,7 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
           ))}
           <button class="btn ghost sm" disabled={!marks.length} onClick={() => setMarks((l) => l.slice(0, -1))}>↶ Undo</button>
           <button class="btn ghost sm" disabled={!marks.length} onClick={() => setMarks([])}>Clear</button>
-          <button class="btn ghost sm" onClick={() => { commit(); setFull(!full); }}>{full ? '✕ Done' : '⛶ Full screen'}</button>
+          <button class="btn ghost sm" onClick={() => { commit(); setFull(!full); }}>{full ? <><Icon name="close" size={13} /> Done</> : <><Icon name="expand" size={13} /> Full screen</>}</button>
         </span>
       </div>
       <div class="drawpad-box"><div class="drawpad-sheet">

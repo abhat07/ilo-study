@@ -23,6 +23,7 @@ import { SourceView } from './SourceView';
 import { HelpChat } from './HelpChat';
 import { praise, toast } from './fun';
 import { xpForAttempt } from '../engine/game';
+import { Icon, type IconName } from './Icon';
 
 export const TYPE_LABEL: Record<Item['type'], string> = {
   mcq: 'Choose one',
@@ -41,7 +42,7 @@ export function QuestionCard(props: {
   item: Item;
   ilos: Map<string, Ilo>;
   /** extra tags shown above the question, e.g. "review" or "links topics" */
-  tags?: { text: string; cls?: string }[];
+  tags?: { text: string; cls?: string; icon?: IconName }[];
   onAnswered: (a: Attempt, m: MarkDetail) => void;
   onNext: () => void;
   onXp: () => void;
@@ -224,17 +225,17 @@ export function QuestionCard(props: {
       <div class="card q-card paper">
         <div class="row small">
           <span class="tag">{TYPE_LABEL[item.type]}</span>
-          {props.tags?.map((t) => <span key={t.text} class={'tag ' + (t.cls ?? '')}>{t.text}</span>)}
+          {props.tags?.map((t) => <span key={t.text} class={'tag ' + (t.cls ?? '')}>{t.icon && <><Icon name={t.icon} size={12} />{' '}</>}{t.text}</span>)}
           {item.transfer && <span class="tag warn">new scenario</span>}
-          {item.paper && <span class="tag ok">📜 {item.paper.label}</span>}
-          {item.evidence && <span class="tag ok">🔬 evidence to cite</span>}
-          {item.crossLink && <span class="tag ok">🔗 {item.crossLink.join(' ↔ ')}</span>}
+          {item.paper && <span class="tag ok"><Icon name="doc" size={12} /> {item.paper.label}</span>}
+          {item.evidence && <span class="tag ok"><Icon name="flask" size={12} /> evidence to cite</span>}
+          {item.crossLink && <span class="tag ok"><Icon name="link" size={12} /> {item.crossLink.join(' ↔ ')}</span>}
           {item.seenCount === 0 && phase === 'answer' && <span class="tag ok">new</span>}
         </div>
-        <div class="ilo-line">
-          {item.iloIds.map((id) => <span key={id}>🎯 <b>{id}</b> {ilos.get(id)?.text}</span>)}
-        </div>
         <div class="prompt">{item.prompt}{item.diagram && <span class="diagram-ask"> (include a diagram)</span>}</div>
+        <div class="ilo-line">
+          {item.iloIds.map((id) => <span key={id}><Icon name="target" size={12} /> <b>{id}</b> {ilos.get(id)?.text}</span>)}
+        </div>
         {item.guide && <div class="q-guide">{item.guide}</div>}
         {item.data && <DataView d={item.data} />}
         {(item.data || item.type === 'number') && <Calc key={item.id} />}
@@ -258,17 +259,16 @@ export function QuestionCard(props: {
                 ? <>How sure are you? Press <kbd>1</kbd>–<kbd>4</kbd> (<kbd>Esc</kbd> to change your answer).</>
                 : <>How sure are you? Tap one, or press <kbd>Enter</kbd> and choose with <kbd>1</kbd>–<kbd>4</kbd>{item.type === 'short' ? ' (Shift+Enter for a new line)' : item.type === 'mcq' ? ' (A–D picks an option)' : item.type === 'multi' ? ' (A–E ticks an option; wrong ticks cost a mark, like the exam)' : ''}.</>}
             </div>
-            <div class={'conf' + (confirming ? ' confirming' : '')} ref={confRef} tabIndex={-1}>
+            <div class={'conf' + (confirming ? ' confirming' : '')} ref={confRef} tabIndex={-1} role="group" aria-label="How sure are you?">
               {([1, 2, 3, 4] as Confidence[]).map((c) => (
-                <button key={c} class={`btn primary c${c}`} disabled={responseString() === null} onClick={() => submit(c)}>
+                <button key={c} disabled={responseString() === null} onClick={() => submit(c)}>
                   {confirming && <kbd class="ck">{c}</kbd>}
-                  <span class="e">{['🎲', '🤔', '🙂', '💪'][c - 1]}</span>
                   {CONF_LABEL[c]}
                   <small>{['~25%', '~50%', '~75%', '~95%'][c - 1]}</small>
                 </button>
               ))}
             </div>
-            <button class="btn ghost sm" style={{ marginTop: '6px' }} onClick={() => submit(1, true)}>🙈 I don't know — show me</button>
+            <button class="btn ghost sm" style={{ marginTop: '6px' }} onClick={() => submit(1, true)}>I don't know — show me</button>
           </>
         )}
 
@@ -356,7 +356,7 @@ function Rewrite({ item, ctx, onCancel, onMarked }: { item: Item; ctx: SessionCt
   };
   return (
     <div class="stack rewrite">
-      <div class="small"><b>✍️ Rewrite it from memory.</b> <span class="muted">Practice only: it's marked, but doesn't change when this question comes back.</span></div>
+      <div class="small"><b><Icon name="pencil" size={14} /> Rewrite it from memory.</b> <span class="muted">Practice only: it's marked, but doesn't change when this question comes back.</span></div>
       {item.diagram ? (
         <div class="answer-split">
           <ShortInput value={text} onChange={setText} />
@@ -430,7 +430,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   return (
     <div class="stack">
       <div class={'verdict ' + v.cls}><span class="big-emoji">{v.emoji}</span>{v.txt}{!props.practice && <span class="xp-chip">+{xp.total} XP</span>}</div>
-      {attempt.hinted && <div class="small muted">💬 You used the helper or looked back at the lesson before answering, so this counts as half evidence and comes back a little sooner.</div>}
+      {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You used the helper or looked back at the lesson before answering, so this counts as half evidence and comes back a little sooner.</div>}
       {!props.practice && <div class="xp-parts">{xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}</div>}
 
       {attempt.confidence >= 3 && mark.score < 0.5 && (
@@ -445,6 +445,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
           {props.opts.map((oi, k) => (
             <div key={oi} class={'opt' + (oi === item.correctIndex ? ' right' : oi === props.choice ? ' wrong' : '')}>
               <span class="letter">{String.fromCharCode(65 + k)}</span>{item.options[oi]}
+              {(oi === item.correctIndex || oi === props.choice) && <span class="res"><Icon name={oi === item.correctIndex ? 'check' : 'close'} size={18} /></span>}
               <span class="why">{item.distractorWhy[oi]}</span>
             </div>
           ))}
@@ -460,6 +461,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
               <div key={oi} class={'opt' + (right ? ' right' : picked ? ' wrong' : '')}>
                 <span class="letter">{picked ? '✓' : String.fromCharCode(65 + k)}</span>{item.options[oi]}
                 {right && !picked && <span class="tag warn">missed</span>}
+                {(right || picked) && <span class="res"><Icon name={right ? 'check' : 'close'} size={18} /></span>}
                 <span class="why">{item.distractorWhy[oi]}</span>
               </div>
             );
@@ -487,7 +489,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
           <ul class="rubric">
             {(mark.points ?? item.rubric.map((r) => ({ point: r.point, awarded: false, reasoning: '' }))).map((p, i) => (
               <li key={i}>
-                <span class={p.awarded ? 'yes' : 'no'}>{p.awarded ? '✓' : '✗'}</span> {p.point}
+                <span class={p.awarded ? 'yes' : 'no'}><Icon name={p.awarded ? 'check' : 'close'} size={14} /></span> {p.point}
                 {p.reasoning && mark.by === 'ai' && <div class="muted">{p.reasoning}</div>}
               </li>
             ))}
@@ -508,7 +510,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
       {item.type === 'short' && mark.feedback ? (
         <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}
-          {mark.nextLevel && <div class="next-level"><b>⬆️ For a first:</b> {mark.nextLevel}</div>}
+          {mark.nextLevel && <div class="next-level"><b>For a first:</b> {mark.nextLevel}</div>}
         </div>
       ) : detail ? (
         <div class="detail-why"><b>Why:</b> {detail.explanation}{toVisual(detail.diagram) && <Visual v={toVisual(detail.diagram)!} />}</div>
@@ -526,7 +528,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
       {showElab && !elabDone && (
         <div class="think">
-          <div class="small"><b>💭 Think it through</b> (optional, not marked)</div>
+          <div class="small"><b><Icon name="sparkle" size={14} /> Think it through</b> (optional, not marked)</div>
           <div style={{ margin: '6px 0' }}>{item.elaborationPrompt}</div>
           {!elabShown ? (
             <>
@@ -547,7 +549,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         </div>
       )}
 
-      {props.practice && <div class="small muted">✍️ This is your rewrite's mark (practice: it doesn't change your review schedule).</div>}
+      {props.practice && <div class="small muted"><Icon name="pencil" size={13} /> This is your rewrite's mark (practice: it doesn't change your review schedule).</div>}
       <div class="row spread">
         {props.practice ? <span /> : !disputed ? (
           <button class="btn ghost sm" onClick={() => setDisputing(!disputing)}>Dispute this mark</button>
@@ -569,12 +571,12 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
           <b>Re-marked:</b> {Math.round(remark.before * 100)}% → <b>{remark.after.exam ? `${remark.after.exam.cls === 'first' ? 'First' : remark.after.exam.cls} · ${remark.after.exam.pct}%` : `${Math.round(remark.after.score * 100)}%`}</b>{remark.after.score > remark.before ? ' (mark raised)' : remark.after.score < remark.before ? ' (kept at the new mark)' : ' (unchanged)'}.
           {' '}{remark.after.feedback || remark.after.reasoning}
           <ul class="rubric">
-            {(remark.after.points ?? []).map((p, i) => <li key={i}><span class={p.awarded ? 'yes' : 'no'}>{p.awarded ? '✓' : '✗'}</span> {p.point}</li>)}
+            {(remark.after.points ?? []).map((p, i) => <li key={i}><span class={p.awarded ? 'yes' : 'no'}><Icon name={p.awarded ? 'check' : 'close'} size={14} /></span> {p.point}</li>)}
           </ul>
         </div>
       )}
 
-      {props.onRewrite && <button class="btn ghost" onClick={props.onRewrite}>✍️ Rewrite and re-mark</button>}
+      {props.onRewrite && <button class="btn ghost" onClick={props.onRewrite}><Icon name="pencil" size={14} /> Rewrite and re-mark</button>}
       <button class="btn primary big" onClick={props.onNext}>{props.nextLabel ?? 'Next  →'}</button>
     </div>
   );

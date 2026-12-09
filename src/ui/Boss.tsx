@@ -10,6 +10,7 @@ import { Spinner, TopBar, go, useLive } from './common';
 import { confetti } from './fun';
 import { QuestionCard } from './QuestionCard';
 import { FocusMode } from './Focus';
+import { Icon } from './Icon';
 
 const winsSoFar = async () => {
   const d = await db();
@@ -22,11 +23,11 @@ export function BossButton({ lecture }: { lecture: Lecture }) {
   const rec = useLive(() => kvGet<BossRec | null>(BOSS_PREFIX + lecture.id, null), [lecture.id]);
   if (rec === undefined) return null; // still loading
   const st = bossStatus(rec ?? undefined);
-  if (st === 'won') return <p class="small center">⚔️ Boss beaten. Its trophy lives in your reef.</p>;
-  if (st === 'wait') return <p class="small center muted">⚔️ The boss got away today. It's back tomorrow with a fresh set.</p>;
+  if (st === 'won') return <p class="small center"><Icon name="shield" size={14} /> Boss beaten. Its trophy lives in your reef.</p>;
+  if (st === 'wait') return <p class="small center muted"><Icon name="shield" size={14} /> The boss got away today. It's back tomorrow with a fresh set.</p>;
   return (
     <button class="btn big boss-btn" style={{ marginTop: '8px' }} onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/boss`)}>
-      ⚔️ Fight the boss: {BOSS_SIZE} hardest questions, all right wins a rare creature
+      <Icon name="shield" size={16} /> Fight the boss: {BOSS_SIZE} hardest questions, all right wins a rare creature
     </button>
   );
 }
@@ -95,7 +96,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
     setPhase(won ? 'won' : 'lost');
   };
 
-  const title = `⚔️ Boss · ${lecture ? `L${lecture.number} ${lecture.title}` : ''}`;
+  const title = `Boss · ${lecture ? `L${lecture.number} ${lecture.title}` : ''}`;
   return (
     <div>
       <TopBar title={title} back={`/m/${moduleId}/l/${lectureId}`} />
@@ -117,7 +118,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
             <div class="boss-hp" aria-label={`Question ${k + 1} of ${BOSS_SIZE}`}>
               {picks.map((_, i) => <span key={i} class={i < k ? (scores.current[i] >= 0.7 ? 'hit' : 'miss') : i === k ? 'now' : ''} />)}
             </div>
-            <QuestionCard key={picks[k].id} ctx={ctx.current} item={picks[k]} ilos={ilos} tags={[{ text: `⚔️ ${k + 1} / ${BOSS_SIZE}` }]} onXp={() => {}}
+            <QuestionCard key={picks[k].id} ctx={ctx.current} item={picks[k]} ilos={ilos} tags={[{ icon: 'shield', text: `${k + 1} / ${BOSS_SIZE}` }]} onXp={() => {}}
               onAnswered={(_a, m) => { scores.current[k] = m.score; if (m.score < 0.7) void save(false); /* leaving now doesn't reset the boss */ }}
               onNext={() => (k + 1 < BOSS_SIZE ? setK(k + 1) : void finish())} />
           </>
