@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db } from '../db';
 import { movedLinkBack, pointOf, reviewable } from '../learn/points';
 import type { Attempt, Ilo, Item, MarkDetail } from '../types';
+
+/** An answered question, kept so you can look back at its mark after moving on. */
+type Done = { item: Item; attempt: Attempt; mark: MarkDetail };
 import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
 import { settings } from '../settings';
@@ -59,6 +62,10 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
   const gameRef = useRef<GameState | null>(null);
   const startXp = useRef(0);
   const [sessionXp, setSessionXp] = useState(0);
+  // the last answered question (set when its mark shows) and the one you reopened to look at its mark again
+  const lastRef = useRef<Done | null>(null);
+  const [prev, setPrev] = useState<Done | null>(null);
+  const [looking, setLooking] = useState<Done | null>(null);
   const [title, setTitle] = useState(lectureId ? 'Recap' : quick ? `Just ${quick}` : 'Session');
   const celebrate = async () => {
     const before = gameRef.current;
@@ -134,6 +141,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
   }, [moduleId, lectureId]);
 
   const onAnswered = async (_a: Attempt, m: MarkDetail) => {
+    lastRef.current = { item: item!, attempt: _a, mark: m };
     if (m.score >= 0.7) setCorrectN((n) => n + 1);
     if (m.score >= 0.99 && _a.response) {
       const nextCombo = combo + 1;
@@ -157,6 +165,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
   const next = async () => {
     try {
       const ctx = ctxRef.current!;
+      if (lastRef.current) { setPrev(lastRef.current); lastRef.current = null; }
       setPhase('loading');
       setLoadingMsg('');
       if (quick && ctx.served.length >= quick) return await finish();
@@ -199,6 +208,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
           {combo >= 2 && <span class="combo" key={combo}><Icon name="flame" size={13} /> {combo} in a row</span>}
           {sessionXp > 0 && <span class="tag"><Icon name="bolt" size={12} /> {sessionXp} XP</span>}
           <span>{answered} done</span>
+          {phase === 'question' && prev && !looking && <button class="btn sm ghost" onClick={() => setLooking(prev)}>Back to last mark</button>}
           <button class="btn sm" onClick={stop}>End</button>
         </div>
 
@@ -217,7 +227,8 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
           <RereadCard key={item.id} item={item} onRead={() => setReadId(item.id)} />
         )}
         {item && phase === 'question' && ctxRef.current && !rereading && (
-          <QuestionCard key={item.id} ctx={ctxRef.current} item={item} ilos={ilos} onAnswered={onAnswered} onNext={next} onXp={celebrate}
+          <QuestionCard key={looking ? 'mark-' + looking.item.id : item.id} ctx={ctxRef.current} item={looking ? looking.item : item} ilos={ilos} onAnswered={onAnswered} onNext={looking ? () => setLooking(null) : next} onXp={celebrate}
+            review={looking ? { attempt: looking.attempt, mark: looking.mark } : undefined}
             tags={ctxRef.current?.paired?.[item.id] ? [{ icon: 'shuffle', text: `often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
         )}
         {item && phase === 'question' && <FootArt rotate={answered} />}

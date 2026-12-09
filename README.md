@@ -458,6 +458,9 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   and your additions are marked together in the same call, and the feedback says what the additions earned, what is
   still missing and one thing to remember. It counts as weaker evidence for the review schedule. **Write it fresh
   instead** gives the usual blank box. Diagram questions always start blank.
+* **Back to last mark.** During a session, once you move on from a question you can reopen the one before from
+  the **Back to last mark** button. It shows that question's answer and mark again, and Next returns you to where
+  you were. Nothing is recorded or rescheduled. Ending the session still ends it.
 * **Fill-the-gap synonyms:** an answer that isn't the expected word is checked by the cheap model; a correct
   synonym is accepted.
 * **Detailed feedback** for anything not fully right. Fill-the-gap answers get it automatically (cheap model, saved

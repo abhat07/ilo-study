@@ -53,11 +53,13 @@ export function QuestionCard(props: {
   looked?: boolean;
   /** never offer "add to your last answer" (boss fights test full recall) */
   noAddOn?: boolean;
+  /** look back at a question already answered: opens on its mark, records nothing */
+  review?: { attempt: Attempt; mark: MarkDetail };
 }) {
-  const { item, ilos } = props;
-  const [phase, setPhase] = useState<QPhase>('answer');
-  const [choice, setChoice] = useState<number | null>(null);
-  const [picks, setPicks] = useState<number[]>([]);
+  const { item, ilos, review } = props;
+  const [phase, setPhase] = useState<QPhase>(review ? 'feedback' : 'answer');
+  const [choice, setChoice] = useState<number | null>(review && item.type === 'mcq' ? item.options.indexOf(review.attempt.response) : null);
+  const [picks, setPicks] = useState<number[]>(review && item.type === 'multi' ? item.options.flatMap((o, i) => (review.attempt.response.split('; ').includes(o) ? [i] : [])) : []);
   const [text, setText] = useState(() => draft.get('draft:' + item.id) ?? '');
   const [drawing, setDrawing] = useState<string | null>(null);
   // a typed answer survives a reload: saved as you type, cleared on submit (the drawing restores itself via DrawPad)
@@ -73,10 +75,10 @@ export function QuestionCard(props: {
   const [rewrites, setRewrites] = useState(0);
   // options are reshuffled each time it comes round again (fixed while this card is up)
   const [opts] = useState(() => optionOrder(item, item.seenCount));
-  const [order, setOrder] = useState<string[]>(item.type === 'order' ? initialOrder(item, item.seenCount) : []);
+  const [order, setOrder] = useState<string[]>(item.type === 'order' ? (review ? parseOr(review.attempt.response, []) : initialOrder(item, item.seenCount)) : []);
   const [confidence, setConfidence] = useState<Confidence>(2);
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
-  const [mark, setMark] = useState<MarkDetail | null>(null);
+  const [attempt, setAttempt] = useState<Attempt | null>(review?.attempt ?? null);
+  const [mark, setMark] = useState<MarkDetail | null>(review?.mark ?? null);
   const [markNote, setMarkNote] = useState('');
   const [ticks, setTicks] = useState<boolean[]>(item.rubric.map(() => false));
   const shownAt = useRef(Date.now());
@@ -352,6 +354,9 @@ function verdict(score: number, seed: number) {
 }
 
 /** "2:1 · 64%", no praise */
+/** a stored answer that isn't JSON (a skipped order question is '') falls back */
+const parseOr = <T,>(s: string, fallback: T): T => { try { return JSON.parse(s); } catch { return fallback; } };
+
 const examText = (e: NonNullable<MarkDetail['exam']>) => `${e.cls === 'first' ? 'First' : e.cls === 'fail' ? 'Fail' : e.cls === 'third' ? 'Third' : e.cls} · ${e.pct}%`;
 
 /** 3+ mark written answers: the class and exam mark ("2:1 · 68%"); 100% only for a first. */
