@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeTarget, dayGoals, daysTo, leadFor, targetStreak, type TargetModuleIn } from '../src/plan/target';
+import { computeTarget, dayGoals, daysTo, fmtLectures, leadFor, targetStreak, type TargetModuleIn } from '../src/plan/target';
 import { computePlan } from '../src/plan/plan';
 import { dayKey } from '../src/engine/streak';
 import { localCloze } from '../src/learn/sections';
@@ -152,4 +152,15 @@ describe('review forecast', () => {
       expect(f).toEqual([1, 0, 1, 0, 0, 0, 0]);
     });
   }
+});
+
+describe('target lecture numbers', () => {
+  it('never shows float noise', () => {
+    expect(fmtLectures(85.00000000000001)).toBe('85');
+    expect(fmtLectures(0.6000000000000001)).toBe('0.6');
+    // 0.05 steps can land on float noise: the stored goal must be clean too
+    const big = [{ id: 'X', short: 'X', lectures: 1700, uploaded: 0, complete: false, progress: 0 }];
+    const g = dayGoals(big, new Date(2026, 11, 31).getTime(), new Date('2026-12-09T09:00:00').getTime()).goal.X;
+    expect(String(g)).toBe(g.toFixed(2).replace(/\.?0+$/, ''));
+  });
 });

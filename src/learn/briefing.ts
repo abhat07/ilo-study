@@ -23,7 +23,7 @@ export const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.g
 export async function plainBriefing(now = Date.now()): Promise<Briefing> {
   const target = await loadTarget(now);
   const today = (target?.modules ?? []).filter((m) => m.goal > 0 || m.next || m.reviewGoal > 0).map((m) =>
-    `${m.short}: ${m.hit ? 'target done ✓' : `${!m.reviewsHit ? `${m.reviewGoal - m.reviewsDone} due reviews first, then ` : ''}${m.next ? m.next.label : 'review'}`}${m.goal && !m.hit ? ` (${m.doneToday}/${m.goal} lecture${m.goal === 1 ? '' : 's'} today)` : ''}`);
+    `${m.short}: ${m.hit ? 'target done ✓' : `${!m.reviewsHit ? `${m.reviewGoal - m.reviewsDone} due reviews first, then ` : ''}${m.next ? m.next.label : 'review'}`}${m.goal && !m.hit ? ` (${fmtLectures(m.doneToday)}/${fmtLectures(m.goal)} lecture${m.goal === 1 ? '' : 's'} today)` : ''}`);
   // weakest outcomes you've been taught (have a lesson and some answers), weakest first
   const weak: (Weak & { v: number })[] = [];
   for (const m of await sortedModules()) {

@@ -111,7 +111,7 @@ export interface Target {
 }
 
 const midnight = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const round = (x: number, step = 0.05) => Math.ceil(x / step - 1e-9) * step;
+const round = (x: number, step = 0.05) => Number((Math.ceil(x / step - 1e-9) * step).toFixed(2)); // toFixed drops float noise (0.05 × 1700 → 85.00000000000001)
 
 /** Days from today to the learn-by date, both included (at least 1). */
 export function daysTo(learnBy: number, now: number): number {
