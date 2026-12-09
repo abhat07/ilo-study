@@ -182,6 +182,8 @@ export interface MarkDetail {
   nextLevel?: string;
   /** 3+ mark written answers: a model answer that would earn 100% (shown instead of the stored one) */
   modelAnswer?: string;
+  /** a stronger marker's check changed the mark: why */
+  changeReason?: string;
   /** 3+ mark written answers: the exam mark shown to you (100% only for a first-class answer). `score` stays the
    * knowledge score that drives review, XP and mastery, so making every point still counts as right. */
   exam?: { cls: 'first' | '2:1' | '2:2' | 'third' | 'fail'; pct: number };

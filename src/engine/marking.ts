@@ -13,7 +13,7 @@ import { styleGuide } from '../papers/store';
 import { db, kvGet, kvSet, sha256 } from '../db';
 import type { Attempt, Item, ItemType, MarkDetail } from '../types';
 import { callJSON } from '../ai/client';
-import { MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
+import { CHECK_SCHEMA, MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
 
 export async function passageFor(it: Item): Promise<string> {
   const c = await (await db()).get('chunks', it.source.chunkId);
@@ -83,7 +83,7 @@ export async function markShortFast(it: Item, response: string, drawing?: string
     return { mark: markFrom(out) };
   }
   // the cheap marker isn't sure: a stronger one checks while you read (the cheap mark stays if it fails)
-  const check = markCall(it, response, 'MARK', undefined, drawing, addOn, prev, misses)
+  const check = markCall(it, response, 'MARK', undefined, drawing, addOn, prev, misses, undefined, out)
     .then(async (o) => { await kvSet(key, o); return markFrom(o); }, async () => { await kvSet(key, out); return null; });
   return { mark: markFrom(out), check };
 }
@@ -114,7 +114,7 @@ async function missesFor(it: Item, skipLatest: boolean) {
   return pastMisses(await (await db()).getAllFromIndex('attempts', 'byModule', it.moduleId), it, 5, skipLatest);
 }
 
-function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute: string | undefined, drawing: string | undefined, addOn: AddOn | undefined, prev: PrevMark | undefined, misses: string[], onText?: (soFar: string) => void): Promise<MarkOut> {
+function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute: string | undefined, drawing: string | undefined, addOn: AddOn | undefined, prev: PrevMark | undefined, misses: string[], onText?: (soFar: string) => void, earlier?: MarkOut): Promise<MarkOut> {
   return (async () => callJSON<MarkOut>({
     purpose: tier === 'BULK' ? 'mark short answer' : dispute ? 'mark again (disputed)' : 'mark again (unsure)',
     tier,
@@ -124,8 +124,9 @@ function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute: st
       (misses.length ? `\n\nPAST MISSES ON THIS ILO (most recent first):\n${misses.map((m) => `- ${m}`).join('\n')}` : '') +
       (prev?.exam ? `\n\nEARLIER MARK: the student is rewriting an earlier answer, which was marked ${prev.exam.cls} · ${prev.exam.pct}%.${checklist(prev.firstGaps)}\n${CONSISTENT}` : '') +
       (addOn ? `\n\nThe answer above is the student's earlier answer (marked ${addOn.beforeExam.cls} · ${addOn.beforeExam.pct}%) followed by additions written now. THE ADDITIONS:\n<additions>\n${response.slice(addOn.before.length).trim()}\n</additions>\nMark the combined answer as usual. The feedback is still ONE paragraph: within it say what the additions earned (or that they added nothing creditable), what is still missing, and any recurring misconception; then end with one separate line starting 'Remember:' naming the single most important thing to remember.${addOn.beforeGaps?.length ? `${checklist(addOn.beforeGaps)}\n${CONSISTENT}` : ''}` : '') +
+      (earlier ? `\n\nA QUICKER MARKER was unsure and gave ${earlier.marks_awarded} of ${earlier.marks_available} marks${earlier.exam_class ? ` (${earlier.exam_class}, ${earlier.exam_percent}%)` : ''}, awarding: ${earlier.points.map((p) => `${p.point}: ${p.awarded ? 'yes' : 'no'} (${p.reasoning})`).join('; ')}. Mark the answer afresh and independently; do not lean on its mark. change_reason: if your marks, class or percentage differ from the quicker marker's, one or two sentences to the student saying what it got wrong (e.g. it missed that the answer does say X, or credited an idea that is wrong); otherwise "".` : '') +
       (dispute ? `\n\nThe student disputes an earlier mark and says: "${dispute.slice(0, 500)}". Mark the answer afresh and fairly; award marks only for what the answer actually says.` : ''),
-    schema: MARK_SCHEMA,
+    schema: earlier ? CHECK_SCHEMA : MARK_SCHEMA,
     maxTokens: 6000,
     expectedOutputTokens: 600,
     effort: 'low',
@@ -164,6 +165,7 @@ export function markFrom(out: MarkOut): MarkDetail {
     ...(avail >= 3 && out.first_gaps?.some((g) => g.trim()) ? { firstGaps: out.first_gaps.map((g) => g.trim()).filter(Boolean) } : {}),
     ...(out.next_level?.trim() ? { nextLevel: out.next_level.trim() } : {}),
     ...(avail >= 3 && out.model_answer?.trim() ? { modelAnswer: out.model_answer.trim() } : {}),
+    ...(out.change_reason?.trim() ? { changeReason: out.change_reason.trim() } : {}),
     ...examMark(out, avail, score),
   };
 }

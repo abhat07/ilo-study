@@ -340,7 +340,7 @@ export function QuestionCard(props: {
         ) : (<>
           {addedTo?.mark.exam && rewrites === 0 && <div class="small muted">Last time {examText(addedTo.mark.exam)} → now {mark.exam ? `${examText(mark.exam)} (${mark.exam.pct >= addedTo.mark.exam.pct ? '+' : ''}${mark.exam.pct - addedTo.mark.exam.pct})` : `${Math.round(mark.score * 100)}%`}</div>}
           {pending && <div class="small muted"><Spinner /> {pending === 'rest' ? 'Writing the checklist and model answer…' : 'A stronger marker is double-checking this mark…'}</div>}
-          {checkedFrom && rewrites === 0 && <div class="small notice">A stronger marker checked this and changed it from {checkedFrom.exam ? examText(checkedFrom.exam) : `${Math.round(checkedFrom.score * 100)}%`} to {mark.exam ? examText(mark.exam) : `${Math.round(mark.score * 100)}%`}. The new mark is the one that counts.</div>}
+          {checkedFrom && rewrites === 0 && <div class="small notice">A stronger marker checked this and changed it from {checkedFrom.exam ? examText(checkedFrom.exam) : `${Math.round(checkedFrom.score * 100)}%`} to {mark.exam ? examText(mark.exam) : `${Math.round(mark.score * 100)}%`}. The new mark is the one that counts.{mark.changeReason && <> <b>Why:</b> {mark.changeReason}</>}</div>}
           <Feedback key={rewrites} item={item} mark={mark} attempt={attempt} order={order} opts={opts} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
             practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' && !pending ? () => setRewriting(true) : undefined} />
         </>))}

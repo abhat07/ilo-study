@@ -104,10 +104,13 @@ describe('marking a written answer', () => {
     expect(calls).toEqual(['BULK', 'MARK']);
   });
   it("an unsure mark shows at once; the stronger marker's check follows and is what a retyped answer gets", async () => {
-    setBackend(async (c) => (c.tier === 'BULK' ? out('low', 0) : out('high', 2)));
+    const seen: string[] = [];
+    setBackend(async (c) => { seen.push(c.user); return c.tier === 'BULK' ? out('low', 0) : { ...out('high', 2), change_reason: 'It missed that you named the source.' }; });
     const r = await markShortFast(q, 'Taq is from a hot spring');
     expect(r.mark.score).toBe(0);
     expect((await r.check)?.score).toBe(1);
+    expect((await r.check)?.changeReason).toBe('It missed that you named the source.');
+    expect(seen[1]).toMatch(/QUICKER MARKER was unsure and gave 0 of 2/);
     const again = await markShortFast(q, 'taq is from a hot spring');
     expect(again.mark.score).toBe(1);
     expect(again.check).toBeUndefined();

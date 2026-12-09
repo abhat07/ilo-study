@@ -235,6 +235,8 @@ export const MARK_SCHEMA = obj({
   first_gaps: { type: 'array', items: str },
   model_answer: str,
 });
+/** The stronger marker checking an unsure mark: the same, plus why it differs (written last, after it has marked). */
+export const CHECK_SCHEMA = obj({ ...MARK_SCHEMA.properties, change_reason: str });
 export interface MarkOut {
   marks_available: number;
   marks_awarded: number;
@@ -251,6 +253,8 @@ export interface MarkOut {
   exam_percent?: number;
   /** 3+ mark questions: an answer that would earn 100% (a first-class answer) */
   model_answer?: string;
+  /** a second check only: why its mark differs from the quicker marker's ("" if it doesn't) */
+  change_reason?: string;
 }
 export const MARK_SYSTEM = `You are an experienced, fair university tutor marking a second-year Biological Sciences student's written answer.
 
