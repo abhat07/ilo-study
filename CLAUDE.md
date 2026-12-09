@@ -1,0 +1,40 @@
+# ILO Study: start here
+
+A study app for one Imperial Biological Sciences student, used in a Mac browser only. It turns their lecture slides, transcripts and ILOs into retrieval practice scheduled with FSRS. The goal is exams on the 12th and 14th (20 MCQ + 2 essays with weighted subparts), and keeping them studying on low-motivation days. Stack: Vite + TypeScript + Preact, IndexedDB (`idb`), `ts-fsrs`. All data is on the device; sync goes to a private GitHub repo. AI calls cost real money.
+
+Read this file, then go straight to the files below. Read `README.md` (66 KB) only for the section about a feature's behaviour (`grep -n '^## ' README.md`), never whole.
+
+## Commands
+
+```bash
+export PATH="$HOME/.local/node/bin:$PATH"
+npx tsc --noEmit && npx vitest run && npx vite build   # all three must pass before a push
+npx vitest run tests/<name>.test.ts                     # one test file
+npm run dev                                             # local app; demo mode via "Start the demo" (ui/Demo.tsx)
+```
+
+## Where things are
+
+- `src/main.tsx`: hash router, app shell (sidebar in `ui/Sidebar.tsx`)
+- `src/types.ts`: data model · `src/db.ts`: IndexedDB schema and helpers · `src/backup.ts`: export/import (new stored fields must go here) · `src/settings.ts`: localStorage settings · `src/mode.ts`: demo flag (separate DB, fake AI, no sync)
+- `src/styles.css`: all styles in one file (~1300 lines). Light/dark tokens are defined once; reuse them, don't add new colours
+- `src/ai/`: `client.ts` is the only path to the API (spend cap, logging) · `pricing.ts` model routing · `prompts.ts` prompts and schemas · `mock.ts` demo fake
+- `src/engine/`: `scheduler.ts` FSRS · `session.ts` next question + local marking · `generate.ts` question writing · `marking.ts` AI marking · `mastery.ts` · `boss.ts` · `game.ts`/`streak.ts` XP
+- `src/learn/`: lessons. `core.ts`/`points.ts`/`sections.ts` content, `progress.ts` time estimates, `writeAhead.ts`/`writer.ts` lesson writing, `briefing.ts`, `map.ts`, `predict.ts`
+- `src/plan/`: exam plan, daily target and review forecast (`target.ts`)
+- `src/papers/`: past papers (parse, store, guide)
+- `src/ingest/`: PDF/PPTX/VTT → passages, OCR, ILO detection, `pipeline.ts`
+- `src/sync/`: GitHub sync, `merge.ts` conflict merge
+- `src/reef/`: the reef game (state, structures, seasons); UI in `ui/Reef*.tsx`
+- `src/ui/`: one screen per file (`Home`, `Learn`, `Session`, `QuestionCard`, `ModulePage`, `PlanPage`, `Settings`, …). Shared: `common.tsx`, `Icon.tsx` (line icons), `EmptyState.tsx`, `Confirm.tsx`
+- `scripts/`: write-ahead lesson writer, run through `claude -p` on a Mac schedule
+- `tests/`: vitest, one file per area
+
+## Rules
+
+- Other sessions edit this folder at the same time. If `git status` isn't clean, work in a git worktree off origin/main (symlink `node_modules`), rebase, then `git push origin HEAD:main`.
+- Every push to main deploys live. Small UI changes: test, then push. Features, data, sync, marking, anything costing money: ask first.
+- No new ongoing AI cost; prefer free or local. Ideas the user already declined are in memory (`ilo-study-open-findings.md`): don't suggest them again.
+- macOS look: sidebar, light/dark follows the Mac, line icons in chrome, flat cards. Violet (not red) for wrong answers is deliberate.
+- Plain British English in UI text and the README. Update the README section when a feature's behaviour changes.
+- Keep diffs small, reuse existing helpers, and add one test for risky logic (scheduling, marking, sync, data writes).
