@@ -5,7 +5,7 @@ import { lexicalMap } from '../src/ingest/lexical';
 import { estimateMastery } from '../src/engine/mastery';
 import { gradeFor, newCard, review } from '../src/engine/scheduler';
 import { Rating } from 'ts-fsrs';
-import { validateItem, levelFor, lopsided } from '../src/engine/generate';
+import { validateItem, levelFor, uneven } from '../src/engine/generate';
 import { markCloze, markOrder, selectNext, stuckPoints } from '../src/engine/session';
 import { costGBP } from '../src/ai/pricing';
 import type { Attempt, Item } from '../src/types';
@@ -200,13 +200,15 @@ describe('item validation', () => {
     expect(validateItem({ ...baseGen, type: 'mcq', prompt: 'q', options: ['a', 'b', 'c'], correct_index: 0 }, PASSAGE)).toMatch(/4 options/);
     expect(validateItem({ ...baseGen, type: 'mcq', prompt: 'q', options: ['a', 'b', 'c', 'd'], correct_index: 5 }, PASSAGE)).toMatch(/range/);
   });
-  it('rejects a multiple choice whose right answer gives itself away by length', () => {
+  it('rejects a multiple choice with options of noticeably uneven length, whichever option is long', () => {
     const opts = ['It is heat-stable so survives repeated 95 °C denaturation steps', 'It copies DNA faster', 'It needs no primers', 'It proofreads its errors'];
-    expect(lopsided(opts, 0)).toBe(true);
-    expect(validateItem({ ...baseGen, type: 'mcq', prompt: 'Why is Taq used in PCR?', options: opts, correct_index: 0 }, PASSAGE)).toMatch(/longer/);
+    expect(uneven(opts)).toBe(true);
+    expect(validateItem({ ...baseGen, type: 'mcq', prompt: 'Why is Taq used in PCR?', options: opts, correct_index: 0 }, PASSAGE)).toMatch(/uneven/);
+    // a long distractor is caught too, not just a long right answer
+    expect(uneven(['It copies DNA faster', 'It is heat-stable so survives repeated 95 °C denaturation steps', 'It needs no primers', 'It proofreads its errors'])).toBe(true);
     // similar lengths pass, and so do short options a few letters apart
-    expect(lopsided(['It survives 95 °C denaturation', 'It copies DNA much faster', 'It needs no primers at all', 'It proofreads every error'], 0)).toBe(false);
-    expect(lopsided(['Denaturation', 'Taq', 'Pfu', 'Ligase'], 0)).toBe(false);
+    expect(uneven(['It survives 95 °C denaturation', 'It copies DNA much faster', 'It needs no primers at all', 'It proofreads every error'])).toBe(false);
+    expect(uneven(['Denaturation', 'Helicase', 'Primase', 'Ligase'])).toBe(false);
   });
 });
 

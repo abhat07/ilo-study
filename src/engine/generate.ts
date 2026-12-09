@@ -42,11 +42,12 @@ export function blanksFiller(answer: string): boolean {
   return answer.trim().split(/\s+/).every((w) => GENERIC_BLANKS.has(w.toLowerCase().replace(/[^a-z]/g, '')));
 }
 
-/** The correct option gives itself away by length: noticeably longer than every other option. */
-export function lopsided(options: string[], correct: number): boolean {
+/** Options are uneven by length: the longest is noticeably longer than the shortest (over 25% and 8+ characters). */
+export function uneven(options: string[]): boolean {
   const len = options.map((o) => o.trim().length);
-  const longestOther = Math.max(...len.filter((_, i) => i !== correct));
-  return len[correct] > longestOther * 1.25 && len[correct] - longestOther > 8;
+  const longest = Math.max(...len);
+  const shortest = Math.min(...len);
+  return longest > shortest * 1.25 && longest - shortest > 8;
 }
 
 const isNum = (s: string) => parseNumber(s) !== null && /^[\s\d.,eE×x^()+\-\u2212%]*$/.test(s);
@@ -117,7 +118,7 @@ export function validateItem(g: GenItemOut, passage: string): string | null {
       if (g.options.length !== 4 || g.options.some((o) => !o.trim())) return 'mcq needs 4 options';
       if (g.correct_index < 0 || g.correct_index > 3) return 'mcq correct_index out of range';
       if (new Set(g.options.map(normalise)).size !== 4) return 'mcq has duplicate options';
-      if (lopsided(g.options, g.correct_index)) return 'mcq correct option is noticeably longer than the others';
+      if (uneven(g.options)) return 'mcq options are noticeably uneven in length';
       break;
     case 'multi': {
       const n = g.options.length;
@@ -319,8 +320,8 @@ export async function retireBadQuestions(): Promise<number> {
   for (const it of await d.getAll('items')) {
     if (it.status !== 'active') continue;
     const fillerBlank = it.type === 'cloze' && blanksFiller(it.answer);
-    // unseen mixed-review multiple choice whose right answer stands out by length (lesson questions stay put)
-    const giveaway = it.type === 'mcq' && !it.sectionId && it.seenCount === 0 && lopsided(it.options, it.correctIndex);
+    // unseen mixed-review multiple choice with options of noticeably uneven length (lesson questions stay put)
+    const giveaway = it.type === 'mcq' && !it.sectionId && it.seenCount === 0 && uneven(it.options);
     if (fillerBlank || SPOKEN.test(it.prompt) || giveaway) {
       await d.put('items', { ...it, status: 'retired', flagReason: 'Badly written (tested wording, not content)', editedAt: Date.now() });
       n++;
