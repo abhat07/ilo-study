@@ -31,7 +31,7 @@ export async function lectureOverview(moduleId: string): Promise<LectureRow[]> {
         st: lectureState(lecture, secs, map, latest),
         questions: live.length,
         correct: live.filter((i) => (latest.get(i.id)?.score ?? -1) >= 0.7).length,
-        mins: lectureMinutes(lecture, secs, map, latest, pace),
+        mins: lectureMinutes(lecture, secs, map, latest, pace, sections),
       };
     });
   // a lecture reaching 100% for the first time adds fish to your reef

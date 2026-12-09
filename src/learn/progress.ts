@@ -172,8 +172,15 @@ export function paceFrom(attempts: Attempt[], items: Map<string, Item>): Pace {
 
 const pointSecs = (text: string) => 8 + (text.split(/\s+/).length / READ_WPM) * 60;
 
-/** Estimated minutes for a lecture's lesson: in total, and what is left (unread steps, unanswered or wrong questions). */
-export function lectureMinutes(lecture: Lecture, sections: LearnSection[], items: Map<string, Item>, latest: Latest, pace: Pace = DEFAULT_PACE): { total: number; left: number; recap: number } {
+/** Seconds a whole written section takes at your pace: its steps plus its questions (with the usual allowance for repeats). */
+const sectionSecs = (s: LearnSection, items: Map<string, Item>, pace: Pace) =>
+  s.points.reduce((t, p) => t + pointSecs(p.text), 0) + liveItems(s, items).reduce((t, it) => t + (pace[it.type] ?? 40) * 1.15, 0);
+
+/**
+ * Estimated minutes for a lecture's lesson: in total, and what is left (unread steps, unanswered or wrong questions).
+ * `all`: the module's sections, so a lecture with nothing written yet is estimated from your pace on the others.
+ */
+export function lectureMinutes(lecture: Lecture, sections: LearnSection[], items: Map<string, Item>, latest: Latest, pace: Pace = DEFAULT_PACE, all: LearnSection[] = sections): { total: number; left: number; recap: number } {
   const mine = sections.filter((s) => s.lectureId === lecture.id);
   let total = 0, left = 0, recap = 0;
   const now = new Date();
@@ -193,8 +200,11 @@ export function lectureMinutes(lecture: Lecture, sections: LearnSection[], items
       if (it.seenCount > 0 && isDue(it.card, now)) recap += t;
     }
   }
-  // sections not written yet: like the written ones on average (or a default before any exist)
-  const perSection = mine.length ? total / mine.length : UNWRITTEN_ILO_SECS;
+  // sections not written yet: like this lecture's written ones on average, else the module's, else a default
+  const written = all.filter((s) => s.points.length);
+  const perSection = mine.length ? total / mine.length
+    : written.length ? written.reduce((t, s) => t + sectionSecs(s, items, pace), 0) / written.length
+    : UNWRITTEN_ILO_SECS;
   const missing = Math.max(0, lecture.iloIds.length - mine.length) * perSection;
   const T = Math.ceil((total + missing) / 60);
   return { total: T, left: Math.min(T, Math.ceil((left + missing) / 60)), recap: Math.ceil(recap / 60) };

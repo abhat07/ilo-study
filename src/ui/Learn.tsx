@@ -399,7 +399,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
 function LessonHeader({ lecture, st, current, data, qPoint }: { lecture: Lecture; st: ReturnType<typeof lectureState>; current: LearnSection | null; data: Data; qPoint: number | null }) {
   const idx = current ? data.sections.findIndex((s) => s.id === current.id) + 1 : data.sections.length;
   const cs = current ? sectionState(current, data.items, data.latest) : null;
-  const mins = lectureMinutes(lecture, data.sections, data.items, data.latest, data.pace);
+  const mins = lectureMinutes(lecture, data.sections, data.items, data.latest, data.pace, data.allSections);
   const n = current?.points.length ?? 0;
   const readTo = current ? readToOf(current) : 0;
   return (
@@ -422,7 +422,7 @@ function LessonHeader({ lecture, st, current, data, qPoint }: { lecture: Lecture
 
 function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lecture: Lecture; st: ReturnType<typeof lectureState>; currentId?: string; onOpen: (s: LearnSection) => void }) {
   const pending = lecture.iloIds.filter((id) => !data.sections.some((s) => s.iloId === id));
-  const mins = lectureMinutes(lecture, data.sections, data.items, data.latest, data.pace);
+  const mins = lectureMinutes(lecture, data.sections, data.items, data.latest, data.pace, data.allSections);
   return (
     <aside class="rail lesson-rail" aria-label="Lesson map">
       <div class="rail-card center">

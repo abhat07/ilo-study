@@ -129,5 +129,11 @@ describe('step-by-step lessons', () => {
     expect(lectureMinutes(lec, [s(3)], items, latestScores(all), DEFAULT_PACE).left).toBe(0);
     // an ILO without a written section yet counts like the written ones
     expect(lectureMinutes({ ...lec, iloIds: ['S1', 'S2'] }, [s(3)], items, latestScores(all)).left).toBe(lectureMinutes(lec, [s(3)], items, latestScores(all)).total);
+    // a lecture with nothing written yet: your pace on the module's written sections, not the flat 9 min per ILO
+    const one = lectureMinutes(lec, [s(0)], items, latestScores([])).total;
+    const unwritten = lectureMinutes({ ...lec, id: 'L2', iloIds: ['X', 'Y'] }, [], items, latestScores([]), DEFAULT_PACE, [s(0)]).total;
+    expect(unwritten).toBeGreaterThanOrEqual(2 * one - 1);
+    expect(unwritten).toBeLessThanOrEqual(2 * one);
+    expect(lectureMinutes({ ...lec, id: 'L2', iloIds: ['X', 'Y'] }, [], items, latestScores([])).total).toBe(18);
   });
 });
