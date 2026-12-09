@@ -42,7 +42,7 @@ export function ReefPage() {
           <SeasonNote reef={reef} full />
         </div>
         {reef.pending.length > 0 && (
-          <button class="btn primary big glow" onClick={() => setPicking(true)}>🎁 Choose a new creature ({reef.pending.length} waiting)</button>
+          <button class="btn primary big" onClick={() => setPicking(true)}>🎁 Choose a new creature ({reef.pending.length} waiting)</button>
         )}
         {picking && <PickModal reef={reef} onClose={() => setPicking(false)} />}
 

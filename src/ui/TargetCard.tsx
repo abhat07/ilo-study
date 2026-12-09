@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { fmtLectures, loadTarget, TARGET_XP, type Target } from '../plan/target';
 import { TARGET_VISITORS } from '../reef/catalogue';
 import { go, useLive } from './common';
-import { themeFor } from './fun';
+import { accentStrong, themeFor } from './fun';
 import { Icon } from './Icon';
 import { Ring } from './Visual';
 
@@ -34,13 +34,13 @@ function Forecast({ mods }: { mods: Target['modules'] }) {
           <div key={d} class={'tcf-col' + (d === 0 ? ' tmrw' : '')} aria-hidden="true">
             <span class="small">{n}</span>
             <div class="tcf-bar" style={{ height: n ? `max(2px, ${(n / max) * 100}%)` : '0' }}>
-              {mods.map((m, i) => (f[i][d] ?? 0) > 0 && <i key={m.id} style={{ flex: f[i][d], background: themeFor(m).accent }} />)}
+              {mods.map((m, i) => (f[i][d] ?? 0) > 0 && <i key={m.id} style={{ flex: f[i][d], background: accentStrong(themeFor(m)) }} />)}
             </div>
             <span class="small muted">{label(d)}</span>
           </div>
         ))}
       </div>
-      {mods.length > 1 && <div class="tcf-legend small">{mods.map((m, i) => <span key={m.id}><i style={{ background: themeFor(m).accent }} /> {m.short}</span>)}</div>}
+      {mods.length > 1 && <div class="tcf-legend small">{mods.map((m, i) => <span key={m.id}><i style={{ background: accentStrong(themeFor(m)) }} /> {m.short}</span>)}</div>}
       <div class="small muted">Next 7 days: {week} reviews</div>
       <div class="small muted">Reviews that newly fall due each day if you do nothing more (questions you have already, not new lectures).</div>
     </details>
@@ -65,7 +65,7 @@ function TargetView({ t }: { t: Target }) {
           <div class="tc-k"><Icon name="target" /> Today's target</div>
           <div class="tc-big">{t.reviewGoal > 0 && <>{t.reviewGoal} review{t.reviewGoal === 1 ? '' : 's'}{t.goal > 0 ? ' + ' : ''}</>}{t.goal > 0 ? lec(t.goal) : t.reviewGoal > 0 ? '' : 'All caught up'}</div>
           <div class="tc-sub">
-            {t.hit ? <>✅ Hit! <b>+{TARGET_XP} XP</b>. Anything more today counts towards tomorrow.</> : <>{t.reviewGoal > 0 && `Reviews ${t.reviewsDone}/${t.reviewGoal} · `}{`${fmtLectures(t.doneToday)} of ${fmtLectures(t.goal)} lectures · ${Math.round(frac * 100)}%`}</>}
+            {t.hit ? <><Icon name="check" /> Hit! <b>+{TARGET_XP} XP</b>. Anything more today counts towards tomorrow.</> : <>{t.reviewGoal > 0 && `Reviews ${t.reviewsDone}/${t.reviewGoal} · `}{`${fmtLectures(t.doneToday)} of ${fmtLectures(t.goal)} lectures · ${Math.round(frac * 100)}%`}</>}
           </div>
         </div>
         <div class="tc-streak" title={`Best: ${t.best} days`}>

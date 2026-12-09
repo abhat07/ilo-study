@@ -13,6 +13,7 @@ import { ReefTank } from './Reef';
 import { loadTarget, TARGET_XP } from '../plan/target';
 import TARGET_JSX from '../widgets/target-widget.jsx.txt?raw';
 import { isNightAt } from '../reef/sun';
+import { Icon } from './Icon';
 
 export const WIDGET_PATH = 'widget/reef.svg';
 const STATE_KEY = 'local:widget';
@@ -237,7 +238,7 @@ export function WidgetCard({ repo, connected }: { repo: string; connected: boole
   };
   return (
     <div class="card">
-      <h2>🖥 Mac desktop widgets</h2>
+      <h2><Icon name="computer" /> Mac desktop widgets</h2>
       <p class="small">
         Two widgets for the Mac desktop, using the free app Übersicht: your <b>animated reef</b> (refreshes every 10 minutes)
         and <b>today's target</b> (both modules' rings, which to start with and your target streak, refreshing every 2 minutes;

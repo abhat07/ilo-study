@@ -102,7 +102,7 @@ export function Home() {
         <div class="area a-me">
           <O n={5} grow>
         <div class="hero">
-          <h2>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''} 👋</h2>
+          <h2>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''}</h2>
           <p>
             {!stats ? '…' : stats.studiedToday
               ? 'You have already studied today. Another short round keeps it fresh.'
@@ -120,7 +120,7 @@ export function Home() {
             </div>
           )}
           <div class="stats">
-            <div class="stat"><b><span class="flame">🔥</span> {stats?.streak ?? 0}</b><span>day streak{stats && stats.streakInfo.freezes > 0 ? ` · ❄️${stats.streakInfo.freezes}` : ''}</span></div>
+            <div class="stat"><b><span>🔥</span> {stats?.streak ?? 0}</b><span>day streak{stats && stats.streakInfo.freezes > 0 ? ` · ❄️${stats.streakInfo.freezes}` : ''}</span></div>
             <div class="stat"><b>{stats?.goal.done ?? 0}<small style={{ fontSize: '0.8rem', opacity: 0.8 }}>/{stats?.goal.target ?? 20}</small></b><span>daily goal</span></div>
             <div class="stat"><b>+{stats?.todayXp ?? 0}</b><span>XP today</span></div>
           </div>
@@ -163,9 +163,9 @@ function ModuleCard({ c }: { c: CardInfo }) {
     status = (
       <>
         <div class="pill-row">
-          <span class="pill">📚 {doneN}/{withIlos} lectures complete</span>
-          {recapDue > 0 && <span class="pill hot">⏰ {recapDue} recap due</span>}
-          <span class="pill">🎯 {c.secure}/{c.ilos} ILOs secure</span>
+          <span class="pill"><Icon name="book" size={13} /> {doneN}/{withIlos} lectures complete</span>
+          {recapDue > 0 && <span class="pill hot"><Icon name="clock" size={13} /> {recapDue} recap due</span>}
+          <span class="pill"><Icon name="target" size={13} /> {c.secure}/{c.ilos} ILOs secure</span>
         </div>
         {c.lectures.length > 0 && (
           <div class="mini-rings" aria-label="Lecture progress">
@@ -187,13 +187,13 @@ function ModuleCard({ c }: { c: CardInfo }) {
       <div class="head" role="link" tabIndex={0} title="Lectures, progress, upload and mixed review" onClick={() => go(`/m/${c.m.id}`)} onKeyDown={(e) => e.key === 'Enter' && go(`/m/${c.m.id}`)}>
         <div class="emoji" aria-hidden="true">{theme.emoji}</div>
         <div style={{ minWidth: '0px' }}>
-          <div class="code">{c.m.id} · {c.m.short}</div>
+          <div class="code">{c.m.id === c.m.short ? c.m.id : `${c.m.id} · ${c.m.short}`}</div>
           <h2>{c.m.name}</h2>
         </div>
         {ready && <MasteryRing value={c.mastery} theme={theme} />}
       </div>
       <div class="status">{status}</div>
-      <button class={'btn primary big' + (ready && c.due > 0 ? ' glow' : '')} onClick={() => go(action.path)}>{action.label}</button>
+      <button class="btn primary big" onClick={() => go(action.path)}>{action.label}</button>
       {c.files > 0 && (
         <div class="row" style={{ marginTop: '10px' }}>
           <button class="btn sm" onClick={() => go(`/m/${c.m.id}/upload`)}><Icon name="upload" /> Upload</button>
@@ -243,10 +243,10 @@ function Quests({ g }: { g: GameState }) {
   const done = g.quests.filter((q) => q.done).length;
   return (
     <div class="card">
-      <div class="row spread"><h2>⚔️ Daily quests</h2><span class="tag">{done}/3 · +{QUEST_XP} XP each</span></div>
+      <div class="row spread"><h2><Icon name="flag" /> Daily quests</h2><span class="tag">{done}/3 · +{QUEST_XP} XP each</span></div>
       {g.quests.map((q) => (
         <div key={q.id} class={'quest' + (q.done ? ' done' : '')}>
-          <span class="qe">{q.done ? '✅' : q.emoji}</span>
+          <span class="qe">{q.done ? <Icon name="check" size={18} /> : q.emoji}</span>
           <div class="qb">
             <div class="small" style={{ fontWeight: 700 }}>{q.label}</div>
             <div class="bar"><span style={{ width: `${(q.progress / q.target) * 100}%` }} /></div>
@@ -263,11 +263,11 @@ function BadgeShelf({ g }: { g: GameState }) {
   const earned = g.badges.filter((b) => b.earned).length;
   return (
     <div class="card">
-      <div class="row spread"><h2>🏅 Badges</h2><span class="tag">{earned}/{g.badges.length}</span></div>
+      <div class="row spread"><h2><Icon name="trophy" /> Badges</h2><span class="tag">{earned}/{g.badges.length}</span></div>
       <div class="badges">
         {g.badges.map((b) => (
           <div key={b.id} class={'bdg ' + (b.earned ? 'earned' : 'locked')} title={b.desc}>
-            <div class="be">{b.earned ? b.emoji : '🔒'}</div>
+            <div class="be">{b.earned ? b.emoji : <Icon name="lock" size={20} />}</div>
             <div class="bn">{b.name}</div>
           </div>
         ))}

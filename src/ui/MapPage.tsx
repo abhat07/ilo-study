@@ -8,7 +8,7 @@ import { TopBar, go, useLive } from './common';
 import { PageTitle } from './EmptyState';
 
 const COLOUR: Record<MasteryEstimate['label'], string> = {
-  Secure: 'var(--ok)', 'Getting there': 'var(--brand-3)', Shaky: 'var(--brand)', 'Not yet': 'var(--miss)', 'No evidence': 'var(--line)',
+  Secure: 'var(--ok)', 'Getting there': 'var(--warn)', Shaky: 'var(--brand)', 'Not yet': 'var(--miss)', 'No evidence': 'var(--muted)',
 };
 const COL_W = 170, ROW_H = 78, TOP = 120, PAD = 50;
 

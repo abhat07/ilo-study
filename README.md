@@ -526,7 +526,7 @@ The research on colour and learning is uneven, so each choice notes how strong i
 |---|---|---|---|
 | Home / starting | A calm palette of your choice (Settings → Look: Ink & brass by default, Terracotta, Sage, Tide, Ember) | Pleasant "emotional design" raises intrinsic motivation and retention | Moderate: meta-analyses Brom et al. 2018; Wong & Adesope 2021 (retention g ≈ 0.35 for emotional design overall) |
 | Answering and reading (question, options, slide passage, explanations) | **Paper card: dark text on warm off-white** during the day | Dark-on-light ("positive polarity") gives better reading, proofreading and comprehension than light-on-dark | **Strong**, replicated: Buchner & Baumgartner 2007; Piepenbrock et al. 2013, 2014; Dobres et al. 2016 |
-| While answering | Brand gradient switched off, calm top bar | Less competing salience while retrieving (signalling / cut extraneous load) | Theory-led (Mayer's signalling and coherence principles) |
+| While answering | Calm top bar, no decorative motion | Less competing salience while retrieving (signalling / cut extraneous load) | Theory-led (Mayer's signalling and coherence principles) |
 | Correct | Green | Conventional meaning, fastest to recognise | Convention |
 | Wrong | **Violet**, not red | Green vs violet stays distinguishable with red–green colour blindness (~8% of men); avoids an alarm colour | Colour-blindness: well established. Red-impairs-performance (Elliot et al. 2007) is **weak**: later meta-analysis and replications found limited evidence (Gnambs 2020; Steele et al. 2018) |
 | Partly right | Amber | Between the two | Convention |
@@ -539,6 +539,12 @@ grouped cards on a pale grey window in light mode, elevated dark-grey cards on b
 orange and violet for status, thin line icons in the toolbar, sidebar and buttons (emoji stay for celebrations, the
 reef, rewards and toasts), and a translucent toolbar. A left sidebar (Home, Plan, Reef, each module, Settings) handles
 navigation; it hides on the study, lesson, recap and boss screens so they keep the full width, and below 800px.
+Buttons and cards are flat: a solid accent button, and every card a plain fill with a hairline border (no gradients, glows
+or looping decorative animation in the chrome; only the background diagrams draw themselves in, once). A module's colour
+is a small dot or ring; its button is a flat accent fill with near-black text (4.9:1 or better on every module accent).
+Bars and rings use colours that hold 3:1 against a white card. The keyboard focus ring is 2px in the accent colour.
+Text sizes come from a small scale (`--fs-caption` 11px, `--fs-footnote` 12px, `--fs-callout` 13px, `--fs-body` and
+`--fs-headline` 15px, `--fs-title` 20px, `--fs-large` 28px), and card titles are sentence-case 13px semibold.
 The five palettes (Settings → Look) now only supply the accent. The paper treatment and the 21:00–06:00 night paper
 work as before in both schemes: the paper card stays warm off-white by day and dark-warm at night, even in light mode.
 

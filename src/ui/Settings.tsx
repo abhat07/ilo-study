@@ -14,6 +14,7 @@ import { TopBar, useAi, useLive } from './common';
 import { Doodles } from './Doodles';
 import { DataNotice, KeyAndCap } from './Setup';
 import { ComputerCard } from './Computer';
+import { Icon } from './Icon';
 
 const THEME_INFO: Record<ThemeName, { name: string; desc: string; sw: string[] }> = {
   brass: { name: 'Ink & brass', desc: 'Muted gold on ink black', sw: ['#0c0e12', '#c9a45c', '#e8d3a8', '#6fa39b'] },
@@ -27,7 +28,7 @@ function LookCard() {
   const [t, setT] = useState(settings.getTheme());
   return (
     <div class="card">
-      <h2>🎨 Look</h2>
+      <h2><Icon name="palette" /> Look</h2>
       <p class="muted small">Colour palette for the app. Reading cards, feedback colours and night mode stay the same in every palette.</p>
       <div class="theme-pick">
         {THEMES.map((name) => (
@@ -47,7 +48,7 @@ function NameCard() {
   const [saved, setSaved] = useState(false);
   return (
     <div class="card">
-      <h2>👋 Your name</h2>
+      <h2><Icon name="person" /> Your name</h2>
       <p class="muted small">Optional. Used in the greeting on the home screen and kept only on this device.</p>
       <div class="row" style={{ flexWrap: 'nowrap' }}>
         <input type="text" placeholder="First name" value={name} onInput={(e) => { setName(e.currentTarget.value); setSaved(false); }} />

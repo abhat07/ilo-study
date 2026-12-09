@@ -4,6 +4,7 @@
  */
 import { useState } from 'preact/hooks';
 import { nextLecture, type LectureRow } from '../learn/overview';
+import { Icon } from './Icon';
 
 const KEY = 'ilo.essayNudgeHidden';
 
@@ -17,7 +18,7 @@ export function EssayNudge({ ready }: { ready: boolean }) {
   const hide = () => { try { localStorage.setItem(KEY, '1'); } catch { /* private mode */ } setHidden(true); };
   return (
     <div class="card essay-nudge">
-      <h2>📝 Every lecture is learnt: build essay practice next</h2>
+      <h2><Icon name="pen" /> Every lecture is learnt: build essay practice next</h2>
       <p class="small">
         Only reviews are left now, so this is the time for exam-style essay practice. Ask Claude Code to build it:
         choose 1 of 2 questions, sub-parts weighted like your papers, and each part marked against its own marking points.

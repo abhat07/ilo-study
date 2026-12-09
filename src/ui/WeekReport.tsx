@@ -2,6 +2,7 @@ import { loadWeek, markReportSeen, reportToShow, weekStart, type WeekReport } fr
 import { CreatureIcon } from '../reef/art';
 import { notifyChange } from '../db';
 import { useLive } from './common';
+import { Icon } from './Icon';
 
 const fmt = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -34,7 +35,7 @@ export function WeekReportCard({ r, onClose }: { r: WeekReport; onClose?: () => 
   return (
     <div class="card week-report">
       <div class="row spread">
-        <h2>🪸 {ongoing ? 'Your reef this week' : 'Your reef last week'}</h2>
+        <h2><Icon name="reef" /> {ongoing ? 'Your reef this week' : 'Your reef last week'}</h2>
         <span class="small muted">{fmt(r.start)} – {fmt(r.end - 1)}</span>
       </div>
       {r.bestWeekEver && !ongoing && <div class="reef-note ok">🏆 Your best week yet!</div>}

@@ -198,7 +198,7 @@ const LABELS = ['Secure', 'Getting there', 'Shaky', 'Not yet', 'No evidence'] as
 function MasteryOverview({ rows }: { rows: { ilo: Ilo; m: MasteryEstimate; cov?: { chunks: number; thin: boolean } }[] }) {
   if (!rows.length) return null;
   const counts = LABELS.map((l) => rows.filter((r) => r.m.label === l).length);
-  const colours = ['var(--ok)', 'var(--brand-3)', 'var(--brand)', 'var(--miss)', 'var(--line)'];
+  const colours = ['var(--ok)', 'var(--warn)', 'var(--brand)', 'var(--miss)', 'var(--muted)'];
   const byLecture = new Map<string, number[]>();
   for (const r of rows) {
     const k = r.ilo.lecture || 'Other';

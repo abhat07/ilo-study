@@ -4,6 +4,7 @@ import { notifyChange } from '../db';
 import { settings } from '../settings';
 import { describeRun, writerReport } from '../learn/writer';
 import { useLive } from './common';
+import { Icon } from './Icon';
 
 /** One line: what the computer wrote last time, and when (nothing until it has run once). */
 export function ComputerLine() {
@@ -12,8 +13,8 @@ export function ComputerLine() {
   const when = new Date(r.upd).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
     <p class="small muted">
-      🖥️ Last run ({r.device.replace(/ \(Claude Code\)$/, '')}, {when}): wrote {describeRun(r)}.
-      {r.error && <> ⚠️ Stopped early: <b>{r.error.replace(/\.?$/, '.')}</b> It carries on next run.</>}
+      <Icon name="computer" /> Last run ({r.device.replace(/ \(Claude Code\)$/, '')}, {when}): wrote {describeRun(r)}.
+      {r.error && <> <Icon name="warning" /> Stopped early: <b>{r.error.replace(/\.?$/, '.')}</b> It carries on next run.</>}
     </p>
   );
 }
@@ -23,7 +24,7 @@ export function ComputerCard() {
   if (settings.mock()) return null;
   return (
     <div class="card">
-      <h2>🖥️ Let my computer write lessons</h2>
+      <h2><Icon name="computer" /> Let my computer write lessons</h2>
       <label class="row" style={{ gap: '8px', alignItems: 'center' }}>
         <input type="checkbox" checked={on} onChange={(e) => { settings.setWaitForComputer(e.currentTarget.checked); setOn(e.currentTarget.checked); notifyChange(); }} />
         <span>Leave new lessons and review questions for my computer</span>

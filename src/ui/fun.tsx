@@ -26,6 +26,9 @@ export function themeFor(m: Pick<Module, 'short'>): Theme {
   return FALLBACK[h % FALLBACK.length];
 }
 
+/** The module accent darkened (or lightened in dark mode) so it holds 3:1 as a bar or ring on the card. */
+export const accentStrong = (t: Theme) => `color-mix(in srgb, ${t.accent} 65%, var(--ink))`;
+
 export function themeStyle(t: Theme): Record<string, string> {
   return { '--accent': t.accent, '--accent-2': t.accent2 };
 }
@@ -33,23 +36,16 @@ export function themeStyle(t: Theme): Record<string, string> {
 export function MasteryRing({ value, theme, size = 58 }: { value: number; theme: Theme; size?: number }) {
   const r = (size - 8) / 2;
   const c = 2 * Math.PI * r;
-  const id = `rg-${theme.accent.replace(/[^a-z0-9]/gi, '')}`;
   return (
     <div class="ring" style={{ width: `${size}px`, height: `${size}px` }} aria-label={`Average mastery ${Math.round(value * 100)}%`}>
       <svg width={size} height={size}>
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" style={{ stopColor: theme.accent }} />
-            <stop offset="1" style={{ stopColor: theme.accent2 }} />
-          </linearGradient>
-        </defs>
         <circle class="track" cx={size / 2} cy={size / 2} r={r} />
         <circle
           class="val"
           cx={size / 2}
           cy={size / 2}
           r={r}
-          style={{ stroke: `url(#${id})` }}
+          style={{ stroke: accentStrong(theme) }}
           stroke-dasharray={c}
           stroke-dashoffset={c * (1 - Math.max(0, Math.min(1, value)))}
         />

@@ -7,11 +7,12 @@ import { examDate, learnByIso, moduleAims, setExamDate, setLearnBy } from '../pl
 import { planWriteAhead, writeAhead, writeAheadError, writeAheadProgress } from '../learn/writeAhead';
 import { fmtMin } from '../learn/progress';
 import { sortedModules } from '../reef/state';
-import { Bar, TopBar, go, useLive } from './common';
+import { Bar, Spinner, TopBar, go, useLive } from './common';
 import { toast } from './fun';
 import { settings } from '../settings';
 import { ComputerLine } from './Computer';
 import { Icon } from './Icon';
+import { EmptyState } from './EmptyState';
 
 const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opts);
 
@@ -22,10 +23,10 @@ function taskPath(t: DayTask): string {
 }
 
 function TaskRow({ t }: { t: DayTask }) {
-  if (t.kind === 'exam') return <li class="task exam">📝 <b>{t.label}</b> · good luck!</li>;
+  if (t.kind === 'exam') return <li class="task exam"><Icon name="pen" /> <b>{t.label}</b> · good luck!</li>;
   return (
     <li class={'task ' + t.kind}>
-      <span>{t.kind === 'learn' ? '📖' : '🔁'} {t.label}</span>
+      <span><Icon name={t.kind === 'learn' ? 'book' : 'repeat'} /> {t.label}</span>
       <span class="small muted">{t.minutes ? `≈ ${fmtMin(t.minutes)}` : ''}</span>
       <button class="btn sm" onClick={() => go(taskPath(t))}>{t.placeholder ? 'Upload' : 'Go'}</button>
     </li>
@@ -73,9 +74,9 @@ export function PlanPage() {
   const learnBy = useLive(() => learnByIso());
   return (
     <>
-      <TopBar title="🗓 Exam plan" back="/" />
+      <TopBar title="Exam plan" back="/" />
       <div class="wrap">
-        {!plan && <p class="muted">Working out your plan…</p>}
+        {!plan && <Spinner />}
         {plan && <Overview plan={plan} />}
         <div class="card">
           <h2><Icon name="plan" /> Exam dates</h2>
@@ -92,7 +93,7 @@ export function PlanPage() {
           <p class="small muted">Saved and synced to your other devices. Clear an exam date to leave a module out of the plan.</p>
         </div>
         <ComputerLine />
-        {mods?.map(({ m }) => <WriteAheadCard key={m.id} moduleId={m.id} title={`✍️ Write ${m.short} lessons ahead`} />)}
+        {mods?.map(({ m }) => <WriteAheadCard key={m.id} moduleId={m.id} title={`Write ${m.short} lessons ahead`} />)}
         {plan && <Calendar plan={plan} />}
       </div>
     </>
@@ -101,6 +102,7 @@ export function PlanPage() {
 
 function Overview({ plan }: { plan: Plan }) {
   const live = plan.modules.filter((m) => m.phase !== 'none');
+  if (!live.length) return <div class="card"><EmptyState icon="plan" text="Set an exam date below and your countdown and daily plan appear here." /></div>;
   return (
     <div class="card">
       <div class="countdowns">
@@ -169,7 +171,7 @@ function Calendar({ plan }: { plan: Plan }) {
             <div class="cal-t">
               {d.tasks.length === 0 && <span class="muted small">Free</span>}
               {d.tasks.map((t, k) => (
-                <span key={k} class={'cal-chip ' + t.kind}>{t.kind === 'exam' ? '📝 ' : t.kind === 'review' ? '🔁 ' : ''}{t.kind === 'review' ? `${t.short} review` : t.label}{t.minutes ? ` · ${fmtMin(t.minutes)}` : ''}</span>
+                <span key={k} class={'cal-chip ' + t.kind}>{t.kind === 'exam' ? <Icon name="pen" size={12} /> : t.kind === 'review' ? <Icon name="repeat" size={12} /> : null}{t.kind !== 'learn' ? ' ' : ''}{t.kind === 'review' ? `${t.short} review` : t.label}{t.minutes ? ` · ${fmtMin(t.minutes)}` : ''}</span>
               ))}
             </div>
           </li>
@@ -181,7 +183,7 @@ function Calendar({ plan }: { plan: Plan }) {
 }
 
 /** Write every lesson the module still needs now, in the background. */
-export function WriteAheadCard({ moduleId, title = '✍️ Write lessons ahead' }: { moduleId: string; title?: string }) {
+export function WriteAheadCard({ moduleId, title = 'Write lessons ahead' }: { moduleId: string; title?: string }) {
   const info = useLive(async () => {
     const mod = (await sortedModules()).find((m) => m.id === moduleId);
     const ready = mod?.iloStatus === 'confirmed' && (await byModule('ilos', moduleId)).length > 0;
@@ -199,13 +201,13 @@ export function WriteAheadCard({ moduleId, title = '✍️ Write lessons ahead' 
   return (
     <div class="card">
       <h2>{title}</h2>
-      {error && !progress && <p class="small" role="alert">⚠️ The last try stopped: <b>{error}</b></p>}
+      {error && !progress && <p class="small" role="alert"><Icon name="warning" /> The last try stopped: <b>{error}</b></p>}
       {progress ? (
         <p class="small">⏳ Writing lessons: {progress.done} of {progress.of} lecture{progress.of === 1 ? '' : 's'} done. Keep the app open; you can use it meanwhile.</p>
       ) : todo && todo.sections && settings.waitForComputer() ? (
         <>
           <p class="small">
-            🖥️ {todo.sections} lesson section{todo.sections === 1 ? '' : 's'} across {todo.lectures} lecture{todo.lectures === 1 ? '' : 's'} are waiting for
+            <Icon name="computer" /> {todo.sections} lesson section{todo.sections === 1 ? '' : 's'} across {todo.lectures} lecture{todo.lectures === 1 ? '' : 's'} are waiting for
             your computer, which writes them on your Claude subscription when it's next on (or run <code>npm run write-ahead</code>).
           </p>
           <button class="btn sm ghost" onClick={() => void send()}>Write them now with the API instead (≈ £{todo.estimate.toFixed(2)})</button>
@@ -236,7 +238,7 @@ export function AimsCard({ moduleId }: { moduleId: string }) {
   return (
     <div class="card">
       <div class="row spread">
-        <h2>🧭 Module-wide ILOs</h2>
+        <h2><Icon name="compass" /> Module-wide ILOs</h2>
         <a class="small" href={`#/m/${moduleId}/ilos`}>{data.aims.length ? 'Edit' : 'Add them'}</a>
       </div>
       {data.aims.length === 0 ? (

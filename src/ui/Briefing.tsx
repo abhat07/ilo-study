@@ -25,7 +25,7 @@ export function BriefingCard() {
           </ul>
         </>
       )}
-      <p class="small muted">{b.byComputer ? '🖥️ Written by your computer this morning.' : 'Your computer adds a friendlier version on its first run of the day.'}</p>
+      <p class="small muted">{b.byComputer ? <><Icon name="computer" /> Written by your computer this morning.</> : 'Your computer adds a friendlier version on its first run of the day.'}</p>
     </div>
   );
 }
