@@ -1,8 +1,8 @@
 /**
  * A plain white drawing box for questions that ask for a diagram; the drawing goes to the marker as a PNG.
  * Pen (press and move), straight Line (press, drag, let go: for leader lines to labels), Text (click where the label
- * goes, type; Enter starts a new line, Cmd+Enter finishes), drag any label to move it, Undo, Clear, and Full screen,
- * where the same finger movement moves the pen less, for finer labels.
+ * goes, type; Enter finishes it, Cmd+Enter starts a new line), Move (drag a label or drawing to move it; hold Option
+ * to drag a copy instead), Undo, Clear, and Full screen, where the same finger movement moves the pen less.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
@@ -11,8 +11,17 @@ import { Icon } from './Icon';
 
 type Pt = [number, number];
 type Mark = { line: Pt[] } | { text: string; at: Pt };
-type Tool = 'pen' | 'line' | 'text';
+type Tool = 'pen' | 'line' | 'text' | 'move';
 const W = 560, H = 400, LINE = 19, FONT = '15px Helvetica, Arial, sans-serif';
+
+const shift = (m: Mark, dx: number, dy: number): Mark =>
+  'text' in m ? { ...m, at: [m.at[0] + dx, m.at[1] + dy] } : { line: m.line.map(([x, y]) => [x + dx, y + dy]) };
+// distance from p to the segment a-b
+const segDist = (p: Pt, [ax, ay]: Pt, [bx, by]: Pt) => {
+  const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / len)) : 0;
+  return Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy);
+};
 
 export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | null) => void; ask: string; draftKey?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -23,7 +32,8 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
   const [full, setFull] = useState(false);
   const [typing, setTyping] = useState<{ at: Pt; text: string } | null>(null);
   const drawing = useRef<Pt[] | null>(null);
-  const dragging = useRef<{ i: number; off: Pt } | null>(null);
+  // the mark being moved (the copy, when Option was held), and the pointer's last position
+  const dragging = useRef<{ m: Mark; last: Pt } | null>(null);
   const label = useRef<HTMLTextAreaElement>(null);
   const placing = !!typing && !typing.text;
   // focus the label box once it's on the page (a click on the canvas would otherwise leave focus on a button)
@@ -75,27 +85,31 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
     if (typing?.text.trim()) setMarks((l) => [...l, { text: typing.text.trim(), at: typing.at }]);
     setTyping(null);
   };
-  // index of the topmost label under the point, or -1
-  const hit = (p: Pt) => {
+  // the topmost label or drawing under the point, or undefined
+  const hitMark = (p: Pt): Mark | undefined => {
     const g = canvas.current!.getContext('2d')!;
     g.font = FONT;
     for (let i = marks.length - 1; i >= 0; i--) {
       const m = marks[i];
-      if (!('text' in m)) continue;
-      const lines = m.text.split('\n');
-      const w = Math.max(...lines.map((s) => g.measureText(s).width));
-      const h = lines.length * LINE;
-      const [x, y] = m.at;
-      if (p[0] >= x - 4 && p[0] <= x + w + 4 && p[1] >= y - h / 2 - 4 && p[1] <= y + h / 2 + 4) return i;
+      if ('text' in m) {
+        const lines = m.text.split('\n');
+        const w = Math.max(...lines.map((s) => g.measureText(s).width));
+        const h = lines.length * LINE;
+        const [x, y] = m.at;
+        if (p[0] >= x - 4 && p[0] <= x + w + 4 && p[1] >= y - h / 2 - 4 && p[1] <= y + h / 2 + 4) return m;
+      } else if (m.line.some((a, k) => segDist(p, a, m.line[k + 1] ?? a) < 8)) return m;
     }
-    return -1;
   };
   const down = (e: PointerEvent) => {
     const p = at(e);
-    const i = hit(p);
-    if (i >= 0) {
+    if (tool === 'move') {
+      const m = hitMark(p);
+      if (!m) return;
       e.preventDefault(); commit(); canvas.current!.setPointerCapture(e.pointerId);
-      dragging.current = { i, off: [p[0] - (marks[i] as { at: Pt }).at[0], p[1] - (marks[i] as { at: Pt }).at[1]] };
+      // Option-drag leaves the original where it is and moves a copy
+      const target = e.altKey ? { ...m } : m;
+      if (e.altKey) setMarks((l) => [...l, target]);
+      dragging.current = { m: target, last: p };
       return;
     }
     if (tool === 'text') { e.preventDefault(); commit(); setTyping({ at: p, text: '' }); return; }
@@ -104,9 +118,10 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
   };
   const move = (e: PointerEvent) => {
     if (dragging.current) {
-      const { i, off } = dragging.current;
-      const [x, y] = at(e);
-      setMarks((l) => l.map((m, j) => (j === i && 'text' in m ? { ...m, at: [x - off[0], y - off[1]] } : m)));
+      const d = dragging.current, old = d.m, p = at(e);
+      const next = shift(old, p[0] - d.last[0], p[1] - d.last[1]);
+      setMarks((l) => l.map((m) => (m === old ? next : m)));
+      dragging.current = { m: next, last: p };
       return;
     }
     if (!drawing.current) return;
@@ -128,9 +143,10 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
       <div class="drawpad-head">
         <span class="small"><Icon name="pencil" size={13} /> {ask}</span>
         <span class="drawpad-tools">
-          {(['pen', 'line', 'text'] as Tool[]).map((t) => (
-            <button key={t} class={'btn sm ' + (tool === t ? 'primary' : 'ghost')} aria-pressed={tool === t} onClick={() => pick(t)}>
-              {t === 'pen' ? 'Pen' : t === 'line' ? '╱ Line' : 'T Text'}
+          {(['pen', 'line', 'text', 'move'] as Tool[]).map((t) => (
+            <button key={t} class={'btn sm ' + (tool === t ? 'primary' : 'ghost')} aria-pressed={tool === t} onClick={() => pick(t)}
+              title={t === 'move' ? 'Drag a label or drawing to move it. Hold Option to copy it.' : undefined}>
+              {t === 'pen' ? 'Pen' : t === 'line' ? '╱ Line' : t === 'text' ? 'T Text' : '✥ Move'}
             </button>
           ))}
           <button class="btn ghost sm" disabled={!marks.length} onClick={() => setMarks((l) => l.slice(0, -1))}>↶ Undo</button>
@@ -140,14 +156,16 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
       </div>
       <div class="drawpad-box"><div class="drawpad-sheet">
         <canvas ref={canvas} width={W} height={H} aria-label={`Drawing box: ${ask}`} class={'tool-' + tool}
-          onPointerDown={down} onMouseDown={(e) => tool === 'text' && e.preventDefault()} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+          onPointerDown={down} onMouseDown={(e) => (tool === 'text' || tool === 'move') && e.preventDefault()} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
         {typing && (
           <textarea ref={label} class="drawpad-label" rows={typing.text.split('\n').length} cols={Math.max(9, ...typing.text.split('\n').map((l) => l.length)) + 1} wrap="off" value={typing.text} placeholder="Label" aria-label="Label text"
             style={{ left: `${(typing.at[0] / W) * 100}%`, top: `${(typing.at[1] / H) * 100}%`, fontSize: `${((canvas.current?.clientWidth ?? W) / W) * 15}px`, lineHeight: LINE / 15 }}
             onInput={(e) => setTyping({ ...typing, text: (e.target as HTMLTextAreaElement).value })}
             onKeyDown={(e) => {
               e.stopPropagation();
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); commit(); }
+              // shortcut: a new line is added at the end of the label, not at the cursor
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setTyping({ ...typing, text: typing.text + '\n' }); return; }
+              if (e.key === 'Enter') { e.preventDefault(); commit(); }
               if (e.key === 'Escape') setTyping(null);
             }}
             onBlur={commit} />
