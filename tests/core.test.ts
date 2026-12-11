@@ -4,7 +4,7 @@ import { detectIlos, looksLikeIloDoc } from '../src/ingest/ilo';
 import { lexicalMap } from '../src/ingest/lexical';
 import { estimateMastery } from '../src/engine/mastery';
 import { gradeFor, newCard, review } from '../src/engine/scheduler';
-import { Rating } from 'ts-fsrs';
+import { Rating, State, type Card } from 'ts-fsrs';
 import { validateItem, levelFor, uneven } from '../src/engine/generate';
 import { markCloze, markOrder, selectNext, stuckPoints } from '../src/engine/session';
 import { costGBP } from '../src/ai/pricing';
@@ -135,6 +135,20 @@ describe('scheduler', () => {
     expect(gradeFor(1, 1)).toBe(Rating.Hard);
     expect(gradeFor(1, 3)).toBe(Rating.Good);
     expect(gradeFor(1, 4)).toBe(Rating.Easy);
+    expect(gradeFor(0.75, 3)).toBe(Rating.Good);
+    expect(gradeFor(0.75, 4)).toBe(Rating.Good);
+    expect(gradeFor(0.6, 4)).toBe(Rating.Hard);
+  });
+  it('has no minute-long steps: a miss is due tomorrow, and old Learning cards get day-level intervals', () => {
+    const now = new Date('2026-01-01T10:00:00Z');
+    const day = 86_400_000;
+    const missed = review(newCard(now), 0, 3, now);
+    expect(missed.due.getTime() - now.getTime()).toBeGreaterThanOrEqual(day * 0.9);
+    // a card saved under the old rules: Learning state, due in 10 minutes
+    const old = { ...newCard(now), state: State.Learning, learning_steps: 1, due: new Date(now.getTime() + 600_000), last_review: now, stability: 0.5, difficulty: 5, reps: 1 } as Card;
+    const later = new Date(now.getTime() + 600_000);
+    expect(review(old, 1, 3, later).due.getTime() - later.getTime()).toBeGreaterThanOrEqual(day * 0.9);
+    expect(review(old, 0.3, 3, later).due.getTime() - later.getTime()).toBeGreaterThanOrEqual(day * 0.9);
   });
   it('schedules a confident answer further out than a guess', () => {
     const now = new Date('2026-01-01T10:00:00Z');

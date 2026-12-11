@@ -209,6 +209,8 @@ export interface Attempt {
   elaboration?: boolean;
   /** the help chat was used before answering: counts as weaker evidence and a shorter review interval */
   hinted?: boolean;
+  /** the same-session re-ask of a miss: counted as an answer, but it doesn't move the FSRS schedule (replayCard skips it) */
+  retry?: boolean;
 }
 
 export interface Dispute {

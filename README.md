@@ -231,13 +231,13 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    you've already read (into earlier sections too), with their slides; **Forward ▶** and **Return** bring you back.
    From a question, **◀ Back to the steps** opens the step it's about and keeps your half-typed answer; looking back
    before answering counts like using the helper (half evidence, comes back a little sooner). Before moving on, anything you got wrong
-   a little earlier comes back for another try. Every 5th question in a row is a **spaced review** from an
+   a little earlier (under 50%) comes back for one more try. Every 5th question in a row is a **spaced review** from an
    earlier section or the previous lecture.
    In any review, a point you've got wrong 3 times since you last got it right first shows its lecture passage
    (**Re-read this first**), then asks its least-missed question, and a miss then isn't asked again the same session.
 5. **End of section.** Link questions to earlier sections and the previous lecture (essay building blocks), then
-   anything still wrong repeats until right. A section is complete only when every step is read **and** the
-   latest answer to every question is right. The lecture's **progress ring** averages its sections, so it stalls
+   anything under 70% is asked once more. A section is complete when every step is read **and** every question is
+   either right (70%+) or has had its one more try; one still wrong then comes back in the FSRS reviews from tomorrow. The lecture's **progress ring** averages its sections, so it stalls
    rather than skipping gaps.
 6. At **100%** the lecture switches to **recap**: an FSRS-scheduled session using only that lecture's questions
    (`#/m/<module>/l/<lecture>/recap`).
@@ -535,7 +535,7 @@ creatures arrive with the next picture. Widgets downloaded before this change ne
 | Principle | Where it lives |
 |---|---|
 | Retrieval practice / pretesting: answer before any explanation; "I don't know — show me" still counts as an attempt | `ui/Session.tsx` |
-| Spaced repetition: FSRS via `ts-fsrs`, aiming for 85% recall (90% for core concepts); one schedule per point: about 3 neighbouring lesson steps share one (their own questions, link-backs and context questions, also those added later to mixed review), each review asking the least-practised one, as do questions the computer groups, and they take turns. Extra review questions stop at a fair share per ILO (one per idea its lesson teaches, at least 3; double for core concepts). Grade comes from correctness **and** confidence (a correct guess is scheduled sooner). A review is never set after the module's exam: one that would be is pulled to a random day in the exam's last week, so every point comes back once more without all landing on the day before (an answer given in that week counts as the final review) | `engine/scheduler.ts` |
+| Spaced repetition: FSRS via `ts-fsrs`, aiming for 85% recall (90% for core concepts); one schedule per point: about 3 neighbouring lesson steps share one (their own questions, link-backs and context questions, also those added later to mixed review), each review asking the least-practised one, as do questions the computer groups, and they take turns. Extra review questions stop at a fair share per ILO (one per idea its lesson teaches, at least 3; double for core concepts). Grade comes from correctness **and** confidence (a correct guess is scheduled sooner): under 50% is Again, under 70% or an unsure answer is Hard, and 70% or more with confidence 3 or 4 is Good. There are no minute-long steps: a missed question is next due tomorrow at the earliest. In a session only an answer under 50% comes back for one more try later that session, and that retry is never retried again. A review is never set after the module's exam: one that would be is pulled to a random day in the exam's last week, so every point comes back once more without all landing on the day before (an answer given in that week counts as the final review) | `engine/scheduler.ts` |
 | Spacing per ILO: new questions target the ILOs with the lowest mastery; mastery decays with time since last success | `engine/generate.ts`, `engine/mastery.ts` |
 | Interleaving: the next question avoids the last two ILOs and the last lecture file; wrong answers return once after 4 other questions | `engine/session.ts` (`selectNext`) |
 | Elaboration / self-explanation: "Why does this happen?" prompt after level-2+ questions, compared with the lecture | Feedback in `ui/Session.tsx` |

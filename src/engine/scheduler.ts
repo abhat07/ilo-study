@@ -6,8 +6,9 @@ import type { Confidence } from '../types';
 export const RETENTION = 0.85;
 /** Core concepts (big ideas an essay could be built on) come back sooner. */
 export const CORE_RETENTION = 0.9;
-const f = new FSRS({ request_retention: RETENTION, enable_fuzz: true, maximum_interval: 180 });
-const fCore = new FSRS({ request_retention: CORE_RETENTION, enable_fuzz: true, maximum_interval: 180 });
+// No minute/hour steps: a miss is next due tomorrow at the earliest, so it can't be served straight back.
+const f = new FSRS({ request_retention: RETENTION, enable_fuzz: true, maximum_interval: 180, enable_short_term: false });
+const fCore = new FSRS({ request_retention: CORE_RETENTION, enable_fuzz: true, maximum_interval: 180, enable_short_term: false });
 
 export function newCard(now = new Date()): Card {
   return createEmptyCard(now);
@@ -20,8 +21,8 @@ export function newCard(now = new Date()): Card {
 export function gradeFor(score: number, confidence: Confidence, hinted = false): Grade {
   if (score < 0.5) return Rating.Again;
   if (hinted) return Rating.Hard; // got there with help: review sooner
-  if (score < 0.99 || confidence <= 2) return Rating.Hard;
-  if (confidence === 4) return Rating.Easy;
+  if (score < 0.7 || confidence <= 2) return Rating.Hard;
+  if (score >= 0.99 && confidence === 4) return Rating.Easy;
   return Rating.Good;
 }
 
@@ -66,16 +67,17 @@ export function reviveCard(card: Card): Card {
 
 export { State };
 
-const replayer = new FSRS({ request_retention: RETENTION, enable_fuzz: false, maximum_interval: 180 });
-const replayerCore = new FSRS({ request_retention: CORE_RETENTION, enable_fuzz: false, maximum_interval: 180 });
+const replayer = new FSRS({ request_retention: RETENTION, enable_fuzz: false, maximum_interval: 180, enable_short_term: false });
+const replayerCore = new FSRS({ request_retention: CORE_RETENTION, enable_fuzz: false, maximum_interval: 180, enable_short_term: false });
 
 /**
  * Rebuild a question's FSRS card from its answer history (used when two devices both answered it).
  * No fuzz, so every device computes exactly the same schedule.
  */
-export function replayCard(history: { at: number; score: number; confidence: Confidence; hinted?: boolean }[], createdAt: number, core = false): Card {
+export function replayCard(history: { at: number; score: number; confidence: Confidence; hinted?: boolean; retry?: boolean }[], createdAt: number, core = false): Card {
   let card = createEmptyCard(new Date(createdAt));
   for (const h of [...history].sort((a, b) => a.at - b.at)) {
+    if (h.retry) continue;
     card = (core ? replayerCore : replayer).next(card, new Date(h.at), gradeFor(h.score, h.confidence, !!h.hinted)).card;
   }
   return card;

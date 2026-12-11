@@ -119,6 +119,19 @@ describe('step-by-step lessons', () => {
     expect((step(3, allRead) as any).item.id).toBe('end');
     expect(step(3, [...allRead, at('end', 1, 6)])).toBeNull();
   });
+  it('retries only a miss under 50%, once: a missed retry moves on', () => {
+    const base = [at('a', 1, 2), at('a-link', 1, 3)];
+    expect(step(2, [at('d', 0.6, 1), ...base], ['d', 'a', 'a-link'])).toEqual({ kind: 'read', index: 2 });
+    expect((step(2, [at('d', 0.3, 1), ...base], ['d', 'a', 'a-link']) as any).item.id).toBe('d');
+    expect(step(2, [at('d', 0.3, 1), { ...at('d', 0.3, 4), retry: true }, ...base], ['d', 'a', 'a-link'])).toEqual({ kind: 'read', index: 2 });
+  });
+  it('a section completes after one re-ask of a miss', () => {
+    const all = [at('d', 0.6, 1), at('a', 1, 2), at('a-link', 1, 3), at('e', 1, 4), at('end', 1, 6)];
+    expect((step(3, all) as any).item.id).toBe('d');
+    const redone = [...all, { ...at('d', 0.6, 7), retry: true }];
+    expect(step(3, redone)).toBeNull();
+    expect(sectionState(s(3), items, latestScores(redone)).done).toBe(true);
+  });
   it('counts steps read towards progress, and estimates time left', () => {
     const lec: Lecture = { id: 'L1', moduleId: 'M', number: 1, title: 'x', fileIds: [], iloIds: ['S1'], updatedAt: 0 };
     expect(sectionState(s(1), items, latestScores([])).frac).toBeCloseTo(0.1 / 3);

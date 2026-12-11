@@ -266,6 +266,9 @@ export async function recordAttempt(
 ): Promise<Attempt> {
   hinted ||= !!ctx.reread?.includes(it.id); // answered straight after re-reading the passage: half evidence, like the helper
   const d = await db();
+  // a retry is the same session's re-ask of a miss (under 70%): same-day practice, so it neither reschedules the card nor is retried again
+  const prev = (await d.getAllFromIndex('attempts', 'byItem', it.id)).filter((a) => !a.elaboration).sort((a, b) => b.at - a.at)[0];
+  const isRetry = !!prev && prev.sessionId === ctx.record.id && prev.score < 0.7 && !prev.retry;
   const attempt: Attempt = {
     id: uid('at_'),
     itemId: it.id,
@@ -282,6 +285,7 @@ export async function recordAttempt(
     durationMs,
     mark,
     ...(hinted ? { hinted: true } : {}),
+    ...(isRetry ? { retry: true } : {}),
   };
   const fresh = (await d.get('items', it.id)) ?? it;
   // the other questions on its point share its schedule: the answer moves the point's schedule (its most-answered question's)
@@ -289,7 +293,7 @@ export async function recordAttempt(
   const siblings = g ? (await byModule('items', fresh.moduleId)).filter((i) => groupOf(i) === g && i.id !== fresh.id) : [];
   const base = [fresh, ...siblings].reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
   const exam = await examDate(fresh.moduleId); // awaited before the transaction opens
-  const updated: Item = { ...fresh, card: review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam), seenCount: fresh.seenCount + 1 };
+  const updated: Item = { ...fresh, card: isRetry ? base : review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam), seenCount: fresh.seenCount + 1 };
   const tx = d.transaction(['attempts', 'items', 'sessions'], 'readwrite');
   await tx.objectStore('attempts').put(attempt);
   await tx.objectStore('items').put(updated);
@@ -297,7 +301,7 @@ export async function recordAttempt(
   ctx.record.attemptIds.push(attempt.id);
   await tx.objectStore('sessions').put(ctx.record);
   await tx.done;
-  if (mark.score < 0.7 && !ctx.reread?.includes(it.id)) ctx.retry.push({ itemId: it.id, after: ctx.served.length + RETRY_GAP });
+  if (mark.score < 0.5 && !ctx.reread?.includes(it.id) && !isRetry) ctx.retry.push({ itemId: it.id, after: ctx.served.length + RETRY_GAP });
   notifyChange();
   return attempt;
 }

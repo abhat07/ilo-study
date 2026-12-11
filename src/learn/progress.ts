@@ -13,14 +13,17 @@ import { dueKeys, movedLinkBack } from './points';
 export const CORRECT = 0.7;
 const EXPLAIN_SHARE = 0.1;
 
-export type Latest = Map<string, { score: number; at: number }>;
+/** Done with for this lesson: right (70%+), or already re-asked once in the same session. A missed one returns through FSRS reviews from tomorrow. */
+const settled = (l?: { score: number; retry?: boolean }) => !!l && (l.score >= CORRECT || !!l.retry);
+
+export type Latest = Map<string, { score: number; at: number; retry?: boolean }>;
 
 export function latestScores(attempts: Attempt[]): Latest {
   const m: Latest = new Map();
   for (const a of attempts) {
     if (a.elaboration) continue;
     const cur = m.get(a.itemId);
-    if (!cur || a.at > cur.at) m.set(a.itemId, { score: a.disputed ? 1 : a.score, at: a.at });
+    if (!cur || a.at > cur.at) m.set(a.itemId, { score: a.disputed ? 1 : a.score, at: a.at, retry: a.retry });
   }
   return m;
 }
@@ -46,7 +49,7 @@ export function sectionState(section: LearnSection, items: Map<string, Item>, la
   const live = liveItems(section, items);
   const n = section.points.length;
   const read = n ? readToOf(section) / n : section.seenAt ? 1 : 0;
-  const correct = live.filter((i) => (latest.get(i.id)?.score ?? -1) >= CORRECT).length;
+  const correct = live.filter((i) => settled(latest.get(i.id))).length;
   const total = live.length;
   const frac = EXPLAIN_SHARE * read + (1 - EXPLAIN_SHARE) * (total ? correct / total : read);
   return { frac, done: read >= 1 && correct === total, correct, total };
@@ -87,7 +90,7 @@ export type LessonStep = { kind: 'read'; index: number } | { kind: 'item'; item:
 /**
  * The next step inside a section, taught one point at a time:
  *   read step k → its own questions → its link-back question → (a wrong answer from earlier, retried) → read step k+1 …
- * then end-of-section link questions, then anything still wrong until it is right. Every 5th question in a
+ * then end-of-section link questions, then anything still wrong, once more (a question missed twice is left to the FSRS reviews from tomorrow). Every 5th question in a
  * row from this section is a spaced review from an earlier section or the previous lecture.
  */
 export function nextLessonStep(opts: {
@@ -106,7 +109,7 @@ export function nextLessonStep(opts: {
   const live = liveItems(section, items);
   const last = askedThisSitting[askedThisSitting.length - 1];
   const unanswered = live.filter((i) => !latest.has(i.id));
-  const wrong = live.filter((i) => latest.has(i.id) && latest.get(i.id)!.score < CORRECT);
+  const wrong = live.filter((i) => latest.has(i.id) && !settled(latest.get(i.id)));
 
   const sinceReview = (() => {
     let k = 0;
@@ -133,7 +136,8 @@ export function nextLessonStep(opts: {
   if (readTo < n) {
     // before the next step, retry something you got wrong a little while ago
     const recent = new Set(askedThisSitting.slice(-2));
-    const retry = wrong.filter((i) => !recent.has(i.id)).sort((a, b) => latest.get(a.id)!.at - latest.get(b.id)!.at)[0];
+    // one retry per miss (under 50%): a missed retry isn't asked again here (the end of the section re-asks it once)
+    const retry = wrong.filter((i) => !recent.has(i.id) && latest.get(i.id)!.score < 0.5 && !latest.get(i.id)!.retry).sort((a, b) => latest.get(a.id)!.at - latest.get(b.id)!.at)[0];
     if (retry) return { kind: 'item', item: retry, review: false };
     return { kind: 'read', index: readTo };
   }
@@ -196,7 +200,7 @@ export function lectureMinutes(lecture: Lecture, sections: LearnSection[], items
       const sc = latest.get(it.id)?.score;
       total += t * 1.15; // includes the usual allowance for repeats
       if (sc === undefined) left += t * 1.15; // allowance for repeats
-      else if (sc < CORRECT) left += t;
+      else if (!settled(latest.get(it.id))) left += t;
       if (it.seenCount > 0 && isDue(it.card, now)) recap += t;
     }
   }
@@ -218,7 +222,7 @@ export function fmtMin(m: number): string {
 
 /**
  * What to ask next inside a section: unanswered questions in teaching order, then link questions, then
- * anything you got wrong (it repeats until right). Every 4th question is a spaced review from earlier.
+ * anything you got wrong (re-asked once, then left to the FSRS reviews). Every 4th question is a spaced review from earlier.
  */
 export function nextLessonItem(opts: {
   section: LearnSection;
@@ -231,7 +235,7 @@ export function nextLessonItem(opts: {
   const { section, items, latest, askedThisSitting } = opts;
   const live = liveItems(section, items);
   const last = askedThisSitting[askedThisSitting.length - 1];
-  const pending = live.filter((i) => (latest.get(i.id)?.score ?? -1) < CORRECT);
+  const pending = live.filter((i) => !settled(latest.get(i.id)));
   if (!pending.length) return null;
   const sinceReview = (() => {
     let n = 0;
