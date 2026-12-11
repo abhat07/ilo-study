@@ -32,6 +32,7 @@ npm run dev                                             # local app; demo mode v
 
 ## Rules
 
+- `AGENTS.md` is a symlink to this file so Codex reads the same rules. Edit `CLAUDE.md` only.
 - Other sessions edit this folder at the same time. If `git status` isn't clean, work in a git worktree off origin/main (symlink `node_modules`), rebase, then `git push origin HEAD:main`.
 - Every push to main deploys live. Small UI changes: test, then push. Features, data, sync, marking, anything costing money: ask first.
 - No new ongoing AI cost; prefer free or local. Ideas the user already declined are in memory (`ilo-study-open-findings.md`): don't suggest them again.
