@@ -1349,3 +1349,9 @@ dialog.sheet .btn.bad-fill:hover:not(:disabled) { background: color-mix(in srgb,
 .seg button { min-height: 32px; padding: 4px 18px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-callout); font-weight: 600; cursor: pointer; }
 .seg button[aria-pressed='true'] { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
 .prev-answer { white-space: pre-wrap; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+
+/* Dictation mic on written answers */
+.dictate { position: relative; }
+.dictate textarea { width: 100%; padding-bottom: 34px; }
+.dictate-btn { position: absolute; right: 6px; bottom: 8px; }
+.dictate-btn.on { background: rgba(var(--brand-rgb), 0.14); }

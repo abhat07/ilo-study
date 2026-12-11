@@ -208,6 +208,9 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    the model missed gets an on-device fill-the-gap from its quote, so nothing goes untested. Because the exams are
    mostly essays, lessons written from 5 Dec 2026 lean on **written answers**: at least half the questions are short
    explanations, with multiple choice kept for common misconceptions (lessons written earlier are unchanged).
+   **Dictation**: every written-answer box has a mic button (bottom right). Click it, speak, click again to stop;
+   what you said is added to the end of your answer. It uses the browser's own speech recognition (free, no AI
+   cost), so it only shows in browsers that have it (Safari and Chrome do).
    **Exam-style questions** (modelled on the Genetics 2026 paper; lessons and review questions written from then on):
    about one question in three puts the idea in context: data to interpret, a calculation, a new scenario
    (tagged "new scenario"), or the experiment behind the idea.

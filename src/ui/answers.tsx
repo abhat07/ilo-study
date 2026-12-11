@@ -93,13 +93,45 @@ export function ClozeInput({ value, onChange, onEnter }: { value: string; onChan
   );
 }
 
+// Browser speech recognition (Safari and Chrome on Mac): free, nothing goes through our AI client.
+const Speech: any = (globalThis as any).SpeechRecognition ?? (globalThis as any).webkitSpeechRecognition;
+
 export function ShortInput({ value, onChange, placeholder = 'Answer in your own words (1–4 sentences)' }: { value: string; onChange: (s: string) => void; placeholder?: string }) {
+  const [listening, setListening] = useState(false);
+  const rec = useRef<any>(null);
+  const latest = useRef(value);
+  latest.current = value;
+  useEffect(() => () => rec.current?.abort(), []);
+  const toggle = () => {
+    if (rec.current) return rec.current.stop();
+    const r = new Speech();
+    r.lang = 'en-GB';
+    r.continuous = true;
+    r.onresult = (e: any) => {
+      let said = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) said += e.results[i][0].transcript;
+      said = said.trim();
+      if (said) onChange(latest.current ? latest.current.replace(/\s*$/, ' ') + said : said[0].toUpperCase() + said.slice(1));
+    };
+    r.onend = () => { rec.current = null; setListening(false); };
+    rec.current = r;
+    r.start();
+    setListening(true);
+  };
   return (
-    <textarea
-      placeholder={placeholder}
-      value={value}
-      onInput={(e) => onChange(e.currentTarget.value)}
-    />
+    <div class="dictate">
+      <textarea
+        placeholder={placeholder}
+        value={value}
+        onInput={(e) => onChange(e.currentTarget.value)}
+      />
+      {Speech && (
+        <button type="button" class={'btn ghost sm dictate-btn' + (listening ? ' on' : '')} onClick={toggle}
+          aria-pressed={listening} title={listening ? 'Stop dictation' : 'Dictate your answer'}>
+          <Icon name="mic" size={14} />{listening ? ' Listening… click to stop' : ''}
+        </button>
+      )}
+    </div>
   );
 }
 
