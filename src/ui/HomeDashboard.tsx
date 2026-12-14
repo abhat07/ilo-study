@@ -52,8 +52,7 @@ export function HomeDashboard() {
 
   const examLine = useLive(async () => {
     const modules = data?.cards ?? [];
-    const exams: Record<string, string> = {};
-    for (const card of modules) exams[card.m.id] = await examDate(card.m.id);
+    const exams = await Promise.all(modules.map(async (card) => ({ label: card.m.short, date: await examDate(card.m.id) })));
     return examDaysText(new Date(), exams);
   }, [data?.cards.length]);
 
@@ -89,80 +88,76 @@ export function HomeDashboard() {
         </div>
       ) : (
         <main class="home-layout">
-          <section class="overview-grid" aria-label="Today's study overview">
-            <article class="card tilt-card overview-plan">
-              <h2>Today's plan</h2>
-              <TargetCard />
-            </article>
+          <section class="home-columns" aria-label="Study and progress">
+            <div class="home-column home-study">
+              <h2 class="home-column-title">Study</h2>
+              <article class="card tilt-card overview-plan">
+                <h2>Today's plan</h2>
+                <TargetCard />
+              </article>
+              <BriefingCard />
+              <ExamCard />
+              <EssayNudge ready={essayReady(data.cards)} />
+              <BossChallenges modules={data.cards} />
+              <ForecastCard forecast={data.forecast} today={data.cards.reduce((sum, card) => sum + card.due, 0)} />
+              <WeakestCard modules={data.cards} />
+              <article class="card tilt-card overview-map">
+                <h2>Knowledge map</h2>
+                <KnowledgeMap modules={data.cards} />
+              </article>
+            </div>
 
-            <StreakCard data={data} />
-
-            <article class="card tilt-card overview-reef">
-              <div class="overview-card-head"><h2>Reef</h2><a href="#/reef" aria-label="Open reef">Open <Icon name="chevron-right" size={13} /></a></div>
-              <a class="reef-overview-link" href="#/reef" aria-label="Open the reef">
-                <div class="reef-wrap compact-reef">
-                  <ReefTank reef={data.reef} H={145} onClick={() => go('/reef')} />
-                </div>
-                <p>{data.reef.creatures} creatures · {data.reef.polyps} coral polyps</p>
-              </a>
-            </article>
-
-            <article class="card tilt-card overview-map">
-              <h2>Knowledge map</h2>
-              <KnowledgeMap modules={data.cards} />
-            </article>
-
-            <ForecastCard forecast={data.forecast} today={data.cards.reduce((sum, card) => sum + card.due, 0)} />
-            <HeatmapCard days={data.stats.streakInfo.days} />
-            <WeakestCard modules={data.cards} />
-          </section>
-
-          <section class="home-more" aria-label="More study tools">
-            <div class="home-more-heading"><h2>More</h2>{ai && !ai.ready && ai.reason !== 'offline' && <span class="notice small">{ai.message} {ai.reason !== 'cap-reached' && <a href="#/settings">Open settings</a>}</span>}</div>
-            <div class="home-more-grid">
-              <div class="more-card"><BriefingCard /></div>
-              <div class="more-card"><EssayNudge ready={essayReady(data.cards)} /></div>
-              <div class="more-card"><ExamCard /></div>
-              <div class="more-card"><WeekReportHome /></div>
-              <div class="more-card"><BadgeShelf g={data.stats} /></div>
-              <div class="more-card"><Quests g={data.stats} /></div>
-              {(data.reef.pending.length > 0 || data.reef.weather.level > 0 || data.stats.streakInfo.bleach > 0) && (
-                <article class="card more-reef-status">
-                  <h2>Reef updates</h2>
-                  {data.reef.pending.length > 0 && (
-                    <div class="reef-level-up">
-                      <b>Level up!</b> Choose a new reef creature ({data.reef.pending.length} waiting).
-                      <button class="btn sm" onClick={() => go('/reef')}>Choose creature</button>
-                    </div>
-                  )}
-                  <ReefNotice reef={data.reef} />
-                  <SeasonNote reef={data.reef} />
-                </article>
-              )}
-              {data.cards.map((module) => {
-                const lecture = module.lectures.find((row) => row.lecture.iloIds.length);
-                return (
-                  <article class="card more-module" key={module.m.id}>
-                    <h2>{module.m.short} · {module.m.name}</h2>
-                    <p class="small muted">
-                      {module.files ? `${module.files} files · ${module.ilos} ILOs · ${module.due} reviews due` : 'Add this module’s slides, transcripts and ILOs.'}
-                    </p>
-                    <div class="row">
-                      <button class="btn sm" onClick={() => go(`/m/${module.m.id}/upload`)}>Upload</button>
-                      <button class="btn sm" onClick={() => go(`/m/${module.m.id}`)}>Lectures & progress</button>
-                      {module.ilos > 0 && <button class="btn sm" onClick={() => go(`/m/${module.m.id}/study`)}>Mixed review</button>}
-                    </div>
-                    {lecture && (
-                      <div class="more-module-boss">
-                        <button class="btn sm" onClick={() => go(`/m/${module.m.id}/l/${lecture.lecture.id}/boss`)}>
-                          Boss challenge
-                        </button>
-                        <span class="small muted">{lecture.lecture.title}</span>
+            <div class="home-column home-progress">
+              <h2 class="home-column-title">Progress &amp; reef</h2>
+              <StreakCard data={data} />
+              <HeatmapCard days={data.stats.streakInfo.days} />
+              <article class="card tilt-card overview-reef">
+                <div class="overview-card-head"><h2>Reef</h2><a href="#/reef" aria-label="Open reef">Open <Icon name="chevron-right" size={13} /></a></div>
+                <a class="reef-overview-link" href="#/reef" aria-label="Open the reef">
+                  <div class="reef-wrap compact-reef"><ReefTank reef={data.reef} H={145} onClick={() => go('/reef')} /></div>
+                  <p>{data.reef.creatures} creatures · {data.reef.polyps} coral polyps</p>
+                </a>
+              </article>
+              <div class="reef-updates">
+                <WeekReportHome />
+                {(data.reef.pending.length > 0 || data.reef.weather.level > 0 || data.stats.streakInfo.bleach > 0) && (
+                  <article class="card more-reef-status">
+                    <h2>Reef updates</h2>
+                    {data.reef.pending.length > 0 && (
+                      <div class="reef-level-up">
+                        <b>Level up!</b> Choose a new reef creature ({data.reef.pending.length} waiting).
+                        <button class="btn sm" onClick={() => go('/reef')}>Choose creature</button>
                       </div>
                     )}
+                    <ReefNotice reef={data.reef} />
+                    <SeasonNote reef={data.reef} />
                   </article>
-                );
-              })}
+                )}
+                <Quests g={data.stats} />
+                <BadgeShelf g={data.stats} />
+              </div>
+            </div>
+          </section>
+
+          <section class="home-modules" aria-label="Modules">
+            <div class="home-modules-heading">
+              <h2>Modules</h2>
+              {ai && !ai.ready && ai.reason !== 'offline' && <span class="notice small">{ai.message} {ai.reason !== 'cap-reached' && <a href="#/settings">Open settings</a>}</span>}
+            </div>
+            <div class="home-modules-grid">
+              {data.cards.map((module) => (
+                <article class="card more-module" key={module.m.id}>
+                  <h2>{module.m.short} · {module.m.name}</h2>
+                  <p class="small muted">
+                    {module.files ? `${module.files} files · ${module.ilos} ILOs · ${module.due} reviews due` : 'Add this module’s slides, transcripts and ILOs.'}
+                  </p>
+                  <div class="row">
+                    <button class="btn sm" onClick={() => go(`/m/${module.m.id}/upload`)}>Upload</button>
+                    <button class="btn sm" onClick={() => go(`/m/${module.m.id}`)}>Lectures & progress</button>
+                    {module.ilos > 0 && <button class="btn sm" onClick={() => go(`/m/${module.m.id}/study`)}>Mixed review</button>}
+                  </div>
+                </article>
+              ))}
               {addingModule
                 ? <AddModule onDone={() => setAddingModule(false)} />
                 : <button class="btn ghost add-module" onClick={() => setAddingModule(true)}><Icon name="plus" /> Add a module</button>}
@@ -200,23 +195,51 @@ function StreakCard({ data }: { data: Awaited<ReturnType<typeof load>> }) {
   );
 }
 
-function KnowledgeMap({ modules }: { modules: CardInfo[] }) {
-  const width = Math.max(540, modules.length * 260 + 60);
-  const maxRows = Math.max(1, ...modules.map((module) => Math.ceil(module.lectures.filter((row) => row.lecture.iloIds.length).length / 4)));
-  const height = Math.max(180, 92 + maxRows * 58 + 24);
-  const clusterWidth = width / Math.max(1, modules.length);
+function BossChallenges({ modules }: { modules: CardInfo[] }) {
+  const challenges = modules.flatMap((module) => {
+    const lecture = module.lectures.find((row) => row.lecture.iloIds.length);
+    return lecture ? [{ module, lecture }] : [];
+  });
+  if (!challenges.length) return null;
   return (
-    <svg class="knowledge-network" style={{ height: `${height}px` }} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Lecture knowledge map grouped by module">
+    <article class="card home-boss-challenges">
+      <h2>Boss challenges</h2>
+      {challenges.map(({ module, lecture }) => (
+        <div class="more-module-boss" key={module.m.id}>
+          <button class="btn sm" onClick={() => go(`/m/${module.m.id}/l/${lecture.lecture.id}/boss`)}>
+            {module.m.short} challenge
+          </button>
+          <span class="small muted">{lecture.lecture.title}</span>
+        </div>
+      ))}
+    </article>
+  );
+}
+
+function KnowledgeMap({ modules }: { modules: CardInfo[] }) {
+  const clusterWidth = 260;
+  const nodes = modules.flatMap((module, moduleIndex) => {
+    const lectures = module.lectures.filter((row) => row.lecture.iloIds.length);
+    return lectures.map((row, index) => ({
+      module,
+      row,
+      x: moduleIndex * clusterWidth + clusterWidth / 2 + (index % 4 - 1.5) * 42,
+      y: 92 + Math.floor(index / 4) * 58,
+    }));
+  });
+  const padding = 18;
+  const minX = Math.min(0, ...nodes.map((node) => node.x - 22));
+  const maxX = Math.max(modules.length * clusterWidth, ...nodes.map((node) => node.x + 22));
+  const maxY = Math.max(92, ...nodes.map((node) => node.y + 22));
+  const width = maxX - minX + padding * 2;
+  const height = maxY + padding;
+  return (
+    <svg class="knowledge-network" viewBox={`${minX - padding} 0 ${width} ${height}`} role="img" aria-label="Lecture knowledge map grouped by module">
       {modules.map((module, moduleIndex) => {
-        const lectures = module.lectures.filter((row) => row.lecture.iloIds.length);
-        const points = lectures.map((row, index) => ({
-          row,
-          x: moduleIndex * clusterWidth + clusterWidth / 2 + (index % 4 - 1.5) * 42,
-          y: 92 + Math.floor(index / 4) * 58,
-        }));
+        const points = nodes.filter((node) => node.module.m.id === module.m.id);
         return (
           <g key={module.m.id}>
-            <text class="map-module-label" x={moduleIndex * clusterWidth + clusterWidth / 2} y="30" text-anchor="middle">{module.m.short}</text>
+            <text class="map-module-label" x={moduleIndex * 260 + 130} y="30" text-anchor="middle">{module.m.short}</text>
             {points.slice(1).map((point, index) => {
               const previous = points[index];
               return <line class="map-edge" x1={previous.x} y1={previous.y} x2={point.x} y2={point.y} />;

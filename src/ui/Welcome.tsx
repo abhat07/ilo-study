@@ -3,7 +3,6 @@ import { byModule, ensureModules } from '../db';
 import { loadGame } from '../engine/game';
 import { loadReef } from '../reef/state';
 import { examDate } from '../plan/store';
-import { DEFAULT_EXAMS } from '../plan/store';
 import { fmtLectures, loadTarget } from '../plan/target';
 import { settings } from '../settings';
 import { examDaysText, greeting } from '../welcome';
@@ -20,8 +19,10 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const data = useLive(async () => {
     const [target, game, modules] = await Promise.all([loadTarget(), loadGame(), ensureModules()]);
-    const exams: Record<string, string> = { ...DEFAULT_EXAMS };
-    for (const module of modules) exams[module.id] = await examDate(module.id);
+    const exams = await Promise.all(modules.map(async (module) => ({
+      label: module.short,
+      date: await examDate(module.id),
+    })));
 
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
@@ -37,6 +38,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       target,
       game,
       exams,
+      firstExam: exams.filter((exam) => exam.date).map((exam) => exam.date).sort()[0] ?? '',
       yesterdayScore: attempts.length
         ? Math.round(attempts.reduce((sum, attempt) => sum + attempt.score, 0) / attempts.length * 100)
         : undefined,
@@ -75,8 +77,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <div class="welcome-date">
           {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </div>
-        <h1>{greeting(now, Object.values(data?.exams ?? {}).filter(Boolean).sort()[0])}{settings.getName() ? `, ${settings.getName()}` : ''}</h1>
-        <p class="welcome-exams"><span class="welcome-dot" />{examDaysText(now, data?.exams)}</p>
+        <h1>{greeting(now, data?.firstExam)}{settings.getName() ? `, ${settings.getName()}` : ''}</h1>
+        <p class="welcome-exams"><span class="welcome-dot" />{examDaysText(now, data?.exams ?? [])}</p>
 
         <section class="glass-card welcome-today">
           <h2>Today</h2>

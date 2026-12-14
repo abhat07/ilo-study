@@ -1,5 +1,3 @@
-import { DEFAULT_EXAMS } from './plan/store';
-
 export function greeting(date: Date, firstExam = ''): string {
   const month = date.getMonth() + 1, day = date.getDate();
   if (month === 12 && day === 24) return 'Happy Christmas Eve';
@@ -13,12 +11,20 @@ export function greeting(date: Date, firstExam = ''): string {
   return hour < 5 ? 'Still up?' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-export function examDaysText(date: Date, exams: Record<string, string> = DEFAULT_EXAMS): string {
+export function examDaysText(date: Date, exams: { label: string; date: string }[]): string {
   const today = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Object.values(exams).filter(Boolean).map((iso) => {
-    const [y,m,d] = iso.split('-').map(Number);
-    return Math.max(0, Math.round((new Date(y,m-1,d).getTime()-today)/86400000));
-  }).sort((a,b) => a-b);
-  if (!days.length) return '';
-  return `Exam 1 in ${days[0]} days${days.length > 1 ? ` · Exam 2 in ${days[1]}` : ''}`;
+  const upcoming = exams
+    .filter((exam) => exam.date)
+    .map((exam) => {
+      const [year, month, day] = exam.date.split('-').map(Number);
+      const timestamp = new Date(year, month - 1, day).getTime();
+      return { label: exam.label, days: Math.round((timestamp - today) / 86400000) };
+    })
+    .filter((exam) => exam.days >= 0)
+    .sort((a, b) => a.days - b.days)
+    .slice(0, 3);
+  return upcoming.map(({ label, days }) => {
+    const timing = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+    return `${label} ${timing}`;
+  }).join(' · ');
 }
