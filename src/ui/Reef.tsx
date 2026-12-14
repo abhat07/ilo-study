@@ -552,14 +552,14 @@ export const tankH = () => Math.round((480 * innerHeight) / Math.max(1, innerWid
 /** Dashboard: the reef in true full screen (Esc, a click or ✕ returns). */
 export function FullReef({ reef, onClose }: { reef: ReefState; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const [showX, setShowX] = useState(false);
+  const [showX, setShowX] = useState(true);
   const [H, setH] = useState(tankH());
   const close = () => { if (document.fullscreenElement === box.current) void document.exitFullscreen().catch(() => {}); onClose(); };
   useEffect(() => {
     void box.current?.requestFullscreen?.().catch(() => {});
     const off = () => { if (document.fullscreenElement !== box.current) onClose(); };
     const resize = () => setH(tankH());
-    let hide = 0;
+    let hide = window.setTimeout(() => setShowX(false), 2500);
     const move = () => { setShowX(true); clearTimeout(hide); hide = window.setTimeout(() => setShowX(false), 1800); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     document.addEventListener('fullscreenchange', off);

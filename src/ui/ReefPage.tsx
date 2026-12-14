@@ -1,6 +1,6 @@
 /** #/reef: the big tank, your collection, and everything about the streak. */
 import { useState } from 'preact/hooks';
-import { TopBar, useLive } from './common';
+import { TopBar, go, useLive, useRoute } from './common';
 import { PageTitle } from './EmptyState';
 import { FullReef, ReefNotice, ReefTank, PickModal, SeasonNote } from './Reef';
 import { WeekSoFar } from './WeekReport';
@@ -21,7 +21,8 @@ export function ReefPage() {
   const reef = useLive(() => loadReef());
   const [picking, setPicking] = useState(false);
   const [memory, setMemory] = useState<Souvenir | null>(null);
-  const [full, setFull] = useState(false);
+  // the dock's fish opens /reef/full; closing it lands on the plain reef page
+  const full = useRoute() === '/reef/full';
   if (!reef) return <><TopBar title="Your reef" back="/" /><div class="wrap"><p class="muted">Loading…</p></div></>;
   const g = reef.game;
   const si = g.streakInfo;
@@ -33,10 +34,10 @@ export function ReefPage() {
         <div class="reef-card">
           <div class="reef-wrap">
             <ReefTank reef={reef} H={300} onSouvenir={setMemory} />
-            <div class="reef-hud top"><span class="grow" /><button class="rchip reef-expand" title="Full screen" aria-label="Show the reef full screen" onClick={() => setFull(true)}>⛶</button></div>
+            <div class="reef-hud top"><span class="grow" /><button class="rchip reef-expand" title="Full screen" aria-label="Show the reef full screen" onClick={() => go('/reef/full')}>⛶</button></div>
             <div class="reef-hud bottom"><span class="grow" /><MotionChip /></div>
           </div>
-          {full && <FullReef reef={reef} onClose={() => setFull(false)} />}
+          {full && <FullReef reef={reef} onClose={() => location.replace('#/reef')} />}
           {memory && <div class="reef-note season" role="status">🏺 <b>Souvenir {memory.n}</b>: {memory.memory} <button class="btn sm ghost" onClick={() => setMemory(null)}>Close</button></div>}
           <ReefNotice reef={reef} />
           <SeasonNote reef={reef} full />

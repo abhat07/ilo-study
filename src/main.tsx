@@ -151,7 +151,7 @@ function App() {
         {!hidesSidebar(route) && <nav class="cortex-dock" aria-label="Main navigation">
           <a href="#/" aria-label="Home" data-tooltip="Home" aria-current={isHomeRoute(route) ? 'page' : undefined}><Icon name="home" /></a>
           <a href="#/plan" aria-label="Plan" data-tooltip="Plan" aria-current={top === 'plan' ? 'page' : undefined}><Icon name="plan" /></a>
-          <a href="#/reef" aria-label="Reef" data-tooltip="Reef" aria-current={top === 'reef' ? 'page' : undefined}><Icon name="reef" /></a>
+          <a href="#/reef/full" aria-label="Reef" data-tooltip="Reef" aria-current={top === 'reef' ? 'page' : undefined}><Icon name="reef" /></a>
           {mods?.map((module) => (
             <a key={module.id} href={`#/m/${encodeURIComponent(module.id)}`} aria-label={module.name}
               data-tooltip={module.name} aria-current={modId === module.id ? 'page' : undefined}>
