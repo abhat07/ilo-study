@@ -208,7 +208,7 @@ export async function syncOnce(remote: Remote, device = 'device'): Promise<SyncR
     let theirs = emptySnapshot();
     if (file) {
       const parsed = JSON.parse(await gunzip(file.bytes));
-      if (parsed.app !== 'ilo-study') throw new Error('The sync repository contains something that is not ILO Study data.');
+      if (parsed.app !== 'ilo-study') throw new Error('The sync repository contains something that is not Cortex data.');
       validateSnapshot(parsed);
       theirs = parsed;
     }

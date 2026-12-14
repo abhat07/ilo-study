@@ -1,11 +1,11 @@
 import { render, type ComponentChildren } from 'preact';
 import { useEffect, useErrorBoundary, useState } from 'preact/hooks';
 import { go, useRoute } from './ui/common';
-import { Sidebar, hidesSidebar } from './ui/Sidebar';
+import { hidesSidebar } from './ui/Sidebar';
 import { registerSW } from 'virtual:pwa-register';
 import './styles.css';
 import { ensureModules, onDataChange } from './db';
-import { Home } from './ui/Home';
+import { HomeDashboard } from './ui/HomeDashboard';
 import { ProgressPage } from './ui/Progress';
 import { Settings } from './ui/Settings';
 import { Upload } from './ui/Upload';
@@ -26,9 +26,14 @@ import { applyTheme } from './settings';
 import { applyReefMotion } from './ui/motion';
 import { startAutoSync } from './sync/sync';
 import { DemoBanner, DemoGate } from './ui/Demo';
-import { Intro } from './ui/Intro';
 import { isDemo } from './mode';
 import { isHomeRoute, setUpdate, updatePending } from './update';
+import { Boot } from './ui/Boot';
+import { Welcome } from './ui/Welcome';
+import { sortedModules } from './reef/state';
+import { useLive } from './ui/common';
+import { Icon } from './ui/Icon';
+import { CommandPalette } from './ui/CommandPalette';
 // on Home and not mid-typing (e.g. the Add module form)
 const safeToReload = () => isHomeRoute(location.hash) && !document.activeElement?.matches('input, textarea');
 
@@ -57,14 +62,6 @@ const updateSW = registerSW({
   },
 });
 
-// Night shift 20:30–06:00: less short-wavelength (blue) light and lower luminance in the evening.
-function setTimeOfDay(): void {
-  const d = new Date();
-  const m = d.getHours() * 60 + d.getMinutes();
-  document.documentElement.dataset.time = m >= 20 * 60 + 30 || m < 6 * 60 ? 'night' : 'day';
-}
-setTimeOfDay();
-setInterval(setTimeOfDay, 5 * 60_000);
 document.body.dataset.stage = 'home';
 if (isDemo()) document.body.classList.add('demo');
 // New reef creatures from finished lectures (announced wherever you are)
@@ -113,7 +110,7 @@ function Screen() {
     }
     return <ModulePage key={id} moduleId={id} />;
   }
-  return <Home />;
+  return <HomeDashboard />;
 }
 
 function Safe({ children }: { children: ComponentChildren }) {
@@ -134,22 +131,41 @@ function Safe({ children }: { children: ComponentChildren }) {
 }
 
 function App() {
-  // the opening sequence plays on every launch, over the app (which loads underneath)
-  const [intro, setIntro] = useState(true);
+  const [boot, setBoot] = useState(true);
+  const [welcome, setWelcome] = useState(false);
   const route = useRoute();
-  const side = !hidesSidebar(route);
+  const mods = useLive(sortedModules);
+  useEffect(() => { if (!boot && isHomeRoute(location.hash)) setWelcome(true); }, [boot]);
+  const top = route.split('/')[1] ?? '';
+  const modId = top === 'm' ? decodeURIComponent(route.split('/')[2] ?? '') : '';
   return (
     <>
-      {intro && <Intro onDone={() => setIntro(false)} />}
-      <div class={'app' + (side ? ' with-side' : '')}>
-        {side && <Safe><Sidebar route={route} /></Safe>}
+      {boot && <Boot onDone={() => { setBoot(false); if (isHomeRoute(location.hash)) setWelcome(true); }} />}
+      <div class="app cortex-app">
         <main class="app-main">
           <DemoBanner />
           <DemoGate>
             <Safe><Screen /></Safe>
           </DemoGate>
         </main>
+        {!hidesSidebar(route) && <nav class="cortex-dock" aria-label="Main navigation">
+          <a href="#/" aria-label="Home" data-tooltip="Home" aria-current={isHomeRoute(route) ? 'page' : undefined}><Icon name="home" /></a>
+          <a href="#/plan" aria-label="Plan" data-tooltip="Plan" aria-current={top === 'plan' ? 'page' : undefined}><Icon name="plan" /></a>
+          <a href="#/reef" aria-label="Reef" data-tooltip="Reef" aria-current={top === 'reef' ? 'page' : undefined}><Icon name="reef" /></a>
+          {mods?.map((module) => (
+            <a key={module.id} href={`#/m/${encodeURIComponent(module.id)}`} aria-label={module.name}
+              data-tooltip={module.name} aria-current={modId === module.id ? 'page' : undefined}>
+              <Icon name="book" />
+              <span class="dock-module-short">{module.short}</span>
+            </a>
+          ))}
+          <button class="dock-search" aria-label="Search (Command K)" data-tooltip="Search · ⌘K"
+            onClick={() => window.dispatchEvent(new Event('open-command-palette'))}>⌘K</button>
+          <a href="#/settings" aria-label="Settings" data-tooltip="Settings" aria-current={top === 'settings' ? 'page' : undefined}><Icon name="gear" /></a>
+        </nav>}
       </div>
+      {welcome && !boot && isHomeRoute(route) && <Welcome onDone={() => setWelcome(false)} />}
+      <CommandPalette />
     </>
   );
 }

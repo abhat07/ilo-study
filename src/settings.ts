@@ -116,7 +116,7 @@ export function applyTheme(): void {
     darkQuery.addEventListener('change', () => { if (settings.getAppearance() === 'system') applyTheme(); });
   }
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#0c0e12');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#070a14');
 }
 
 export function maskKey(key: string): string {

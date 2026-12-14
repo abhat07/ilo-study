@@ -13,11 +13,11 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'ILO Study',
-        short_name: 'ILO Study',
+        name: 'Cortex',
+        short_name: 'Cortex',
         description: 'Retrieval practice built from your own lecture materials.',
-        theme_color: '#09090a',
-        background_color: '#09090a',
+        theme_color: '#070a14',
+        background_color: '#070a14',
         display: 'standalone',
         // installed as an app: open full screen where the browser allows it
         display_override: ['fullscreen', 'standalone'],

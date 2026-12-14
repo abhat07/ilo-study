@@ -1,10 +1,12 @@
-# ILO Study
+# Cortex
 
 A personal study app for one student (Biological Sciences, Imperial). It builds retrieval practice from **your own**
 lecture slides, transcripts and Intended Learning Outcomes (ILOs), and decides what to practise and when. The only
 choice you make is which module to study.
 
 Runs in the browser on a phone or laptop. It is an installable PWA (progressive web app), and all learning data stays on the device.
+
+Cortex opens with a short, skippable biology drawing sequence, then shows a daily welcome on the home route. A floating icon dock links Home, Plan, Reef, modules and Settings; ⌘K opens the screen and lecture command palette. The dashboard uses flat cards, while launch and welcome use frosted glass.
 
 ---
 
@@ -561,62 +563,23 @@ ILO, over- and under-confidence split by question type, and the next review due.
 
 ### Colour choices and the evidence
 
-The colour scheme changes with the learning stage (`body[data-stage]`) and the time of day (`html[data-time]`).
-The research on colour and learning is uneven, so each choice notes how strong its evidence is.
+Cortex uses Inter and one palette in both Mac light and dark appearances: pale blue-grey surfaces in light mode and
+navy surfaces in dark mode. Settings retains the System, Light and Dark appearance choice. The floating dock carries
+Home, Plan, Reef, modules and Settings, with a search button for ⌘K. Dashboard cards are flat with 14px corners;
+buttons are pills. Electric blue is the accent, ice blue carries charts and data, and violet appears in gradients and
+for wrong answers. Correct answers use soft green; warnings use soft amber. Glass and drifting colour orbs appear only
+in the startup and welcome screens. Night-time and learning-stage states do not replace the palette.
 
-| Stage | Colour | Why | Evidence |
-|---|---|---|---|
-| Home / starting | A calm palette of your choice (Settings → Look: Ink & brass by default, Terracotta, Sage, Tide, Ember) | Pleasant "emotional design" raises intrinsic motivation and retention | Moderate: meta-analyses Brom et al. 2018; Wong & Adesope 2021 (retention g ≈ 0.35 for emotional design overall) |
-| Answering and reading (question, options, slide passage, explanations) | **Paper card: dark text on warm off-white** during the day | Dark-on-light ("positive polarity") gives better reading, proofreading and comprehension than light-on-dark | **Strong**, replicated: Buchner & Baumgartner 2007; Piepenbrock et al. 2013, 2014; Dobres et al. 2016 |
-| While answering | Calm top bar, no decorative motion | Less competing salience while retrieving (signalling / cut extraneous load) | Theory-led (Mayer's signalling and coherence principles) |
-| Correct | Green | Conventional meaning, fastest to recognise | Convention |
-| Wrong | **Violet**, not red | Green vs violet stays distinguishable with red–green colour blindness (~8% of men); avoids an alarm colour | Colour-blindness: well established. Red-impairs-performance (Elliot et al. 2007) is **weak**: later meta-analysis and replications found limited evidence (Gnambs 2020; Steele et al. 2018) |
-| Partly right | Amber | Between the two | Convention |
-| "Think it through" | Teal panel | Marks a different mental task (elaborating), signalling | Signalling theory. "Blue boosts creativity" (Mehta & Zhu 2009) **failed direct replication** (Steele 2014), so it is not relied on |
-| Session summary | Gold glow | Reward moment | Design choice |
-| **20:30–06:00** | Night shift: the whole app goes warmer and dimmer (less blue); paper turns dark-warm | Evening short-wavelength (blue) light suppresses melatonin and delays sleep; sleep is when memories consolidate | **Strong**: Chellappa et al. 2013; Schöllhorn et al. 2023 (melanopic display light) |
+The startup sequence draws biology diagrams and locally saved slide pictures with Web Animations, then settles them
+into the centre before the welcome screen appears. Click, Esc or any key skips it; reduced-motion settings skip it
+automatically. The welcome screen gives the day's plan, exam countdown, streak and available study facts. Dashboard
+Home arranges today's plan, streak, reef, knowledge network, review forecast, activity heatmap and weakest topics in
+a 12-column card grid; the remaining briefing, exam and reward tools sit under More. ⌘K opens a keyboard-accessible
+palette for screens, lecture search and review.
 
-By default the app follows the Mac's light or dark setting; Settings → Look has an Appearance control (System, Light, Dark) that overrides it on this device. The dark colours are defined once, under `data-scheme='dark'` on the page root, and a small script in `index.html` sets the scheme before the first paint so there is no flash. The app is styled to Apple's design guidelines:
-grouped cards on a pale grey window in light mode, elevated dark-grey cards on black in dark mode, system green, red,
-orange and violet for status, thin line icons in the toolbar, sidebar and buttons (emoji stay for celebrations, the
-reef, rewards and toasts), and a translucent toolbar. A left sidebar (Home, Plan, Reef, each module, Settings) handles
-navigation; it hides on the study, lesson, recap and boss screens so they keep the full width, and below 800px.
-Buttons and cards are flat: a solid accent button, and every card a plain fill with a hairline border (no gradients, glows
-or looping decorative animation in the chrome; only the background diagrams draw themselves in, once). A module's colour
-is a small dot or ring; its button is a flat accent fill with near-black text (4.9:1 or better on every module accent).
-Bars and rings use colours that hold 3:1 against a white card. The keyboard focus ring is 2px in the accent colour.
-Text sizes come from a small scale (`--fs-caption` 11px, `--fs-footnote` 12px, `--fs-callout` 13px, `--fs-body` and
-`--fs-headline` 15px, `--fs-title` 20px, `--fs-large` 28px), and card titles are sentence-case 13px semibold.
-The five palettes (Settings → Look) now only supply the accent. The paper treatment and the 20:30–06:00 night paper
-work as before in both schemes: the paper card stays warm off-white by day and dark-warm at night, even in light mode.
-
-On the study screens, the four confidence buttons are one quiet grey segmented control (label and percentage, no emoji
-or colours); the picked segment takes the accent colour. Right and wrong answers also get a tick or cross, so colour is
-never the only cue. While you answer, motion is a short fade only: no shake on a miss, no pop on the verdict, no
-confetti per answer (confetti stays for the end of a session, level-ups and finishing a lecture or section). Prompts and
-lesson text are capped at about 65 characters a line.
-
-All text and background pairs meet WCAG AA contrast (4.5:1 for body text). Each accent has a darker light-mode
-variant, so accent text and white-on-accent buttons pass on white and on the light grey window; in dark mode buttons
-use near-black text on the lighter accent. Contrast ratios (accent against `#f2f2f7` in light mode, against `#1c1c1e`
-in dark mode):
-
-| Palette | Light mode accent | Ratio | Dark mode accent | Ratio |
-|---|---|---|---|---|
-| Ink & brass | `#80621a` | 5.1 | `#c9a45c` | 7.3 |
-| Terracotta | `#a8452a` | 5.3 | `#c8775a` | 5.1 |
-| Sage | `#456a3f` | 5.6 | `#8fae8b` | 7.0 |
-| Tide | `#2a6f69` | 5.3 | `#5fa8a0` | 6.2 |
-| Ember | `#b93c08` | 5.1 | `#f97316` | 6.1 |
-
-Apple's secondary label colour (60% alpha) is only about 3.6:1 on white, so secondary text uses a solid grey
-(`#6c6c70`, 4.6:1) in light mode instead.
-
-The biology drawings on the home page (ATP, the electron transport chain and ATP synthase, the TCA cycle, B-DNA,
-CRISPR–Cas9, Michaelis–Menten with a Lineweaver–Burk inset, translation, Gs/cAMP/PKA signalling, the nucleosome,
-IgG1, pUC19, a dihybrid cross, an agarose gel and a PCR profile) are hand-written SVG (`src/ui/artHome.tsx`, `artLab.tsx`, `artGenetics.tsx`; placed by `Doodles.tsx`). Each screen has its own set: home (14), question screen (replication fork, Sanger, qPCR, western blot, *lac* operon, splicing; rotating per question), What I know (pedigree, Hardy–Weinberg, crossing over, linkage map, secondary structure, Ramachandran), and upload/settings mixes. On the question screen they are static and dimmed while you answer and brighten slightly on feedback, to limit the "seductive details" distraction; wide screens also get a session side panel (time, answered, % correct, XP, the ILO being tested and a tip).
-They have no image licences, stay sharp at any size, recolour with the theme and work offline. They sit only in
-the page margins and never behind the question card.
+On study screens the four confidence buttons remain a quiet segmented control. Right and wrong answers also get a tick
+or cross, so colour is never the only cue. Answer feedback uses a short transition, with confetti reserved for session
+ends, level-ups and finishing a lecture or section. Prompts and lesson text are capped at about 65 characters a line.
 
 ### Game layer (`engine/game.ts`)
 
@@ -632,7 +595,7 @@ can drift. The rules reward good learning:
 
 ### Your reef (`src/reef/`, `ui/Reef.tsx`, `ui/ReefPage.tsx`)
 
-XP builds a living coral reef shown at the top of the home screen (tap it for the full reef page, `#/reef`).
+XP builds a living coral reef shown in the Reef card on Home (open the full reef page at `#/reef`).
 It is all hand-drawn SVG with real species and one true fact each: 67 creatures and 6 corals.
 
 * **Coral from XP.** Every 50 XP lays down a polyp. Each module grows its own coral species (staghorn, brain,

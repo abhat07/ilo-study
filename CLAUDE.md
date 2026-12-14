@@ -36,6 +36,6 @@ npm run dev                                             # local app; demo mode v
 - Other sessions edit this folder at the same time. If `git status` isn't clean, work in a git worktree off origin/main (symlink `node_modules`), rebase, then `git push origin HEAD:main`.
 - Every push to main deploys live. Small UI changes: test, then push. Features, data, sync, marking, anything costing money: ask first.
 - No new ongoing AI cost; prefer free or local. Ideas the user already declined are in memory (`ilo-study-open-findings.md`): don't suggest them again.
-- macOS look: sidebar, light/dark follows the Mac, line icons in chrome, flat cards. Violet (not red) for wrong answers is deliberate.
+- Cortex look: Inter font; navy dark and pale light surfaces follow the Mac; floating icon dock; flat dashboard cards; Glass only on the intro and welcome; pill buttons; electric blue, ice blue and gradient violet accents. Wrong answers stay violet.
 - Plain British English in UI text and the README. Update the README section when a feature's behaviour changes.
 - Keep diffs small, reuse existing helpers, and add one test for risky logic (scheduling, marking, sync, data writes).

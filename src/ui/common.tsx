@@ -122,7 +122,7 @@ export function Bar(props: { value: number; thin?: boolean; color?: string }) {
 }
 
 export function masteryColor(v: number): string {
-  return v < 0.3 ? '#c0392b' : v < 0.6 ? '#d68910' : v < 0.8 ? '#2e86c1' : '#1e7f4f';
+  return v < 0.3 ? 'var(--miss)' : v < 0.6 ? 'var(--warn)' : v < 0.8 ? 'var(--brand-3)' : 'var(--ok)';
 }
 
 export function where(fileName: string, loc: Locator): string {

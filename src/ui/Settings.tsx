@@ -5,7 +5,7 @@ import { db, notifyChange } from '../db';
 import { monthKey } from '../ai/client';
 import { MODELS, USD_TO_GBP } from '../ai/pricing';
 import { exportBackup, importBackup } from '../backup';
-import { APPEARANCES, THEMES, settings, type Appearance, type ThemeName } from '../settings';
+import { APPEARANCES, settings, type Appearance } from '../settings';
 import { SyncCard } from './SyncCard';
 import { DemoCard } from './Demo';
 import { StartAgain } from './StartAgain';
@@ -16,16 +16,7 @@ import { DataNotice, KeyAndCap } from './Setup';
 import { ComputerCard } from './Computer';
 import { Icon } from './Icon';
 
-const THEME_INFO: Record<ThemeName, { name: string; desc: string; sw: string[] }> = {
-  brass: { name: 'Ink & brass', desc: 'Muted gold on ink black', sw: ['#0c0e12', '#c9a45c', '#e8d3a8', '#6fa39b'] },
-  clay: { name: 'Terracotta', desc: 'Earthy clay and sand', sw: ['#110f0e', '#c8775a', '#e0b48a', '#9aa77a'] },
-  sage: { name: 'Sage', desc: 'Soft green and wheat', sw: ['#0d0f0e', '#8fae8b', '#d6c79a', '#c08a6a'] },
-  tide: { name: 'Tide', desc: 'Deep teal and sand', sw: ['#0b0f10', '#5fa8a0', '#d9c4a0', '#c9a45c'] },
-  ember: { name: 'Ember', desc: 'The original bright orange', sw: ['#09090a', '#f97316', '#fbbf24', '#f43f5e'] },
-};
-
 function LookCard() {
-  const [t, setT] = useState(settings.getTheme());
   const [ap, setAp] = useState<Appearance>(settings.getAppearance());
   return (
     <div class="card">
@@ -34,16 +25,6 @@ function LookCard() {
       <div class="seg" role="group" aria-labelledby="appearance-label">
         {APPEARANCES.map((a) => (
           <button key={a} aria-pressed={ap === a} onClick={() => { settings.setAppearance(a); setAp(a); notifyChange(); }}>{a[0].toUpperCase() + a.slice(1)}</button>
-        ))}
-      </div>
-      <p class="muted small">Colour palette for the app. Reading cards, feedback colours and night mode stay the same in every palette.</p>
-      <div class="theme-pick">
-        {THEMES.map((name) => (
-          <button key={name} class={t === name ? 'on' : ''} onClick={() => { settings.setTheme(name); setT(name); notifyChange(); }}>
-            <div class="sw">{THEME_INFO[name].sw.map((c) => <i style={{ background: c }} />)}</div>
-            <div style={{ fontWeight: 700 }}>{THEME_INFO[name].name}</div>
-            <div class="small muted">{THEME_INFO[name].desc}</div>
-          </button>
         ))}
       </div>
     </div>

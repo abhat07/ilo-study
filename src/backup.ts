@@ -49,7 +49,7 @@ export async function importBackup(file: File): Promise<{ counts: Record<string,
   const raw = await zip.file('data.json')?.async('string');
   if (!raw) throw new Error('Not a backup file (data.json missing).');
   const data = JSON.parse(raw);
-  if (data.app !== 'ilo-study') throw new Error('This file is not an ILO Study backup.');
+  if (data.app !== 'ilo-study') throw new Error('This file is not a Cortex backup.');
   // Read every PDF out of the zip first: awaiting anything else inside an IndexedDB transaction closes it.
   const blobs = new Map<string, Blob>();
   for (const f of (data.stores.files ?? []) as any[]) {

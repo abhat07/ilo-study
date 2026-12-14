@@ -184,12 +184,12 @@ function Gel({ days }: { days: DayInfo[] }) {
             <rect x={x} y={y} width={lane} height={rowH - 8} rx="3" fill="#1d2740" />
             <rect x={x + 3} y={y + 2} width={lane - 6} height="4" rx="1" fill="#0b1020" />
             {d && d.answers > 0 && (
-              <rect x={x + 3} y={y + 22 - amt * 6} width={lane - 6} height={2 + amt * 10} rx="2" fill="#ff8fc7" opacity={0.35 + amt * 0.65} style={{ filter: 'drop-shadow(0 0 3px #ff6fb5)' }} />
+              <rect x={x + 3} y={y + 22 - amt * 6} width={lane - 6} height={2 + amt * 10} rx="2" fill="#9cc0ff" opacity={0.35 + amt * 0.65} style={{ filter: 'drop-shadow(0 0 3px #4f7dff)' }} />
             )}
             {d && d.status === 'frozen' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">❄️</text>}
             {d && d.status === 'repaired' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">🩹</text>}
             {d && d.status === 'rest' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">💤</text>}
-            {d && d.status === 'today' && <rect x={x} y={y} width={lane} height={rowH - 8} rx="3" fill="none" stroke="#ffd166" stroke-dasharray="3 2" />}
+            {d && d.status === 'today' && <rect x={x} y={y} width={lane} height={rowH - 8} rx="3" fill="none" stroke="#4f7dff" stroke-dasharray="3 2" />}
             {d && <text x={x + lane / 2} y={y + rowH - 11} text-anchor="middle" font-size="7" fill="#7f8db0">{new Date(d.date).getDate()}</text>}
           </g>
         );
