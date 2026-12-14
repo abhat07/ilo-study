@@ -38,12 +38,40 @@ async function answer(itemId: string, id: string, at: number, score: number) {
   await d.put('items', { ...it, seenCount: it.seenCount + 1, card: review(it.card, score, 3, new Date(at)) });
 }
 const count = async (store: 'items' | 'attempts' | 'ilos') => (await (await db()).getAll(store)).length;
+async function gzipSnapshot(value: unknown): Promise<Uint8Array> {
+  const stream = new Blob([JSON.stringify(value)]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
 
 describe('sync across devices', () => {
   let remote: MemoryRemote;
   beforeEach(() => {
     devices.clear();
     remote = new MemoryRemote();
+  });
+
+  it('refuses an incomplete remote snapshot without changing local data', async () => {
+    use('mac');
+    const d = await db();
+    await d.put('modules', mod);
+    await remote.put('sync/data.json.gz', await gzipSnapshot({ app: 'ilo-study', v: 1, at: T0, stores: { modules: [] } }), null, 'truncated snapshot');
+
+    await expect(syncOnce(remote, 'mac')).rejects.toThrow('Invalid sync snapshot: store “files” is missing or is not a list.');
+    expect((await d.get('modules', mod.id))?.name).toBe(mod.name);
+    expect(await d.getAll('items')).toEqual([]);
+  });
+
+  it('accepts and merges a valid remote snapshot', async () => {
+    use('mac');
+    const d = await db();
+    await d.put('modules', mod);
+    await d.put('ilos', ilo(1, 'Describe PCR'));
+    await syncOnce(remote, 'mac');
+
+    use('phone');
+    await expect(syncOnce(remote, 'phone')).resolves.toMatchObject({ pulled: expect.any(Number) });
+    expect((await (await db()).get('modules', mod.id))?.name).toBe(mod.name);
+    expect(await count('ilos')).toBe(1);
   });
 
   it('copies everything to a new device', async () => {

@@ -13,7 +13,7 @@ import { db, notifyChange, onDataChange } from '../db';
 import { isDemo } from '../mode';
 import type { SlideImage, SourceFile } from '../types';
 import { ConflictError, GitHubRemote, RemoteAuthError, type Remote } from './remote';
-import { canonical, emptySnapshot, mergeSection, mergeSnapshots, moduleRank, type Snapshot } from './merge';
+import { canonical, emptySnapshot, mergeSection, mergeSnapshots, moduleRank, validateSnapshot, type Snapshot } from './merge';
 import { enforceReset, isSyncedGameKey, RESET_KEY } from './reset';
 
 const DATA_PATH = 'sync/data.json.gz';
@@ -209,6 +209,7 @@ export async function syncOnce(remote: Remote, device = 'device'): Promise<SyncR
     if (file) {
       const parsed = JSON.parse(await gunzip(file.bytes));
       if (parsed.app !== 'ilo-study') throw new Error('The sync repository contains something that is not ILO Study data.');
+      validateSnapshot(parsed);
       theirs = parsed;
     }
     const mine = await exportSnapshot();

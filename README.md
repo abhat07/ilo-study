@@ -92,6 +92,9 @@ if anything changed. If another device pushed in the meantime, it merges again.
   re-uploading. Edits of an existing record reach the other devices too.
 * Applying a merge only ever adds or updates records. It never wipes, so work done during a sync is kept and
   goes up next time.
+* Before merging, the app checks that the synced snapshot contains the required stores and that each record
+  has the fields its store needs. Incomplete or malformed snapshots are rejected without applying their data;
+  stores added in newer versions remain optional when older snapshots can already be merged without them.
 
 The repository's commit history doubles as a versioned backup. Two-device scenarios are covered by
 `tests/sync.test.ts`.

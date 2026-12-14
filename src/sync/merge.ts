@@ -18,6 +18,7 @@
  *  - images (slide pictures, metadata only): union; removed wins; uploaded/pruned flags are kept once set
  */
 import type { Attempt, Chunk, Dispute, GenLog, Ilo, IngestEvent, Item, LearnSection, Lecture, Module, SessionRecord, SlideImage, SourceFile, SpendRecord } from '../types';
+import { ALL_STORES } from '../db';
 import { replayCard } from '../engine/scheduler';
 import { NOT_POOL } from '../engine/generate';
 import { historyOf, isSyncedGameKey, RESET_KEY } from './reset';
@@ -54,6 +55,37 @@ export function emptySnapshot(): Snapshot {
     app: 'ilo-study', v: 1, at: 0,
     stores: { modules: [], files: [], chunks: [], ilos: [], items: [], attempts: [], disputes: [], sessions: [], spend: [], genlog: [], events: [], kv: [], lectures: [], sections: [], images: [] },
   };
+}
+
+// These stores were added after the original sync format and are already optional in merge/apply.
+const OPTIONAL_STORES = new Set(['lectures', 'sections', 'images']);
+// Only the key of each store is required: JSON drops undefined fields, so optional fields are legitimately absent.
+const KEY_FIELD: Record<string, string> = { genlog: 'cacheKey', kv: 'key' };
+const ARRAY_FIELDS = ['iloIds', 'options', 'distractorWhy', 'acceptedAnswers', 'steps', 'rubric', 'attemptIds', 'rejectReasons', 'fileIds', 'points', 'chunkIds', 'itemIds'];
+
+/** Check untrusted sync data before merge code can read or write any of its records. */
+export function validateSnapshot(value: unknown): asserts value is Snapshot {
+  const fail = (detail: string): never => { throw new Error(`Invalid sync snapshot: ${detail}.`); };
+  if (!value || typeof value !== 'object') fail('snapshot is not an object');
+  const s = value as Partial<Snapshot>;
+  if (s.app !== 'ilo-study') fail('app name is missing or incorrect');
+  if (!Number.isFinite(s.v) || !Number.isFinite(s.at) || !s.stores || typeof s.stores !== 'object') fail('header or stores are malformed');
+  const stores = s.stores as Record<string, unknown>;
+  for (const name of ALL_STORES) {
+    const rows = stores[name];
+    if (rows === undefined && OPTIONAL_STORES.has(name)) continue;
+    if (!Array.isArray(rows)) fail(`store “${name}” is missing or is not a list`);
+    const records = rows as unknown[];
+    for (let i = 0; i < records.length; i++) {
+      const row = records[i] as Record<string, unknown>;
+      if (!row || typeof row !== 'object' || Array.isArray(row)) fail(`store “${name}” record ${i + 1} is not an object`);
+      const key = KEY_FIELD[name] ?? 'id';
+      if (typeof row[key] !== 'string') fail(`store “${name}” record ${i + 1} has no valid “${key}”`);
+      for (const field of ARRAY_FIELDS) {
+        if (row[field] !== undefined && !Array.isArray(row[field])) fail(`store “${name}” record ${i + 1} has an invalid “${field}”`);
+      }
+    }
+  }
 }
 
 /** How far a module is set up: confirmed ILOs > ILOs found but not confirmed > nothing. Nothing ever un-confirms one. */
@@ -126,6 +158,8 @@ export function kvWinner(x: KvRow, y: KvRow): KvRow {
 const DUP_REASON = 'Duplicate generated on another device';
 
 export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
+  validateSnapshot(a);
+  validateSnapshot(b);
   // snapshots written before lectures existed lack these stores
   const A0 = { ...emptySnapshot().stores, ...a.stores }, B0 = { ...emptySnapshot().stores, ...b.stores };
   const R = Math.max(resetOf(A0), resetOf(B0));
