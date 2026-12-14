@@ -38,8 +38,8 @@ export async function spentThisMonth(): Promise<number> {
   return rows.reduce((s, r) => s + r.costGBP, 0);
 }
 
-/** Money set aside for calls that are in flight, so parallel calls cannot overshoot the cap. */
-let reserved = 0;
+/** A reservation expires if its tab dies before releasing it. */
+const RESERVATION_TTL_MS = 5 * 60 * 1000;
 
 export interface AiStatus {
   ready: boolean;
@@ -98,14 +98,47 @@ export async function reserveSpend(estimate: number): Promise<() => void> {
   const status = await aiStatus();
   if (!status.ready) throw new AiUnavailableError(status.reason!, status.message!);
   const cap = status.cap!;
-  if (status.spent + reserved + estimate > cap) {
-    throw new AiUnavailableError(
-      'cap-reached',
-      `This (≈£${estimate.toFixed(3)}) would go over your monthly limit of £${cap.toFixed(2)}. Already-generated questions still work.`,
-    );
+  const id = uid('reservation_');
+  const month = monthKey();
+  const d = await db();
+  // Both stores are in one read/write transaction: concurrent tabs serialize this cap check.
+  const tx = d.transaction(['spend', 'reservations'], 'readwrite');
+  const spendStore = tx.objectStore('spend');
+  const reservationsStore = tx.objectStore('reservations');
+  try {
+    const [spendRows, reservationRows] = await Promise.all([
+      spendStore.index('byMonth').getAll(month),
+      reservationsStore.getAll(),
+    ]);
+    const now = Date.now();
+    const live = reservationRows.filter((r) => r.month === month && r.expiresAt > now);
+    for (const expired of reservationRows) if (expired.expiresAt <= now) await reservationsStore.delete(expired.id);
+    const spent = spendRows.reduce((sum, r) => sum + r.costGBP, 0);
+    const reserved = live.reduce((sum, r) => sum + r.amount, 0);
+    if (spent + reserved + estimate > cap) {
+      await tx.done;
+      throw new AiUnavailableError(
+        'cap-reached',
+        `This (≈£${estimate.toFixed(3)}) would go over your monthly limit of £${cap.toFixed(2)}. Already-generated questions still work.`,
+      );
+    }
+    await reservationsStore.put({ id, month, amount: estimate, expiresAt: now + RESERVATION_TTL_MS });
+    await tx.done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* transaction may already be complete */ }
+    if (error instanceof AiUnavailableError) throw error;
+    // A failed cap check must block the paid call.
+    throw new AiUnavailableError('cap-reached', 'Could not verify the monthly spending limit. Try again shortly.');
   }
-  reserved += estimate;
-  return () => { reserved -= estimate; };
+  const renew = () => {
+    void d.put('reservations', { id, month, amount: estimate, expiresAt: Date.now() + RESERVATION_TTL_MS })
+      .catch(() => { /* the call remains blocked from starting; expiry is the fallback */ });
+  };
+  const heartbeat = setInterval(renew, Math.floor(RESERVATION_TTL_MS / 3));
+  return () => {
+    clearInterval(heartbeat);
+    void d.delete('reservations', id).catch(() => { /* expiry is the fallback */ });
+  };
 }
 
 export function estimateCall(call: JsonCall): number {

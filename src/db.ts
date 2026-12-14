@@ -15,6 +15,7 @@ interface StudyDB extends DBSchema {
   disputes: { key: string; value: Dispute; indexes: { byModule: string } };
   sessions: { key: string; value: SessionRecord; indexes: { byModule: string } };
   spend: { key: string; value: SpendRecord; indexes: { byMonth: string } };
+  reservations: { key: string; value: { id: string; month: string; amount: number; expiresAt: number }; indexes: { byMonth: string } };
   genlog: { key: string; value: GenLog; indexes: { byModule: string } };
   events: { key: string; value: IngestEvent; indexes: { byModule: string } };
   lectures: { key: string; value: Lecture; indexes: { byModule: string } };
@@ -35,12 +36,16 @@ let dbp: Promise<IDBPDatabase<StudyDB>> | null = null;
 
 export function db(): Promise<IDBPDatabase<StudyDB>> {
   if (!dbp) {
-    dbp = openDB<StudyDB>(DB_NAME(), 3, {
+    dbp = openDB<StudyDB>(DB_NAME(), 4, {
       // another window still has the old version open: reload it so the upgrade can proceed
       blocking() {
         if (typeof location !== 'undefined') location.reload();
       },
       upgrade(d, oldVersion) {
+        if (oldVersion < 4) {
+          const reservations = d.createObjectStore('reservations', { keyPath: 'id' });
+          reservations.createIndex('byMonth', 'month');
+        }
         if (oldVersion < 3) {
           const img = d.createObjectStore('images', { keyPath: 'id' });
           img.createIndex('byModule', 'moduleId');

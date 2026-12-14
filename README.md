@@ -112,7 +112,10 @@ The repository's commit history doubles as a versioned backup. Two-device scenar
 * Spend is estimated for every call from the token counts in the response, at list prices converted at a fixed
   0.80 GBP/USD. The rate is rounded up on purpose so the cap triggers early. Settings shows this month's total and
   each recent call. Your Anthropic Console has the exact bill.
-* Before each call the app checks: spent so far + calls in flight + this call's estimate ≤ cap. When the cap is
+* Before each call the app checks in IndexedDB: spent so far + calls in flight + this call's estimate ≤ cap.
+  Reservations are shared across tabs, released when a call settles, and expire after five minutes if a tab
+  closes unexpectedly (an active call refreshes its reservation). They are temporary and are not included in
+  backups. If the reservation check fails, the app blocks the call. When the cap is
   reached, the app stops calling the API and says so on the home screen. Questions already on the device still
   work, and written answers switch to self-marking against the rubric.
 * Generated questions are cached by **passage content hash + ILO + difficulty level** (`genlog` store), so the

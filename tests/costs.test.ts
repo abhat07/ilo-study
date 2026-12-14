@@ -65,6 +65,12 @@ describe('the monthly spending limit', () => {
     release();
     (await reserveSpend(0.06))();
   });
+
+  it('serialises simultaneous reservations so separate tabs cannot exceed the cap', async () => {
+    const results = await Promise.allSettled([reserveSpend(0.6), reserveSpend(0.6)]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+  });
 });
 
 describe('marking a written answer', () => {
