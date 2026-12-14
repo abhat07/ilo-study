@@ -1,11 +1,11 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { fmtMin } from '../learn/progress';
 import { timeText } from './LectureList';
-import { byModule, db, ensureModules, notifyChange } from '../db';
+import { byModule, db, ensureModules, notifyChange, onDataChange } from '../db';
 import type { Module } from '../types';
 import { dueKeys, reviewable } from '../learn/points';
 import { masteryMap } from '../engine/session';
-import { TopBar, go, useAi, useLive } from './common';
+import { TopBar, go, useAi } from './common';
 import { Icon } from './Icon';
 import { settings } from '../settings';
 import { MasteryRing, greeting, themeFor, themeStyle } from './fun';
@@ -23,6 +23,7 @@ import { uploadsComplete } from '../plan/store';
 import { BriefingCard } from './Briefing';
 import { EssayNudge, essayReady } from './EssayNudge';
 import { WeekReportHome } from './WeekReport';
+import { EmptyState } from './EmptyState';
 
 interface CardInfo {
   m: Module;
@@ -66,7 +67,33 @@ async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: Reef
 const O = ({ n, grow, children }: { n: number; grow?: boolean; children: preact.ComponentChildren }) => <div class={'dash-item' + (grow ? ' grow' : '')} style={{ order: n }}>{children}</div>;
 
 export function Home() {
-  const data = useLive(load);
+  const [data, setData] = useState<Awaited<ReturnType<typeof load>>>();
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    setData(undefined); // only on first load and retry; data-change refreshes keep the dashboard on screen
+    let alive = true;
+    let timer: number | undefined;
+    const run = () => {
+      setLoadError(false);
+      load().then((result) => {
+        if (alive) setData(result);
+      }).catch((error) => {
+        console.error('Could not load the home screen', error);
+        if (alive) setLoadError(true);
+      });
+    };
+    run();
+    const off = onDataChange(() => {
+      clearTimeout(timer);
+      timer = window.setTimeout(run, 150);
+    });
+    return () => {
+      alive = false;
+      off();
+      clearTimeout(timer);
+    };
+  }, [retry]);
   const ai = useAi();
   const [adding, setAdding] = useState(false);
   const stats = data?.stats;
@@ -77,6 +104,15 @@ export function Home() {
       <TopBar title="ILO Study">
         <button class="btn sm ghost" onClick={() => go('/progress')}><Icon name="chart" size={13} /> Progress</button>
       </TopBar>
+      {!data ? (
+        <div class="wrap home-dash">
+          {loadError ? (
+            <EmptyState icon="cloud-alert" text="Home data could not be loaded." action={<button class="btn sm" onClick={() => setRetry((n) => n + 1)}>Try again</button>} />
+          ) : (
+            <EmptyState icon="sync" text="Loading your home screen…" />
+          )}
+        </div>
+      ) : (
       <div class="wrap home-dash">
         {/* wide screens: three columns that each fit the window; what is left at the foot of a column shows a diagram */}
         <div class="dash-col c1">
@@ -150,6 +186,7 @@ export function Home() {
           <DoodleFill art={nucleosome} delay={1.2} />
         </div>
       </div>
+      )}
       </div>
     </>
   );
@@ -195,14 +232,14 @@ function ModuleCard({ c }: { c: CardInfo }) {
   }
   return (
     <div class="card module-card" style={themeStyle(theme)}>
-      <div class="head" role="link" tabIndex={0} title="Lectures, progress, upload and mixed review" onClick={() => go(`/m/${c.m.id}`)} onKeyDown={(e) => e.key === 'Enter' && go(`/m/${c.m.id}`)}>
+      <a class="head" href={`#/m/${c.m.id}`} title="Lectures, progress, upload and mixed review">
         <div class="emoji" aria-hidden="true">{theme.emoji}</div>
         <div style={{ minWidth: '0px' }}>
           <div class="code">{c.m.id === c.m.short ? c.m.id : `${c.m.id} · ${c.m.short}`}</div>
           <h2>{c.m.name}</h2>
         </div>
         {ready && <MasteryRing value={c.mastery} theme={theme} />}
-      </div>
+      </a>
       <div class="status">{status}</div>
       <button class="btn primary big" onClick={() => go(action.path)}>{action.label}</button>
       {c.files > 0 && (
