@@ -344,9 +344,21 @@ export interface SessionSummary {
   correct: number;
   minutes: number;
   changes: { ilo: Ilo; before: number; after: number }[];
-  overconfident: number;
-  underconfident: number;
+  confidenceByType: Partial<Record<Item['type'], { overconfident: number; underconfident: number }>>;
   nextDue: Date | null;
+}
+
+export function groupConfidenceByType(attempts: Attempt[], items: Item[]): SessionSummary['confidenceByType'] {
+  const itemTypes = new Map(items.map((item) => [item.id, item.type]));
+  const grouped: SessionSummary['confidenceByType'] = {};
+  for (const attempt of attempts) {
+    const type = itemTypes.get(attempt.itemId);
+    if (!type) continue;
+    const counts = grouped[type] ??= { overconfident: 0, underconfident: 0 };
+    if (attempt.confidence >= 3 && attempt.score < 0.5) counts.overconfident++;
+    if (attempt.confidence <= 2 && attempt.score >= 0.99) counts.underconfident++;
+  }
+  return grouped;
 }
 
 export async function endSession(ctx: SessionCtx): Promise<SessionSummary> {
@@ -369,8 +381,7 @@ export async function endSession(ctx: SessionCtx): Promise<SessionSummary> {
     correct: attempts.filter((a) => a.score >= 0.7).length,
     minutes: Math.max(1, Math.round((ctx.record.endedAt - ctx.record.startedAt) / 60_000)),
     changes,
-    overconfident: attempts.filter((a) => a.confidence >= 3 && a.score < 0.5).length,
-    underconfident: attempts.filter((a) => a.confidence <= 2 && a.score >= 0.99).length,
+    confidenceByType: groupConfidenceByType(attempts, items),
     nextDue: due.length ? new Date(Math.min(...due)) : null,
   };
 }

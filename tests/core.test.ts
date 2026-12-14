@@ -6,7 +6,7 @@ import { estimateMastery } from '../src/engine/mastery';
 import { gradeFor, newCard, review } from '../src/engine/scheduler';
 import { Rating, State, type Card } from 'ts-fsrs';
 import { validateItem, levelFor, uneven } from '../src/engine/generate';
-import { markCloze, markOrder, selectNext, stuckPoints } from '../src/engine/session';
+import { groupConfidenceByType, markCloze, markOrder, selectNext, stuckPoints } from '../src/engine/session';
 import { costGBP } from '../src/ai/pricing';
 import type { Attempt, Item } from '../src/types';
 
@@ -40,6 +40,25 @@ Today we look at PCR.
     expect(cues).toHaveLength(4);
     expect(cues[2].start).toBe(40);
     expect(plainTextToChunks(txt)[0].locator.kind).toBe('time');
+  });
+});
+
+describe('session confidence summary', () => {
+  it('groups over- and under-confidence by question type', () => {
+    const attempts = [
+      { itemId: 'm1', confidence: 4, score: 0.2 },
+      { itemId: 'm2', confidence: 1, score: 1 },
+      { itemId: 's1', confidence: 3, score: 0.4 },
+      { itemId: 's2', confidence: 2, score: 0.6 },
+    ] as Attempt[];
+    const items = [
+      { id: 'm1', type: 'mcq' }, { id: 'm2', type: 'mcq' },
+      { id: 's1', type: 'short' }, { id: 's2', type: 'short' },
+    ] as Item[];
+    expect(groupConfidenceByType(attempts, items)).toEqual({
+      mcq: { overconfident: 1, underconfident: 1 },
+      short: { overconfident: 1, underconfident: 0 },
+    });
   });
 });
 

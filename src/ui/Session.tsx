@@ -266,11 +266,14 @@ function Summary({ summary, moduleId, xp, game, quick }: { summary: SessionSumma
             <div class="stat-tile"><div class="big-num">{pct}%</div><div class="small muted">correct</div></div>
             <div class="stat-tile"><div class="big-num">{summary.minutes}</div><div class="small muted">minutes</div></div>
           </div>
-          {summary.overconfident > 0 && (
-            <p class="small">You were confident but wrong {summary.overconfident} time{summary.overconfident === 1 ? '' : 's'}. Those questions come back first next time.</p>
-          )}
-          {summary.underconfident > 0 && (
-            <p class="small">You knew {summary.underconfident} answer{summary.underconfident === 1 ? '' : 's'} you weren't sure about.</p>
+          {Object.entries(summary.confidenceByType).some(([, counts]) => counts && (counts.overconfident > 0 || counts.underconfident > 0)) && (
+            <p class="small muted" aria-label="Confidence by question type">
+              {Object.entries(summary.confidenceByType).flatMap(([type, counts]) => {
+                if (!counts || (!counts.overconfident && !counts.underconfident)) return [];
+                const label = ({ mcq: 'MCQ', cloze: 'Cloze', short: 'Written', order: 'Ordering', multi: 'Multi-select', number: 'Calculation' } as const)[type as keyof typeof summary.confidenceByType];
+                return [`${label}: ${counts.overconfident} confident but wrong · ${counts.underconfident} unsure but right`];
+              }).join('  |  ')}
+            </p>
           )}
           <h3><Icon name="chart" size={18} /> What changed</h3>
           {summary.changes.length === 0 && <p class="small muted">No change in mastery estimates this time (repeats of seen questions count only a little).</p>}

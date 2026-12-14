@@ -551,7 +551,7 @@ creatures arrive with the next picture. Widgets downloaded before this change ne
 **Study helper (💬 Ask).** A floating chat bubble on the question screen, running on the cheapest model (Haiku, about 0.03p per message). It sees only the current question, its ILO and the slide the question came from, and labels anything else as "beyond course materials". Before you answer, it gives hints but never the answer. Using it before answering marks that answer as *hinted*: a hinted answer counts half towards mastery, and a correct hinted answer is scheduled sooner (graded Hard), so retrieval practice stays honest. After you answer, it explains freely. Each question starts a fresh conversation.
 
 Sessions aim for **15 minutes or 24 questions**, then show a summary: answered, % correct, mastery changes per
-ILO, over- and under-confidence, and the next review due.
+ILO, over- and under-confidence split by question type, and the next review due.
 
 ### Colour choices and the evidence
 
