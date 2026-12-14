@@ -71,6 +71,7 @@ async function ingestOne(moduleId: string, f: File, progress: Progress): Promise
   const fileId = uid('f_');
   const now = Date.now();
   const newChunks: Chunk[] = [];
+  const removedChunks: Chunk[] = [];
   const hashes = await Promise.all(raw.map((r) => sha256(normalise(r.text))));
 
   let summary = '';
@@ -118,11 +119,9 @@ async function ingestOne(moduleId: string, f: File, progress: Progress): Promise
       });
     });
     for (const c of unmatched.values()) {
-      await d.put('chunks', { ...c, status: 'removed', updatedAt: now });
+      removedChunks.push(c);
       flagged.push({ chunkId: c.id, reason: `Passage no longer in latest upload of ${f.name}` });
     }
-    await d.put('files', { ...prev, status: 'superseded', blob: undefined });
-    await removeImagesForFile(prev.id);
     summary = `new version: ${added} new, ${changed} changed, ${unmatched.size} removed, ${moved} moved, ${same} unchanged`;
   }
 
@@ -138,10 +137,14 @@ async function ingestOne(moduleId: string, f: File, progress: Progress): Promise
     blob: kind === 'pdf' ? new Blob([buf], { type: 'application/pdf' }) : undefined,
   };
   const tx = d.transaction(['files', 'chunks', 'events'], 'readwrite');
+  if (prev) await tx.objectStore('files').put({ ...prev, status: 'superseded', blob: undefined });
+  for (const c of removedChunks) await tx.objectStore('chunks').put({ ...c, status: 'removed', updatedAt: now });
   await tx.objectStore('files').put(file);
   for (const c of newChunks) await tx.objectStore('chunks').put(c);
   await tx.objectStore('events').put({ id: uid('ev_'), moduleId, at: now, fileName: f.name, summary });
   await tx.done;
+
+  if (prev) await removeImagesForFile(prev.id);
 
   // Flag (never delete) items whose source changed; their attempts stay in history.
   if (flagged.length) await flagItemsForChunks(moduleId, flagged);
