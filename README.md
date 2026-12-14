@@ -411,7 +411,8 @@ and past papers.
   fall due on each of the next 7 days, split by module, counting only the questions you already have.
 * **⚡ Just 5 questions** (low-energy days): 5 questions you've seen before, due ones first, from the module with
   the most reviews left (`#/m/<id>/study/5`). About 2 minutes; it counts as a study day for the streak and towards
-  the day's reviews, and ends with "Keep going →" into the full review.
+  the day's reviews, and ends with "Keep going →" into the full review. Once the target is hit, a small "Keep going:
+  5 more" action remains on the card to start another short round. It does not change the target or its reward.
 * **Both modules every day**, each as its own block, starting with a different one each day. Spacing research
   favours short gaps (each module every day); new material sticks better studied in one block before switching.
 * **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)

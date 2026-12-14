@@ -74,11 +74,11 @@ function TargetView({ t }: { t: Target }) {
         </div>
       </div>
       <div class="tc-bar"><span style={{ width: `${frac * 100}%` }} /></div>
-      {!t.hit && quickMod && (
+      {quickMod && (
         <div class="tc-quick small">
-          <span class="muted">Not feeling it today?</span>
-          <button class="btn sm" onClick={() => go(`/m/${quickMod.id}/study/5`)}><Icon name="bolt" /> Just 5 questions</button>
-          <span class="muted tc-detail">About 2 minutes. It still counts as a study day for your streak.</span>
+          {!t.hit && <span class="muted">Not feeling it today?</span>}
+          <button class="btn sm" onClick={() => go(`/m/${quickMod.id}/study/5`)}><Icon name="bolt" /> {t.hit ? 'Keep going: 5 more' : 'Just 5 questions'}</button>
+          {!t.hit && <span class="muted tc-detail">About 2 minutes. It still counts as a study day for your streak.</span>}
         </div>
       )}
       <div class="tc-mods">
