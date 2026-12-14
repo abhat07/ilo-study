@@ -158,8 +158,6 @@ export function kvWinner(x: KvRow, y: KvRow): KvRow {
 const DUP_REASON = 'Duplicate generated on another device';
 
 export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
-  validateSnapshot(a);
-  validateSnapshot(b);
   // snapshots written before lectures existed lack these stores
   const A0 = { ...emptySnapshot().stores, ...a.stores }, B0 = { ...emptySnapshot().stores, ...b.stores };
   const R = Math.max(resetOf(A0), resetOf(B0));
