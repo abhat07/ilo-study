@@ -2,13 +2,12 @@ import { useState } from 'preact/hooks';
 import { byModule, db, ensureModules, notifyChange } from '../db';
 import { dueKeys, reviewable } from '../learn/points';
 import { masteryMap } from '../engine/session';
-import { QUEST_XP, loadGame, type GameState } from '../engine/game';
+import { loadGame, type GameState } from '../engine/game';
 import { lectureOverview, type LectureRow } from '../learn/overview';
 import { loadReef, type ReefState } from '../reef/state';
 import { uploadsComplete } from '../plan/store';
 import { reviewForecast } from '../plan/target';
 import type { Module } from '../types';
-import { Icon } from './Icon';
 
 export interface CardInfo {
   m: Module;
@@ -22,6 +21,8 @@ export interface CardInfo {
   lectures: LectureRow[];
   complete: boolean;
 }
+
+export type HomeData = Awaited<ReturnType<typeof load>>;
 
 export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: ReefState; forecast: number[] }> {
   const modules = await ensureModules();
@@ -92,7 +93,7 @@ export function AddModule({ onDone }: { onDone: () => void }) {
     onDone();
   };
   return (
-    <div class="card">
+    <div class="card neural-card">
       <h2>Add a module</h2>
       <label class="field">Module code</label>
       <input
@@ -124,60 +125,6 @@ export function AddModule({ onDone }: { onDone: () => void }) {
           Cancel
         </button>
       </div>
-    </div>
-  );
-}
-
-export function Quests({ g }: { g: GameState }) {
-  const done = g.quests.filter((q) => q.done).length;
-  return (
-    <div class="card">
-      <div class="row spread">
-        <h2><Icon name="flag" /> Daily quests</h2>
-        <span class="tag">{done}/3 · +{QUEST_XP} XP each</span>
-      </div>
-      {g.quests.map((q) => (
-        <div key={q.id} class={'quest' + (q.done ? ' done' : '')}>
-          <span class="qe">
-            {q.done ? <Icon name="check" size={18} /> : q.emoji}
-          </span>
-          <div class="qb">
-            <div class="small" style={{ fontWeight: 700 }}>
-              {q.label}
-            </div>
-            <div class="bar">
-              <span style={{ width: `${(q.progress / q.target) * 100}%` }} />
-            </div>
-          </div>
-          <span class="qx">
-            {q.progress}/{q.target}
-          </span>
-        </div>
-      ))}
-      <p class="muted small" style={{ marginBottom: '0px' }}>New quests every day.</p>
-    </div>
-  );
-}
-
-export function BadgeShelf({ g }: { g: GameState }) {
-  const earned = g.badges.filter((b) => b.earned).length;
-  return (
-    <div class="card">
-      <div class="row spread">
-        <h2><Icon name="trophy" /> Badges</h2>
-        <span class="tag">{earned}/{g.badges.length}</span>
-      </div>
-      <div class="badges">
-        {g.badges.map((b) => (
-          <div key={b.id} class={'bdg ' + (b.earned ? 'earned' : 'locked')} title={b.desc}>
-            <div class="be">
-              {b.earned ? b.emoji : <Icon name="lock" size={20} />}
-            </div>
-            <div class="bn">{b.name}</div>
-          </div>
-        ))}
-      </div>
-      <p class="muted small badge-hint" style={{ marginBottom: '0px' }}>Hover or long-press a badge to see how to earn it.</p>
     </div>
   );
 }

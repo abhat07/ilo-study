@@ -1,22 +1,10 @@
-import { loadWeek, markReportSeen, reportToShow, weekStart, type WeekReport } from '../reef/report';
+import { loadWeek, weekStart, type WeekReport } from '../reef/report';
 import { CreatureIcon } from '../reef/art';
-import { notifyChange } from '../db';
 import { useLive } from './common';
 import { Icon } from './Icon';
 
 const fmt = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-/** Home: the weekly reef report on Sunday (this week) and Monday–Tuesday (last week), until closed. */
-export function WeekReportHome() {
-  const r = useLive(async () => {
-    const start = await reportToShow();
-    return start === null ? null : loadWeek(start);
-  });
-  if (!r) return null;
-  if (!r.answered && !r.lectures.length) return null; // nothing to report
-  return <WeekReportCard r={r} onClose={() => void markReportSeen(r.start).then(notifyChange)} />;
-}
 
 /** Reef page: this week so far. */
 export function WeekSoFar() {

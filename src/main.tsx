@@ -5,7 +5,7 @@ import { hidesSidebar } from './ui/Sidebar';
 import { registerSW } from 'virtual:pwa-register';
 import './styles.css';
 import { ensureModules, onDataChange } from './db';
-import { HomeDashboard } from './ui/HomeDashboard';
+import { NeuralHome } from './ui/NeuralHome';
 import { ProgressPage } from './ui/Progress';
 import { Settings } from './ui/Settings';
 import { Upload } from './ui/Upload';
@@ -96,6 +96,7 @@ function Screen() {
   if (parts[0] === 'reef') return <ReefPage />;
   if (parts[0] === 'plan') return <PlanPage />;
   if (parts[0] === 'progress') return <ProgressPage />;
+  if (parts[0] === 'hub' && ['today', 'knowledge', 'progress'].includes(parts[1] ?? '')) return <NeuralHome />;
   if (parts[0] === 'm' && parts[1]) {
     const id = parts[1];
     if (parts[2] === 'upload') return <Upload key={id} moduleId={id} />;
@@ -110,7 +111,7 @@ function Screen() {
     }
     return <ModulePage key={id} moduleId={id} />;
   }
-  return <HomeDashboard />;
+  return <NeuralHome />;
 }
 
 function Safe({ children }: { children: ComponentChildren }) {
@@ -133,6 +134,7 @@ function Safe({ children }: { children: ComponentChildren }) {
 function App() {
   const [boot, setBoot] = useState(true);
   const [welcome, setWelcome] = useState(false);
+  const [welcomeLeaving, setWelcomeLeaving] = useState(false);
   const route = useRoute();
   const mods = useLive(sortedModules);
   useEffect(() => { if (!boot && isHomeRoute(location.hash)) setWelcome(true); }, [boot]);
@@ -145,7 +147,8 @@ function App() {
         <main class="app-main">
           <DemoBanner />
           <DemoGate>
-            <Safe><Screen /></Safe>
+            {/* Home starts building as the welcome dissolves, so its load-in plays through the fade */}
+            {!((boot || (welcome && !welcomeLeaving)) && isHomeRoute(route)) && <Safe><Screen /></Safe>}
           </DemoGate>
         </main>
         {!hidesSidebar(route) && <nav class="cortex-dock" aria-label="Main navigation">
@@ -164,7 +167,7 @@ function App() {
           <a href="#/settings" aria-label="Settings" data-tooltip="Settings" aria-current={top === 'settings' ? 'page' : undefined}><Icon name="gear" /></a>
         </nav>}
       </div>
-      {welcome && !boot && isHomeRoute(route) && <Welcome onDone={() => setWelcome(false)} />}
+      {welcome && !boot && isHomeRoute(route) && <Welcome onLeave={() => setWelcomeLeaving(true)} onDone={() => { setWelcome(false); setWelcomeLeaving(false); }} />}
       <CommandPalette />
     </>
   );

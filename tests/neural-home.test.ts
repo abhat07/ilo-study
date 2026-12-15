@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { homeSummary, progressFraction, targetMetrics } from '../src/ui/neural/summary';
+
+const card = (short: string, due: number, fresh: number) => ({ m: { short }, due, fresh }) as never;
+
+describe('neural home numbers', () => {
+  it('sums today’s reviews and lectures and picks the first actionable module', () => {
+    const result = homeSummary([card('AMB', 0, 0), card('GEN', 3, 2), card('BIO', 4, 1)]);
+    expect(result.reviews).toBe(7);
+    expect(result.lectures).toBe(3);
+    expect(result.first?.m.short).toBe('GEN');
+  });
+
+  it('keeps progress rings within their track', () => {
+    expect(progressFraction(3, 4)).toBe(.75);
+    expect(progressFraction(8, 4)).toBe(1);
+    expect(progressFraction(2, 0)).toBe(0);
+  });
+
+  it('combines planned review and lecture time and averages target progress', () => {
+    const result = targetMetrics({ modules: [
+      { reviewGoal: 4, reviewsDone: 2, goal: 1, doneToday: .5 },
+      { reviewGoal: 0, reviewsDone: 0, goal: .5, doneToday: .5 },
+    ] } as never);
+    expect(result.minutes).toBe(34);
+    expect(result.ring).toBeCloseTo(2 / 3);
+  });
+});

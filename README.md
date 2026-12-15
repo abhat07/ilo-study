@@ -404,7 +404,7 @@ different content, so papers are used for the **style** of assessment, not its t
 * Essays and mark schemes are kept for essay practice and mocks later.
 * Synced as kv `paper:<module>:<id>` and `paperfig:<paper>:<figure>`.
 
-## Daily target (`src/plan/target.ts`, top of the home screen)
+## Daily target (`src/plan/target.ts`, Today hub at `#/hub/today`)
 
 A daily target in **lecture progress** (the same rings as the lectures: 1.0 = one whole lecture), aimed at
 finishing every lecture of both modules by **31 Dec** (editable on the plan page), so January is free for review
@@ -432,6 +432,17 @@ and past papers.
   tasselled wobbegong).
 * Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
   removed by "Start again".
+
+## Home and study hubs (`src/ui/NeuralHome.tsx`)
+
+Home is a one-screen neural network with Today, Knowledge and Progress hubs. The hero shows the live date, a time-aware greeting, the daily target summary, exam countdowns, streak and XP readouts, yesterday’s score when available, search, and reef alerts. Select a neuron, use Enter or Space, or press 1, 2 or 3 to open its hub. Escape and “← Home” return to the network. Hub routes can also be opened directly at `#/hub/today`, `#/hub/knowledge` and `#/hub/progress`.
+
+- **Today**: today's plan as a checklist (each row opens its study step) with "Just 5 questions", reviews over the next 7 days, weakest topics with Drill buttons, and the morning briefing.
+- **Knowledge**: the lecture map (brighter = stronger) and each module's lectures with mastery, plus Add a module.
+- **Progress**: streak and XP, the 12-week activity map, this week, badges, a compact reef card (creatures, pending picks, bleaching, season) and daily quests.
+- Opening a hub: the other neurons fire into it, its membrane swells to fill the screen, and a synapse grows to each card, which opens out from where it lands. Closing runs it backwards.
+- After the intro, the welcome screen builds in and has one Continue button (or press Enter); Home grows in behind it as it fades.
+- Reduced-motion settings skip the entrance and hub animations.
 
 ## Progress (`src/learn/tracker.ts`, `src/ui/Progress.tsx`, `#/progress`)
 

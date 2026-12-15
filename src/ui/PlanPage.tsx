@@ -1,4 +1,4 @@
-/** #/plan: exam countdown and the day-by-day plan; plus the home card, write-ahead and module-wide ILO cards. */
+/** #/plan: exam countdown and the day-by-day plan, write-ahead and module-wide ILO cards. */
 import { useState } from 'preact/hooks';
 import { byModule } from '../db';
 import { loadPlan } from '../plan/load';
@@ -30,41 +30,6 @@ function TaskRow({ t }: { t: DayTask }) {
       <span class="small muted">{t.minutes ? `≈ ${fmtMin(t.minutes)}` : ''}</span>
       <button class="btn sm" onClick={() => go(taskPath(t))}>{t.placeholder ? 'Upload' : 'Go'}</button>
     </li>
-  );
-}
-
-/** Home: days to each exam and what to do today. */
-export function ExamCard() {
-  const plan = useLive(() => loadPlan());
-  if (!plan) return null;
-  const upcoming = plan.modules.filter((m) => m.phase === 'learn' || m.phase === 'review');
-  if (!upcoming.length) return null;
-  const today = plan.today.filter((t) => t.kind !== 'exam').slice(0, 4);
-  const mins = today.reduce((s, t) => s + t.minutes, 0);
-  return (
-    <div class="card exam-card">
-      <div class="row spread">
-        <h2><Icon name="plan" /> Exam countdown</h2>
-        <a class="small" href="#/plan">Full plan</a>
-      </div>
-      <div class="countdowns">
-        {upcoming.map((m) => (
-          <div key={m.id} class={'cd' + (m.daysLeft <= 7 ? ' soon' : '')}>
-            <b>{m.daysLeft}</b>
-            <span>day{m.daysLeft === 1 ? '' : 's'} to {m.short}</span>
-            <small>{fmtDate(m.examAt)} · {m.lecturesDone}/{m.lecturesTotal} lectures</small>
-          </div>
-        ))}
-      </div>
-      {today.length > 0 ? (
-        <>
-          <div class="small muted" style={{ margin: '8px 0 4px' }}>Today{mins ? ` (≈ ${fmtMin(mins)})` : ''}:</div>
-          <ul class="tasks">{today.map((t, i) => <TaskRow key={i} t={t} />)}</ul>
-        </>
-      ) : (
-        <p class="small muted">Nothing scheduled today: every lesson is done. Recap and weak spots keep it fresh.</p>
-      )}
-    </div>
   );
 }
 

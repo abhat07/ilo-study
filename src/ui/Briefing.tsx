@@ -1,4 +1,4 @@
-/** Home: today's briefing (learn/briefing.ts). The computer's version when it has written one, else the plain one. */
+/** Today hub: today's briefing (learn/briefing.ts). The computer's version when it has written one, else the plain one. */
 import { useState } from 'preact/hooks';
 import { todaysBriefing } from '../learn/briefing';
 import { useLive } from './common';
@@ -10,7 +10,7 @@ export function BriefingCard() {
   if (!b || hidden || (!b.today.length && !b.weak.length)) return null;
   const hide = () => { try { sessionStorage.setItem('ilo.briefHidden', new Date().toDateString()); } catch { /* private mode */ } setHidden(true); };
   return (
-    <div class="card brief-card">
+    <div class="card neural-card hub-card brief-card">
       <div class="row spread">
         <h2><Icon name="bell" /> Today’s briefing</h2>
         <button class="btn sm ghost" onClick={hide} aria-label="Hide the briefing">✕</button>

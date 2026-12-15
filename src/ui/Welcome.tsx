@@ -6,7 +6,7 @@ import { examDate } from '../plan/store';
 import { fmtLectures, loadTarget } from '../plan/target';
 import { settings } from '../settings';
 import { examDaysText, greeting } from '../welcome';
-import { go, useLive } from './common';
+import { useLive } from './common';
 
 const FACTS = [
   'Mitochondria have their own genome, inherited maternally in humans.',
@@ -15,7 +15,7 @@ const FACTS = [
   'DNA polymerases add nucleotides to a growing strand in the 5′ to 3′ direction.',
 ];
 
-export function Welcome({ onDone }: { onDone: () => void }) {
+export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const data = useLive(async () => {
     const [target, game, modules] = await Promise.all([loadTarget(), loadGame(), ensureModules()]);
@@ -47,33 +47,29 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   });
 
   const now = new Date();
-  const startModule = data?.target?.modules[0];
-  const startPath = startModule && (startModule.dueNow
-    ? `/m/${startModule.id}/study`
-    : startModule.next?.path ?? `/m/${startModule.id}/study`);
-  const enter = () => setLeaving(true);
+  const enter = () => { setLeaving(true); onLeave?.(); };
   const dayIndex = Math.floor(now.getTime() / 86_400_000);
 
   useEffect(() => {
     if (!leaving) return;
-    const timeout = window.setTimeout(onDone, 300);
+    const timeout = window.setTimeout(onDone, 800);
     return () => window.clearTimeout(timeout);
   }, [leaving, onDone]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || !startPath) return;
-      go(startPath);
+      if (event.key !== 'Enter') return;
       enter();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [startPath]);
+  }, []);
 
   return (
     <div class={`cortex-welcome${leaving ? ' entered' : ''}`} id="welcome">
       <div class="welcome-orbs" aria-hidden="true"><i /><i /><i /></div>
-      <div class="welcome-inner">
+      {/* contents fade in once the data is ready, instead of numbers popping into an empty card */}
+      <div class={`welcome-inner${data ? ' ready' : ''}`}>
         <div class="welcome-date">
           {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </div>
@@ -117,8 +113,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
 
         <p class="welcome-fact"><b>Biology fact</b> · {FACTS[((dayIndex % FACTS.length) + FACTS.length) % FACTS.length]}</p>
         <div class="welcome-actions">
-          <button class="btn primary" onClick={() => { if (startPath) go(startPath); enter(); }}>Start studying</button>
-          <button class="btn" onClick={enter}>Dashboard</button>
+          <button class="btn primary" onClick={enter}>Continue</button>
         </div>
       </div>
     </div>
