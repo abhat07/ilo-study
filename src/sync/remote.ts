@@ -30,6 +30,12 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
+/** "GitHub error 500 on PUT sync/data.json.gz: <GitHub's own message>", so a failure says which request and why */
+async function ghError(res: Response, what: string): Promise<Error> {
+  const why = await res.text().then((t) => { try { return JSON.parse(t).message ?? t; } catch { return t; } }, () => '');
+  return new Error(`GitHub error ${res.status} on ${what}${why ? `: ${String(why).slice(0, 200)}` : ''}`);
+}
+
 export class GitHubRemote implements Remote {
   constructor(private repo: string, private token: string) {}
 
@@ -63,7 +69,7 @@ export class GitHubRemote implements Remote {
     });
     if (res.status === 401) throw new RemoteAuthError('GitHub rejected the token.');
     if (res.status === 404) throw new RemoteAuthError('Repository not found, or the token has no access to it.');
-    if (!res.ok) throw new Error(`GitHub error ${res.status}`);
+    if (!res.ok) throw await ghError(res, 'repository check');
     const j = await res.json();
     return { private: !!j.private, canWrite: !!j.permissions?.push };
   }
@@ -71,10 +77,10 @@ export class GitHubRemote implements Remote {
   async get(path: string): Promise<RemoteFile | null> {
     const meta = await this.req(path);
     if (meta.status === 404) return null;
-    if (!meta.ok) throw new Error(`GitHub error ${meta.status}`);
+    if (!meta.ok) throw await ghError(meta, `GET ${path}`);
     const j = await meta.json();
     const raw = await this.req(path, { raw: true });
-    if (!raw.ok) throw new Error(`GitHub error ${raw.status}`);
+    if (!raw.ok) throw await ghError(raw, `GET ${path} (raw)`);
     return { bytes: new Uint8Array(await raw.arrayBuffer()), sha: j.sha };
   }
 
@@ -84,23 +90,23 @@ export class GitHubRemote implements Remote {
       body: JSON.stringify({ message, content: toBase64(bytes), ...(sha ? { sha } : {}) }),
     });
     if (res.status === 409 || res.status === 422) throw new ConflictError('The synced copy changed while syncing.');
-    if (!res.ok) throw new Error(`GitHub error ${res.status}`);
+    if (!res.ok) throw await ghError(res, `PUT ${path} (${Math.round(bytes.length / 1024)} KB)`);
     return (await res.json()).content.sha;
   }
 
   async remove(path: string, message: string): Promise<void> {
     const meta = await this.req(path);
     if (meta.status === 404) return;
-    if (!meta.ok) throw new Error(`GitHub error ${meta.status}`);
+    if (!meta.ok) throw await ghError(meta, `GET ${path}`);
     const { sha } = await meta.json();
     const res = await this.req(path, { method: 'DELETE', body: JSON.stringify({ message, sha }) });
-    if (!res.ok && res.status !== 404) throw new Error(`GitHub error ${res.status}`);
+    if (!res.ok && res.status !== 404) throw await ghError(res, `DELETE ${path}`);
   }
 
   async list(dir: string): Promise<string[]> {
     const res = await this.req(dir);
     if (res.status === 404) return [];
-    if (!res.ok) throw new Error(`GitHub error ${res.status}`);
+    if (!res.ok) throw await ghError(res, `list ${dir}`);
     const j = await res.json();
     return Array.isArray(j) ? j.map((e: { name: string }) => e.name) : [];
   }
