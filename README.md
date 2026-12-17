@@ -285,7 +285,8 @@ middle. When it finds a clear break (or the file is named for two lectures, e.g.
 **✂️ Two lectures in one transcript?** card appears on the module page (and under the upload results). It shows the
 words either side of the suggested point and why it was picked. **✓ Split here** approves it; **◀ Earlier / Later ▶**
 move it one passage; **Pick a different point** lists every point (⭐ marks the likely ones); the two lecture numbers
-can be changed; **Not two lectures** dismisses it. Nothing is split until you approve.
+can be changed; **Not two lectures** dismisses it. Nothing is split until you approve. A transcript from a folder
+upload that the folder already ties to one lecture (e.g. `L13 Hardy-Weinberg/transcript L13.srt`) gets no card.
 
 Splitting makes two transcript files (`L7 transcript - … (first part)`, `L8 transcript - … (second part)`) with the
 original times, uploads them the normal way, then removes the original: questions built on it are retired (answers
