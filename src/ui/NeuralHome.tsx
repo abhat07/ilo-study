@@ -97,6 +97,27 @@ export function NeuralHome() {
   }, []);
 
   useEffect(() => {
+    let width = innerWidth; // the iPhone keyboard changes height only, so ignore that
+    const closeForViewportChange = () => {
+      if (innerWidth === width) return;
+      width = innerWidth;
+      if (!location.hash.match(/^#\/hub\/(today|knowledge|progress)$/)) return;
+      void networkRef.current?.close();
+      document.querySelector('.neural-synapses')?.replaceChildren();
+      engineOpened.current = false;
+      inHubTransition.current = true;
+      setClosingHub(null);
+      location.hash = '/';
+    };
+    addEventListener('resize', closeForViewportChange);
+    addEventListener('orientationchange', closeForViewportChange);
+    return () => {
+      removeEventListener('resize', closeForViewportChange);
+      removeEventListener('orientationchange', closeForViewportChange);
+    };
+  }, []);
+
+  useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 10_000);
     return () => clearInterval(timer);
   }, []);
@@ -220,6 +241,14 @@ export function NeuralHome() {
       aiMessage={aiMessage}
       summary={<>Tonight: <b>{targetDue} reviews</b> and <b>{fmtLectures(targetLectures)} lectures</b>, about <b>{formatDuration(targetMetricsForSummary.minutes)}</b>. {first ? <>Start with <a href={`#${first.path}`}>{first.label}</a>.</> : 'You’re all caught up.'}</>}
     />
+    <div class="neural-hub-cards" aria-label="Study hubs">
+      {currentHubs.map((hub) => <button key={hub.id} class="neural-hub-card" onClick={() => { location.hash = `/hub/${hub.id}`; }}>
+        <span class="neural-hub-card-title" style={{ color: hub.color }}>{hub.title}</span>
+        <strong>{hub.value}</strong>
+        <span>{hub.subline}</span>
+        <b>{hub.action}</b>
+      </button>)}
+    </div>
     <div class={`neural-stage${displayedHub ? ' dormant' : ''}`} ref={stageRef}>
       <svg class="neural-network" ref={svgRef} viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Study hubs" />
     </div>

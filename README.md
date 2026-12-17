@@ -444,6 +444,10 @@ Home is a one-screen neural network with Today, Knowledge and Progress hubs. The
 - After the intro, the welcome screen builds in and has one Continue button (or press Enter); Home grows in behind it as it fades.
 - Reduced-motion settings skip the entrance and hub animations.
 
+### Phones (iPhone)
+
+The floating dock stays above the safe area, scrolls sideways when needed, and leaves room below page content. On screens narrower than 700px, Home shows Today, Knowledge and Progress as large cards; the status bar and dock safe areas are respected. TopBar shows an Offline chip when the device loses its connection. Install from Safari with **Share > Add to Home Screen**. If Cortex was already installed, remove it and add it again to pick up the Cortex name.
+
 ## Progress (`src/learn/tracker.ts`, `src/ui/Progress.tsx`, `#/progress`)
 
 Opened from the **Progress** button on Home. Nothing new is stored: every number comes from the answers already saved.

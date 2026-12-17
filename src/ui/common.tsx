@@ -73,6 +73,16 @@ export function TopBar(props: { title: string; back?: string; children?: Compone
   const ai = useAi();
   const sync = useSync();
   const update = useUpdatePending();
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const setOnlineState = () => setOnline(navigator.onLine);
+    addEventListener('online', setOnlineState);
+    addEventListener('offline', setOnlineState);
+    return () => {
+      removeEventListener('online', setOnlineState);
+      removeEventListener('offline', setOnlineState);
+    };
+  }, []);
   return (
     <div class="topbar">
       {props.back !== undefined && (
@@ -82,6 +92,7 @@ export function TopBar(props: { title: string; back?: string; children?: Compone
       )}
       <h1>{props.back === undefined && <span class="logo" aria-hidden="true"><Icon name="book" size={15} /></span>}{props.title}</h1>
       {props.children}
+      {!online && <span class="chip offline-chip" role="status">Offline</span>}
       {update && (
         <button class="chip" title="A new version is ready: reload to get it" aria-label="New version ready, reload" onClick={applyUpdate}>
           New version: reload
