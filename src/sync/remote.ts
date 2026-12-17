@@ -37,7 +37,52 @@ async function ghError(res: Response, what: string): Promise<Error> {
 }
 
 export class GitHubRemote implements Remote {
+  /** the commit made by this remote's last successful write */
+  private lastCommit: string | null = null;
+
   constructor(private repo: string, private token: string) {}
+
+  private git(path: string, init: RequestInit = {}): Promise<Response> {
+    return fetch(`https://api.github.com/repos/${this.repo}/${path}`, {
+      ...init,
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${this.token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      },
+    });
+  }
+
+  /**
+   * Replace the repo's history with one commit holding the current files, so old copies of the
+   * synced data stop piling up (each sync stores a full copy). Runs only when the newest commit is
+   * this remote's own last write, i.e. nothing else wrote since. Returns true when it squashed.
+   * shortcut: another device writing in the second between the check and the ref update loses that
+   * one write (its data goes up again on its next sync); fine for one person's devices.
+   */
+  async squash(message: string): Promise<boolean> {
+    if (!this.lastCommit) return false;
+    const repo = await this.git('');
+    if (!repo.ok) throw await ghError(repo, 'repository check');
+    const ref = `git/refs/heads/${(await repo.json()).default_branch}`;
+    const head = await this.git(ref);
+    if (!head.ok) throw await ghError(head, `GET ${ref}`);
+    const headSha: string = (await head.json()).object.sha;
+    if (headSha !== this.lastCommit) return false;
+    const c = await this.git(`git/commits/${headSha}`);
+    if (!c.ok) throw await ghError(c, 'GET head commit');
+    const commit = await c.json();
+    if (!commit.parents?.length) return false; // already a single commit
+    const made = await this.git('git/commits', { method: 'POST', body: JSON.stringify({ message, tree: commit.tree.sha, parents: [] }) });
+    if (!made.ok) throw await ghError(made, 'create squashed commit');
+    const sha: string = (await made.json()).sha;
+    const moved = await this.git(ref, { method: 'PATCH', body: JSON.stringify({ sha, force: true }) });
+    if (!moved.ok) throw await ghError(moved, `PATCH ${ref}`);
+    this.lastCommit = sha;
+    return true;
+  }
 
   private url(path: string) {
     return `https://api.github.com/repos/${this.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
@@ -91,7 +136,9 @@ export class GitHubRemote implements Remote {
     });
     if (res.status === 409 || res.status === 422) throw new ConflictError('The synced copy changed while syncing.');
     if (!res.ok) throw await ghError(res, `PUT ${path} (${Math.round(bytes.length / 1024)} KB)`);
-    return (await res.json()).content.sha;
+    const j = await res.json();
+    this.lastCommit = j.commit.sha;
+    return j.content.sha;
   }
 
   async remove(path: string, message: string): Promise<void> {
@@ -101,6 +148,7 @@ export class GitHubRemote implements Remote {
     const { sha } = await meta.json();
     const res = await this.req(path, { method: 'DELETE', body: JSON.stringify({ message, sha }) });
     if (!res.ok && res.status !== 404) throw await ghError(res, `DELETE ${path}`);
+    if (res.ok) this.lastCommit = (await res.json()).commit.sha;
   }
 
   async list(dir: string): Promise<string[]> {

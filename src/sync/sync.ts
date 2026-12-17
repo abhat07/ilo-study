@@ -17,7 +17,7 @@ import { canonical, emptySnapshot, mergeSection, mergeSnapshots, moduleRank, val
 import { enforceReset, isSyncedGameKey, RESET_KEY } from './reset';
 
 const DATA_PATH = 'sync/data.json.gz';
-const K = { repo: 'ilo.syncRepo', token: 'ilo.syncToken', last: 'ilo.syncLast', error: 'ilo.syncError', device: 'ilo.deviceName' };
+const K = { repo: 'ilo.syncRepo', token: 'ilo.syncToken', last: 'ilo.syncLast', error: 'ilo.syncError', device: 'ilo.deviceName', squashed: 'ilo.syncSquashed' };
 
 // ---------------- settings ----------------
 
@@ -358,7 +358,13 @@ export function syncNow(reason = 'manual'): Promise<void> {
       // and today's target for the daily-target widget (only when it changed, at most every 2 minutes)
       void import('../ui/reefSnapshot')
         .then(async (m) => { await m.publishTarget(remote); await m.publishWidget(remote); })
-        .catch((e) => console.warn('widget', e));
+        .catch((e) => console.warn('widget', e))
+        // once a day, drop old copies of the synced data from the repo's history (after the widgets, so they're in it)
+        .then(async () => {
+          if (Date.now() - Number(localStorage.getItem(K.squashed) ?? 0) < 24 * 3600_000) return;
+          if (await remote.squash(`Cortex sync data (history cleared by ${syncSettings.device()})`)) localStorage.setItem(K.squashed, String(Date.now()));
+        })
+        .catch((e) => console.warn('squash', e));
       const now = new Date().toISOString();
       localStorage.setItem(K.last, now);
       localStorage.removeItem(K.error);

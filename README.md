@@ -66,7 +66,9 @@ network address. Everything works except offline mode.
 Settings → **🔄 Sync across devices** keeps uploads, ILOs, questions, progress, XP and spend the same on every
 device. The data goes through a **private GitHub repository** (e.g. `abhat07/ilo-study-data`):
 
-* `sync/data.json.gz`: everything except original PDFs, as one gzip-compressed snapshot.
+* `sync/data.json.gz`: everything except original PDFs, as one gzip-compressed snapshot. Each sync that changes it makes
+  a commit with a full new copy, so once a day the app replaces the repo's history with a single commit of the
+  current files (only when nothing else wrote since its own last write). Old copies are not kept.
 * `blobs/<sha256>.pdf`: original PDFs. Each is uploaded once and downloaded on another device only when you
   press "Show original slide". Files over 20 MB stay on this device only (GitHub refuses uploads that big), and
   a file GitHub refuses is skipped so the rest of the sync still goes through.
