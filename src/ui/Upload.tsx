@@ -119,7 +119,9 @@ export function Upload({ moduleId }: { moduleId: string }) {
               type="file"
               hidden
               disabled={busy}
-              {...{ webkitdirectory: '', directory: '' }}
+              multiple
+              // Preact sets this as a DOM property: '' would become false and open a single-file picker.
+              {...{ webkitdirectory: true, directory: '' }}
               onChange={(e) => onFiles(e.currentTarget.files)}
             />
           </label>
