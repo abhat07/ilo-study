@@ -81,7 +81,7 @@ export function Upload({ moduleId }: { moduleId: string }) {
     setDragOver(false);
     if (busy || !e.dataTransfer) return;
     const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean) as FileSystemEntry[];
-    const files = entries.length ? (await Promise.all(entries.map(readEntry))).flat() : [...e.dataTransfer.files];
+    const files = entries.length ? (await Promise.all(entries.map((entry) => readEntry(entry)))).flat() : [...e.dataTransfer.files];
     onFiles(files);
   };
 
@@ -212,9 +212,14 @@ function UploadsComplete({ moduleId }: { moduleId: string }) {
 }
 
 /** Recursively read files from a dropped folder. */
-async function readEntry(entry: FileSystemEntry): Promise<File[]> {
+async function readEntry(entry: FileSystemEntry, parentPath = ''): Promise<File[]> {
+  const relPath = parentPath ? `${parentPath}/${entry.name}` : entry.name;
   if (entry.isFile) {
-    return new Promise((res) => (entry as FileSystemFileEntry).file((f) => res([f]), () => res([])));
+    return new Promise((res) => (entry as FileSystemFileEntry).file((f) => {
+      const withPath = new File([f], f.name, { type: f.type, lastModified: f.lastModified });
+      Object.defineProperty(withPath, 'webkitRelativePath', { value: relPath });
+      res([withPath]);
+    }, () => res([])));
   }
   if (entry.isDirectory) {
     const reader = (entry as FileSystemDirectoryEntry).createReader();
@@ -225,7 +230,7 @@ async function readEntry(entry: FileSystemEntry): Promise<File[]> {
       if (!batch.length) break;
       all.push(...batch);
     }
-    return (await Promise.all(all.map(readEntry))).flat();
+    return (await Promise.all(all.map((child) => readEntry(child, relPath)))).flat();
   }
   return [];
 }

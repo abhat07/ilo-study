@@ -24,6 +24,8 @@ export interface SourceFile {
   id: string;
   moduleId: string;
   name: string;
+  /** Original folder location for uploads made with the whole-folder picker. */
+  relPath?: string;
   kind: 'pdf' | 'pptx' | 'docx' | 'transcript' | 'text';
   size: number;
   hash: string; // sha-256 of bytes

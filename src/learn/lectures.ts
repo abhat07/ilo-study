@@ -24,6 +24,42 @@ export function lectureNumbers(name: string): number[] {
   return cbg ? [Number(cbg[1])] : [];
 }
 
+/** Folder names in webkitRelativePath take precedence over a file's own name. */
+export function lectureNumbersFor(relPath: string | undefined, name: string): number[] {
+  if (relPath) {
+    const parts = relPath.split(/[\\/]/).filter(Boolean);
+    // Skip the module directory and filename; inspect nested folders from nearest to farthest.
+    for (const folder of parts.slice(1, -1).reverse()) {
+      if (/^L\s*0*\d{1,2}(?:\s*[-–]\s*0*\d{1,2})?(?:\b|\s)/i.test(folder)) {
+        const nums = lectureNumbers(folder);
+        // A split file ("transcript L9" inside "L09-10") keeps its own number when it sits inside the folder's range.
+        const own = lectureNumbers(name);
+        if (nums.length && own.length && own.every((n) => nums.includes(n))) return own;
+        if (nums.length) return nums;
+      }
+    }
+  }
+  return lectureNumbers(name);
+}
+
+export function isModuleWideFile(name: string, relPath?: string): boolean {
+  if (/module[\s_-]*wide|overarching|\baims?\b/i.test(name)) return true;
+  const rootFile = !!relPath && relPath.split(/[\\/]/).filter(Boolean).length === 2;
+  if (rootFile && /ilo|learning[\s_-]*outcome|objective/i.test(name)) return true;
+  // Preserve legacy files such as ILO_list_Lectures_1-9.
+  return /ilo|learning[\s_-]*outcome|objective/i.test(name) && lectureNumbers(name).length > 3;
+}
+
+function isWorkshop(name: string, relPath?: string): boolean {
+  return /workshop/i.test(name) || !!relPath?.split(/[\\/]/).slice(1, -1).some((p) => /workshop/i.test(p));
+}
+
+export function lectureNumbersForUpload(relPath: string | undefined, name: string): number[] {
+  // Multi-lecture workshops belong in Other material so they do not masquerade as module-wide ILOs.
+  if (isWorkshop(name, relPath) && lectureNumbersFor(relPath, name).length > 3) return [0];
+  return lectureNumbersFor(relPath, name);
+}
+
 /** A readable title from a file name: "Lecture_05_Genomic_libraries.pptx" → "Genomic libraries". */
 export function titleFromFile(name: string): string {
   let t = name.replace(/\.[^.]+$/, '');
@@ -43,7 +79,7 @@ export function titleFromFile(name: string): string {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
 
-const isModuleWide = (f: SourceFile) => lectureNumbers(f.name).length > 3; // e.g. an ILO list for lectures 1-9
+const isModuleWide = (f: SourceFile) => isModuleWideFile(f.name, f.relPath);
 
 export async function buildLectures(moduleId: string): Promise<Lecture[]> {
   const d = await db();
@@ -73,7 +109,7 @@ export async function buildLectures(moduleId: string): Promise<Lecture[]> {
   const placed = new Set(existing.filter((l) => l.userEdited).flatMap((l) => l.fileIds));
   for (const f of active) {
     if (placed.has(f.id) || isModuleWide(f)) continue;
-    const nums = lectureNumbers(f.name);
+    const nums = lectureNumbersForUpload(f.relPath, f.name);
     for (const n of nums.length ? nums : [0]) {
       const L = get(n);
       if (!L.fileIds.includes(f.id)) L.fileIds.push(f.id);

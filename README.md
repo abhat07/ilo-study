@@ -138,7 +138,9 @@ Written answers are the main cost. A session with 5 of them costs about 10p, and
 
 1. **Home → Upload material** on a module. Choose **Upload a whole folder** (or drag the folder onto the card on a
    laptop) to add all of a module's slides (PDF/PPTX), transcripts (VTT/SRT/TXT), DOCX notes and ILO list at once.
-   Files the app cannot read (for example .apkg or .xlsx) are skipped and listed. ILO documents are read first.
+   Files the app cannot read (for example .apkg or .xlsx) are skipped and listed. For folder uploads, lecture
+   numbers come from the lecture folder names first, so files are grouped as organised on disk; a number in a
+   filename is used only when no lecture folder supplies one. ILO documents are read first.
 2. **Check ILOs.** The app copies ILOs out of your files: "Learning outcomes" slides, "By the end of this lecture
    you should be able to…" lists, or an ILO document. Edit, reorder, delete or paste ILOs, then confirm. Nothing is
    generated before you confirm.

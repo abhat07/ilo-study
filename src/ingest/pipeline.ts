@@ -8,6 +8,7 @@ import { detectIlos, looksLikeIloDoc, type IloCandidate } from './ilo';
 import { lexicalMap } from './lexical';
 import { locatorKey, normalise } from './text';
 import { imageCountForFile, removeImagesForFile, saveSlideImages } from './slideImages';
+import { isModuleWideFile, lectureNumbersForUpload } from '../learn/lectures';
 
 export interface IngestResult {
   fileName: string;
@@ -67,7 +68,9 @@ async function ingestOne(moduleId: string, f: File, progress: Progress): Promise
   const raw = (await extract(f, kind, progress)).filter((c) => c.text.trim().length > 0);
   if (raw.length === 0) return { result: { fileName: f.name, outcome: 'empty', detail: 'No readable text found.' }, ilos: [] };
 
-  const prev = moduleFiles.find((x) => x.name === f.name && x.status === 'active');
+  const relPath = f.webkitRelativePath || undefined;
+  const prev = moduleFiles.find((x) => x.status === 'active' && (relPath ? x.relPath === relPath || (!x.relPath && x.name === f.name) : x.name === f.name && !x.relPath));
+  const fileKey = relPath ?? f.name;
   const fileId = uid('f_');
   const now = Date.now();
   const newChunks: Chunk[] = [];
@@ -79,7 +82,7 @@ async function ingestOne(moduleId: string, f: File, progress: Progress): Promise
   if (!prev) {
     raw.forEach((r, i) => {
       newChunks.push({
-        id: `${f.name}|${locatorKey(r.locator)}`,
+        id: `${fileKey}|${locatorKey(r.locator)}`,
         moduleId, fileId, fileName: f.name, locator: r.locator, text: r.text, hash: hashes[i], ocr: r.ocr,
         iloIds: [], mappedBy: 'none', status: 'active', updatedAt: now,
       });
@@ -113,7 +116,7 @@ async function ingestOne(moduleId: string, f: File, progress: Progress): Promise
       }
       added++;
       newChunks.push({
-        id: `${f.name}|${locatorKey(r.locator)}|${h.slice(0, 8)}`,
+        id: `${fileKey}|${locatorKey(r.locator)}|${h.slice(0, 8)}`,
         moduleId, fileId, fileName: f.name, locator: r.locator, text: r.text, hash: h, ocr: r.ocr,
         iloIds: [], mappedBy: 'none', status: 'active', updatedAt: now,
       });
@@ -126,12 +129,14 @@ async function ingestOne(moduleId: string, f: File, progress: Progress): Promise
   }
 
   const fullText = raw.map((r) => r.text).join('\n');
-  const isIloDoc = looksLikeIloDoc(f.name, fullText);
-  const lecture = f.name.replace(/\.[^.]+$/, '');
+  const moduleWide = isModuleWideFile(f.name, relPath);
+  const isIloDoc = moduleWide || looksLikeIloDoc(f.name, fullText);
+  const lectureNums = lectureNumbersForUpload(relPath, f.name);
+  const lecture = moduleWide ? 'module-wide' : lectureNums.length ? `Lecture ${lectureNums.join('-')}` : f.name.replace(/\.[^.]+$/, '');
   const ilos = detectIlos(newChunks.map((c) => ({ id: c.id, text: c.text })), lecture, isIloDoc);
 
   const file: SourceFile = {
-    id: fileId, moduleId, name: f.name, kind, size: f.size, hash, uploadedAt: now,
+    id: fileId, moduleId, name: f.name, relPath, kind, size: f.size, hash, uploadedAt: now,
     hasIlos: ilos.length > 0, status: 'active', version: (prev?.version ?? 0) + 1,
     chunkCount: newChunks.length, ocrCount: newChunks.filter((c) => c.ocr).length,
     blob: kind === 'pdf' ? new Blob([buf], { type: 'application/pdf' }) : undefined,
