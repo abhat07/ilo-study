@@ -34,3 +34,13 @@ describe('folder uploads', () => {
     expect(lectureNumbers('slides_2027.pptx')).toEqual([]);
   });
 });
+
+describe('split proposals after a folder upload', () => {
+  it('skips transcripts a folder already ties to one lecture, keeps checking the rest', async () => {
+    const { alreadyOneLecture } = await import('../src/learn/split');
+    expect(alreadyOneLecture({ name: 'transcript L13 (Panopto 15 Oct).srt', relPath: 'AMB/L13 RNA regulation and translation/transcript L13 (Panopto 15 Oct).srt' })).toBe(true);
+    expect(alreadyOneLecture({ name: 'transcript L9 (Panopto 16 Nov).srt', relPath: 'Genetics/L09-10 Developmental genetics/transcript L9 (Panopto 16 Nov).srt' })).toBe(true);
+    expect(alreadyOneLecture({ name: 'Lecture 7 recording.vtt' })).toBe(false); // flat upload: still checked
+    expect(alreadyOneLecture({ name: 'recording.vtt', relPath: 'Genetics/L09-10 Developmental genetics/recording.vtt' })).toBe(false); // two lectures
+  });
+});

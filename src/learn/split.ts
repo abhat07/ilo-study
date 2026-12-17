@@ -13,7 +13,7 @@ import { byModule, db, notifyChange } from '../db';
 import { ingestFiles, mapModule, removeFile, type IngestResult } from '../ingest/pipeline';
 import { tokens } from '../ingest/lexical';
 import type { Chunk, Lecture } from '../types';
-import { buildLectures, lectureNumbers } from './lectures';
+import { buildLectures, lectureNumbers, lectureNumbersForUpload } from './lectures';
 import { isTranscript, redoUnstartedSections } from './sections';
 
 export const SPLIT_PREFIX = 'split:';
@@ -120,6 +120,10 @@ async function lectureOf(moduleId: string, fileId: string): Promise<Lecture | un
   return (await byModule('lectures', moduleId)).find((l) => l.fileIds.includes(fileId) && l.number);
 }
 
+/** A folder upload that already ties this transcript to one lecture ("L13 …/transcript L13.srt") is already split. */
+export const alreadyOneLecture = (f: { name: string; relPath?: string }): boolean =>
+  !!f.relPath && lectureNumbersForUpload(f.relPath, f.name).length === 1;
+
 /** After an upload: check each new transcript for two lectures. Returns how many proposals were made. */
 export async function checkNewTranscripts(moduleId: string, results: IngestResult[]): Promise<number> {
   const added = new Set(results.filter((r) => r.outcome === 'added' || r.outcome === 'updated').map((r) => r.fileName));
@@ -127,7 +131,7 @@ export async function checkNewTranscripts(moduleId: string, results: IngestResul
   const files = (await byModule('files', moduleId)).filter((f) => f.status === 'active' && added.has(f.name));
   let n = 0;
   for (const f of files) {
-    if (!isTranscript(f) || lectureNumbers(f.name).length > 3) continue;
+    if (!isTranscript(f) || lectureNumbers(f.name).length > 3 || alreadyOneLecture(f)) continue;
     if (await proposeSplit(f.id)) n++;
   }
   return n;
