@@ -68,7 +68,8 @@ device. The data goes through a **private GitHub repository** (e.g. `abhat07/ilo
 
 * `sync/data.json.gz`: everything except original PDFs, as one gzip-compressed snapshot.
 * `blobs/<sha256>.pdf`: original PDFs. Each is uploaded once and downloaded on another device only when you
-  press "Show original slide".
+  press "Show original slide". Files over 20 MB stay on this device only (GitHub refuses uploads that big), and
+  a file GitHub refuses is skipped so the rest of the sync still goes through.
 * `img/<sha256>.jpg`: slide pictures from PowerPoints, the same way. Up to 30 go up per sync (GitHub limits how
   fast files can be created), so a big batch of decks takes a few minutes to reach your other devices.
 

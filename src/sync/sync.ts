@@ -237,6 +237,8 @@ export async function syncOnce(remote: Remote, device = 'device'): Promise<SyncR
   throw new Error('Could not sync: the synced copy kept changing. Try again in a moment.');
 }
 
+const BLOB_MAX = 20 * 1024 * 1024;
+
 /** Upload original PDFs the synced copy doesn't have yet. */
 async function pushBlobs(remote: Remote, device: string): Promise<number> {
   const files = (await (await db()).getAll('files')).filter((f) => f.blob && f.status === 'active');
@@ -245,13 +247,16 @@ async function pushBlobs(remote: Remote, device: string): Promise<number> {
   let n = 0;
   for (const f of files) {
     const name = `${f.hash}.pdf`;
-    if (have.has(name) || f.blob!.size > 45 * 1024 * 1024) continue;
+    // GitHub's contents API answers 500 for very large uploads; those originals stay on this device only
+    if (have.has(name) || f.blob!.size > BLOB_MAX) continue;
     try {
       await remote.put(`blobs/${name}`, new Uint8Array(await f.blob!.arrayBuffer()), null, `add ${f.name} from ${device}`);
       have.add(name);
       n++;
     } catch (e) {
-      if (!(e instanceof ConflictError)) throw e; // already uploaded by another device
+      if (e instanceof RemoteAuthError) throw e;
+      // ConflictError: another device uploaded it. Anything else: skip this file so the rest still sync.
+      if (!(e instanceof ConflictError)) console.warn(`Could not upload ${f.name}:`, e);
     }
   }
   return n;

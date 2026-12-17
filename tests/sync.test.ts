@@ -222,6 +222,30 @@ describe('sync across devices', () => {
 import { removeFile } from '../src/ingest/pipeline';
 import { pickTargets } from '../src/engine/generate';
 
+describe('file uploads', () => {
+  it('a file GitHub refuses does not stop the others or the sync', async () => {
+    devices.clear();
+    use('mac');
+    const remote = new MemoryRemote();
+    const put = remote.put.bind(remote);
+    remote.put = async (path, bytes, sha, msg) => {
+      if (path === 'blobs/bad.pdf') throw new Error('GitHub error 500');
+      return put(path, bytes, sha, msg);
+    };
+    const d = await db();
+    await d.put('modules', mod);
+    for (const h of ['bad', 'good']) {
+      await d.put('files', {
+        id: `f-${h}`, moduleId: mod.id, name: `${h}.pdf`, kind: 'pdf', size: 3, hash: h, uploadedAt: T0, hasIlos: false,
+        status: 'active', version: 1, chunkCount: 0, ocrCount: 0, blob: new Blob([new Uint8Array([1, 2, 3])]),
+      });
+    }
+    const r = await syncOnce(remote, 'mac');
+    expect(r.pushed).toBe(true);
+    expect(await remote.list('blobs')).toEqual(['good.pdf']);
+  });
+});
+
 describe('removing a file', () => {
   it('retires its questions everywhere, keeps answers, and deletes the PDF from the synced copy', async () => {
     devices.clear();
