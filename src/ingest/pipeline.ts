@@ -4,7 +4,7 @@ import type { Chunk, Ilo, Item, SourceFile } from '../types';
 import { AiUnavailableError, aiStatus, callJSON } from '../ai/client';
 import { ILO_SCHEMA, ILO_SYSTEM, MAP_SCHEMA, MAP_SYSTEM, iloUser, mapPrefix, mapUser, type IloOut, type MapOut } from '../ai/prompts';
 import { extract, fileKind, type Progress } from './extract';
-import { detectIlos, looksLikeIloDoc, type IloCandidate } from './ilo';
+import { detectIlos, detectIlosInText, looksLikeIloDoc, type IloCandidate } from './ilo';
 import { lexicalMap } from './lexical';
 import { locatorKey, normalise } from './text';
 import { imageCountForFile, removeImagesForFile, saveSlideImages } from './slideImages';
@@ -128,12 +128,15 @@ async function ingestOne(moduleId: string, f: File, progress: Progress): Promise
     summary = `new version: ${added} new, ${changed} changed, ${unmatched.size} removed, ${moved} moved, ${same} unchanged`;
   }
 
-  const fullText = raw.map((r) => r.text).join('\n');
+  // plain text loses its line breaks in passages; ILO detection needs them
+  const srcText = kind === 'text' ? (await f.text()).replace(/\r/g, '') : '';
+  const fullText = srcText || raw.map((r) => r.text).join('\n');
   const moduleWide = isModuleWideFile(f.name, relPath);
   const isIloDoc = moduleWide || looksLikeIloDoc(f.name, fullText);
   const lectureNums = lectureNumbersForUpload(relPath, f.name);
   const lecture = moduleWide ? 'module-wide' : lectureNums.length ? `Lecture ${lectureNums.join('-')}` : f.name.replace(/\.[^.]+$/, '');
-  const ilos = detectIlos(newChunks.map((c) => ({ id: c.id, text: c.text })), lecture, isIloDoc);
+  const chunkTexts = newChunks.map((c) => ({ id: c.id, text: c.text }));
+  const ilos = srcText ? detectIlosInText(srcText, chunkTexts, lecture, isIloDoc) : detectIlos(chunkTexts, lecture, isIloDoc);
 
   const file: SourceFile = {
     id: fileId, moduleId, name: f.name, relPath, kind, size: f.size, hash, uploadedAt: now,

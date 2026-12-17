@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lectureNumbers, titleFromFile } from '../src/learn/lectures';
+import { detectIlosInText } from '../src/ingest/ilo';
+import { plainTextToChunks } from '../src/ingest/text';
 
 describe('lecture detection from file names', () => {
   const cases: [string, number[], string][] = [
@@ -148,5 +150,19 @@ describe('step-by-step lessons', () => {
     expect(unwritten).toBeGreaterThanOrEqual(2 * one - 1);
     expect(unwritten).toBeLessThanOrEqual(2 * one);
     expect(lectureMinutes({ ...lec, id: 'L2', iloIds: ['X', 'Y'] }, [], items, latestScores([])).total).toBe(18);
+  });
+});
+
+describe('ILO list in a plain .txt file', () => {
+  it('proposes one candidate per line, though the passage joins the lines', () => {
+    const src = [
+      'Intended learning outcomes:',
+      ...Array.from({ length: 8 }, (_, i) => `Understand how DNA sequencing method number ${i + 1} reads bases from a template strand using polymerase`),
+    ].join('\n');
+    const chunks = plainTextToChunks(src).map((c, i) => ({ id: `c${i}`, text: c.text }));
+    expect(chunks.length).toBe(1); // passage chunking unchanged
+    const ilos = detectIlosInText(src, chunks, 'Lecture 20', true);
+    expect(ilos.length).toBe(8);
+    expect(ilos[0]).toMatchObject({ text: expect.stringMatching(/^Understand how DNA sequencing method number 1 /), lecture: 'Lecture 20', chunkId: 'c0' });
   });
 });

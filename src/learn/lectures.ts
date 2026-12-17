@@ -105,13 +105,14 @@ export async function buildLectures(moduleId: string): Promise<Lecture[]> {
   };
   for (const l of existing) if (l.userEdited) get(l.number);
 
-  // files → lectures (a file already placed by you stays put)
+  // files → lectures (a lecture you edited keeps your file list; a file you placed still joins its other, unedited lectures)
   const placed = new Set(existing.filter((l) => l.userEdited).flatMap((l) => l.fileIds));
   for (const f of active) {
-    if (placed.has(f.id) || isModuleWide(f)) continue;
+    if (isModuleWide(f)) continue;
     const nums = lectureNumbersForUpload(f.relPath, f.name);
     for (const n of nums.length ? nums : [0]) {
       const L = get(n);
+      if (placed.has(f.id) && L.userEdited) continue;
       if (!L.fileIds.includes(f.id)) L.fileIds.push(f.id);
     }
   }

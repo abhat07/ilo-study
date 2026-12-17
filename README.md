@@ -145,7 +145,8 @@ Written answers are the main cost. A session with 5 of them costs about 10p, and
    numbers come from the lecture folder names first, so files are grouped as organised on disk; a number in a
    filename is used only when no lecture folder supplies one. ILO documents are read first.
 2. **Check ILOs.** The app copies ILOs out of your files: "Learning outcomes" slides, "By the end of this lecture
-   you should be able to…" lists, or an ILO document. Edit, reorder, delete or paste ILOs, then confirm. Nothing is
+   you should be able to…" lists, or an ILO document. A plain .txt ILO list with one outcome per line gives one ILO
+   per line. Edit, reorder, delete or paste ILOs, then confirm. Nothing is
    generated before you confirm.
 3. The app matches every passage to ILOs and flags ILOs with **thin coverage** (fewer than 2 passages), then
    starts writing questions in the background.
@@ -207,7 +208,8 @@ Each module is split into **lectures** (`src/learn/lectures.ts`). The split is a
   1–9 belongs to no single lecture.
 * **ILOs** go to the lecture whose slides were matched to them most often. An explicit "Lecture N" label wins.
 * You can fix anything under **Lectures → Edit lectures**: rename, add, or move files and ILOs. Your changes
-  are kept when the grouping is rebuilt.
+  are kept when the grouping is rebuilt. A file shared by two lectures (slides in an `L11-12 GWAS` folder) stays in
+  both when you edit only one of them; moving a file out of a lecture keeps it out.
 
 Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`), one section per ILO, taught in
 **small steps**:

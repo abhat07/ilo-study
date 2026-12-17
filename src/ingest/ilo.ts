@@ -64,6 +64,18 @@ export function detectIlos(chunks: { id: string; text: string }[], lecture: stri
   return out;
 }
 
+/**
+ * Plain-text uploads join their lines into passages, so ILO lists are read from the file's own
+ * lines (one outcome per line). Each outcome points at the passage that holds it.
+ */
+export function detectIlosInText(src: string, chunks: { id: string; text: string }[], lecture: string, wholeFileIsIloDoc = false): IloCandidate[] {
+  const flat = chunks.map((c) => ({ id: c.id, t: normalise(c.text) }));
+  return detectIlos([{ id: chunks[0]?.id ?? '', text: src }], lecture, wholeFileIsIloDoc).map((c) => ({
+    ...c,
+    chunkId: flat.find((x) => x.t.includes(normalise(c.text)))?.id ?? c.chunkId,
+  }));
+}
+
 /** A file is treated as an ILO document when its name says so or most of its lines read like outcomes. */
 export function looksLikeIloDoc(fileName: string, text: string): boolean {
   if (/\bilo|learning[\s_-]*outcome|objectives/i.test(fileName)) return true;
