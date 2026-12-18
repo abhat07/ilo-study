@@ -58,13 +58,20 @@ export function applyEvenOptions(it: Item, options: string[]): Item | null {
 /** Retires uneven multiple choice still in use, then rewrites the options of a batch of retired ones. Null when none are left to rewrite. */
 export async function evenOptions(moduleId: string): Promise<number | null> {
   const d = await db();
-  const items = await byModule('items', moduleId);
+  const [items, ilos] = await Promise.all([byModule('items', moduleId), byModule('ilos', moduleId)]);
+  const known = new Set(ilos.map((i) => i.id));
+  const orphan = (i: Item) => !i.iloIds.some((id) => known.has(id)); // every ILO it tested was removed
   for (const it of items) {
-    if (it.status !== 'active' || it.type !== 'mcq' || it.paper || !uneven(it.options)) continue;
+    if (it.status !== 'active' || it.type !== 'mcq' || it.paper) continue;
+    if (orphan(it)) { // also puts back ones an earlier version reactivated
+      await d.put('items', { ...it, status: 'retired', flagReason: 'ILO removed', editedAt: Date.now() });
+      continue;
+    }
+    if (!uneven(it.options)) continue;
     await d.put('items', { ...it, status: 'retired', flagReason: LENGTH_REASON, editedAt: Date.now() });
   }
   const todo = (await byModule('items', moduleId))
-    .filter((i) => i.status === 'retired' && i.type === 'mcq' && !i.paper && !SPOKEN.test(i.prompt) && uneven(i.options) && (i.flagReason === LENGTH_REASON || i.flagReason === OLD_REASON))
+    .filter((i) => i.status === 'retired' && i.type === 'mcq' && !i.paper && !orphan(i) && !SPOKEN.test(i.prompt) && uneven(i.options) && (i.flagReason === LENGTH_REASON || i.flagReason === OLD_REASON))
     .slice(0, LENGTH_BATCH);
   if (!todo.length) return null;
   const out = await orSkip(callJSON<{ questions: { n: number; options: string[] }[] }>({

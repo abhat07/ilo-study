@@ -5,8 +5,12 @@
  * Your manual edits (userEdited) are kept when lectures are rebuilt.
  */
 import { byModule, db, notifyChange } from '../db';
-import type { Chunk, Ilo, Lecture, SourceFile } from '../types';
+import type { Chunk, Ilo, LearnSection, Lecture, SourceFile } from '../types';
 import { tokens } from '../ingest/lexical';
+
+/** A lecture's lesson sections. One whose ILO was removed or now belongs to another lecture is left out. */
+export const sectionsOf = (lecture: Pick<Lecture, 'id' | 'iloIds'>, sections: LearnSection[]): LearnSection[] =>
+  sections.filter((s) => s.lectureId === lecture.id && lecture.iloIds.includes(s.iloId)).sort((a, b) => a.order - b.order);
 
 /** Lecture numbers named in a file name. "Lectures_07-08" → [7, 8]; "ILO_list_Lectures_1-9" → [1..9]. */
 export function lectureNumbers(name: string): number[] {
@@ -147,9 +151,13 @@ export async function buildLectures(moduleId: string): Promise<Lecture[]> {
     const prev = byId.get(L.id);
     return !prev || JSON.stringify({ ...prev, updatedAt: 0 }) !== JSON.stringify({ ...L, updatedAt: 0 });
   });
-  if (changed.length) {
+  // A lecture with nothing left is emptied, not deleted: a sync would bring a deleted one back, and a lesson
+  // being written for it still needs the record.
+  const kept = new Set(out.map((L) => L.id));
+  const emptied = existing.filter((l) => !kept.has(l.id) && (l.fileIds.length || l.iloIds.length)).map((l) => ({ ...l, fileIds: [], iloIds: [], updatedAt: now }));
+  if (changed.length || emptied.length) {
     const tx = d.transaction('lectures', 'readwrite');
-    for (const L of changed) await tx.store.put(L);
+    for (const L of [...changed, ...emptied]) await tx.store.put(L);
     await tx.done;
     notifyChange(); // only when something changed, so screens that rebuild on load don't loop
   }

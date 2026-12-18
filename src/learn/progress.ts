@@ -8,6 +8,7 @@
  */
 import type { Attempt, Item, LearnSection, Lecture } from '../types';
 import { isDue, retrievability } from '../engine/scheduler';
+import { sectionsOf } from './lectures';
 import { dueKeys, movedLinkBack } from './points';
 
 export const CORRECT = 0.7;
@@ -66,7 +67,7 @@ export interface LectureState {
 }
 
 export function lectureState(lecture: Lecture, sections: LearnSection[], items: Map<string, Item>, latest: Latest, now = new Date()): LectureState {
-  const mine = sections.filter((s) => s.lectureId === lecture.id).sort((a, b) => a.order - b.order);
+  const mine = sectionsOf(lecture, sections);
   const expected = Math.max(lecture.iloIds.length, mine.length, 1);
   let sum = 0;
   let current: string | undefined;
@@ -185,7 +186,7 @@ const sectionSecs = (s: LearnSection, items: Map<string, Item>, pace: Pace) =>
  * `all`: the module's sections, so a lecture with nothing written yet is estimated from your pace on the others.
  */
 export function lectureMinutes(lecture: Lecture, sections: LearnSection[], items: Map<string, Item>, latest: Latest, pace: Pace = DEFAULT_PACE, all: LearnSection[] = sections): { total: number; left: number; recap: number } {
-  const mine = sections.filter((s) => s.lectureId === lecture.id);
+  const mine = sectionsOf(lecture, sections);
   let total = 0, left = 0, recap = 0;
   const now = new Date();
   for (const s of mine) {

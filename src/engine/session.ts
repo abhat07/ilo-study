@@ -48,8 +48,13 @@ export async function startedSections(): Promise<Set<string>> {
   return new Set(all.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!));
 }
 
-/** Evidence cards and links between modules wait until you've started the sections they draw on. */
-export const unlocked = (i: Item, started: Set<string>) => i.seenCount > 0 || !i.needs?.length || i.needs.every((id) => started.has(id));
+/** Evidence cards and links between modules wait until you've started the lessons they draw on (in any lecture, as an ILO can move). */
+export const unlocked = (i: Item, started: Set<string>) => {
+  if (i.seenCount > 0 || !i.needs?.length) return true;
+  const iloOf = (sectionId: string) => sectionId.slice(sectionId.lastIndexOf('|') + 1);
+  const begun = new Set([...started].map(iloOf));
+  return i.needs.every((id) => begun.has(iloOf(id)));
+};
 
 export async function startSession(moduleId: string, filter?: (i: Item) => boolean): Promise<SessionCtx> {
   const record: SessionRecord = { id: uid('se_'), moduleId, startedAt: Date.now(), attemptIds: [], masteryBefore: await masteryMap(moduleId) };

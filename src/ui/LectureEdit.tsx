@@ -42,7 +42,7 @@ export function LectureEdit({ moduleId }: { moduleId: string }) {
   };
   const save = async () => {
     for (const l of lectures) if (l.userEdited) await saveLecture(l);
-    setSaved('Saved. Lessons follow the new grouping; sections already written for moved ILOs stay where they were taught.');
+    setSaved('Saved. Lessons follow the new grouping; a moved ILO gets a new lesson in its new lecture. Your answers still count.');
   };
   const reset = async () => {
     if (!(await ask({ title: 'Forget your changes and group lectures automatically again?', confirm: 'Regroup' }))) return;

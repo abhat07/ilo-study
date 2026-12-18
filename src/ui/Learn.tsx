@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db, notifyChange } from '../db';
 import type { Ilo, Item, LearnSection, Lecture } from '../types';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
-import { buildLectures } from '../learn/lectures';
+import { buildLectures, sectionsOf } from '../learn/lectures';
 import { ensureSections, handedOver, isGeneratingLecture, isTranscript } from '../learn/sections';
 import { TranscriptButton } from './Transcript';
 import { HelpChat } from './HelpChat';
@@ -52,7 +52,7 @@ async function loadAll(moduleId: string, lectureId: string) {
   return {
     lecture,
     lectures: lectures.sort((a, b) => a.number - b.number),
-    sections: sections.filter((s) => s.lectureId === lectureId).sort((a, b) => a.order - b.order),
+    sections: lecture ? sectionsOf(lecture, sections) : [],
     allSections: sections,
     items: itemMap,
     latest: latestScores(attempts),
@@ -72,7 +72,7 @@ function stepFor(fresh: Data, sec: LearnSection, asked: string[]) {
   const prevLecture = fresh.lectures.filter((l) => l.number > 0 && l.number < (fresh.lecture?.number ?? 0)).pop();
   const reviewPool = [
     ...fresh.sections.filter((x) => x.order < sec.order),
-    ...(prevLecture ? fresh.allSections.filter((x) => x.lectureId === prevLecture.id) : []),
+    ...(prevLecture ? sectionsOf(prevLecture, fresh.allSections) : []),
   ].flatMap((x) => liveItems(x, fresh.items)).filter((i) => i.seenCount > 0);
   return nextLessonStep({ section: sec, items: fresh.items, latest: fresh.latest, askedThisSitting: asked, reviewPool });
 }

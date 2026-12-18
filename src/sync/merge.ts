@@ -132,6 +132,8 @@ function scrub(s: Snapshot['stores'], R: number): Snapshot['stores'] {
  * reading a step on the phone can't drop them.
  */
 export function mergeSection(x: LearnSection, y: LearnSection): LearnSection {
+  // a written lesson beats an empty one, even one you've clicked past (its "seen" isn't progress in the real lesson)
+  if (!x.points.length !== !y.points.length) return x.points.length ? x : y;
   const base = y.updatedAt > x.updatedAt || (!!y.seenAt && !x.seenAt) ? y : x;
   const other = base === x ? y : x;
   const readTo = Math.max(x.readTo ?? 0, y.readTo ?? 0);

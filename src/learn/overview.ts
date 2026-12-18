@@ -1,7 +1,7 @@
 /** Per-lecture status for a module: used by the home card and the module's lecture list. */
 import { byModule, db } from '../db';
 import type { Lecture } from '../types';
-import { buildLectures } from './lectures';
+import { buildLectures, sectionsOf } from './lectures';
 import { recordFinishedLectures } from '../reef/state';
 import { latestScores, lectureMinutes, lectureState, liveItems, paceFrom, type LectureState } from './progress';
 
@@ -24,7 +24,7 @@ export async function lectureOverview(moduleId: string): Promise<LectureRow[]> {
   const rows = lectures
     .filter((l) => l.iloIds.length || l.fileIds.length)
     .map((lecture) => {
-      const secs = sections.filter((s) => s.lectureId === lecture.id);
+      const secs = sectionsOf(lecture, sections);
       const live = secs.flatMap((s) => liveItems(s, map));
       return {
         lecture,

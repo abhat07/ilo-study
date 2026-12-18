@@ -95,6 +95,7 @@ if anything changed. If another device pushed in the meantime, it merges again.
 * Small records (today's target, target-hit days, reef picks, exam dates…) written differently on two devices:
   every device keeps the same one (the first written; an edit of it beats the original), so they agree and stop
   re-uploading. Edits of an existing record reach the other devices too.
+* A written lesson always beats an empty copy of the same one.
 * Applying a merge only ever adds or updates records. It never wipes, so work done during a sync is kept and
   goes up next time.
 * Before merging, the app checks that the synced snapshot contains the required stores and that each record
@@ -207,6 +208,9 @@ Each module is split into **lectures** (`src/learn/lectures.ts`). The split is a
   `Transcript_Lectures_07-08…` goes to both L7 and L8. A module-wide document such as an ILO list for lectures
   1–9 belongs to no single lecture.
 * **ILOs** go to the lecture whose slides were matched to them most often. An explicit "Lecture N" (or just "N") label wins.
+* A lecture shows and counts only the lessons for the ILOs it has now. If an ILO moves to another lecture, a new
+  lesson is written there and the old one is hidden (your answers still count). A lecture left with no files or
+  ILOs is emptied and hidden. A lesson that came out empty is tried again once its lecture has material.
 * You can fix anything under **Lectures → Edit lectures**: rename, add, or move files and ILOs. Your changes
   are kept when the grouping is rebuilt. A file shared by two lectures (slides in an `L11-12 GWAS` folder) stays in
   both when you edit only one of them; moving a file out of a lecture keeps it out.
@@ -496,7 +500,8 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   the model is told to write all four alike, and on the device a question whose longest option is noticeably longer
   than its shortest (over 25% and 8+ characters longer) is rejected, whichever option it is. Questions you already
   have like that are retired, and the Mac write-ahead run rewrites just their four options to a similar length (the
-  question, the order and the right answer stay), then reactivates them; a rewrite that still fails stays retired.
+  question, the order and the right answer stay), then reactivates them; a rewrite that still fails stays retired,
+  and so does a question whose ILO you've since removed.
 * **Marking like a tutor** (Haiku 5.5 first, about 0.02p; `src/engine/marking.ts`): judged on the science and the ILO,
   synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
   detailed tutor feedback in the same call. The marks, class and feedback show as soon as they're written; the

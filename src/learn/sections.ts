@@ -18,6 +18,7 @@ import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { tokens } from '../ingest/lexical';
 import { newCard } from '../engine/scheduler';
 import { GENERIC_BLANKS, alreadyAsked, dataProblem, itemFields, validateItem } from '../engine/generate';
+import { sectionsOf } from './lectures';
 import { moduleAims, type Aim } from '../plan/store';
 
 /** Lesson format version: 3 = slides + transcript + module-wide ILOs. Unstarted older sections are rewritten. */
@@ -117,13 +118,16 @@ export interface Material {
 
 const locNum = (c: Chunk) => (c.locator.kind === 'slide' ? c.locator.slide : c.locator.kind === 'page' ? c.locator.page : c.locator.kind === 'time' ? c.locator.start : c.locator.section);
 
+/** Passages a lesson for this lecture can be written from. */
+const teaches = (lecture: Lecture) => (c: Chunk) => c.status === 'active' && lecture.fileIds.includes(c.fileId) && c.text.trim().length >= 20;
+
 /**
  * Everything the lecture says, slides first then the transcript, in order. If it is too long, the two
  * share the space evenly (either can use what the other doesn't need), keeping passages matched to the
  * lecture's ILOs first; what's kept stays in lecture order.
  */
 export function lectureMaterial(lecture: Lecture, chunks: Chunk[], files: Map<string, SourceFile>): Material {
-  const usable = chunks.filter((c) => c.status === 'active' && lecture.fileIds.includes(c.fileId) && c.text.trim().length >= 20);
+  const usable = chunks.filter(teaches(lecture));
   const sort = (a: Chunk, b: Chunk) => a.fileName.localeCompare(b.fileName) || locNum(a) - locNum(b);
   const spokenC = usable.filter((c) => isTranscript(files.get(c.fileId), c)).sort(sort);
   const slideC = usable.filter((c) => !isTranscript(files.get(c.fileId), c)).sort(sort);
@@ -192,7 +196,8 @@ const STOP = new Set('which their there these those about would could should bei
  */
 export function localCloze(point: Pick<LearnPoint, 'text' | 'label'>, iloText = ''): { prompt: string; answer: string } | null {
   const words = point.text.split(/\s+/);
-  const clean = (w: string) => w.replace(/[^\w-]/g, '');
+  // the longest run of letters, so it is always found in the sentence: "population's" → "population"
+  const clean = (w: string) => (w.match(/[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*/gu) ?? ['']).reduce((a, b) => (b.length > a.length ? b : a));
   const usable = (w: string) => clean(w).length >= 4 && !STOP.has(clean(w).toLowerCase()) && !GENERIC_BLANKS.has(clean(w).toLowerCase());
   const keyWords = new Set([...tokens(point.label ?? ''), ...tokens(iloText)].map((t) => t.toLowerCase()));
   const stem = (w: string) => clean(w).toLowerCase().replace(/(ing|ed|es|s)$/, '');
@@ -206,6 +211,21 @@ export function localCloze(point: Pick<LearnPoint, 'text' | 'label'>, iloText = 
   if (best < 0 || bestScore < 7) return null;
   const answer = clean(words[best]);
   return { prompt: words.map((w, i) => (i === best ? w.replace(answer, '____') : w)).join(' '), answer };
+}
+
+/** Repair fill-the-gap questions an earlier localCloze saved without a gap (retired when no good gap exists). Run on start. */
+export async function mendGaps(): Promise<number> {
+  const d = await db();
+  let n = 0;
+  for (const it of await d.getAll('items')) {
+    if (it.status !== 'active' || it.type !== 'cloze' || it.paper || it.prompt.includes('____')) continue;
+    const s = it.sectionId ? await d.get('sections', it.sectionId) : undefined;
+    const cz = localCloze({ text: it.prompt, label: s?.points[it.pointIndex ?? -1]?.label }, (await d.get('ilos', it.iloIds[0] ?? ''))?.text);
+    await d.put('items', { ...it, editedAt: Date.now(), ...(cz ?? { status: 'retired' as const, flagReason: 'Fill-the-gap question with no gap' }) });
+    n++;
+  }
+  if (n) notifyChange();
+  return n;
 }
 
 /** A section ready to be written: the request, plus what's needed to check the reply (kept apart so it can be priced first). */
@@ -223,11 +243,14 @@ export interface SectionJob {
 export const sectionIdOf = (lectureId: string, iloId: string) => `${lectureId}|${iloId}`;
 
 async function saveEmpty(lecture: Lecture, ilo: Ilo, order: number, intro: string): Promise<LearnSection> {
+  const d = await db();
+  const old = await d.get('sections', sectionIdOf(lecture.id, ilo.id));
   const s: LearnSection = {
     id: sectionIdOf(lecture.id, ilo.id), moduleId: lecture.moduleId, lectureId: lecture.id, iloId: ilo.id, order, title: ilo.text.slice(0, 80),
     intro, points: [], visual: { kind: 'none', title: '', columns: [], items: [] }, chunkIds: [], itemIds: [], updatedAt: Date.now(), v: SECTION_V,
+    ...(old?.seenAt && !old.points.length ? { seenAt: old.seenAt } : {}), // still empty after a retry: you've already moved past it
   };
-  await (await db()).put('sections', s);
+  await d.put('sections', s);
   notifyChange();
   return s;
 }
@@ -251,8 +274,8 @@ export async function prepareSection(lecture: Lecture, ilo: Ilo, order: number):
   // earlier points: this lecture's earlier sections, then the previous lecture's
   const prevLecture = lectures.filter((l) => l.number > 0 && l.number < lecture.number).sort((a, b) => b.number - a.number)[0];
   const earlierSecs = [
-    ...sections.filter((s) => s.lectureId === lecture.id && s.order < order).sort((a, b) => a.order - b.order),
-    ...(prevLecture ? sections.filter((s) => s.lectureId === prevLecture.id) : []),
+    ...sectionsOf(lecture, sections).filter((s) => s.order < order),
+    ...(prevLecture ? sectionsOf(prevLecture, sections) : []),
   ];
   const earlier: { id: string; text: string; from: string }[] = [];
   for (const s of earlierSecs) {
@@ -304,6 +327,7 @@ export async function finishSection(job: Omit<SectionJob, 'call'>, out: LearnOut
     });
   });
   if (points.length === 0) {
+    await kvSet(failKey(sectionId), (await failCount(lecture, ilo.id)) + 1); // it was paid for: the browser stops after SECTION_FAIL_LIMIT
     return saveEmpty(lecture, ilo, job.order, 'The lesson for this outcome could not be checked against the slides and transcript, so it was not shown. It will be retried later.');
   }
   const chunkById = new Map([...pmap.values()].map((c) => [c.id, c]));
@@ -395,14 +419,16 @@ export async function sectionsFor(lectureId: string): Promise<LearnSection[]> {
 
 /**
  * The ILOs of a lecture that still need a section written: missing ones, and ones written in an older
- * format (or before the lecture had material) that you haven't started, which are rewritten.
+ * format that you haven't started, or empty ones once the lecture has material, which are rewritten.
  */
 export async function sectionsToWrite(lecture: Lecture): Promise<string[]> {
   const ilos = new Set((await byModule('ilos', lecture.moduleId)).map((i) => i.id));
   const existing = await sectionsFor(lecture.id);
   const answered = new Set((await byModule('attempts', lecture.moduleId)).map((a) => a.itemId));
   const started = (s: LearnSection) => !!s.seenAt || !!s.readTo || s.itemIds.some((id) => answered.has(id));
-  const fresh = (s: LearnSection) => (s.v ?? 1) >= SECTION_V || started(s);
+  // an empty lesson is only worth another try when there is something to write it from
+  const material = existing.some((s) => !s.points.length) && (await byModule('chunks', lecture.moduleId)).some(teaches(lecture));
+  const fresh = (s: LearnSection) => (s.points.length ? (s.v ?? 1) >= SECTION_V || started(s) : !material);
   const have = new Set(existing.filter(fresh).map((s) => s.iloId));
   return lecture.iloIds.filter((id) => ilos.has(id) && !have.has(id));
 }

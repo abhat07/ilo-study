@@ -35,7 +35,10 @@ export function fold(group: Item[], byItem: Map<string, Attempt[]>): Item[] {
 
 /** Check the next ILO with unchecked questions. Returns how many repeats were folded away (null: nothing left to check). */
 export async function foldRepeats(moduleId: string): Promise<number | null> {
-  const items = (await byModule('items', moduleId)).filter(eligible);
+  // an unanswered question from a lesson no longer shown (its ILO changed lecture) must not absorb one you can see
+  const lectures = new Map((await byModule('lectures', moduleId)).map((l) => [l.id, l]));
+  const hidden = (i: Item) => !!i.sectionId && i.seenCount === 0 && lectures.get(i.lectureId ?? '')?.iloIds.includes(i.iloIds[0]) === false;
+  const items = (await byModule('items', moduleId)).filter((i) => eligible(i) && !hidden(i));
   const next = items.find((i) => !i.dupChecked);
   if (!next) return null;
   const ilo = next.iloIds[0] ?? '';
