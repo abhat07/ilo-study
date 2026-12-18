@@ -157,8 +157,9 @@ export async function buildLectures(moduleId: string): Promise<Lecture[]> {
 }
 
 function pickLecture(ilo: Ilo, chunks: Chunk[], fileLectures: Map<string, number[]>, lect: Map<number, Lecture>): number {
-  // 1. an explicit "Lecture N" label
-  const label = lectureNumbers(ilo.lecture || '');
+  // 1. an explicit "Lecture N" (or just "N") label
+  const typed = (ilo.lecture || '').trim();
+  const label = /^\d{1,2}$/.test(typed) ? [Number(typed)] : lectureNumbers(typed);
   if (label.length === 1 && lect.has(label[0])) return label[0];
   // 2. where its matched passages live (transcripts shared by two lectures count half each)
   const score = new Map<number, number>();

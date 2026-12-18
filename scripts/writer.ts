@@ -4,7 +4,7 @@
  * Claude Code instead of the API), and sync after each lecture so nothing is lost if the run is cut short.
  */
 import { byModule, db, kvSet } from '../src/db';
-import { REFUSAL, RefusedError, setBackend, type JsonCall } from '../src/ai/client';
+import { RefusedError, setBackend, type JsonCall } from '../src/ai/client';
 import { syncOnce } from '../src/sync/sync';
 import type { Remote } from '../src/sync/remote';
 import { buildLectures } from '../src/learn/lectures';
@@ -43,7 +43,11 @@ export interface RunOptions {
 }
 
 export async function run({ remote, backend, device, modules = [], log = console.log }: RunOptions): Promise<WriterReport> {
-  setBackend(backend);
+  // the safety filter is hit and miss on ordinary biology: a refused lesson section gets one more try
+  setBackend((call) => backend(call).catch((e) => {
+    if (!(e instanceof RefusedError) || call.purpose !== 'lesson section') throw e;
+    return backend(call);
+  }));
   /** A step the model declines (a safety filter on legitimate biology) is skipped; the rest of the run carries on. */
   const unlessDeclined = async <T>(what: string, f: () => Promise<T>, skipped: T): Promise<T> => {
     try {
@@ -83,12 +87,11 @@ export async function run({ remote, backend, device, modules = [], log = console
         const todo = (await sectionsToWrite(L)).length;
         if (!todo) continue;
         log(`${mod.name} · Lecture ${L.number}: writing ${todo} lesson section${todo === 1 ? '' : 's'}…`);
-        const error = await writeLecture(L);
+        const error = await writeLecture(L, (id, why) => log(`${mod.name} · Lecture ${L.number}: ${id} not written: ${why}`));
         const written = todo - (await sectionsToWrite(L)).length;
         report.sections += written;
         if (written) report.lectures++;
-        if (error && REFUSAL.test(error)) log(`Skipped the rest of ${mod.name} · Lecture ${L.number}: the model declined it.`);
-        else if (error) throw new Error(error);
+        if (error) throw new Error(error);
         await syncOnce(remote, device);
       }
       // "predict before you learn" questions, for every lecture that has material and none yet

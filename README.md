@@ -206,7 +206,7 @@ Each module is split into **lectures** (`src/learn/lectures.ts`). The split is a
 * **Files** are grouped by the lecture number in their name: `Lecture_07_Sequencing.pdf` goes to L7, and
   `Transcript_Lectures_07-08…` goes to both L7 and L8. A module-wide document such as an ILO list for lectures
   1–9 belongs to no single lecture.
-* **ILOs** go to the lecture whose slides were matched to them most often. An explicit "Lecture N" label wins.
+* **ILOs** go to the lecture whose slides were matched to them most often. An explicit "Lecture N" (or just "N") label wins.
 * You can fix anything under **Lectures → Edit lectures**: rename, add, or move files and ILOs. Your changes
   are kept when the grouping is rebuilt. A file shared by two lectures (slides in an `L11-12 GWAS` folder) stays in
   both when you edit only one of them; moving a file out of a lecture keeps it out.
@@ -318,7 +318,9 @@ then syncs after each lecture (`scripts/writer.ts`). Only the AI call changes (`
 reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP servers and settings switched off
 (`scripts/claudeCode.ts`). The same checks then apply to what comes back. Its last report ("wrote 2 lectures,
 stopped early: usage limit") is the synced kv record `writer:last` (newest wins), shown on the exam plan,
-in Settings and on a lecture that's waiting. A run with nothing to do pushes nothing.
+in Settings and on a lecture that's waiting. A run with nothing to do pushes nothing. If the model's safety filter
+refuses a lesson section, the writer tries it once more, then carries on with the lecture's other sections; the log
+names every section that wasn't written, and the next run tries those again.
 
 While the switch is on (per device; always off in demo mode), a lecture that isn't written yet shows
 "🖥️ waiting for your computer" with **Write it now with the API (≈ £x)**, the Write-ahead card offers the API

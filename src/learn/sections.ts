@@ -10,7 +10,7 @@
  */
 import { byModule, db, kvGet, kvSet, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, LearnPoint, LearnSection, Lecture, SourceFile, Visual } from '../types';
-import { AiUnavailableError, callJSON, type JsonCall } from '../ai/client';
+import { AiUnavailableError, RefusedError, callJSON, type JsonCall } from '../ai/client';
 import { MODELS } from '../ai/pricing';
 import { EXAM_STYLE, GEN_SCHEMA, QUESTION_QUALITY, styleBlock, type GenItemOut } from '../ai/prompts';
 import { styleGuide } from '../papers/store';
@@ -431,7 +431,7 @@ export async function handedOver(lecture: Lecture): Promise<boolean> {
  * start); the rest are written in the background. Stops quietly if AI is unavailable or over the cap; a
  * section whose paid call failed SECTION_FAIL_LIMIT times is skipped from then on (see handedOver).
  */
-export async function ensureSections(lecture: Lecture): Promise<{ error?: string }> {
+export async function ensureSections(lecture: Lecture, onFail?: (iloId: string, message: string) => void): Promise<{ error?: string }> {
   if (generating.has(lecture.id)) return {};
   const todo = await sectionsForApi(lecture);
   if (!todo.length) return {};
@@ -444,6 +444,11 @@ export async function ensureSections(lecture: Lecture): Promise<{ error?: string
         await generateSection(lecture, ilos.get(id)!, lecture.iloIds.indexOf(id));
         if (k === 0) resolveFirst();
       } catch (e) {
+        onFail?.(id, (e as Error).message);
+        if (e instanceof RefusedError) { // a safety refusal says nothing about the other sections
+          if (k === 0) resolveFirst();
+          continue;
+        }
         if (!(e instanceof AiUnavailableError) || e.paid) {
           const n = (await failCount(lecture, id)) + 1;
           await kvSet(failKey(sectionIdOf(lecture.id, id)), n);
@@ -464,8 +469,8 @@ export async function ensureSections(lecture: Lecture): Promise<{ error?: string
 }
 
 /** Write every section the lecture still needs and wait for all of them (or the first error). */
-export async function writeLecture(lecture: Lecture): Promise<string | undefined> {
-  const { error } = await ensureSections(lecture);
+export async function writeLecture(lecture: Lecture, onFail?: (iloId: string, message: string) => void): Promise<string | undefined> {
+  const { error } = await ensureSections(lecture, onFail);
   await generating.get(lecture.id);
   return error;
 }

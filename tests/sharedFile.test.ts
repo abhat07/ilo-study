@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { buildLectures, saveLecture } from '../src/learn/lectures';
-import type { SourceFile } from '../src/types';
+import type { Chunk, SourceFile } from '../src/types';
 
 const file = (id: string, relPath: string): SourceFile => ({
   id, moduleId: 'G', name: relPath.split('/').pop()!, relPath, kind: 'pptx', size: 1, hash: id, uploadedAt: 1, hasIlos: false, status: 'active', version: 1,
@@ -34,4 +34,15 @@ describe('Edit lectures with a file shared by two lectures', () => {
     expect(after.find((l) => l.number === 5)!.fileIds).toEqual([]);
     expect(after.find((l) => l.number === 6)!.fileIds).toEqual(['a']);
   });
+});
+
+it('an ILO labelled with a bare lecture number goes to that lecture, whatever its passages match', async () => {
+  (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests();
+  const d = await db();
+  await d.put('files', file('a', 'Genetics/L18 Conservation/a.pptx'));
+  await d.put('files', file('b', 'Genetics/L19 Markers/b.pptx'));
+  await d.put('chunks', { id: 'a|1', moduleId: 'G', fileId: 'a', fileName: 'a.pptx', locator: { kind: 'slide', slide: 1 }, text: 'barcoding', hash: 'x', ocr: false, iloIds: ['G-1'], mappedBy: 'ai', status: 'active', updatedAt: 1 } as Chunk);
+  await d.put('ilos', { id: 'G-1', moduleId: 'G', text: 'Understand DNA barcoding', lecture: ' 19 ', order: 0 });
+  const ls = await buildLectures('G');
+  expect(ls.filter((l) => l.iloIds.includes('G-1')).map((l) => l.number)).toEqual([19]);
 });
