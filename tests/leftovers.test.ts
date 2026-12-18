@@ -11,6 +11,7 @@ import { buildLectures } from '../src/learn/lectures';
 import { evenOptions } from '../src/learn/lengths';
 import { latestScores, lectureState } from '../src/learn/progress';
 import { localCloze, mendGaps, sectionsForApi, sectionsToWrite, writeLecture } from '../src/learn/sections';
+import { relinkSplit } from '../src/learn/split';
 import { mergeSection } from '../src/sync/merge';
 import type { Chunk, Ilo, Item, LearnSection, Lecture, SourceFile } from '../src/types';
 
@@ -147,4 +148,33 @@ it('a card waiting on a lesson unlocks when that ILO is started in its new lectu
   const card = item('card', { needs: ['M-L2|A'] });
   expect(unlocked(card, new Set(['M-L2|B']))).toBe(false);
   expect(unlocked(card, new Set(['M-L1|A']))).toBe(true);
+});
+
+it('splitting a transcript keeps its questions: they move to the part with their quote', async () => {
+  const d = await db();
+  const quote = 'heating to about 95 degrees separates the two DNA strands';
+  const reason = 'File removed: both.txt';
+  await d.put('files', { ...file('removed'), id: 'old', name: 'both.txt' });
+  await d.put('files', { ...file(), id: 'new', name: 'L1 transcript (first part).txt' });
+  await d.put('chunks', { ...chunk, id: 'old|1', fileId: 'old', text: '', status: 'removed' });
+  await d.put('chunks', { ...chunk, id: 'new|1', fileId: 'new', fileName: 'L1 transcript (first part).txt', hash: 'n' });
+  await d.put('ilos', ilo('A'));
+  await d.put('lectures', lec(1, ['A'], ['new'])); await d.put('lectures', lec(2, []));
+  await d.put('sections', sec('M-L1', 'A', { points: [{ text: 'x', quote, chunkId: 'old|1' }], itemIds: ['q', 'bad'], readTo: 1 }));
+  const src = (q: string) => ({ chunkId: 'old|1', fileName: 'both.txt', locator: { kind: 'page', page: 1 } as const, quote: q, chunkHash: 'o' });
+  const was = { status: 'retired' as const, flagReason: reason, source: src(quote), seenCount: 2 };
+  await d.put('items', item('q', { ...was, sectionId: 'M-L1|A', lectureId: 'M-L1' }));
+  await d.put('items', item('pool', was));
+  await d.put('items', item('bad', { ...was, sectionId: 'M-L1|A', lectureId: 'M-L1', source: src('words that are in neither part of it') }));
+  await d.put('items', item('hidden', { ...was, sectionId: 'M-L2|A', lectureId: 'M-L2' }));
+  await d.put('items', item('noilo', { ...was, iloIds: ['GONE'] }));
+  await d.put('items', item('repeat', { ...was, flagReason: 'Repeat of another question (kept q)' }));
+  expect(await relinkSplit()).toBe(2);
+  const q = (await d.get('items', 'q'))!;
+  expect(q).toMatchObject({ status: 'active', seenCount: 2, source: { chunkId: 'new|1', chunkHash: 'n' } });
+  expect(q.flagReason).toBeUndefined();
+  for (const id of ['bad', 'hidden', 'noilo', 'repeat']) expect((await d.get('items', id))!.status).toBe('retired');
+  const s = (await d.get('sections', 'M-L1|A'))!;
+  expect([s.points[0].chunkId, s.readTo]).toEqual(['new|1', 1]);
+  expect(await relinkSplit()).toBe(0);
 });

@@ -23,6 +23,7 @@ import { confetti, toast } from './ui/fun';
 import { mapModule, scrubRemovedFiles } from './ingest/pipeline';
 import { retireBadQuestions } from './engine/generate';
 import { mendGaps } from './learn/sections';
+import { relinkSplit } from './learn/split';
 import { applyTheme } from './settings';
 import { applyReefMotion } from './ui/motion';
 import { startAutoSync } from './sync/sync';
@@ -40,7 +41,7 @@ const safeToReload = () => isHomeRoute(location.hash) && !document.activeElement
 
 applyTheme();
 void scrubRemovedFiles().finally(startAutoSync);
-void retireBadQuestions().then(mendGaps).catch(console.warn);
+void retireBadQuestions().then(mendGaps).then(relinkSplit).catch(console.warn);
 
 // Installed apps keep a cached copy. Check for a new version when the app is opened, every time it comes back
 // to the foreground, and every 30 minutes. A new version applies only on Home (never mid-question); elsewhere a

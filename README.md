@@ -295,8 +295,8 @@ can be changed; **Not two lectures** dismisses it. Nothing is split until you ap
 upload that the folder already ties to one lecture (e.g. `L13 Hardy-Weinberg/transcript L13.srt`) gets no card.
 
 Splitting makes two transcript files (`L7 transcript - … (first part)`, `L8 transcript - … (second part)`) with the
-original times, uploads them the normal way, then removes the original: questions built on it are retired (answers
-kept) and unstarted lessons in both lectures are rewritten with their own half. For a transcript already uploaded,
+original times, uploads them the normal way, then removes the original: its questions move to the part that holds
+their quote (one whose lesson or ILO is gone is retired, answers kept) and unstarted lessons in both lectures are rewritten with their own half. For a transcript already uploaded,
 use **✂️ split** next to its 🎙 on the lecture list (or in the lesson's side panel).
 
 **Module-wide ILOs.** On the ILO page, tick **🧭 Module-wide ILO** for the module's overarching outcomes (or paste

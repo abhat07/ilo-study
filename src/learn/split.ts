@@ -7,11 +7,12 @@
  * words change. Points near the middle get a small bonus, since the two lectures are usually similar lengths.
  *
  * Splitting turns the transcript into two transcript files named for the two lectures, uploaded the normal
- * way, then removes the original (its old questions are retired; your answers are kept).
+ * way, then removes the original. Its questions move to the part that holds their quote (see relinkSplit).
  */
 import { byModule, db, notifyChange } from '../db';
 import { ingestFiles, mapModule, removeFile, type IngestResult } from '../ingest/pipeline';
 import { tokens } from '../ingest/lexical';
+import { quoteInPassage } from '../ingest/text';
 import type { Chunk, Lecture } from '../types';
 import { buildLectures, lectureNumbers, lectureNumbersForUpload } from './lectures';
 import { isTranscript, redoUnstartedSections } from './sections';
@@ -193,11 +194,59 @@ export async function applySplit(fileId: string, index: number, a: number, b: nu
   progress('Matching both parts to the ILOs…');
   await mapModule(f.moduleId, progress).catch(() => null);
   await buildLectures(f.moduleId);
+  await relinkSplit();
   // lessons you haven't started in either lecture are rewritten with their own half of the recording
   await redoUnstartedSections(f.moduleId, `${f.moduleId}-L${a}`);
   await redoUnstartedSections(f.moduleId, `${f.moduleId}-L${b}`);
   notifyChange();
   return `✂️ Split: the first part is now Lecture ${a}'s transcript, the second part Lecture ${b}'s.`;
+}
+
+const PART = /\((first|second) part\)\.(vtt|txt)$/;
+
+/**
+ * Splitting a transcript removes the original file, but its words live on in the two parts: point lesson steps and
+ * questions at the part that holds their quote, and bring back questions retired with the original. Questions whose
+ * ILO or lesson is gone stay retired. Run after a split and on start (splits made before this existed).
+ */
+export async function relinkSplit(): Promise<number> {
+  const d = await db();
+  const [chunks, files, lectures, ilos] = await Promise.all([d.getAll('chunks'), d.getAll('files'), d.getAll('lectures'), d.getAll('ilos')]);
+  const live = new Set(files.filter((f) => f.status === 'active' && PART.test(f.name)).map((f) => f.id));
+  const parts = chunks.filter((c) => c.status === 'active' && live.has(c.fileId));
+  if (!parts.length) return 0;
+  const gone = new Set(chunks.filter((c) => c.status === 'removed').map((c) => c.id));
+  const known = new Set(ilos.map((i) => i.id));
+  const home = (moduleId: string, quote: string) => parts.find((c) => c.moduleId === moduleId && quoteInPassage(quote, c.text));
+  const now = Date.now();
+  let n = 0;
+  const tx = d.transaction(['items', 'sections'], 'readwrite');
+  const shown = new Set<string>(); // questions of lessons you can still open
+  for (const s of await tx.objectStore('sections').getAll()) {
+    if (!lectures.find((l) => l.id === s.lectureId)?.iloIds.includes(s.iloId)) continue;
+    s.itemIds.forEach((id) => shown.add(id));
+    let moved = false;
+    const points = s.points.map((p) => {
+      const c = gone.has(p.chunkId) ? home(s.moduleId, p.quote) : undefined;
+      if (c) moved = true;
+      return c ? { ...p, chunkId: c.id } : p;
+    });
+    if (moved) await tx.objectStore('sections').put({ ...s, points, chunkIds: [...new Set(points.map((p) => p.chunkId))], updatedAt: now });
+  }
+  for (const it of await tx.objectStore('items').getAll()) {
+    const lost = it.status === 'retired' && !!it.flagReason?.startsWith('File removed');
+    if ((!lost && it.status !== 'active') || !gone.has(it.source.chunkId) || !it.iloIds.some((id) => known.has(id))) continue;
+    if (it.sectionId && !shown.has(it.id)) continue;
+    const c = home(it.moduleId, it.source.quote);
+    if (!c) continue;
+    const { flagReason, ...rest } = it;
+    void flagReason;
+    await tx.objectStore('items').put({ ...rest, status: 'active', source: { ...it.source, chunkId: c.id, fileName: c.fileName, locator: c.locator, chunkHash: c.hash }, editedAt: now });
+    n++;
+  }
+  await tx.done;
+  if (n) notifyChange();
+  return n;
 }
 
 /** The "✂️" button on a lecture: propose a split of its transcript(s), even without a clear break. */
