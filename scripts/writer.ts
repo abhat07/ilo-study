@@ -43,11 +43,15 @@ export interface RunOptions {
 }
 
 export async function run({ remote, backend, device, modules = [], log = console.log }: RunOptions): Promise<WriterReport> {
-  // the safety filter is hit and miss on ordinary biology: a refused lesson section gets one more try
-  setBackend((call) => backend(call).catch((e) => {
-    if (!(e instanceof RefusedError) || call.purpose !== 'lesson section') throw e;
-    return backend(call);
-  }));
+  // the safety filter is hit and miss on ordinary biology: a refused lesson section gets one more try,
+  // then the same request goes to Sonnet
+  setBackend((call) => {
+    const ifRefused = (next: JsonCall) => (e: unknown) => {
+      if (!(e instanceof RefusedError) || call.purpose !== 'lesson section') throw e;
+      return backend(next);
+    };
+    return backend(call).catch(ifRefused(call)).catch(ifRefused({ ...call, tier: 'MARK' }));
+  });
   /** A step the model declines (a safety filter on legitimate biology) is skipped; the rest of the run carries on. */
   const unlessDeclined = async <T>(what: string, f: () => Promise<T>, skipped: T): Promise<T> => {
     try {

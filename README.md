@@ -319,7 +319,7 @@ reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP serv
 (`scripts/claudeCode.ts`). The same checks then apply to what comes back. Its last report ("wrote 2 lectures,
 stopped early: usage limit") is the synced kv record `writer:last` (newest wins), shown on the exam plan,
 in Settings and on a lecture that's waiting. A run with nothing to do pushes nothing. If the model's safety filter
-refuses a lesson section, the writer tries it once more, then carries on with the lecture's other sections; the log
+refuses a lesson section, the writer tries it once more, then once on Sonnet, then carries on with the lecture's other sections; the log
 names every section that wasn't written, and the next run tries those again.
 
 While the switch is on (per device; always off in demo mode), a lecture that isn't written yet shows

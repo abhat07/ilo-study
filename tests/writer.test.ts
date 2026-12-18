@@ -88,33 +88,33 @@ describe('write-ahead on a computer', () => {
     setBackend(null);
   });
 
-  it('tries a refused section once more, then carries on with the rest of the lecture and logs it', async () => {
+  it('tries a refused section once more, then on Sonnet, then carries on with the rest of the lecture and logs it', async () => {
     const remote = new MemoryRemote();
     use(new IDBFactory());
     const d = await db();
     await d.put('modules', mod);
-    for (const n of [1, 2, 3]) await d.put('ilos', { ...ilo, id: `AMB-0${n}`, order: n });
+    for (const n of [1, 2, 3, 4]) await d.put('ilos', { ...ilo, id: `AMB-0${n}`, order: n });
     await d.put('files', file);
-    await d.put('chunks', { ...chunk(1, 'The polymerase chain reaction copies a chosen stretch of DNA many millions of times in a tube. Each cycle starts with denaturation, where heating to about 95 degrees separates the two DNA strands.'), iloIds: ['AMB-01', 'AMB-02', 'AMB-03'] });
+    await d.put('chunks', { ...chunk(1, 'The polymerase chain reaction copies a chosen stretch of DNA many millions of times in a tube. Each cycle starts with denaturation, where heating to about 95 degrees separates the two DNA strands.'), iloIds: ['AMB-01', 'AMB-02', 'AMB-03', 'AMB-04'] });
     await syncOnce(remote, 'phone');
     use(new IDBFactory());
-    const tries: Record<string, number> = {};
+    const tries: Record<string, string[]> = {};
     const lines: string[] = [];
     const r = await run({
       remote, device: 'Mac', log: (m) => lines.push(m),
       backend: async (c) => {
         const id = c.purpose === 'lesson section' && c.user.match(/^ILO (AMB-\d+):/m)?.[1];
         if (id) {
-          tries[id] = (tries[id] ?? 0) + 1;
-          // AMB-01 is always refused, AMB-02 only the first time
-          if (id === 'AMB-01' || (id === 'AMB-02' && tries[id] === 1)) throw new RefusedError("Claude Code: can't help with this");
+          (tries[id] ??= []).push(c.tier);
+          // AMB-01 is always refused, AMB-02 only the first time, AMB-04 by Haiku only
+          if (id === 'AMB-01' || (id === 'AMB-02' && tries[id].length === 1) || (id === 'AMB-04' && c.tier === 'BULK')) throw new RefusedError("Claude Code: can't help with this");
         }
         return fake(c);
       },
     });
     expect(r.error).toBeUndefined();
-    expect(tries).toEqual({ 'AMB-01': 2, 'AMB-02': 2, 'AMB-03': 1 });
-    expect((await (await db()).getAll('sections')).map((s) => s.iloId).sort()).toEqual(['AMB-02', 'AMB-03']);
+    expect(tries).toEqual({ 'AMB-01': ['BULK', 'BULK', 'MARK'], 'AMB-02': ['BULK', 'BULK'], 'AMB-03': ['BULK'], 'AMB-04': ['BULK', 'BULK', 'MARK'] });
+    expect((await (await db()).getAll('sections')).map((s) => s.iloId).sort()).toEqual(['AMB-02', 'AMB-03', 'AMB-04']);
     expect(lines.filter((l) => l.includes('not written'))).toEqual([expect.stringContaining('AMB-01')]);
     setBackend(null);
   });
