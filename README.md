@@ -85,7 +85,7 @@ answer, confirming ILOs), right after a session ends, every 5 minutes, and from 
 
 **Notepad** (`src/ui/Notepad.tsx`, `src/notes.ts`). The notepad button in the top right corner of every screen is for
 jotting down a problem with the app or a small thing you'd like; ⌘ Enter adds the note. Each note is its own synced record (kv
-`notes:<id>`) with the page it was written on, its status ("Waiting for the Mac", "Ready to check", "Answered",
+`notes:<id>`) with the page it was written on, its status ("Saved", "Ready to check", "Answered",
 "Couldn't do it") and the Mac's reply. A deleted note is kept as an empty record, so another device can't bring it
 back. "Start again" keeps your notes. In demo mode, or with sync off, they stay on the device.
 
