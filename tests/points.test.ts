@@ -142,9 +142,9 @@ describe('one schedule per lesson step', () => {
   });
 });
 
-import { foldContext } from '../src/learn/points';
+import { joinSubtopics } from '../src/learn/points';
 
-describe('context questions join their step', () => {
+describe('questions join a subtopic of their ILO', () => {
   beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
 
   it('a context question in mixed review takes turns with the step whose passage and quote it uses', async () => {
@@ -154,10 +154,27 @@ describe('context questions join their step', () => {
       points: [pt('Primers anneal at about 55 degrees', 'c1'), pt('Taq polymerase extends primers at 72 degrees', 'c1'), pt('Gels separate fragments by size', 'c2')] } as any);
     const src = (quote: string, chunkId: string) => ({ chunkId, fileName: 'x', locator: { kind: 'page', page: 1 }, quote, chunkHash: '' }) as any;
     await d.put('items', item({ id: 'a', cacheKey: 'context|S|1|0', source: src('Taq polymerase extends from the primers', 'c1') }));
-    await d.put('items', item({ id: 'b', cacheKey: 'context|S|1|1', source: src('unrelated', 'c9') })); // no step uses its passage
-    expect(await foldContext('M')).toBe(1);
+    await d.put('items', item({ id: 'b', iloIds: ['O2'], source: src('unrelated', 'c9') })); // its ILO has no lesson
+    expect(await joinSubtopics('M')).toBe(1);
     expect((await d.get('items', 'a'))!.point).toBe('st_S_1');
     expect((await d.get('items', 'b'))!.point).toBeUndefined();
-    expect(await foldContext('M')).toBe(0);
+    expect(await joinSubtopics('M')).toBe(0);
+  });
+
+  it('an answered extra shares the subtopic schedule, rebuilt from both histories; past-paper ones stay apart', async () => {
+    const d = await db();
+    const points = [0, 1, 2, 3].map((k) => ({ text: `Step ${k}`, quote: k === 3 ? 'Restriction enzymes recognise palindromes' : 'other', chunkId: 'c1' }));
+    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'O1', order: 0, title: '', intro: '', visual: { kind: 'none', title: '', columns: [], items: [] }, chunkIds: [], itemIds: [], updatedAt: 1, points } as any);
+    await d.put('items', item({ id: 'step', sectionId: 'S', pointIndex: 4, seenCount: 1, card: answered(T0) }));
+    await d.put('items', item({ id: 'extra', prompt: 'Which palindromes do restriction enzymes recognise?', point: 'pt_old', seenCount: 1, card: answered(T0 + 9 * DAY) }));
+    await d.put('items', item({ id: 'paper', paper: { id: 'p' } as any }));
+    await d.put('attempts', att('1', 'step', T0));
+    await d.put('attempts', att('2', 'extra', T0 + 9 * DAY));
+    expect(await joinSubtopics('M')).toBe(1);
+    const [step, extra, paper] = await Promise.all(['step', 'extra', 'paper'].map((id) => d.get('items', id)));
+    expect(pointOf(extra!)).toBe(pointOf(step!));
+    expect(String(extra!.card.due)).toBe(String(step!.card.due));
+    expect(step!.card.reps).toBe(2);
+    expect(paper!.point).toBeUndefined();
   });
 });

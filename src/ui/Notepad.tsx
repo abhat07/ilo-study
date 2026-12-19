@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 
 const DRAFT = 'notepad';
 const STATUS: Record<Exclude<Note['status'], 'deleted'>, string> = {
-  open: 'Waiting for the Mac', ready: 'Ready to check', answered: 'Answered', failed: 'Couldn’t do it',
+  open: 'Saved', ready: 'Ready to check', answered: 'Answered', failed: 'Couldn’t do it',
 };
 
 /** The notepad button in the top right corner of every screen. */
@@ -60,7 +60,7 @@ function Panel({ onClose }: { onClose: () => void }) {
       <textarea ref={box} aria-label="New note" placeholder="Something broken, or a small thing you’d like?" value={text}
         onInput={(e) => write((e.target as HTMLTextAreaElement).value)} />
       <div class="row">
-        <span class="small muted grow">{local ? 'Sync is off, so notes stay on this device.' : 'Your Mac picks these up on its next run.'}</span>
+        <span class="small muted grow">{local ? 'Sync is off, so notes stay on this device.' : 'Saved and synced to your Mac.'}</span>
         <button class="btn sm primary" disabled={!text.trim()} title="⌘ Enter" onClick={() => void add()}>Add</button>
       </div>
       {!!notes?.length && (

@@ -1,4 +1,5 @@
 import { render, type ComponentChildren } from 'preact';
+import { joinSubtopics } from './learn/points';
 import { useEffect, useErrorBoundary, useState } from 'preact/hooks';
 import { go, useRoute } from './ui/common';
 import { hidesSidebar } from './ui/Sidebar';
@@ -91,7 +92,10 @@ function Screen() {
     ensureModules().then((mods) =>
       mods
         .filter((m) => m.iloStatus === 'confirmed')
-        .forEach((m) => mapModule(m.id, () => {}).catch(console.warn)),
+        .forEach((m) => {
+          mapModule(m.id, () => {}).catch(console.warn);
+          joinSubtopics(m.id).catch(console.warn); // so today's count is by subtopic
+        }),
     );
   }, []);
   const parts = route.split('/').filter(Boolean).map(decodeURIComponent);

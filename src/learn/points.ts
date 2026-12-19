@@ -1,8 +1,8 @@
 /**
  * Review by point, not by question. The write-ahead computer (subscription) groups one ILO's questions at a time
  * by the point they test; a group shares one review schedule (the same card on every question in it), and each
- * time the point comes due you get its least-answered question, so the questions rotate. A question in no group
- * is its own point, as before. Past-paper questions, evidence cards and module-link questions are never grouped.
+ * time the point comes due you get its least-answered question, so the questions rotate. Questions on an ILO with a
+ * lesson join one of the lesson's subtopics (joinSubtopics). A question in no group is its own point, as are past-paper ones.
  */
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
@@ -74,14 +74,23 @@ export function covered(sections: Pick<LearnSection, 'id' | 'lectureId'>[], lect
   return (i: Item) => (i.lectureId ? lecs.has(i.lectureId) : i.iloIds.every((x) => ilos.has(x)));
 }
 
-/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet. */
+/** Evidence cards and links between modules wait until you've started the lessons they draw on (in any lecture, as an ILO can move). */
+export const unlocked = (i: Item, started: Set<string>) => {
+  if (i.seenCount > 0 || !i.needs?.length) return true;
+  const iloOf = (sectionId: string) => sectionId.slice(sectionId.lastIndexOf('|') + 1);
+  const begun = new Set([...started].map(iloOf));
+  return i.needs.every((id) => begun.has(iloOf(id)));
+};
+
+/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet and ones still waiting on other lessons. */
 export async function reviewable(): Promise<(i: Item) => boolean> {
   const d = await db();
   const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
-  const ok = covered(sections, lectures, new Set(items.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!)));
+  const started = new Set(items.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!));
+  const ok = covered(sections, lectures, started);
   // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
   const reached = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
-  return (i) => ok(i) && !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i))));
+  return (i) => ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i))));
 }
 
 const SCHEMA = {
@@ -151,30 +160,40 @@ export async function groupPoints(moduleId: string): Promise<number | null> {
 const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
 
 /**
- * Context questions in mixed review (added after you'd started their section) join the turns of the lesson step
- * they apply, so they don't each need a review of their own. Free: matched by the step's passage and quote.
- * Returns how many joined a step.
+ * Spaced repetition is by subtopic (about 3 neighbouring lesson steps), not by question. Every question written outside
+ * the steps (context, evidence, module links, end-of-section, extras) joins the subtopic of its own ILO it fits best, so a
+ * review that comes due can ask any of them. Free: matched by passage, then by shared words. Past-paper questions stay
+ * on their own, as does a question whose ILO has no lesson yet. Returns how many joined.
  */
-export async function foldContext(moduleId: string): Promise<number> {
-  const [items, sections] = await Promise.all([byModule('items', moduleId), byModule('sections', moduleId)]);
-  const secs = new Map(sections.map((s) => [s.id, s]));
+export async function joinSubtopics(moduleId: string): Promise<number> {
   const d = await db();
-  let n = 0;
+  const tx = d.transaction(['items', 'sections', 'attempts'], 'readwrite'); // one go, so an answer given meanwhile isn't overwritten
+  const [items, sections, attempts] = await Promise.all([
+    tx.objectStore('items').index('byModule').getAll(moduleId), tx.objectStore('sections').index('byModule').getAll(moduleId), tx.objectStore('attempts').index('byModule').getAll(moduleId),
+  ]);
+  const joined = new Map<string, Item>();
   for (const it of items) {
-    if (it.status !== 'active' || it.sectionId || it.point || !it.cacheKey.startsWith('context|')) continue;
-    const s = secs.get(it.cacheKey.split('|')[1]);
-    if (!s) continue;
-    const q = words(it.source.quote + ' ' + it.prompt);
-    let best = -1, score = -1;
-    s.points.forEach((p, k) => {
-      if (p.chunkId !== it.source.chunkId) return;
-      const w = [...words(p.quote + ' ' + p.text)].filter((x) => q.has(x)).length;
-      if (w > score) { best = k; score = w; }
-    });
-    if (best < 0) continue;
-    await d.put('items', { ...it, point: stepKey(s.id, best), editedAt: Date.now() });
-    n++;
+    if (it.status !== 'active' || it.paper || (it.sectionId && (it.pointIndex ?? -1) >= 0) || it.point?.startsWith('st_')) continue;
+    const home = it.sectionId ?? (it.cacheKey.startsWith('context|') ? it.cacheKey.split('|')[1] : undefined);
+    const q = words([it.source.quote, it.prompt, it.answer].join(' '));
+    let best: string | undefined, score = -1;
+    for (const s of sections) {
+      if (home ? s.id !== home : !it.iloIds.includes(s.iloId)) continue;
+      s.points.forEach((p, k) => {
+        const v = [...words(p.quote + ' ' + p.text)].filter((x) => q.has(x)).length + (p.chunkId === it.source.chunkId ? 1000 : 0);
+        if (v > score) { best = stepKey(s.id, k); score = v; }
+      });
+    }
+    if (best) joined.set(it.id, { ...it, point: best, editedAt: Date.now() });
   }
-  if (n) notifyChange();
-  return n;
+  if (joined.size) {
+    const byItem = new Map<string, Attempt[]>();
+    for (const a of attempts) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
+    const groups = new Set([...joined.values()].map(groupOf));
+    const members = items.map((it) => joined.get(it.id) ?? it).filter((it) => groups.has(groupOf(it)));
+    for (const it of sharePointCards(members, byItem)) await tx.objectStore('items').put(it);
+  }
+  await tx.done;
+  if (joined.size) notifyChange();
+  return joined.size;
 }

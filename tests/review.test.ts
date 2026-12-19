@@ -51,6 +51,13 @@ describe('module review', () => {
     expect((await (await db()).get('items', 'd3'))!.card.reps).toBe(3); // one review, not three
   });
 
+  it('a subtopic is asked once, through a question you have not seen when it has one', async () => {
+    await put(mk('seen', { point: 'st_S_0' }), mk('seen2', { point: 'st_S_1' }), mk('fresh', { point: 'st_S_2', seenCount: 0, card: newCard() }));
+    const ctx = await startSession('M', undefined, true);
+    expect(await run(ctx, () => 1)).toEqual(['fresh']);
+    expect(await reviewLeft(ctx)).toBe(0);
+  });
+
   it('gives up for the day after 3 tries, even when it is the only question', async () => {
     await put(mk('only'));
     const ctx = await startSession('M', undefined, true);

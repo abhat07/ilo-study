@@ -20,7 +20,7 @@ import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { addDiagrams, drawModels, dropNonDrawings, dropRedundantDrawings } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
-import { foldContext, groupPoints } from '../src/learn/points';
+import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
 import { writeVariants } from '../src/learn/variants';
@@ -184,9 +184,9 @@ export async function run({ remote, backend, device, modules = [], log = console
         if (reps) log(`${mod.name}: folded ${reps} repeat question${reps === 1 ? '' : 's'} into the ones they repeat`);
         await syncOnce(remote, device);
       }
-      // context questions in mixed review take turns with the lesson step they apply (free)
-      const folded = await foldContext(mod.id);
-      if (folded) log(`${mod.name}: ${folded} context question${folded === 1 ? '' : 's'} now take turns with their lesson step`);
+      // every question joins a subtopic of its ILO, which is what spaced repetition schedules (free)
+      const folded = await joinSubtopics(mod.id);
+      if (folded) log(`${mod.name}: ${folded} question${folded === 1 ? '' : 's'} joined a subtopic of their ILO`);
       // data and context questions you got right: a new version with fresh data or scenario replaces each
       const fresh = await unlessDeclined(`new versions of data questions for ${mod.name}`, () => writeVariants(mod.id, 10), 0);
       if (fresh) {
