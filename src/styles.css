@@ -1070,21 +1070,7 @@ h2 .icon, h3 .icon { color: var(--brand-2); margin-right: 2px; }
 @media (hover: hover) { .cortex-dock [data-tooltip]:hover::after { opacity: 1; } }
 .cortex-dock [data-tooltip]:focus-visible::after { opacity: 1; }
 
-.cortex-boot { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: #000000; color: #3a6dff; }
-:root[data-scheme='light'] .cortex-boot { background: #f3f6fc; color: #1b3f9e; }
-.boot-shape { position: absolute; display: grid; place-items: center; color: inherit; }
-.boot-shape.boxed { padding: 10px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 10px; background: rgba(12, 25, 65, .5); }
-.boot-shape svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.boot-shape .draw, .boot-links .draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
-.boot-bit { position: absolute; background: currentColor; }
-.boot-bit.hollow { background: transparent; border: 1px solid currentColor; }
-.boot-links { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1; opacity: .35; }
-.boot-slide { position: absolute; width: 100px; height: 72px; object-fit: cover; border: 1px solid currentColor; border-radius: 7px; opacity: 0; filter: grayscale(1) sepia(1) hue-rotate(185deg) saturate(3); }
-:root[data-scheme="dark"] .boot-slide { filter: grayscale(1) brightness(.5) sepia(1) hue-rotate(185deg) saturate(5); }
-.boot-wordmark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink); pointer-events: none; }
-.boot-letters { display: flex; white-space: pre; }
-.boot-letters span { display: inline-block; font-size: clamp(44px, 7vw, 68px); font-weight: 600; letter-spacing: .32em; margin-right: -.32em; opacity: 0; }
-.boot-subtitle { margin-top: 14px; color: var(--muted); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; opacity: 0; }
+.cortex-boot { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: var(--bg); }
 .cortex-welcome { position:fixed; inset:0; z-index:80; overflow:auto; display:grid; place-items:center; padding:24px 18px 110px; background:var(--bg); }
 .welcome-inner { position:relative; width:min(620px,100%); }
 .welcome-date { color:var(--brand); text-transform:uppercase; font-size:12px; letter-spacing:.16em; }
@@ -1103,7 +1089,7 @@ h2 .icon, h3 .icon { color: var(--brand-2); margin-right: 2px; }
 .welcome-orbs i:nth-child(2){width:460px;height:380px;right:-4%;top:20%;background:#9b7bff;animation-delay:-6s}
 .welcome-orbs i:nth-child(3){width:600px;height:400px;left:30%;bottom:-25%;background:#9cc0ff;opacity:.3;animation-delay:-12s}
 .cortex-welcome,.welcome-orbs { transition:opacity 1.2s ease; }.cortex-welcome.entered { opacity:0; pointer-events:none; }.cortex-welcome.entered .welcome-orbs { opacity:0; }
-@keyframes boot-pop { to { opacity:.62; transform:scale(1); } } @keyframes boot-draw { to { stroke-dashoffset:0; } } @keyframes boot-rise { to { opacity:1; transform:translateY(0); } } @keyframes boot-settle { to { opacity:0; transform:translate(50vw,50vh) scale(.05); } } @keyframes boot-out { to { opacity:0; visibility:hidden; } } @keyframes orb-drift { to { transform:translate(45px,30px) scale(1.12); } }
+@keyframes orb-drift { to { transform:translate(45px,30px) scale(1.12); } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; scroll-behavior:auto!important; } .welcome-orbs { display:none; } }
 .palette-backdrop { position:fixed; z-index:90; inset:0; background:rgba(3,7,18,.48); display:flex; justify-content:center; align-items:flex-start; padding:14vh 16px 20px; backdrop-filter:blur(8px); }
 .palette { width:min(560px,100%); background:var(--card); border:1px solid var(--line); border-radius:16px; padding:8px; box-shadow:0 24px 80px rgba(0,0,0,.3); }
@@ -1891,11 +1877,18 @@ dialog.sheet .btn.bad-fill { background: var(--bad); border-color: transparent; 
   position: relative;
   z-index: 1;
 }
-/* Welcome entrance after the intro: the colour glows bloom in, the date and greeting write on, then the
-   rest rises in one after another (today's tasks and the stat cards each in turn) */
-.welcome-orbs {
-  animation: welcome-orbs-in 1.8s ease-out both;
+/* Opening: one glow blooms in the centre, then moves to where the welcome's first glow sits (Boot.tsx times this) */
+.welcome-orbs .boot-glow {
+  animation: boot-bloom .5s ease-out both, boot-move .8s cubic-bezier(.6, 0, .2, 1) .3s both;
 }
+@keyframes boot-bloom { from { opacity: 0; scale: .3; } }
+@keyframes boot-move { from { translate: calc(56vw - 260px) calc(60vh - 210px); } }
+/* Welcome entrance after the opening: the first glow carries over, the other two bloom in, the date and greeting
+   write on, then the rest rises in one after another (today's tasks and the stat cards each in turn) */
+.welcome-orbs i:nth-child(n+2) {
+  animation: welcome-drift 18s ease-in-out -6s infinite alternate, welcome-orb-in 1.8s ease-out both;
+}
+.welcome-orbs i:nth-child(3) { animation-delay: -12s, 0s; }
 .welcome-inner.ready > * {
   animation: welcome-rise .8s cubic-bezier(.2, .8, .2, 1) both;
 }
@@ -1923,10 +1916,7 @@ dialog.sheet .btn.bad-fill { background: var(--bad); border-color: transparent; 
 .welcome-inner.ready .welcome-stats > :nth-child(2) { animation-delay: 1.15s; }
 .welcome-inner.ready .welcome-stats > :nth-child(3) { animation-delay: 1.25s; }
 .welcome-inner.ready .welcome-stats > :nth-child(n+4) { animation-delay: 1.35s; }
-@keyframes welcome-orbs-in {
-  from { opacity: 0; transform: scale(.85); }
-  to { opacity: 1; transform: none; }
-}
+@keyframes welcome-orb-in { from { opacity: 0; } }
 @keyframes welcome-rise {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }

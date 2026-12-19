@@ -6,7 +6,7 @@ choice you make is which module to study.
 
 Runs in the browser on a phone or laptop. It is an installable PWA (progressive web app), and all learning data stays on the device.
 
-Cortex opens with a short, skippable biology drawing sequence, then shows a daily welcome on the home route. A floating icon dock links Home, Plan, Reef, modules and Settings; ⌘K opens the screen and lecture command palette. The dashboard uses flat cards, while launch and welcome use frosted glass.
+Cortex opens with a one-second, skippable soft blue glow, then shows a daily welcome on the home route. A floating icon dock links Home, Plan, Reef, modules and Settings; ⌘K opens the screen and lecture command palette. The dashboard uses flat cards, while launch and welcome use frosted glass.
 
 ---
 
@@ -455,7 +455,7 @@ Home is a one-screen neural network with Today, Knowledge and Progress hubs. The
 - **Knowledge**: the lecture map (brighter = stronger) and each module's lectures with mastery, plus Add a module.
 - **Progress**: streak and XP, the 12-week activity map, this week, badges, a compact reef card (creatures, pending picks, bleaching, season) and daily quests.
 - Opening a hub: the other neurons fire into it, its membrane swells to fill the screen, and a synapse grows to each card, which opens out from where it lands. Closing runs it backwards.
-- After the intro, the welcome screen builds in and has one Continue button (or press Enter); Home grows in behind it as it fades.
+- After the opening glow, the welcome screen builds in and has one Continue button (or press Enter); Home grows in behind it as it fades.
 - Reduced-motion settings skip the entrance and hub animations.
 
 ### Phones (iPhone)
@@ -602,8 +602,8 @@ in the startup and welcome screens. Night-time and learning-stage states do not 
 AMB keeps the existing blue and GEN uses teal; a short module tag and coloured card edge identify each module while
 keeping text, buttons and page surfaces neutral. Linked questions show both module tags and a two-colour edge.
 
-The startup sequence draws biology diagrams and locally saved slide pictures with Web Animations, then settles them
-into the centre before the welcome screen appears. Click, Esc or any key skips it; reduced-motion settings skip it
+The opening has no words or drawings: one soft blue glow blooms in the centre of the screen, then drifts into place as
+the welcome screen's first glow. It takes about a second and plays on every open. Click, Esc or any key skips it; reduced-motion settings skip it
 automatically. The welcome screen gives the day's plan, exam countdown, streak and available study facts. Dashboard
 Home arranges today's plan, streak, reef, knowledge network, review forecast, activity heatmap and weakest topics in
 a 12-column card grid; the remaining briefing, exam and reward tools sit under More. ⌘K opens a keyboard-accessible
