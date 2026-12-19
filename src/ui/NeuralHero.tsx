@@ -3,6 +3,7 @@ import { settings } from '../settings';
 import { TARGET_XP } from '../plan/target';
 import type { ReefState } from '../reef/state';
 import type { ComponentChildren } from 'preact';
+import { themeFor } from './fun';
 
 interface ExamPill { short: string; date: string }
 
@@ -41,7 +42,7 @@ export function NeuralHero({
           const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
           const days = Math.max(0, Math.ceil((date.getTime() - today.getTime()) / 86_400_000));
           const circumference = 2 * Math.PI * 13;
-          const style = { '--exam-color': exam.short === 'GEN' ? 'var(--bad)' : 'var(--brand)' } as any;
+          const style = { '--exam-color': themeFor({ short: exam.short }).accent } as any;
           return <div class="neural-exam" key={exam.short} style={style}>
             <svg viewBox="0 0 34 34" aria-hidden="true"><circle class="track" cx="17" cy="17" r="13"/><circle cx="17" cy="17" r="13" stroke-dasharray={`${circumference * (1 - Math.min(1, days / 60))} ${circumference}`} /></svg>
             <div><b>{exam.short} · {days} days</b><small>{date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</small></div>

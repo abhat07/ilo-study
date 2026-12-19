@@ -35,7 +35,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
         and adjust to your own pace once you have answered a few questions.
       </p>
       {totalDue > 0 && <div class="pill-row" style={{ marginBottom: '8px' }}><span class="pill hot"><Icon name="clock" size={13} /> {totalDue} recap questions due</span></div>}
-      <div class="group lec-list">
+      <div class="group lec-list mod-edge">
         {rows.map((r) => {
           const L = r.lecture;
           const isNext = next?.lecture.id === L.id;

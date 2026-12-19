@@ -2,6 +2,7 @@
 import { db, ensureModules } from '../db';
 import { lastDays, lecturesDone, totals, type Totals } from '../learn/tracker';
 import { TopBar, useLive } from './common';
+import { ModTag } from './fun';
 
 async function load() {
   const d = await db();
@@ -13,10 +14,11 @@ async function load() {
     d.getAll('lectures'),
   ]);
   const done = lecturesDone(lectures, sections, items, attempts);
-  const rows = [{ name: 'All modules', ...totals(attempts, [...done.values()].reduce((s, n) => s + n, 0)) }];
+  const rows = [{ name: 'All modules', short: undefined as string | undefined, ...totals(attempts, [...done.values()].reduce((s, n) => s + n, 0)) }];
   for (const m of mods.sort((a, b) => a.createdAt - b.createdAt)) {
     rows.push({
       name: m.short,
+      short: m.short,
       ...totals(attempts.filter((a) => a.moduleId === m.id), done.get(m.id) ?? 0),
     });
   }
@@ -26,10 +28,10 @@ async function load() {
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
 const conf = (x: number | null) => (x === null ? '–' : `${x.toFixed(1)} / 4`);
 
-function Row({ name, t }: { name: string; t: Totals }) {
+function Row({ name, short, t }: { name: string; short?: string; t: Totals }) {
   return (
     <tr>
-      <td>{name}</td>
+      <td>{short ? <ModTag short={short} /> : name}</td>
       <td>{t.minutes} min</td>
       <td>{t.answers}</td>
       <td>{t.reviews}</td>
@@ -54,7 +56,7 @@ export function ProgressPage() {
               <thead>
                 <tr><th>Module</th><th>Study time</th><th>Answers</th><th>Reviews</th><th>New</th><th>Lectures done</th><th>Accuracy</th><th>Confidence</th></tr>
               </thead>
-              <tbody>{data.rows.map((r) => <Row key={r.name} name={r.name} t={r} />)}</tbody>
+              <tbody>{data.rows.map((r) => <Row key={r.name} name={r.name} short={r.short} t={r} />)}</tbody>
             </table>
           )}
           <p class="small muted">Study time counts from each answer (five minutes at most), so time on the home screen does not count. Accuracy is answers scored 70% or more. Confidence is your 1–4 pick.</p>

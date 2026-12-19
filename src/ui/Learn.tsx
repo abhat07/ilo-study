@@ -6,7 +6,7 @@
  * earlier sections and the previous lecture are mixed in. The ring only reaches 100% when everything is
  * right, then the lecture moves to spaced recap.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db, notifyChange } from '../db';
 import type { Ilo, Item, LearnSection, Lecture } from '../types';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
@@ -25,7 +25,7 @@ import { QuestionCard } from './QuestionCard';
 import { Ring, Visual } from './Visual';
 import { useSlidePics } from './SlidePics';
 import { Doodles } from './Doodles';
-import { confetti, toast } from './fun';
+import { confetti, ModContext, ModTag, toast } from './fun';
 import { settings } from '../settings';
 import { estimateLecture } from '../learn/writeAhead';
 import { ComputerLine } from './Computer';
@@ -397,15 +397,17 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
 }
 
 function LessonHeader({ lecture, st, current, data, qPoint }: { lecture: Lecture; st: ReturnType<typeof lectureState>; current: LearnSection | null; data: Data; qPoint: number | null }) {
+  const short = useContext(ModContext);
   const idx = current ? data.sections.findIndex((s) => s.id === current.id) + 1 : data.sections.length;
   const cs = current ? sectionState(current, data.items, data.latest) : null;
   const mins = lectureMinutes(lecture, data.sections, data.items, data.latest, data.pace, data.allSections);
   const n = current?.points.length ?? 0;
   const readTo = current ? readToOf(current) : 0;
   return (
-    <div class="lesson-head card">
+    <div class="lesson-head card mod-edge">
       <Ring value={st.frac} size={58} />
       <div class="lh-text">
+        <ModTag short={short} />
         <div class="small muted">
           Lecture {lecture.number || ''} · section {Math.max(1, idx)} of {st.expected}
           {current && n > 0 && ` · step ${Math.min(n, qPoint !== null ? qPoint + 1 : readTo + (readTo < n ? 1 : 0))} of ${n}`}
@@ -479,6 +481,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   /** looking back at a step already read: move between steps instead of answering */
   review?: { back?: () => void; forward?: () => void; close: () => void; to: string };
 }) {
+  const short = useContext(ModContext);
   const [quote, setQuote] = useState(false);
   // Enter moves on (after a short pause, so the Enter that answered the last question doesn't skip this step)
   const next = useRef(onNext);
@@ -499,7 +502,8 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   const p = section.points[index];
   if (!p) {
     return (
-      <div class="card paper explain step-card">
+      <div class="card paper explain step-card mod-edge">
+        <ModTag short={short} />
         <h2 class="ex-title">{section.title}</h2>
         {ilo && <div class="ilo-line">ILO: {ilo.text}</div>}
         <p class="ex-intro">{section.intro}</p>
@@ -510,8 +514,8 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   const label = p.label || `Step ${index + 1}`;
   const nextLabel = index + 1 < n ? section.points[index + 1].label || `Step ${index + 2}` : null;
   return (
-    <div class="card paper explain step-card">
-      <div class="row small"><span class="tag"><Icon name={review ? 'chevron-left' : 'book'} size={12} /> {review ? 'Looking back' : 'Learn'}</span>{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
+    <div class="card paper explain step-card mod-edge">
+      <div class="row small"><ModTag short={short} /><span class="tag"><Icon name={review ? 'chevron-left' : 'book'} size={12} /> {review ? 'Looking back' : 'Learn'}</span>{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
       {index === 0 && (
         <>
           <h2 class="ex-title">{section.title}</h2>
@@ -606,10 +610,11 @@ function ChunkSlide({ chunkId }: { chunkId: string }) {
 
 /** The whole section at once, for re-reading from the lesson map. */
 function ExplainCard({ section, ilo, onDone }: { section: LearnSection; ilo?: Ilo; onDone: () => void }) {
+  const short = useContext(ModContext);
   const [openQuote, setOpenQuote] = useState<number | null>(null);
   return (
-    <div class="card paper explain">
-      <div class="row small"><span class="tag"><Icon name="book" size={12} /> Re-read</span>{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
+    <div class="card paper explain mod-edge">
+      <div class="row small"><ModTag short={short} /><span class="tag"><Icon name="book" size={12} /> Re-read</span>{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
       <h2 class="ex-title">{section.title}</h2>
       {ilo && <div class="ilo-line">ILO: {ilo.text}</div>}
       <AimsLine section={section} />

@@ -17,6 +17,7 @@ import { examinedTags } from '../papers/store';
 import { Icon } from './Icon';
 import { ask } from './Confirm';
 import { EmptyState, PageTitle } from './EmptyState';
+import { ModTag } from './fun';
 
 async function load(moduleId: string) {
   const d = await db();
@@ -63,7 +64,7 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
       <Doodles set="module" />
       <TopBar title={`What I know · ${mod?.short ?? ''}`} back="/" />
       <div class="wrap">
-        <PageTitle title={mod?.name ?? ''} sub={mod?.short} />
+        <PageTitle title={mod?.name ?? ''} sub={mod ? <ModTag short={mod.short} /> : undefined} />
         <div class="card">
           <p class="small">{headline(rows)}</p>
           {cal.n >= 5 && (

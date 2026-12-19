@@ -7,9 +7,11 @@ import { ReefNotice, SeasonNote } from './Reef';
 import { useLive } from './common';
 import { AddModule, type HomeData } from './HomeParts';
 import { BriefingCard } from './Briefing';
+import { accentStrong, themeFor, themeStyle } from './fun';
 
 export interface TodayTask {
   key: string;
+  short: string;
   label: string;
   minutes: number;
   done: boolean;
@@ -23,6 +25,7 @@ export function targetTasks(target?: Target | null): TodayTask[] {
     if (module.reviewGoal > 0) {
       tasks.push({
         key: `${module.id}-reviews`,
+        short: module.short,
         label: `${module.short} · ${module.reviewGoal} reviews due`,
         minutes: module.reviewGoal,
         done: module.reviewsHit,
@@ -35,6 +38,7 @@ export function targetTasks(target?: Target | null): TodayTask[] {
         : `${module.short} ${module.next.label}`;
       tasks.push({
         key: `${module.id}-learn`,
+        short: module.short,
         label: `Learn: ${lectureLabel}`,
         minutes: Math.max(5, Math.round(module.goal * 20)),
         done: module.doneToday >= module.goal,
@@ -65,7 +69,7 @@ export function TodayHub({ data, target }: { data: HomeData; target?: Target | n
   return <div class="hub-grid today-grid">
     <article class="card neural-card hub-card today-plan-card">
       <h3>Today’s plan</h3>
-      {tasks.length > 0 ? tasks.map((task) => <a class={`mock-task${task.done ? ' done' : ''}`} href={`#${task.path}`} key={task.key}>
+      {tasks.length > 0 ? tasks.map((task) => <a class={`mock-task mod-edge${task.done ? ' done' : ''}`} style={themeStyle(themeFor({ short: task.short }))} href={`#${task.path}`} key={task.key}>
         <span class="mock-tick" aria-hidden="true">{task.done ? '✓' : ''}</span>
         <span class="mock-task-title">{task.label}</span>
         <small>{task.minutes} min</small>
@@ -104,7 +108,7 @@ function WeakTopics({ modules }: { modules: HomeData['cards'] }) {
     <h3>Weakest topics</h3>
     {weakest.map(({ module, row }) => {
       const mastery = Math.max(0, Math.min(1, row.st.frac));
-      return <div class="mock-topic-row" key={`${module.m.id}-${row.lecture.id}`}>
+      return <div class="mock-topic-row mod-edge" style={themeStyle(themeFor(module.m))} key={`${module.m.id}-${row.lecture.id}`}>
         <a href={`#/m/${module.m.id}/l/${row.lecture.id}`}>{module.m.short} · {row.lecture.title}</a>
         <span class="mock-meter"><i style={{ width: `${mastery * 100}%` }} /></span>
         <small>{Math.round(mastery * 100)}%</small>
@@ -153,7 +157,7 @@ export function KnowledgeHub({ data, addingModule, onAddModule, onDoneAdding }: 
           const examLabel = days === null || days === undefined
             ? 'exam date not set'
             : days < 0 ? 'exam passed' : `exam in ${days} days`;
-          return <section class="mock-module" key={module.m.id}>
+          return <section class="mock-module mod-edge" style={themeStyle(themeFor(module.m))} key={module.m.id}>
             <h4><a href={`#/m/${module.m.id}`}>{module.m.short}</a><span>{Math.round(module.mastery * 100)}% · {examLabel}</span></h4>
             {module.lectures.map(({ lecture, st }) => <a class="mock-lecture-row" href={`#/m/${module.m.id}/l/${lecture.id}`} key={lecture.id}>
               <span>L{lecture.number} · {lecture.title}</span><small>{Math.round(st.frac * 100)}%</small>
@@ -184,7 +188,7 @@ function KnowledgeMap({ modules }: { modules: HomeData['cards'] }) {
         y: 70 + Math.floor(index / 3) * rowGap + (index % 2) * Math.min(18, rowGap * .2),
       }));
       return <g key={module.m.id}>
-        <text class="mock-map-module" x={originX + 150} y="24">{module.m.short}</text>
+        <text class="mock-map-module" style={{ fill: accentStrong(themeFor(module.m)) }} x={originX + 150} y="24">{module.m.short}</text>
         {points.slice(1).map((point, index) => <line class="mock-map-edge" key={`${module.m.id}-edge-${index}`} x1={points[index].x} y1={points[index].y} x2={point.x} y2={point.y} />)}
         {points.map(({ row, x, y }) => {
           const mastery = Math.max(0, Math.min(1, row.st.frac));

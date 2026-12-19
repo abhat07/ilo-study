@@ -6,6 +6,7 @@ import { toast } from './fun';
 import { Spinner, useLive } from './common';
 import { Icon } from './Icon';
 import { ask } from './Confirm';
+import { themeFor, themeStyle } from './fun';
 
 // toasts show HTML: a paper's title comes from the document, so it's escaped
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -66,7 +67,7 @@ function PaperRow({ p, short }: { p: PaperRec; short: string }) {
     await removePaper(p);
   };
   return (
-    <div class="group-row paper-row">
+    <div class="group-row paper-row mod-edge" style={themeStyle(themeFor({ short }))}>
       <div>
         <b>{paperLabel(p, short)}</b> <span class="small muted">{p.fileName}</span>
         <div class="small">

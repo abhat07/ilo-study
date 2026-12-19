@@ -599,6 +599,8 @@ Home, Plan, Reef, modules and Settings, with a search button for ⌘K. Dashboard
 buttons are pills. Electric blue is the accent, ice blue carries charts and data, and violet appears in gradients and
 for wrong answers. Correct answers use soft green; warnings use soft amber. Glass and drifting colour orbs appear only
 in the startup and welcome screens. Night-time and learning-stage states do not replace the palette.
+AMB keeps the existing blue and GEN uses teal; a short module tag and coloured card edge identify each module while
+keeping text, buttons and page surfaces neutral. Linked questions show both module tags and a two-colour edge.
 
 The startup sequence draws biology diagrams and locally saved slide pictures with Web Animations, then settles them
 into the centre before the welcome screen appears. Click, Esc or any key skips it; reduced-motion settings skip it

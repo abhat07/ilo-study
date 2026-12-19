@@ -19,7 +19,7 @@ import { Boss } from './ui/Boss';
 import { ReefPage } from './ui/ReefPage';
 import { PlanPage } from './ui/PlanPage';
 import { checkTarget } from './plan/target';
-import { confetti, toast } from './ui/fun';
+import { confetti, ModContext, themeFor, themeStyle, toast } from './ui/fun';
 import { mapModule, scrubRemovedFiles } from './ingest/pipeline';
 import { retireBadQuestions } from './engine/generate';
 import { mendGaps } from './learn/sections';
@@ -142,15 +142,16 @@ function App() {
   useEffect(() => { if (!boot && isHomeRoute(location.hash)) setWelcome(true); }, [boot]);
   const top = route.split('/')[1] ?? '';
   const modId = top === 'm' ? decodeURIComponent(route.split('/')[2] ?? '') : '';
+  const mod = mods?.find((m) => m.id === modId);
   return (
     <>
       {boot && <Boot onDone={() => { setBoot(false); if (isHomeRoute(location.hash)) setWelcome(true); }} />}
       <div class="app cortex-app">
-        <main class="app-main">
+        <main class="app-main" style={mod ? themeStyle(themeFor(mod)) : undefined}>
           <DemoBanner />
           <DemoGate>
             {/* Home starts building as the welcome dissolves, so its load-in plays through the fade */}
-            {!((boot || (welcome && !welcomeLeaving)) && isHomeRoute(route)) && <Safe><Screen /></Safe>}
+            {!((boot || (welcome && !welcomeLeaving)) && isHomeRoute(route)) && <ModContext.Provider value={mod?.short ?? ''}><Safe><Screen /></Safe></ModContext.Provider>}
           </DemoGate>
         </main>
         {!hidesSidebar(route) && <nav class="cortex-dock" aria-label="Main navigation">
@@ -158,7 +159,7 @@ function App() {
           <a href="#/plan" aria-label="Plan" data-tooltip="Plan" aria-current={top === 'plan' ? 'page' : undefined}><Icon name="plan" /></a>
           <a href="#/reef/full" aria-label="Reef" data-tooltip="Reef" aria-current={top === 'reef' ? 'page' : undefined}><Icon name="reef" /></a>
           {mods?.map((module) => (
-            <a key={module.id} href={`#/m/${encodeURIComponent(module.id)}`} aria-label={module.name}
+            <a key={module.id} style={themeStyle(themeFor(module))} href={`#/m/${encodeURIComponent(module.id)}`} aria-label={module.name}
               data-tooltip={module.name} aria-current={modId === module.id ? 'page' : undefined}>
               <Icon name="book" />
               <span class="dock-module-short">{module.short}</span>

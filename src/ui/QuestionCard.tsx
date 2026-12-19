@@ -2,7 +2,7 @@
  * One question, start to finish: answer → confidence → marking → feedback (+ help chat).
  * Shared by mixed sessions, lecture lessons and recaps. Remount with key={item.id} for each question.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
@@ -23,7 +23,7 @@ import { PaperFigure } from './Papers';
 import { correctTextOf } from '../engine/itemText';
 import { SourceView } from './SourceView';
 import { HelpChat } from './HelpChat';
-import { praise, toast } from './fun';
+import { ModContext, ModTag, praise, themeFor, themeStyle, toast } from './fun';
 import { xpForAttempt } from '../engine/game';
 import { Icon, type IconName } from './Icon';
 
@@ -58,6 +58,10 @@ export function QuestionCard(props: {
   review?: { attempt: Attempt; mark: MarkDetail };
 }) {
   const { item, ilos, review } = props;
+  const short = useContext(ModContext);
+  const edgeStyle = item.crossLink && item.crossLink.length >= 2
+    ? { ...themeStyle(themeFor({ short: item.crossLink[0] })), '--edge-2': themeFor({ short: item.crossLink[1] }).accent }
+    : undefined;
   const [phase, setPhase] = useState<QPhase>(review ? 'feedback' : 'answer');
   const [choice, setChoice] = useState<number | null>(review && item.type === 'mcq' ? item.options.indexOf(review.attempt.response) : null);
   const [picks, setPicks] = useState<number[]>(review && item.type === 'multi' ? item.options.flatMap((o, i) => (review.attempt.response.split('; ').includes(o) ? [i] : [])) : []);
@@ -271,14 +275,17 @@ export function QuestionCard(props: {
 
   return (
     <>
-      <div class="card q-card paper">
+      <div class="card q-card paper mod-edge" style={edgeStyle}>
         <div class="row small">
+          {edgeStyle
+            ? <span class="row small cross-link" role="group" aria-label="Links between modules">{item.crossLink!.map((name, i) => <>{i > 0 && <Icon name="link" size={12} aria-label="links" />}<ModTag short={name} /></>)}</span>
+            : <ModTag short={short} />}
           <span class="tag">{TYPE_LABEL[item.type]}</span>
           {props.tags?.map((t) => <span key={t.text} class={'tag ' + (t.cls ?? '')}>{t.icon && <><Icon name={t.icon} size={12} />{' '}</>}{t.text}</span>)}
           {item.transfer && <span class="tag warn">new scenario</span>}
           {item.paper && <span class="tag ok"><Icon name="doc" size={12} /> {item.paper.label}</span>}
           {item.evidence && <span class="tag ok"><Icon name="flask" size={12} /> evidence to cite</span>}
-          {item.crossLink && <span class="tag ok"><Icon name="link" size={12} /> {item.crossLink.join(' ↔ ')}</span>}
+          {!edgeStyle && item.crossLink && <span class="tag ok"><Icon name="link" size={12} /> {item.crossLink.join(' ↔ ')}</span>}
           {item.seenCount === 0 && phase === 'answer' && <span class="tag ok">new</span>}
         </div>
         <div class="prompt">{item.prompt}{item.diagram && <span class="diagram-ask"> (include a diagram)</span>}</div>

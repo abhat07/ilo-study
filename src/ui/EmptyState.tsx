@@ -13,7 +13,7 @@ export function EmptyState({ icon, text, action }: { icon: IconName; text: strin
 }
 
 /** Large page title with an optional muted subtitle; the toolbar keeps the short title. */
-export function PageTitle({ title, sub }: { title: string; sub?: string }) {
+export function PageTitle({ title, sub }: { title: string; sub?: ComponentChildren }) {
   return (
     <header class="page-head">
       <h1 class="page-title">{title}</h1>

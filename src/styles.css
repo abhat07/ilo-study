@@ -7,7 +7,7 @@
   --brand: #3d6bff; --brand-2: #3d6bff; --brand-3: #9cc0ff; --brand-deep: #315ee9; --brand-deeper: #315ee9;
   --brand-soft: #9cc0ff; --brand-hi: #b9d0ff; --brand-ink: #ffffff; --brand-tint: rgba(61,107,255,.12);
   --brand-rgb: 61,107,255; --brand-3-rgb: 156,192,255;
-  --mod1a: #3d6bff; --mod1b: #9cc0ff; --mod2a: #688cff; --mod2b: #b9d0ff; --mod3a: #7c9cff; --mod3b: #c3d4ff;
+  --mod1a: #3d6bff; --mod1b: #9cc0ff; --mod2a: #0e9f8f; --mod2b: #8fdccf; --mod3a: #7c9cff; --mod3b: #c3d4ff;
   --on-brand: #ffffff;
   --ok: #27834a; --ok-bg: rgba(39,131,74,.12);
   --bad: #8944ab; --bad-bg: rgba(175,82,222,.12);
@@ -35,7 +35,7 @@
   --brand: #4f7dff; --brand-2: #4f7dff; --brand-3: #9cc0ff; --brand-deep: #4f7dff; --brand-deeper: #4f7dff;
   --brand-soft: #9cc0ff; --brand-hi: #b9d0ff; --brand-ink: #ffffff; --brand-tint: rgba(79,125,255,.14);
   --brand-rgb: 79,125,255; --brand-3-rgb: 156,192,255;
-  --mod1a: #4f7dff; --mod1b: #9cc0ff; --mod2a: #7295ff; --mod2b: #b9d0ff; --mod3a: #7a9cff; --mod3b: #c3d4ff;
+  --mod1a: #4f7dff; --mod1b: #9cc0ff; --mod2a: #3fd0bf; --mod2b: #a5ebe0; --mod3a: #7a9cff; --mod3b: #c3d4ff;
   --on-brand: #ffffff; --ok: #65bd83; --ok-bg: rgba(101,189,131,.14);
   --bad: #c9a0ff; --bad-bg: rgba(191,90,242,.2); --warn: #e4b461; --warn-bg: rgba(228,180,97,.14);
   --miss: #c9a0ff; --miss-bg: rgba(191,90,242,.2); --reflect: #75bfd0; --reflect-bg: rgba(117,191,208,.12);
@@ -388,14 +388,14 @@ body[data-stage='reward']::before { opacity: 1; background: radial-gradient(1000
   --brand: #3d6bff; --brand-2: #3d6bff; --brand-3: #9cc0ff;
   --brand-deep: #315ee9; --brand-deeper: #315ee9; --brand-soft: #9cc0ff; --brand-hi: #b9d0ff;
   --brand-ink: #ffffff; --brand-tint: rgba(61,107,255,.12); --brand-rgb: 61,107,255; --brand-3-rgb: 156,192,255;
-  --mod1a: #3d6bff; --mod1b: #9cc0ff; --mod2a: #688cff; --mod2b: #b9d0ff; --mod3a: #7c9cff; --mod3b: #c3d4ff;
+  --mod1a: #3d6bff; --mod1b: #9cc0ff; --mod2a: #0e9f8f; --mod2b: #8fdccf; --mod3a: #7c9cff; --mod3b: #c3d4ff;
 }
 :root[data-scheme='dark'][data-theme] {
   --line-strong: #38487a;
   --brand: #4f7dff; --brand-2: #4f7dff; --brand-3: #9cc0ff;
   --brand-deep: #4f7dff; --brand-deeper: #4f7dff; --brand-soft: #9cc0ff; --brand-hi: #b9d0ff;
   --brand-ink: #ffffff; --brand-tint: rgba(79,125,255,.14); --brand-rgb: 79,125,255; --brand-3-rgb: 156,192,255;
-  --mod1a: #4f7dff; --mod1b: #9cc0ff; --mod2a: #7295ff; --mod2b: #b9d0ff; --mod3a: #7a9cff; --mod3b: #c3d4ff;
+  --mod1a: #4f7dff; --mod1b: #9cc0ff; --mod2a: #3fd0bf; --mod2b: #a5ebe0; --mod3a: #7a9cff; --mod3b: #c3d4ff;
   --grad: linear-gradient(135deg,#4f7dff,#9b7bff);
 }
 
@@ -1813,6 +1813,7 @@ dialog.sheet .btn.bad-fill { background: var(--bad); border-color: transparent; 
     gap: 8px;
   }
 }
+
 .neural-draw { stroke-dasharray:1; stroke-dashoffset:0; }
 .neural-field-link,.neural-small-neuron path { fill:none; stroke:var(--line-strong); stroke-width:1; opacity:.5; }
 .neural-small-neuron circle { fill:var(--line-strong); }
@@ -1983,3 +1984,13 @@ button, a { touch-action: manipulation; }
   .neural-hub-cards { display: grid; padding: 18px 16px 24px; }
   .neural-hero { flex-wrap: wrap; }
 }
+
+/* Module identity stays on compact labels and card edges. */
+.tag.mod, .paper .tag.mod { background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: color-mix(in srgb, var(--accent) 55%, var(--ink)); font-weight: 600; }
+/* !important: state styles (.cal-chip.review, .group-row.paper-row…) reset it through the background shorthand */
+.mod-edge { background-image: linear-gradient(to bottom, var(--accent), var(--edge-2, var(--accent))) !important; background-size: 3px 100% !important; background-repeat: no-repeat !important; background-position: left !important; }
+.card.mod-edge, .paper.mod-edge { overflow: hidden; }
+.cortex-dock a[style*="--accent"] .dock-module-short, .cortex-dock a[style*="--accent"] > .icon { color: color-mix(in srgb, var(--accent) 55%, var(--dock-ink, var(--ink))); }
+.cortex-dock a[style*="--accent"][aria-current="page"] { color: var(--accent); }
+.mock-task.mod-edge, .mock-topic-row.mod-edge, .plan-mod.mod-edge { padding-left: 12px; }
+.cal-chip.learn { background-color: color-mix(in srgb, var(--accent) 12%, transparent); }

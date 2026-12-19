@@ -1,5 +1,8 @@
 /** Visual flair: module themes, mastery rings, confetti, streaks. Kept out of the question content itself. */
 import type { Module } from '../types';
+import { createContext } from 'preact';
+
+export const ModContext = createContext('');
 
 export interface Theme {
   accent: string;
@@ -31,6 +34,10 @@ export const accentStrong = (t: Theme) => `color-mix(in srgb, ${t.accent} 65%, v
 
 export function themeStyle(t: Theme): Record<string, string> {
   return { '--accent': t.accent, '--accent-2': t.accent2 };
+}
+
+export function ModTag({ short }: { short: string }) {
+  return short ? <span class="tag mod" style={themeStyle(themeFor({ short }))}>{short}</span> : null;
 }
 
 export function MasteryRing({ value, theme, size = 58 }: { value: number; theme: Theme; size?: number }) {

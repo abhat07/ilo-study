@@ -13,6 +13,7 @@ import { settings } from '../settings';
 import { ComputerLine } from './Computer';
 import { Icon } from './Icon';
 import { EmptyState } from './EmptyState';
+import { ModTag, themeFor, themeStyle, accentStrong } from './fun';
 
 const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opts);
 
@@ -23,9 +24,10 @@ function taskPath(t: DayTask): string {
 }
 
 function TaskRow({ t }: { t: DayTask }) {
-  if (t.kind === 'exam') return <li class="task exam"><Icon name="pen" /> <b>{t.label}</b> · good luck!</li>;
+  const style = themeStyle(themeFor({ short: t.short }));
+  if (t.kind === 'exam') return <li class="task exam mod-edge" style={style}><Icon name="pen" /> <b>{t.label}</b> · good luck!</li>;
   return (
-    <li class={'task ' + t.kind}>
+    <li class={'task mod-edge ' + t.kind} style={style}>
       <span><Icon name={t.kind === 'learn' ? 'book' : 'repeat'} /> {t.label}</span>
       <span class="small muted">{t.minutes ? `≈ ${fmtMin(t.minutes)}` : ''}</span>
       <button class="btn sm" onClick={() => go(taskPath(t))}>{t.placeholder ? 'Upload' : 'Go'}</button>
@@ -72,7 +74,7 @@ function Overview({ plan }: { plan: Plan }) {
     <div class="card">
       <div class="countdowns">
         {live.map((m) => (
-          <div key={m.id} class={'cd' + (m.phase === 'past' ? ' past' : m.daysLeft <= 7 ? ' soon' : '')}>
+          <div key={m.id} class={'cd mod-edge' + (m.phase === 'past' ? ' past' : m.daysLeft <= 7 ? ' soon' : '')} style={themeStyle(themeFor({ short: m.short }))}>
             <b>{m.phase === 'past' ? '✓' : m.daysLeft}</b>
             <span>{m.phase === 'past' ? `${m.short} exam done` : `day${m.daysLeft === 1 ? '' : 's'} to ${m.short}`}</span>
             <small>{fmtDate(m.examAt)}</small>
@@ -80,12 +82,12 @@ function Overview({ plan }: { plan: Plan }) {
         ))}
       </div>
       {live.filter((m) => m.phase === 'learn' || m.phase === 'review').map((m) => (
-        <div key={m.id} class="plan-mod">
+        <div key={m.id} class="plan-mod mod-edge" style={themeStyle(themeFor({ short: m.short }))}>
           <div class="row spread small">
-            <b>{m.short}</b>
+            <ModTag short={m.short} />
             <span class="muted">{m.lecturesDone}/{m.lecturesTotal} lectures · {m.learnLeft ? `≈ ${fmtMin(m.learnLeft)} of lessons left` : 'all lessons done'}</span>
           </div>
-          <Bar value={m.lecturesTotal ? m.lecturesDone / m.lecturesTotal : 0} thin />
+          <Bar value={m.lecturesTotal ? m.lecturesDone / m.lecturesTotal : 0} thin color={accentStrong(themeFor({ short: m.short }))} />
           <div class="small muted">
             {m.phase === 'learn'
               ? m.learnLeft
@@ -136,7 +138,7 @@ function Calendar({ plan }: { plan: Plan }) {
             <div class="cal-t">
               {d.tasks.length === 0 && <span class="muted small">Free</span>}
               {d.tasks.map((t, k) => (
-                <span key={k} class={'cal-chip ' + t.kind}>{t.kind === 'exam' ? <Icon name="pen" size={12} /> : t.kind === 'review' ? <Icon name="repeat" size={12} /> : null}{t.kind !== 'learn' ? ' ' : ''}{t.kind === 'review' ? `${t.short} review` : t.label}{t.minutes ? ` · ${fmtMin(t.minutes)}` : ''}</span>
+                <span key={k} class={'cal-chip mod-edge ' + t.kind} style={themeStyle(themeFor({ short: t.short }))}>{t.kind === 'exam' ? <Icon name="pen" size={12} /> : t.kind === 'review' ? <Icon name="repeat" size={12} /> : null}{t.kind !== 'learn' ? ' ' : ''}{t.kind === 'review' ? `${t.short} review` : t.label}{t.minutes ? ` · ${fmtMin(t.minutes)}` : ''}</span>
               ))}
             </div>
           </li>
