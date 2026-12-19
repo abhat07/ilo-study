@@ -7,7 +7,7 @@ import { load, type HomeData } from './HomeParts';
 import { NeuralHero } from './NeuralHero';
 import { KnowledgeHub, ProgressHub, targetStart, TodayHub } from './HubPages';
 import { createNetwork, type NetworkHub, type NeuralNetwork } from './neural/network';
-import { homeSummary, targetMetrics } from './neural/summary';
+import { homeSummary, reviewsLeft, targetMetrics } from './neural/summary';
 
 type HubId = NetworkHub['id'];
 const HUB_IDS: HubId[] = ['today', 'knowledge', 'progress'];
@@ -40,7 +40,7 @@ function makeHubs(data: HomeData, target?: Target | null): NetworkHub[] {
   return [
     {
       id: 'today', x: 500, y: 170, radius: 112, color: HUB_COLORS.today, title: 'TODAY',
-      value: `${target?.reviewGoal ?? summary.reviews} reviews`,
+      value: countReviews(target ? reviewsLeft(target) : summary.reviews),
       subline: `+ ${fmtLectures(target?.goal ?? summary.lectures)} lectures · about ${formatDuration(metrics.minutes)}`,
       action: 'Start →', ring: metrics.ring,
     },
@@ -57,6 +57,8 @@ function makeHubs(data: HomeData, target?: Target | null): NetworkHub[] {
     },
   ];
 }
+
+const countReviews = (n: number) => `${n} review${n === 1 ? '' : 's'}`;
 
 function formatDuration(minutes: number) {
   if (!minutes) return 'no time';
@@ -224,7 +226,7 @@ export function NeuralHome() {
 
   const targetMetricsForSummary = targetMetrics(liveTarget);
   const summary = homeSummary(data?.cards ?? []);
-  const targetDue = liveTarget?.reviewGoal ?? summary.reviews;
+  const targetDue = liveTarget ? reviewsLeft(liveTarget) : summary.reviews;
   const targetLectures = liveTarget?.goal ?? summary.lectures;
   const first = targetStart(liveTarget);
   const reef = data?.reef;
@@ -239,7 +241,7 @@ export function NeuralHome() {
       yesterday={yesterday}
       reef={reef}
       aiMessage={aiMessage}
-      summary={<>Tonight: <b>{targetDue} reviews</b> and <b>{fmtLectures(targetLectures)} lectures</b>, about <b>{formatDuration(targetMetricsForSummary.minutes)}</b>. {first ? <>Start with <a href={`#${first.path}`}>{first.label}</a>.</> : 'You’re all caught up.'}</>}
+      summary={<>Tonight: <b>{countReviews(targetDue)}</b> and <b>{fmtLectures(targetLectures)} lectures</b>, about <b>{formatDuration(targetMetricsForSummary.minutes)}</b>. {first ? <>Start with <a href={`#${first.path}`}>{first.label}</a>.</> : 'You’re all caught up.'}</>}
     />
     <div class="neural-hub-cards" aria-label="Study hubs">
       {currentHubs.map((hub) => <button key={hub.id} class="neural-hub-card" onClick={() => { location.hash = `/hub/${hub.id}`; }}>

@@ -440,7 +440,7 @@ finishing every lecture of both modules by **5 Jan** (editable on the plan page;
 the days after it are free for review and essay practice. Lectures still left after that date spread over the days up to the exam's review days, and a module
 leaves the target on its exam day.
 
-* **Due reviews first.** Today's plan has one button per module, "Start AMB review" and "Start Genetics review"
+* **Due reviews first.** Every screen shows the reviews left to do now (`toDo`), never the day's goal. Today's plan has one button per module, "Start AMB review" and "Start Genetics review"
   (`#/m/<id>/review`), each ticked off only once nothing is left for today. A review asks every subtopic due by midnight
   once, through a question you haven't seen before when it has one, however long it takes. Under 50% comes back later in the same review, up to 3 tries in all; only the
   first answer moves the schedule. Press End to pause: what's left is still there when you come back. Subtopics

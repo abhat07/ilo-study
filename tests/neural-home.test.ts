@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { minutesEach } from '../src/plan/target';
-import { homeSummary, progressFraction, targetMetrics } from '../src/ui/neural/summary';
+import { homeSummary, progressFraction, reviewsLeft, targetMetrics } from '../src/ui/neural/summary';
 
 const card = (short: string, due: number, fresh: number) => ({ m: { short }, due, fresh }) as never;
 
@@ -18,6 +18,12 @@ describe('neural home numbers', () => {
     expect(minutesEach([])).toBeUndefined();
   });
 
+  it('shows the reviews left, not the goal with the ones already done in it', () => {
+    const target = { modules: [{ reviewGoal: 13, reviewsDone: 13, toDo: 0, goal: 0 }, { reviewGoal: 22, reviewsDone: 9, toDo: 13, goal: 0 }] } as never;
+    expect(reviewsLeft(target)).toBe(13);
+    expect(targetMetrics(target).minutes).toBe(13);
+  });
+
   it('keeps progress rings within their track', () => {
     expect(progressFraction(3, 4)).toBe(.75);
     expect(progressFraction(8, 4)).toBe(1);
@@ -26,10 +32,10 @@ describe('neural home numbers', () => {
 
   it('combines planned review and lecture time and averages target progress', () => {
     const result = targetMetrics({ modules: [
-      { reviewGoal: 4, reviewsDone: 2, goal: 1, doneToday: .5, lectureMin: 120 },
-      { reviewGoal: 0, reviewsDone: 0, goal: .5, doneToday: .5, lectureMin: 90 },
+      { reviewGoal: 4, reviewsDone: 2, toDo: 2, goal: 1, doneToday: .5, lectureMin: 120 },
+      { reviewGoal: 0, reviewsDone: 0, toDo: 0, goal: .5, doneToday: .5, lectureMin: 90 },
     ] } as never);
-    expect(result.minutes).toBe(4 + 120 + 45); // your own minutes per lecture, not a flat guess
+    expect(result.minutes).toBe(2 + 120 + 45); // your own minutes per lecture, not a flat guess
     expect(result.ring).toBeCloseTo(2 / 3);
   });
 });

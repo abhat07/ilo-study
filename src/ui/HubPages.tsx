@@ -61,7 +61,7 @@ export function targetStart(target?: Target | null) {
 
 export function quickFivePath(target?: Target | null) {
   const module = [...(target?.modules ?? [])]
-    .sort((a, b) => (b.reviewGoal - b.reviewsDone) - (a.reviewGoal - a.reviewsDone))[0];
+    .sort((a, b) => b.toDo - a.toDo)[0];
   return module ? `/m/${module.id}/study/5` : '/plan';
 }
 

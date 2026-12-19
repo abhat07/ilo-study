@@ -82,11 +82,11 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
           <h2>Today</h2>
           {data?.target?.modules.map((module) => (
             <div key={module.id}>
-              {module.reviewGoal > 0 && (
+              {(module.reviewGoal > 0 || module.toDo > 0) && (
                 <div class="welcome-task">
-                  <span class={`welcome-tick${module.reviewsHit ? ' done' : ''}`}>{module.reviewsHit ? '✓' : ''}</span>
-                  <span>{module.short} · {module.reviewsDone}/{module.reviewGoal} reviews</span>
-                  <small>{module.reviewGoal} min</small>
+                  <span class={`welcome-tick${module.toDo ? '' : ' done'}`}>{module.toDo ? '' : '✓'}</span>
+                  <span>{module.short} · {module.toDo ? `${module.toDo} review${module.toDo === 1 ? '' : 's'} to do` : 'reviews done'}</span>
+                  {module.toDo > 0 && <small>{module.toDo} min</small>}
                 </div>
               )}
               {module.goal > 0 && (
