@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { byModule, db, ensureModules, notifyChange } from '../db';
 import { dueKeys, reviewable } from '../learn/points';
+import { endOfToday } from '../engine/scheduler';
 import { masteryMap } from '../engine/session';
 import { loadGame, type GameState } from '../engine/game';
 import { lectureOverview, type LectureRow } from '../learn/overview';
@@ -42,7 +43,7 @@ export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; ree
       m: module,
       files: files.filter((file) => file.status === 'active').length,
       ilos: ilos.length,
-      due: dueKeys(activeItems.filter(canReview)).size,
+      due: dueKeys(activeItems.filter(canReview), endOfToday()).size,
       fresh: activeItems.filter((item) => item.seenCount === 0).length,
       mastery: masteryValues.length
         ? masteryValues.reduce((sum, value) => sum + value, 0) / masteryValues.length

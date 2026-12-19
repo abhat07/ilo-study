@@ -12,7 +12,9 @@ import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
 import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
 import { Spinner, draft } from './common';
-import { db } from '../db';
+import { byModule, db } from '../db';
+import { isSpotTurn, spotFiller } from '../engine/spot';
+import { SpotMistake } from './SpotMistake';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, optionOrder } from './answers';
 import { DataView } from './DataView';
 import { Calc } from './Calc';
@@ -97,6 +99,12 @@ export function QuestionCard(props: {
     void db().then((d) => d.getAllFromIndex('attempts', 'byItem', item.id)).then((all) => setBase(addOnBase(all, item, Date.now())));
   }, []);
   const addOn = base && !fresh ? base : null;
+  // spot the mistake: every other time, a fill-the-gap shows its sentence with a wrong term in the gap (undefined = still choosing it)
+  const [spot, setSpot] = useState<string | null | undefined>(() => (!review && isSpotTurn(item) ? undefined : null));
+  useEffect(() => {
+    if (spot === undefined) byModule('items', item.moduleId).then((all) => setSpot(spotFiller(item, all)), () => setSpot(null));
+  }, []);
+  const spotting = !!spot && phase === 'answer';
 
   // Colour by learning stage: calm while retrieving, outcome-coloured feedback.
   useEffect(() => {
@@ -280,7 +288,7 @@ export function QuestionCard(props: {
           {edgeStyle
             ? <span class="row small cross-link" role="group" aria-label="Links between modules">{item.crossLink!.map((name, i) => <>{i > 0 && <Icon name="link" size={12} aria-label="links" />}<ModTag short={name} /></>)}</span>
             : <ModTag short={short} />}
-          <span class="tag">{TYPE_LABEL[item.type]}</span>
+          <span class="tag">{spot ? 'Spot the mistake' : TYPE_LABEL[item.type]}</span>
           {props.tags?.map((t) => <span key={t.text} class={'tag ' + (t.cls ?? '')}>{t.icon && <><Icon name={t.icon} size={12} />{' '}</>}{t.text}</span>)}
           {item.transfer && <span class="tag warn">new scenario</span>}
           {item.paper && <span class="tag ok"><Icon name="doc" size={12} /> {item.paper.label}</span>}
@@ -288,7 +296,9 @@ export function QuestionCard(props: {
           {!edgeStyle && item.crossLink && <span class="tag ok"><Icon name="link" size={12} /> {item.crossLink.join(' ↔ ')}</span>}
           {item.seenCount === 0 && phase === 'answer' && <span class="tag ok">new</span>}
         </div>
-        <div class="prompt">{item.prompt}{item.diagram && <span class="diagram-ask"> (include a diagram)</span>}</div>
+        {spotting
+          ? <SpotMistake prompt={item.prompt} filler={spot!} value={text} onChange={setText} onRevealed={() => { hintedRef.current = true; }} />
+          : spot !== undefined && <div class="prompt">{item.prompt}{item.diagram && <span class="diagram-ask"> (include a diagram)</span>}</div>}
         <div class="ilo-line">
           {item.iloIds.map((id) => <span key={id}><Icon name="target" size={12} /> <b>{id}</b> {ilos.get(id)?.text}</span>)}
         </div>
@@ -300,7 +310,7 @@ export function QuestionCard(props: {
         {phase === 'answer' && (
           <>
             {item.type === 'mcq' && <McqInput item={item} value={choice} onChange={setChoice} order={opts} />}
-            {item.type === 'cloze' && <ClozeInput value={text} onChange={setText} onEnter={() => {}} />}
+            {item.type === 'cloze' && spot === null && <ClozeInput value={text} onChange={setText} onEnter={() => {}} />}
             {item.type === 'short' && (item.diagram ? (
               <div class="answer-split">
                 <ShortInput value={text} onChange={setText} />
@@ -527,7 +537,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   return (
     <div class="stack">
       <div class={'verdict ' + v.cls}><span class="big-emoji">{v.emoji}</span>{v.txt}{item.type === 'short' && mark.by === 'ai' && mark.marks && ` · ${mark.marks.got}/${mark.marks.of} marks`}{!props.practice && <span class="xp-chip">+{xp.total} XP</span>}</div>
-      {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You used the helper or looked back at the lesson before answering, so this counts as half evidence and comes back a little sooner.</div>}
+      {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You had some help before answering, so this counts as half evidence and comes back a little sooner.</div>}
       {!props.practice && <div class="xp-parts">{xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}</div>}
 
       {attempt.confidence >= 3 && mark.score < 0.5 && (

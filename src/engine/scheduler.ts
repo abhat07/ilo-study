@@ -51,6 +51,9 @@ export function retrievability(card: Card, now = new Date()): number {
   return f.retrievability(c, now);
 }
 
+/** Reviews are done by the day: anything falling due later today is ready now, so a finished review stays finished until tomorrow. */
+export const endOfToday = (now = new Date()) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
 export function isDue(card: Card, now = new Date()): boolean {
   const c = reviveCard(card);
   return c.state !== State.New && new Date(c.due).getTime() <= now.getTime();

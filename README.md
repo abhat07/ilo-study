@@ -424,9 +424,13 @@ A daily target in **lecture progress** (the same rings as the lectures: 1.0 = on
 finishing every lecture of both modules by **31 Dec** (editable on the plan page), so January is free for review
 and past papers.
 
-* **Due reviews first.** Up to 30 due reviews a day (split between the modules by how many each has due), fixed
-  for the day when you first open the app, so a backlog clears over a few days. The card shows "🔁 Reviews first"
-  with a button into mixed review (which asks due questions first). An answer today to a question you'd already
+* **Due reviews first.** Today's plan has one button per module, "Start AMB review" and "Start Genetics review"
+  (`#/m/<id>/review`), each ticked off only once nothing is left for today. A review asks everything due by midnight,
+  and only that, however long it takes. Under 50% comes back later in the same review, up to 3 tries in all; only the
+  first answer moves the schedule. Press End to pause: what's left is still there when you come back. New exam-style
+  questions are offered once the reviews are finished (the mixed session, `#/m/<id>/study`).
+  The target itself asks for up to 30 due reviews a day (split between the modules by how many each has due), fixed
+  for the day when you first open the app, so a backlog clears over a few days. An answer today to a question you'd already
   answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
 * **Forecast.** Under the modules, a "Forecast" row (closed until you tap it) charts the reviews that will newly
@@ -588,7 +592,16 @@ creatures arrive with the next picture. Widgets downloaded before this change ne
 
 **Study helper (💬 Ask).** A floating chat bubble on the question screen, running on the cheapest model (Haiku, about 0.03p per message). It sees only the current question, its ILO and the slide the question came from, and labels anything else as "beyond course materials". Before you answer, it gives hints but never the answer. Using it before answering marks that answer as *hinted*: a hinted answer counts half towards mastery, and a correct hinted answer is scheduled sooner (graded Hard), so retrieval practice stays honest. After you answer, it explains freely. Each question starts a fresh conversation.
 
-Sessions aim for **15 minutes or 24 questions**, then show a summary: answered, % correct, mastery changes per
+**Fix-it round.** A point missed 3 times in a row brings a fix-it round instead of the question straight away (once per
+point a session, free): your last wrong answer beside the right one with a check on what went wrong, then the point in your own
+words from memory, then the lecture passage, then a question on it (a different one if the point has one). It counts as
+half evidence and the point comes back the next day.
+
+**Spot the mistake.** About every other time, a fill-the-gap question shows its whole sentence with a believable wrong
+term in the gap (the answer to another fill-the-gap in the module; `engine/spot.ts`, free). Click the wrong term, then type the right
+one. It is marked as the same question; needing the mistake shown to you counts as a hint.
+
+A module review runs until everything due today is done. Mixed sessions aim for **15 minutes or 24 questions**. Both then show a summary: answered, % correct, mastery changes per
 ILO, over- and under-confidence split by question type, and the next review due.
 
 ### Colour choices and the evidence
@@ -860,7 +873,7 @@ questions still served), backup export → restore round-trip, and on-device OCR
    backgrounds). Text boxes, shapes, SmartArt and EMF/WMF drawings are not pictures, so they appear as the
    slide's text, not as an image; PDFs render the whole page. Re-uploading a PowerPoint you added before this
    feature only adds its pictures (no new passages or questions).
-6. **Session length** is fixed at 15 minutes / 24 questions and is not a setting (the brief allows no manual
+6. **Session length** (mixed sessions; a module review has no limit) is fixed at 15 minutes / 24 questions and is not a setting (the brief allows no manual
    settings). It ends early if only not-yet-due repeats are left.
 7. **Mastery thresholds and weights** (above) are reasonable defaults, not fitted to data. FSRS uses default
    parameters with 90% target retention.

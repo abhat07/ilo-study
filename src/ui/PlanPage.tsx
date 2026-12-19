@@ -20,7 +20,7 @@ const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short
 function taskPath(t: DayTask): string {
   if (t.placeholder) return `/m/${t.moduleId}/upload`;
   if (t.kind === 'learn' && t.lectureId) return `/m/${t.moduleId}/l/${t.lectureId}`;
-  return `/m/${t.moduleId}/study`;
+  return `/m/${t.moduleId}/${t.due ? 'review' : 'study'}`;
 }
 
 function TaskRow({ t }: { t: DayTask }) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { dayKey, QUEST_XP } from '../engine/game';
 import { examDate } from '../plan/store';
-import { TARGET_XP, type Target } from '../plan/target';
+import { TARGET_XP, type Target, type TargetModule } from '../plan/target';
 import { loadWeek, weekStart } from '../reef/report';
 import { ReefNotice, SeasonNote } from './Reef';
 import { useLive } from './common';
@@ -18,18 +18,22 @@ export interface TodayTask {
   path: string;
 }
 
+/** "Genetics", or the short name when the full one is long ("AMB"). */
+const callIt = (m: TargetModule) => (m.name && !m.name.includes(' ') ? m.name : m.short);
+const reviewLabel = (m: TargetModule) => (m.dueNow ? `Start ${callIt(m)} review` : `${callIt(m)} reviews done`);
+
 export function targetTasks(target?: Target | null): TodayTask[] {
   if (!target) return [];
   return target.modules.flatMap((module) => {
     const tasks: TodayTask[] = [];
-    if (module.reviewGoal > 0) {
+    if (module.reviewGoal > 0 || module.dueNow) {
       tasks.push({
         key: `${module.id}-reviews`,
         short: module.short,
-        label: `${module.short} · ${module.reviewGoal} reviews due`,
-        minutes: module.reviewGoal,
-        done: module.reviewsHit,
-        path: `/m/${module.id}/study`,
+        label: reviewLabel(module),
+        minutes: module.dueNow ?? 0,
+        done: !module.dueNow,
+        path: `/m/${module.id}/review`,
       });
     }
     if (module.goal > 0 && module.next) {
@@ -50,7 +54,8 @@ export function targetTasks(target?: Target | null): TodayTask[] {
 }
 
 export function targetStart(target?: Target | null) {
-  const first = targetTasks(target)[0];
+  const tasks = targetTasks(target);
+  const first = tasks.find((t) => !t.done) ?? tasks[0];
   return first ? { path: first.path, label: first.label } : undefined;
 }
 
@@ -61,7 +66,8 @@ export function quickFivePath(target?: Target | null) {
 }
 
 export function TodayHub({ data, target }: { data: HomeData; target?: Target | null }) {
-  const tasks = targetTasks(target);
+  const tasks = targetTasks(target).filter((t) => !t.key.endsWith('-reviews'));
+  const reviews = [...(target?.modules ?? [])].sort((a, b) => a.short.localeCompare(b.short)); // same places every day
   const quickPath = quickFivePath(target);
   const bars = [data.cards.reduce((sum, card) => sum + card.due, 0), ...data.forecast.slice(0, 6)];
   const max = Math.max(1, ...bars);
@@ -69,11 +75,17 @@ export function TodayHub({ data, target }: { data: HomeData; target?: Target | n
   return <div class="hub-grid today-grid">
     <article class="card neural-card hub-card today-plan-card">
       <h3>Today’s plan</h3>
+      {reviews.length > 0 && <div class="review-starts">
+        {reviews.map((m) => <a class={`review-start mod-edge${m.dueNow ? '' : ' done'}`} style={themeStyle(themeFor({ short: m.short }))} href={`#/m/${m.id}/review`} key={m.id}>
+          <span class="mock-tick" aria-hidden="true">{m.dueNow ? '' : '✓'}</span>
+          <span><b>{reviewLabel(m)}</b><small>{m.dueNow ? `${m.dueNow} to do` : 'Nothing left today'}</small></span>
+        </a>)}
+      </div>}
       {tasks.length > 0 ? tasks.map((task) => <a class={`mock-task mod-edge${task.done ? ' done' : ''}`} style={themeStyle(themeFor({ short: task.short }))} href={`#${task.path}`} key={task.key}>
         <span class="mock-tick" aria-hidden="true">{task.done ? '✓' : ''}</span>
         <span class="mock-task-title">{task.label}</span>
         <small>{task.minutes} min</small>
-      </a>) : <p class="mock-muted">Nothing left on today’s target.</p>}
+      </a>) : !reviews.length && <p class="mock-muted">Nothing left on today’s target.</p>}
       <p class="mock-low-energy">Not feeling it? <a href={`#${quickPath}`}>Just 5 questions</a> still counts for your streak.</p>
     </article>
 

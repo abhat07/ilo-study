@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db } from '../db';
-import { movedLinkBack, pointOf, reviewable } from '../learn/points';
+import { reviewable } from '../learn/points';
 import type { Attempt, Ilo, Item, MarkDetail } from '../types';
 
 /** An answered question, kept so you can look back at its mark after moving on. */
@@ -9,7 +9,7 @@ import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
 import { settings } from '../settings';
 import { FocusMode } from './Focus';
-import { SESSION_TARGET_MS, endSession, nextItem, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
+import { SESSION_TARGET_MS, endSession, nextItem, reviewLeft, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go, where } from './common';
 import { syncNow } from '../sync/sync';
 import { Doodles, FootArt } from './Doodles';
@@ -17,42 +17,21 @@ import { confetti, toast } from './fun';
 import { achievements, loadGame, type GameState } from '../engine/game';
 import { QuestionCard } from './QuestionCard';
 import { tipFor } from '../engine/itemText';
-import { Highlighted } from './SourceView';
+import { FixIt } from './FixIt';
 import { Icon } from './Icon';
-
-/** The lecture passage around the quote, trimmed to about 600 characters. */
-function RereadCard({ item, onRead }: { item: Item; onRead: () => void }) {
-  const [text, setText] = useState(item.source.quote);
-  const btn = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    btn.current?.focus();
-    void (async () => {
-      const full = (await (await db()).get('chunks', item.source.chunkId))?.text ?? item.source.quote;
-      const q = item.source.quote.trim(), i = full.toLowerCase().indexOf(q.toLowerCase());
-      if (i < 0) return; // quote not in the passage: the quote alone is clearer than an arbitrary slice
-      const from = Math.max(0, i - 300), to = Math.min(full.length, i + q.length + 300);
-      setText((from > 0 ? '… ' : '') + full.slice(from, to) + (to < full.length ? ' …' : ''));
-    })();
-  }, [item.id]);
-  return (
-    <div class="card">
-      <h3>Re-read this first</h3>
-      <p class="small muted">You've missed this a few times. Read it, then try again.</p>
-      <div class="passage small"><Highlighted text={text} quote={item.source.quote} /></div>
-      <button ref={btn} class="btn primary" onClick={onRead}>I've read it</button>
-    </div>
-  );
-}
 
 type Phase = 'loading' | 'question' | 'empty' | 'summary';
 
-/** quick = a short review for low-energy days: just this many questions you've seen before, due ones first. */
-export function Session({ moduleId, lectureId, quick }: { moduleId: string; lectureId?: string; quick?: number }) {
+/**
+ * quick = a short review for low-energy days: just this many questions you've seen before, due ones first.
+ * review = everything due today in the module, with no time or question limit. Neither: mixed practice, new questions included.
+ */
+export function Session({ moduleId, lectureId, quick, review }: { moduleId: string; lectureId?: string; quick?: number; review?: boolean }) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [loadingMsg, setLoadingMsg] = useState('');
   const ctxRef = useRef<SessionCtx | null>(null);
   const [item, setItem] = useState<Item | null>(null);
-  const [readId, setReadId] = useState('');
+  const [fixedFor, setFixedFor] = useState(0); // which question (by count) has had its fix-it round
   const [ilos, setIlos] = useState<Map<string, Ilo>>(new Map());
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [emptyMsg, setEmptyMsg] = useState('');
@@ -66,7 +45,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
   const lastRef = useRef<Done | null>(null);
   const [prev, setPrev] = useState<Done | null>(null);
   const [looking, setLooking] = useState<Done | null>(null);
-  const [title, setTitle] = useState(lectureId ? 'Recap' : quick ? `Just ${quick}` : 'Session');
+  const [title, setTitle] = useState(lectureId ? 'Recap' : quick ? `Just ${quick}` : review ? 'Review' : 'Session');
   const celebrate = async () => {
     const before = gameRef.current;
     const after = await loadGame();
@@ -100,15 +79,12 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
       gameRef.current = await loadGame();
       startXp.current = gameRef.current.xp;
       // recap: only this lecture's questions you have already met
-      // recap: only this lecture's questions you have already met; mixed review: skip lesson questions you haven't reached yet
-      // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
       const started = await startedSections();
-      const reached = new Set((await byModule('items', moduleId)).filter((i) => i.seenCount > 0).map(pointOf));
       const inCovered = await reviewable();
-      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 && inCovered(i) : (i) => !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i)))) && unlocked(i, started) && inCovered(i));
+      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 && inCovered(i) : review ? inCovered : (i) => unlocked(i, started) && inCovered(i), review);
       ctxRef.current = ctx;
       let it = await nextItem(ctx);
-      if (!it && !lectureId && !quick) {
+      if (!it && !lectureId && !quick && !review) {
         const st = await aiStatus();
         if (st.ready && !settings.waitForComputer()) {
           setLoadingMsg('Writing your first questions from the slides…');
@@ -127,7 +103,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
         }
       }
       if (!it) {
-        setEmptyMsg(quick ? 'Nothing to review yet: start a lesson first.' : 'Nothing to recap in this lecture yet: finish its lesson first.');
+        setEmptyMsg(review ? `No ${mod.name} reviews left today. You're all caught up.` : quick ? 'Nothing to review yet: start a lesson first.' : 'Nothing to recap in this lecture yet: finish its lesson first.');
         return setPhase('empty');
       }
       setItem(it);
@@ -148,14 +124,17 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
       setCombo(nextCombo);
     } else setCombo(0);
     celebrate();
-    if (!lectureId && !quick) {
+    if (!lectureId && !quick && !review) {
       const unseen = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;
       if (unseen < 6 && !settings.waitForComputer()) topUpPool(moduleId); // only while you're doing a mixed review and it's running low
     }
   };
 
+  const leftAtEnd = useRef(0);
   const finish = async () => {
     const ctx = ctxRef.current!;
+    // stopped early: what is still due (the question on screen only if you hadn't answered it)
+    leftAtEnd.current = review ? await reviewLeft(ctx) : 0;
     setSummary(await endSession(ctx));
     void syncNow('session finished');
     await celebrate();
@@ -190,24 +169,25 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
 
   const elapsed = ctxRef.current ? now - ctxRef.current.record.startedAt : 0;
   const answered = ctxRef.current?.record.attemptIds.length ?? 0;
+  const left = review ? ctxRef.current?.left ?? 0 : undefined;
 
-  if (phase === 'summary' && summary) return <Summary summary={summary} moduleId={moduleId} xp={sessionXp} game={gameRef.current} quick={!!quick} />;
+  if (phase === 'summary' && summary) return <Summary summary={summary} moduleId={moduleId} xp={sessionXp} game={gameRef.current} quick={!!quick} review={review} left={leftAtEnd.current} />;
 
-  const rereading = !!item && !item.paper && !!ctxRef.current?.reread?.includes(item.id) && readId !== item.id;
+  const fixing = !!item && ctxRef.current?.fix === item.id && fixedFor !== ctxRef.current.served.length;
   return (
     <div class="has-doodles">
       <Doodles set="session" rotate={answered} />
       <TopBar title={title} back={lectureId ? `/m/${moduleId}` : '/'} />
       <FocusMode />
       {item && phase === 'question' && (
-        <SessionRail elapsed={elapsed} answered={answered} correct={correctN} xp={sessionXp} combo={combo} item={item} ilos={ilos} />
+        <SessionRail elapsed={elapsed} answered={answered} correct={correctN} xp={sessionXp} combo={combo} item={item} ilos={ilos} left={left} />
       )}
       <div class="wrap">
         <div class="session-top small muted">
-          <Bar value={elapsed / SESSION_TARGET_MS} thin />
+          <Bar value={left === undefined ? elapsed / SESSION_TARGET_MS : answered / Math.max(1, answered + left)} thin />
           {combo >= 2 && <span class="combo" key={combo}><Icon name="flame" size={13} /> {combo} in a row</span>}
           {sessionXp > 0 && <span class="tag"><Icon name="bolt" size={12} /> {sessionXp} XP</span>}
-          <span>{answered} done</span>
+          <span>{answered} done{left !== undefined && phase === 'question' && ` · ${left} to go`}</span>
           {phase === 'question' && prev && !looking && <button class="btn sm ghost" onClick={() => setLooking(prev)}>Back to last mark</button>}
           <button class="btn sm" onClick={stop}>End</button>
         </div>
@@ -217,17 +197,18 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
           <div class="card">
             <p>{emptyMsg}</p>
             <div class="row">
+              {review && <button class="btn primary" onClick={() => go(`/m/${moduleId}/study`)}>Try some new questions</button>}
               <button class="btn" onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>
               <button class="btn ghost" onClick={() => go('/')}>Home</button>
             </div>
           </div>
         )}
 
-        {item && phase === 'question' && rereading && (
-          <RereadCard key={item.id} item={item} onRead={() => setReadId(item.id)} />
+        {item && phase === 'question' && fixing && !looking && (
+          <FixIt key={item.id} item={item} onDone={() => setFixedFor(ctxRef.current!.served.length)} />
         )}
-        {item && phase === 'question' && ctxRef.current && !rereading && (
-          <QuestionCard key={looking ? 'mark-' + looking.item.id : item.id} ctx={ctxRef.current} item={looking ? looking.item : item} ilos={ilos} onAnswered={onAnswered} onNext={looking ? () => setLooking(null) : next} onXp={celebrate}
+        {item && phase === 'question' && ctxRef.current && (!fixing || looking) && (
+          <QuestionCard key={looking ? 'mark-' + looking.item.id : `${item.id}:${ctxRef.current.served.length}`} ctx={ctxRef.current} item={looking ? looking.item : item} ilos={ilos} onAnswered={onAnswered} onNext={looking ? () => setLooking(null) : next} onXp={celebrate}
             review={looking ? { attempt: looking.attempt, mark: looking.mark } : undefined}
             tags={ctxRef.current?.paired?.[item.id] ? [{ icon: 'shuffle', text: `often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
         )}
@@ -237,7 +218,7 @@ export function Session({ moduleId, lectureId, quick }: { moduleId: string; lect
   );
 }
 
-function Summary({ summary, moduleId, xp, game, quick }: { summary: SessionSummary; moduleId: string; xp: number; game: GameState | null; quick?: boolean }) {
+function Summary({ summary, moduleId, xp, game, quick, review, left }: { summary: SessionSummary; moduleId: string; xp: number; game: GameState | null; quick?: boolean; review?: boolean; left: number }) {
   const pct = summary.answered ? Math.round((summary.correct / summary.answered) * 100) : 0;
   useEffect(() => {
     if (summary.answered > 0) {
@@ -250,7 +231,7 @@ function Summary({ summary, moduleId, xp, game, quick }: { summary: SessionSumma
   return (
     <div class="has-doodles">
       <Doodles set="home" />
-      <TopBar title="Session complete" back="/" />
+      <TopBar title={review ? (left ? 'Review paused' : 'Review finished') : 'Session complete'} back="/" />
       <div class="wrap">
         <div class="card">
           <div class="trophy" aria-hidden="true">{pct >= 80 ? '🏆' : pct >= 50 ? '🌟' : '💪'}</div>
@@ -291,9 +272,11 @@ function Summary({ summary, moduleId, xp, game, quick }: { summary: SessionSumma
               Next review due {summary.nextDue.getTime() <= Date.now() + 3600_000 ? 'within the hour' : summary.nextDue.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.
             </p>
           )}
+          {review && <p class="small">{left ? `${left} still to go today. Start the review again to carry on.` : "Every review due today is done."}</p>}
           {quick && summary.answered > 0 && <p class="small">Done: today counts. Feeling warmer? Carry on with the rest of your reviews.</p>}
           <button class="btn primary big" onClick={() => go('/')}>Finish</button>
-          {quick && <button class="btn" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}/study`)}>Keep going →</button>}
+          {quick && <button class="btn" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}/review`)}>Keep going →</button>}
+          {review && !left && <button class="btn" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}/study`)}>Try some new questions</button>}
           <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>See what I know</button>
         </div>
       </div>
@@ -302,8 +285,8 @@ function Summary({ summary, moduleId, xp, game, quick }: { summary: SessionSumma
 }
 
 /** Wide screens: a quiet side panel with session progress and what is being tested. */
-function SessionRail(props: { elapsed: number; answered: number; correct: number; xp: number; combo: number; item: Item; ilos: Map<string, Ilo> }) {
-  const pct = Math.min(1, props.elapsed / SESSION_TARGET_MS);
+function SessionRail(props: { elapsed: number; answered: number; correct: number; xp: number; combo: number; item: Item; ilos: Map<string, Ilo>; left?: number }) {
+  const pct = props.left === undefined ? Math.min(1, props.elapsed / SESSION_TARGET_MS) : props.answered / Math.max(1, props.answered + props.left);
   const r = 30, c = 2 * Math.PI * r;
   const mins = Math.max(0, Math.ceil((SESSION_TARGET_MS - props.elapsed) / 60_000));
   const ilo = props.ilos.get(props.item.iloIds[0]);
@@ -315,7 +298,7 @@ function SessionRail(props: { elapsed: number; answered: number; correct: number
             <circle cx={37} cy={37} r={r} class="track" />
             <circle cx={37} cy={37} r={r} class="val" stroke-dasharray={c} stroke-dashoffset={c * (1 - pct)} />
           </svg>
-          <div><b>{mins}</b><span>min left</span></div>
+          <div><b>{props.left ?? mins}</b><span>{props.left === undefined ? 'min left' : 'to go'}</span></div>
         </div>
         <div class="rail-stats">
           <div><b>{props.answered}</b><span>answered</span></div>

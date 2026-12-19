@@ -17,7 +17,7 @@ export function CommandPalette() {
       }))
     )));
     return [
-      ...modules.map((module) => ({ label: `Start a review · ${module.short}`, path: `/m/${module.id}/study` })),
+      ...modules.map((module) => ({ label: `Start a review · ${module.short}`, path: `/m/${module.id}/review` })),
       ...lectureRows.flat(),
     ];
   });

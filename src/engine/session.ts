@@ -9,8 +9,8 @@ import { parseNumber } from './itemText';
 import { byModule, db, notifyChange, uid } from '../db';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
 import { estimateMastery } from './mastery';
-import { isDue, retrievability, review } from './scheduler';
-import { groupOf, pointCards, pointOf } from '../learn/points';
+import { endOfToday, isDue, retrievability, review } from './scheduler';
+import { dueKeys, groupOf, pointCards, pointOf } from '../learn/points';
 import { levelFor } from './generate';
 import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
@@ -21,6 +21,8 @@ import { historyOf } from '../sync/reset';
 export const SESSION_TARGET_MS = 15 * 60_000;
 export const SESSION_MAX_ITEMS = 24;
 const RETRY_GAP = 4;
+/** A module review asks a missed point again until it's 50% or better, at most this many times in all that day. */
+export const REVIEW_TRIES = 3;
 
 export interface SessionCtx {
   record: SessionRecord;
@@ -30,8 +32,16 @@ export interface SessionCtx {
   filter?: (i: Item) => boolean;
   /** questions picked to follow one on an ILO you mix up with theirs: item id -> that ILO */
   paired?: Record<string, string>;
-  /** questions served after their point went stuck: the UI shows the passage first, and a miss isn't retried */
+  /** questions served after their point went stuck, following a fix-it round: half evidence, back tomorrow */
   reread?: string[];
+  /** the question now on screen, when a fix-it round comes before it */
+  fix?: string;
+  /** a module review: only what's due today, with no time or question limit; it ends when all of it is done */
+  review?: boolean;
+  /** module review: answers so far per point */
+  tries?: Record<string, number>;
+  /** module review: points still to do, the one on screen included */
+  left?: number;
 }
 
 export async function masteryMap(moduleId: string): Promise<Record<string, number>> {
@@ -56,10 +66,10 @@ export const unlocked = (i: Item, started: Set<string>) => {
   return i.needs.every((id) => begun.has(iloOf(id)));
 };
 
-export async function startSession(moduleId: string, filter?: (i: Item) => boolean): Promise<SessionCtx> {
+export async function startSession(moduleId: string, filter?: (i: Item) => boolean, review = false): Promise<SessionCtx> {
   const record: SessionRecord = { id: uid('se_'), moduleId, startedAt: Date.now(), attemptIds: [], masteryBefore: await masteryMap(moduleId) };
   await (await db()).put('sessions', record);
-  return { record, served: [], retry: [], filter };
+  return { record, served: [], retry: [], filter, review };
 }
 
 /**
@@ -95,7 +105,7 @@ export function stuckPoints(items: Item[], attempts: Attempt[]): Map<string, Map
 /** Pure selection so it can be unit-tested. */
 export function selectNext(
   items: Item[],
-  ctx: { served: string[]; retry: { itemId: string; after: number }[] },
+  ctx: Pick<SessionCtx, 'served' | 'retry' | 'review'>,
   mastery: Record<string, number>,
   fileOf: (it: Item) => string,
   now = new Date(),
@@ -104,6 +114,7 @@ export function selectNext(
 ): Item | null {
   const byId = new Map(items.map((i) => [i.id, i]));
   const n = ctx.served.length;
+  const dueBy = ctx.review ? endOfToday(now) : now;
   const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
   const lastItems = ctx.served.slice(-2).map((id) => byId.get(id)).filter(Boolean) as Item[];
   const recentIlos = new Set(lastItems.flatMap((i) => i.iloIds));
@@ -113,12 +124,20 @@ export function selectNext(
   // pair the last question with one on an ILO you mix it up with (unless the last two were already a pair)
   const partners = prev && !prev2?.iloIds.some((x) => partnersOf(prev).has(x)) ? partnersOf(prev) : new Set<string>();
 
-  // a stuck point skips its retry: it comes back through its least-missed question, after the re-read card
-  const retryReady = ctx.retry.find((r) => r.after <= n && byId.get(r.itemId)?.status === 'active' && !stuck.has(pointOf(byId.get(r.itemId)!)));
-  if (retryReady) {
-    const it = byId.get(retryReady.itemId)!;
-    if (!it.iloIds.some((x) => recentIlos.has(x)) || items.length < 4) return it;
-  }
+  // a stuck point skips its retry: it comes back through its least-missed question, after a fix-it round
+  // (in a module review that happens in the same sitting, since the review isn't done until the point is)
+  const retryItem = (r: { itemId: string }): Item | undefined => {
+    const it = byId.get(r.itemId);
+    if (it?.status !== 'active') return undefined;
+    const misses = stuck.get(pointOf(it));
+    if (!misses) return it;
+    if (!ctx.review) return undefined;
+    const rank = (x: Item) => (misses.get(x.id) ?? 0) + (x.id === it.id ? 0.5 : 0); // ties go to a different question
+    return items.filter((x) => x.status === 'active' && pointOf(x) === pointOf(it)).sort((a, b) => rank(a) - rank(b))[0];
+  };
+  const retries = ctx.retry.map((r) => ({ after: r.after, it: retryItem(r) })).filter((r) => !!r.it) as { after: number; it: Item }[];
+  const ready = retries.find((r) => r.after <= n)?.it;
+  if (ready && (!ready.iloIds.some((x) => recentIlos.has(x)) || items.length < 4)) return ready;
 
   // one question per point a session; a point you've answered offers only its least-answered question (they take turns)
   const served = new Set(ctx.served.map((id) => (byId.get(id) ? pointOf(byId.get(id)!) : id)));
@@ -139,12 +158,13 @@ export function selectNext(
     if (it.status !== 'active' || served.has(pointOf(it))) continue;
     const g = groupOf(it);
     if (g && answered.has(g) && turn.get(g) !== it) continue;
+    if (ctx.review && !(answered.has(pointOf(it)) && isDue(cards.get(pointOf(it)) ?? it.card, dueBy))) continue;
     // (a question matched to no ILO, e.g. some past-paper ones, counts as middling, not as never-pick)
     const m = it.iloIds.length ? Math.min(...it.iloIds.map((x) => mastery[x] ?? 0)) : 0.5;
     let s: number;
     if (answered.has(pointOf(it))) {
       const card = cards.get(pointOf(it)) ?? it.card; // the point's schedule
-      if (!isDue(card, now)) s = 0.1; // filler only
+      if (!isDue(card, dueBy)) s = 0.1; // filler only
       else s = 3 + (1 - retrievability(card, now)) * 2 + (isDue(card, dayStart) ? 3 : 0); // the backlog (due before today) first
     } else {
       s = 2 + (1 - m) * 1.5;
@@ -161,6 +181,7 @@ export function selectNext(
       best = it;
     }
   }
+  if (ctx.review) return best ?? retries[0]?.it ?? null; // nothing else due: don't wait out a retry's gap
   if (best && bestScore <= 0.2 && n >= 6) return null; // only not-due repeats left: end rather than over-drill
   return best;
 }
@@ -173,22 +194,34 @@ function hashStr(s: string): number {
 
 export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   const moduleId = ctx.record.moduleId;
-  if (ctx.served.length >= SESSION_MAX_ITEMS) return null;
-  if (Date.now() - ctx.record.startedAt >= SESSION_TARGET_MS && ctx.served.length > 0) return null;
+  if (!ctx.review && ctx.served.length >= SESSION_MAX_ITEMS) return null;
+  if (!ctx.review && Date.now() - ctx.record.startedAt >= SESSION_TARGET_MS && ctx.served.length > 0) return null;
   const [all, mastery, attempts] = await Promise.all([byModule('items', moduleId), masteryMap(moduleId), byModule('attempts', moduleId)]);
   const items = ctx.filter ? all.filter(ctx.filter) : all;
   const confusable = confusablePairs(attempts, all);
   const stuck = stuckPoints(all, attempts);
   const it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck);
   if (it) {
-    if (stuck.has(pointOf(it))) (ctx.reread ??= []).push(it.id);
+    const point = pointOf(it);
+    ctx.fix = stuck.has(point) && !ctx.reread?.some((id) => pointOf(all.find((x) => x.id === id) ?? { id }) === point) ? it.id : undefined; // one fix-it round a point
+    if (ctx.fix) (ctx.reread ??= []).push(it.id);
     const prev = all.find((x) => x.id === ctx.served[ctx.served.length - 1]);
     const partner = prev?.iloIds.find((x) => it.iloIds.some((y) => confusable.get(y)?.has(x)));
     if (partner) (ctx.paired ??= {})[it.id] = partner;
-    ctx.retry = ctx.retry.filter((r) => r.itemId !== it.id);
+    ctx.retry = ctx.retry.filter((r) => r.itemId !== it.id && !(ctx.review && pointOf(all.find((x) => x.id === r.itemId) ?? it) === point));
+    if (ctx.review) {
+      const open = dueKeys(items, endOfToday());
+      ctx.left = open.size + ctx.retry.length + (open.has(point) ? 0 : 1);
+    }
     ctx.served.push(it.id);
   }
   return it;
+}
+
+/** Module review: what is still to do, from what's stored now (answering a point moves it past today). */
+export async function reviewLeft(ctx: SessionCtx): Promise<number> {
+  const items = (await byModule('items', ctx.record.moduleId)).filter(ctx.filter ?? (() => true));
+  return dueKeys(items, endOfToday()).size;
 }
 
 // ---------------- marking (local, free) ----------------
@@ -273,7 +306,10 @@ export async function recordAttempt(
   const d = await db();
   // a retry is the same session's re-ask of a miss (under 70%): same-day practice, so it neither reschedules the card nor is retried again
   const prev = (await d.getAllFromIndex('attempts', 'byItem', it.id)).filter((a) => !a.elaboration).sort((a, b) => b.at - a.at)[0];
-  const isRetry = !!prev && prev.sessionId === ctx.record.id && prev.score < 0.7 && !prev.retry;
+  // (a module review re-asks by point, maybe through a different question, so it counts its own tries)
+  const point = pointOf(it);
+  const tries = ctx.tries?.[point] ?? 0;
+  const isRetry = ctx.review ? tries > 0 : !!prev && prev.sessionId === ctx.record.id && prev.score < 0.7 && !prev.retry;
   const attempt: Attempt = {
     id: uid('at_'),
     itemId: it.id,
@@ -298,7 +334,12 @@ export async function recordAttempt(
   const siblings = g ? (await byModule('items', fresh.moduleId)).filter((i) => groupOf(i) === g && i.id !== fresh.id) : [];
   const base = [fresh, ...siblings].reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
   const exam = await examDate(fresh.moduleId); // awaited before the transaction opens
-  const updated: Item = { ...fresh, card: isRetry ? base : review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam), seenCount: fresh.seenCount + 1 };
+  let card = isRetry ? base : review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam);
+  if (ctx.fix === it.id) { // after a fix-it round the point comes back tomorrow, to check it stuck
+    const tomorrow = new Date(); tomorrow.setHours(24, 0, 0, 0);
+    if (new Date(card.due) > tomorrow) card = { ...card, due: tomorrow };
+  }
+  const updated: Item = { ...fresh, card, seenCount: fresh.seenCount + 1 };
   const tx = d.transaction(['attempts', 'items', 'sessions'], 'readwrite');
   await tx.objectStore('attempts').put(attempt);
   await tx.objectStore('items').put(updated);
@@ -306,7 +347,8 @@ export async function recordAttempt(
   ctx.record.attemptIds.push(attempt.id);
   await tx.objectStore('sessions').put(ctx.record);
   await tx.done;
-  if (mark.score < 0.5 && !ctx.reread?.includes(it.id) && !isRetry) ctx.retry.push({ itemId: it.id, after: ctx.served.length + RETRY_GAP });
+  if (ctx.review) (ctx.tries ??= {})[point] = tries + 1;
+  if (mark.score < 0.5 && (ctx.review ? tries + 1 < REVIEW_TRIES : !ctx.reread?.includes(it.id) && !isRetry)) ctx.retry.push({ itemId: it.id, after: ctx.served.length + RETRY_GAP });
   notifyChange();
   return attempt;
 }

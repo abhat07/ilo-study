@@ -74,11 +74,14 @@ export function covered(sections: Pick<LearnSection, 'id' | 'lectureId'>[], lect
   return (i: Item) => (i.lectureId ? lecs.has(i.lectureId) : i.iloIds.every((x) => ilos.has(x)));
 }
 
-/** covered(), for every module, from what's stored. */
+/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet. */
 export async function reviewable(): Promise<(i: Item) => boolean> {
   const d = await db();
   const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
-  return covered(sections, lectures, new Set(items.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!)));
+  const ok = covered(sections, lectures, new Set(items.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!)));
+  // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
+  const reached = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
+  return (i) => ok(i) && !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i))));
 }
 
 const SCHEMA = {

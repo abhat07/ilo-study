@@ -39,6 +39,8 @@ export interface DayTask {
   moduleId: string;
   short: string;
   kind: 'learn' | 'review' | 'exam';
+  /** the questions due today (other review tasks are mixed practice) */
+  due?: boolean;
   lectureId?: string;
   placeholder?: boolean;
   label: string;
@@ -160,7 +162,7 @@ export function computePlan(mods: PlanModuleIn[], now = Date.now(), learnBy?: nu
   // today: its share of lessons, plus recap due and the weakest taught ILOs
   const todayTasks: DayTask[] = [...(days[0]?.tasks ?? [])];
   for (const m of mods) {
-    if (m.due > 0) todayTasks.push({ moduleId: m.id, short: m.short, kind: 'review', label: `${m.short} recap: ${m.due} question${m.due === 1 ? '' : 's'} due`, minutes: Math.max(2, Math.round(m.due * 0.7)) });
+    if (m.due > 0) todayTasks.push({ moduleId: m.id, short: m.short, kind: 'review', due: true, label: `${m.short} recap: ${m.due} question${m.due === 1 ? '' : 's'} due`, minutes: Math.max(2, Math.round(m.due * 0.7)) });
   }
   const weak = mods
     .flatMap((m) => m.weak.filter((w) => w.mastery < 0.6).map((w) => ({ ...w, moduleId: m.id, short: m.short })))

@@ -19,12 +19,13 @@
  *   target:done:<dayKey>  {at}                     the day's target was hit
  */
 import { byModule, db, notifyChange } from '../db';
+import { endOfToday } from '../engine/scheduler';
 import { dayKey } from '../engine/streak';
 import { dueKeys, pointOf, reviewable } from '../learn/points';
 import type { Attempt, Item } from '../types';
 
 /**
- * Reviews for the target: questions due now, and answers today to questions you'd already answered on an
+ * Reviews for the target: questions due today, and answers today to questions you'd already answered on an
  * earlier day (so retrying one you just missed doesn't count, but recap questions inside lessons do).
  */
 export function reviewCounts(items: Item[], attempts: Attempt[], now: number): { dueNow: number; reviewsToday: number; backlog: number } {
@@ -34,9 +35,9 @@ export function reviewCounts(items: Item[], attempts: Attempt[], now: number): {
   const k = (id: string) => key.get(id) ?? id;
   const before = new Set(attempts.filter((a) => a.at < start).map((a) => k(a.itemId)));
   return {
-    dueNow: dueKeys(items, new Date(now)).size,
+    dueNow: dueKeys(items, endOfToday(new Date(now))).size,
     backlog: dueKeys(items, new Date(start)).size,
-    reviewsToday: attempts.filter((a) => a.at >= start && !a.elaboration && before.has(k(a.itemId))).length,
+    reviewsToday: attempts.filter((a) => a.at >= start && !a.elaboration && !a.retry && before.has(k(a.itemId))).length,
   };
 }
 
@@ -64,6 +65,7 @@ const DAY = 86_400_000;
 export interface TargetModuleIn {
   id: string;
   short: string;
+  name?: string;
   /** lectures planned (uploaded + assumed) */
   lectures: number;
   /** lectures uploaded */
@@ -73,7 +75,7 @@ export interface TargetModuleIn {
   progress: number;
   /** where to go to continue */
   next?: { path: string; label: string };
-  /** reviews due right now (questions you've seen whose review date has passed) */
+  /** reviews left today (questions you've seen whose review date is today or earlier) */
   dueNow?: number;
   /** answers today to questions you'd seen before */
   reviewsToday?: number;
@@ -176,7 +178,7 @@ export function computeTarget(mods: TargetModuleIn[], rec: DayRec, doneDays: Set
     const doneToday = Math.max(0, m.progress - (rec.base[m.id] ?? m.progress));
     const reviewGoal = rec.reviews?.[m.id] ?? 0;
     const reviewsDone = m.reviewsToday ?? 0;
-    const reviewsHit = reviewsDone >= reviewGoal;
+    const reviewsHit = reviewsDone >= reviewGoal || m.dueNow === 0;
     return { ...m, goal, doneToday, left: Math.max(0, m.lectures - m.progress), reviewGoal, reviewsDone, reviewsHit, hit: reviewsHit && doneToday >= goal - 1e-6 };
   });
   modules.sort((a, b) => Number(b.id === rec.lead) - Number(a.id === rec.lead));
@@ -220,7 +222,7 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
     mods.push({
       ...reviewCounts(live, attempts, now),
       forecast: reviewForecast(live, now),
-      id: m.id, short: m.short, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
+      id: m.id, short: m.short, name: m.name, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),
       next: !next ? undefined : next.placeholder
         ? { path: `/m/${m.id}/upload`, label: `Upload L${next.number}` }
