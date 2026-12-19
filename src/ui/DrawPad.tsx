@@ -2,7 +2,7 @@
  * A plain white drawing box for questions that ask for a diagram; the drawing goes to the marker as a PNG.
  * Pen (press and move), straight Line (press, drag, let go: for leader lines to labels), Text (click where the label
  * goes, type; Enter finishes it, Cmd+Enter starts a new line; double-click a label to edit it), Move (drag a label or drawing to move it; hold Option
- * to drag a copy instead), Undo, Clear, and Full screen, where the same finger movement moves the pen less.
+ * to drag a copy instead), Undo, Clear, and Make bigger (a pop-out box), where the same finger movement moves the pen less.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
@@ -73,7 +73,7 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
     onChange(marks.length ? canvas.current!.toDataURL('image/png') : null);
     if (draftKey) marks.length ? draft.set(draftKey, JSON.stringify(marks)) : draft.del(draftKey);
   }, [marks, typing?.from]);
-  // switching full screen makes a new canvas element: draw on it again
+  // popping out makes a new canvas element: draw on it again
   useEffect(() => paint(shown), [full]);
   useEffect(() => {
     if (!full) return;
@@ -151,7 +151,7 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
 
   const pick = (t: Tool) => { commit(); setTool(t); };
   const ui = (
-    <div class={'drawpad' + (full ? ' full' : '')}>
+    <div class={'drawpad' + (full ? ' full' : '')} {...(full ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Drawing box, bigger' } : {})}>
       <div class="drawpad-head">
         <span class="small"><Icon name="pencil" size={13} /> {ask}</span>
         <span class="drawpad-tools">
@@ -163,7 +163,7 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
           ))}
           <button class="btn ghost sm" disabled={!marks.length} onClick={() => setMarks((l) => l.slice(0, -1))}>↶ Undo</button>
           <button class="btn ghost sm" disabled={!marks.length} onClick={() => setMarks([])}>Clear</button>
-          <button class="btn ghost sm" onClick={() => { commit(); setFull(!full); }}>{full ? <><Icon name="close" size={13} /> Done</> : <><Icon name="expand" size={13} /> Full screen</>}</button>
+          <button class="btn ghost sm" onClick={() => { commit(); setFull(!full); }}>{full ? <><Icon name="close" size={13} /> Done</> : <><Icon name="expand" size={13} /> Make bigger</>}</button>
         </span>
       </div>
       <div class="drawpad-box"><div class="drawpad-sheet">
@@ -185,6 +185,7 @@ export function DrawPad({ onChange, ask, draftKey }: { onChange: (png: string | 
       </div></div>
     </div>
   );
-  // full screen is drawn on the page itself: inside the card (which slides in with a transform) fixed positions are off
-  return full ? createPortal(ui, document.body) : ui;
+  // popped out on the page itself: inside the card (which slides in with a transform) fixed positions are off.
+  // Close on pointerdown on the backdrop itself, so a stroke that ends over it doesn't close the box.
+  return full ? createPortal(<div class="modal-back popout" onPointerDown={(e) => { if (e.target === e.currentTarget) { commit(); setFull(false); } }}>{ui}</div>, document.body) : ui;
 }

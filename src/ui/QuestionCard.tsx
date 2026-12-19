@@ -365,7 +365,7 @@ export function QuestionCard(props: {
   );
 }
 
-/** The model diagram, with a full-screen view (drawn on the page, like DrawPad's, so the card's transform doesn't trap it). */
+/** The model diagram, with a pop-out box (drawn on the page, like DrawPad's, so the card's transform doesn't trap it). */
 function ModelDiagram(props: { svg: string; alt: string }) {
   const [full, setFull] = useState(false);
   const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(props.svg);
@@ -377,11 +377,13 @@ function ModelDiagram(props: { svg: string; alt: string }) {
   }, [full]);
   return (<>
     <img class="model-drawing" src={src} alt={props.alt} />
-    <button class="btn ghost sm" onClick={() => setFull(true)}><Icon name="expand" size={13} /> Full screen</button>
+    <button class="btn ghost sm" onClick={() => setFull(true)}><Icon name="expand" size={13} /> Make bigger</button>
     {full && createPortal(
-      <div class="model-full" role="dialog" aria-label="Model diagram, full screen">
-        <div class="model-full-bar"><button class="btn ghost sm" onClick={() => setFull(false)}><Icon name="close" size={13} /> Done</button></div>
-        <img src={src} alt={props.alt} />
+      <div class="modal-back popout" onPointerDown={(e) => { if (e.target === e.currentTarget) setFull(false); }}>
+        <div class="model-pop" role="dialog" aria-modal="true" aria-label="Model diagram, bigger">
+          <div class="model-pop-bar"><button class="btn ghost sm" onClick={() => setFull(false)}><Icon name="close" size={13} /> Done</button></div>
+          <img src={src} alt={props.alt} />
+        </div>
       </div>,
       document.body,
     )}
