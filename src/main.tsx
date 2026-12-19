@@ -36,6 +36,7 @@ import { sortedModules } from './reef/state';
 import { useLive } from './ui/common';
 import { Icon } from './ui/Icon';
 import { CommandPalette } from './ui/CommandPalette';
+import { Notepad } from './ui/Notepad';
 // on Home and not mid-typing (e.g. the Add module form)
 const safeToReload = () => isHomeRoute(location.hash) && !document.activeElement?.matches('input, textarea');
 
@@ -172,6 +173,7 @@ function App() {
         </nav>}
       </div>
       {welcome && !boot && isHomeRoute(route) && <Welcome onLeave={() => setWelcomeLeaving(true)} onDone={() => { setWelcome(false); setWelcomeLeaving(false); }} />}
+      {!boot && !(welcome && isHomeRoute(route)) && <Notepad />}
       <CommandPalette />
     </>
   );

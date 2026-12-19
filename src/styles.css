@@ -2017,3 +2017,23 @@ button, a { touch-action: manipulation; }
 .spot-word:disabled { cursor: default; }
 .spot-mistake del { color: var(--miss); }
 .fixit-card textarea { width: 100%; min-height: 110px; }
+/* Notepad: a button fixed in the top right corner; the bars below leave it room */
+.notepad { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 16px; z-index: 65; }
+.notepad-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+@media (hover: hover) { .notepad-btn:hover { border-color: var(--brand); color: var(--brand-2); } }
+.notepad-panel { position: absolute; top: 40px; right: 0; width: min(340px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-lg); }
+.notepad-panel .row { margin-top: 8px; }
+.notepad-panel .grow { flex: 1; }
+.notepad-panel ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.notepad-panel li { padding: 10px 0 2px; border-top: 1px solid var(--line); }
+.notepad-panel li .row { margin-top: 2px; }
+.notepad-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notepad-del { border: 0; background: transparent; color: var(--muted); padding: 6px; cursor: pointer; }
+.topbar { padding-right: 56px; }
+.neural-hero { padding-right: 60px; }
+/* below the demo banner, and left of the full-screen reef's close button */
+body.demo:not(.focus) .notepad { top: 52px; }
+.full-reef .notepad, body.demo .full-reef .notepad { position: absolute; top: 20px; right: 62px; }
+@media (max-width: 1100px) { .neural-page-top { padding-right: 36px; } }
+body.demo .neural-page-top { padding-right: 36px; }
+@media (max-width: 800px) { .topbar, .neural-hero { padding-right: 56px; } }

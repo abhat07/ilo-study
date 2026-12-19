@@ -7,6 +7,7 @@ import type { Organism } from '../reef/catalogue';
 import { choosePick, offersFor, type ReefState } from '../reef/state';
 import { REPAIR_GOAL } from '../engine/streak';
 import { go } from './common';
+import { Notepad } from './Notepad';
 import { toast } from './fun';
 import { MotionChip } from './motion';
 import { daysUntil } from '../reef/seasons';
@@ -579,6 +580,8 @@ export function FullReef({ reef, onClose }: { reef: ReefState; onClose: () => vo
     <div class="full-reef" ref={box}>
       <ReefTank reef={reef} H={H} live />
       <button class={'full-reef-x' + (showX ? ' on' : '')} onClick={(e) => { e.stopPropagation(); close(); }} aria-label="Exit full screen">✕</button>
+      {/* only what's inside this box shows while it is full screen */}
+      <Notepad />
     </div>,
     document.body,
   );

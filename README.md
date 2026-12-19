@@ -83,6 +83,12 @@ to sync to a public repository.
 **When it syncs:** when the app opens, when it returns to the foreground, 20 s after changes (an upload, an
 answer, confirming ILOs), right after a session ends, every 5 minutes, and from **Sync now**.
 
+**Notepad** (`src/ui/Notepad.tsx`, `src/notes.ts`). The notepad button in the top right corner of every screen is for
+jotting down a problem with the app or a small thing you'd like; ⌘ Enter adds the note. Each note is its own synced record (kv
+`notes:<id>`) with the page it was written on, its status ("Waiting for the Mac", "Ready to check", "Answered",
+"Couldn't do it") and the Mac's reply. A deleted note is kept as an empty record, so another device can't bring it
+back. "Start again" keeps your notes. In demo mode, or with sync off, they stay on the device.
+
 **How merging works** (`src/sync/merge.ts`): pull, then merge with this device, then apply locally, then push
 if anything changed. If another device pushed in the meantime, it merges again.
 
@@ -804,7 +810,7 @@ IndexedDB database `ilo-study`, version 1. The stores (see `src/types.ts`):
 | `spend` | `id` | month, model, purpose, tokens, £ |
 | `genlog` | cache key | accepted/rejected counts and rejection reasons |
 | `events` | `id` | upload history and diff summaries |
-| `kv` | string | pending ILO candidates, cached explanations |
+| `kv` | string | pending ILO candidates, cached explanations, notepad notes (`notes:<id>`) |
 
 **Backup file** (Settings → Export): a `.zip` containing `data.json`
 (`{ app: "ilo-study", version: 1, exportedAt, settings: {cap, notice}, stores: {...} }`), `files/<id>.pdf` and
