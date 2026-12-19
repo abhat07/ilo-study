@@ -53,6 +53,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
                   {' · '}<TranscriptButton lecture={L} compact />
                 </div>
                 {L.iloIds.length > 0 && <div class="small lec-time"><Icon name="clock" size={13} /> {timeText(r)}</div>}
+                {L.iloIds.length > 0 && <a class="small" href={`#/m/${moduleId}/l/${L.id}/page`}>Lecture on one page</a>}
                 {L.iloIds.length > 0 && mi !== undefined && mi >= 0 && <RewardLine moduleIndex={mi} lectureIndex={withIlos.indexOf(L.id)} done={r.st.done} />}
               </div>
               {L.iloIds.length > 0 ? (

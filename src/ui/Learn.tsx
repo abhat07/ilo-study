@@ -34,6 +34,8 @@ import { FocusMode } from './Focus';
 import { BossButton } from './Boss';
 import { Icon } from './Icon';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
+import { simpleFor, simpleStep, splitTerms } from '../learn/simple';
+import { builtTo, canRebuild, rebuildStart } from '../learn/buildUp';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'predict' | 'error';
 
@@ -378,6 +380,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             <div class="trophy" aria-hidden="true">✅</div>
             <h2>{doneSection.title}: complete</h2>
             <p class="muted small">Every step read and every question answered correctly. It will come back in spaced recap.</p>
+            {canRebuild(doneSection.visual) && <RebuildDiagram visual={doneSection.visual} />}
             <button class="btn primary big" onClick={() => { setDoneSection(null); setMode('loading'); void askNext(); }}>Continue →</button>
           </div>
         )}
@@ -394,6 +397,32 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     setMode('loading');
     await askNext();
   }
+}
+
+/** Put the labels back on the section's diagram, one slot at a time. Practice only: nothing is recorded. */
+function RebuildDiagram({ visual }: { visual: LearnSection['visual'] }) {
+  // with no descriptions at all the order is the only clue, so the first label is given
+  const [placed, setPlaced] = useState(() => (visual.items.every((x) => !x.detail.trim()) ? 1 : 0));
+  const [message, setMessage] = useState('');
+  const [choices] = useState(() => visual.items.map((_, i) => ({ i, r: Math.random() })).sort((a, b) => a.r - b.r).map((x) => x.i));
+  const total = visual.items.length;
+  const masked = rebuildStart(visual);
+  const choose = (i: number) => {
+    if (i !== placed) return setMessage('Not that one, try another.');
+    setPlaced(placed + 1);
+    setMessage(placed + 1 === total ? 'You rebuilt it.' : '');
+  };
+  return (
+    <div class="rebuild">
+      <b>Optional: rebuild the diagram</b>
+      <p class="small muted">Pick the label for the highlighted part. Practice only, not marked.</p>
+      <Visual v={{ ...masked, items: masked.items.map((it, i) => (i < placed ? visual.items[i] : it)) }} active={placed < total ? placed : undefined} />
+      <div class="row">
+        {choices.filter((i) => i >= placed).map((i) => <button type="button" class="btn sm" key={i} onClick={() => choose(i)}>{visual.items[i].label}</button>)}
+      </div>
+      <div class="small muted" role="status">{message}</div>
+    </div>
+  );
 }
 
 function LessonHeader({ lecture, st, current, data, qPoint }: { lecture: Lecture; st: ReturnType<typeof lectureState>; current: LearnSection | null; data: Data; qPoint: number | null }) {
@@ -417,6 +446,7 @@ function LessonHeader({ lecture, st, current, data, qPoint }: { lecture: Lecture
           {cs && cs.total > 0 && <>{cs.correct}/{cs.total} right in this section · </>}
           <span class="lh-time">⏱ {st.done ? 'complete' : `≈ ${fmtMin(mins.left)} left`}</span>
         </div>
+        <a class="small" href={`#/m/${lecture.moduleId}/l/${lecture.id}/page`}>Lecture on one page</a>
       </div>
     </div>
   );
@@ -500,6 +530,9 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   }, [section.id, index]);
   const n = section.points.length;
   const p = section.points[index];
+  const simpleRec = useLive(() => simpleFor(section), [section.id]);
+  const simple = p ? simpleStep(simpleRec, p.text) : undefined;
+  const [openTerm, setOpenTerm] = useState<string | null>(null);
   if (!p) {
     return (
       <div class="card paper explain step-card mod-edge">
@@ -529,9 +562,11 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
       </div>
       <div class="step-k">Step {index + 1} of {n}</div>
       <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording"><Icon name="star" size={12} /> Lecturer stressed this</span>}</h3>
-      <p class="step-text">{p.text}</p>
+      {simple?.line && <div class="simple-line"><b>In simple terms</b><div>{simple.line}</div></div>}
+      <p class="step-text">{splitTerms(p.text, simple?.terms ?? []).map((part, i) => 'term' in part ? <button type="button" class="term-link" key={i} aria-expanded={openTerm === part.term} onClick={() => setOpenTerm(openTerm === part.term ? null : part.term)}>{part.term}</button> : <span key={i}>{part.text}</span>)}</p>
+      {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
       <SourceQuote chunkId={p.chunkId} quote={p.quote} open={quote} onToggle={() => setQuote(!quote)} />
-      <Visual v={section.visual} active={p.visualItem} />
+      <Visual v={builtTo(section, index)} active={p.visualItem} />
       <ChunkSlide chunkId={p.chunkId} />
       {index > 0 && (
         <details class="so-far">
@@ -716,6 +751,7 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
       <button class="btn primary big" disabled={st.due === 0} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>
         {st.due ? `Recap now (${st.due} due)` : 'Nothing due for recap yet'}
       </button>
+      <button class="btn" style={{ marginTop: '8px', width: '100%' }} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/page`)}>Fill in the lecture from memory</button>
       <BossButton lecture={lecture} />
       {next && <button class="btn big" style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}
       <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>All lectures</button>

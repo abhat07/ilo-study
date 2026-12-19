@@ -12,6 +12,8 @@ import { sectionsToWrite, writeLecture } from '../src/learn/sections';
 import { topUpPool } from '../src/engine/generate';
 import { describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer';
 import { predictionFor, writePrediction } from '../src/learn/predict';
+import { needsSimple, simpleFor, writeSimple } from '../src/learn/simple';
+import { sectionsOf } from '../src/learn/lectures';
 import { writeBriefing } from '../src/learn/briefing';
 import { papersFor } from '../src/papers/store';
 import { writeGuide } from '../src/papers/guide';
@@ -34,6 +36,8 @@ const POOL_LOW = 10;
 const CONTEXT_PER_RUN = 12;
 /** Lectures given evidence cards per run. */
 const EVIDENCE_PER_RUN = 6;
+/** Lesson sections given simple lines and key-term meanings per run. */
+const SIMPLE_PER_RUN = 20;
 
 export interface RunOptions {
   remote: Remote;
@@ -75,9 +79,10 @@ export async function run({ remote, backend, device, modules = [], log = console
   for (const m of all) left.set(m.id, daysToExam(await examDate(m.id)));
   const mods = all.filter((m) => left.get(m.id)! > 0).sort((a, b) => (left.get(a.id)! < left.get(b.id)! ? -1 : left.get(a.id)! > left.get(b.id)! ? 1 : 0));
 
-  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, papers: 0, context: 0, evidence: 0, links: 0 };
+  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, simple: 0, papers: 0, context: 0, evidence: 0, links: 0 };
   let contextLeft = CONTEXT_PER_RUN;
   let evidenceLeft = EVIDENCE_PER_RUN;
+  let simpleLeft = SIMPLE_PER_RUN;
   const activeItems = async (moduleId: string) => (await byModule('items', moduleId)).filter((i) => i.status === 'active').length;
   try {
     // first run of the day: the morning briefing
@@ -109,6 +114,25 @@ export async function run({ remote, backend, device, modules = [], log = console
         if (await predictionFor(L.id)) continue;
         if (await unlessDeclined(`predictions for ${mod.name} · Lecture ${L.number}`, () => writePrediction(L), false)) report.predictions!++;
       }
+      // a plain-language line and key-term meanings for each lesson step, unfinished sections first
+      const lectureRows = (await buildLectures(mod.id)).filter((l) => l.iloIds.length);
+      const lectureOrder = new Map(lectureRows.map((l) => [l.id, l]));
+      const modSections = await byModule('sections', mod.id);
+      const currentIds = new Set(lectureRows.flatMap((l) => sectionsOf(l, modSections).map((s) => s.id)));
+      const needingSimple = [] as typeof modSections;
+      for (const s of modSections) if (currentIds.has(s.id) && needsSimple(s, await simpleFor(s))) needingSimple.push(s);
+      const simpleTodo = needingSimple.sort((a, b) => {
+        const x = lectureOrder.get(a.lectureId)!, y = lectureOrder.get(b.lectureId)!;
+        return Number(!!a.seenAt) - Number(!!b.seenAt) || x.number - y.number || a.order - b.order;
+      }).slice(0, simpleLeft);
+      simpleLeft -= simpleTodo.length;
+      let simpleWritten = 0;
+      for (const s of simpleTodo) {
+        const L = lectureOrder.get(s.lectureId)!;
+        log(`${mod.name} · Lecture ${L.number}: writing simple explanations for "${s.title}"…`);
+        if (await unlessDeclined(`simple explanations for ${s.title}`, () => writeSimple(s), false)) { report.simple!++; simpleWritten++; }
+      }
+      if (simpleWritten) await syncOnce(remote, device);
       // lessons written before exam-style questions: add context questions (lesson if unstarted, else review)
       const old = (await byModule('sections', mod.id)).filter(needsContext).sort((a, b) => a.lectureId.localeCompare(b.lectureId) || a.order - b.order);
       for (const s of old.slice(0, contextLeft)) {
@@ -251,7 +275,7 @@ export async function run({ remote, backend, device, modules = [], log = console
     report.error = (e as Error).message;
   }
   // only report (and push) when something happened, so a run with nothing to do leaves no trace
-  if (report.sections || report.questions || report.predictions || report.briefing || report.papers || report.context || report.error) {
+  if (report.sections || report.questions || report.predictions || report.simple || report.briefing || report.papers || report.context || report.error) {
     report.upd = Date.now();
     await kvSet(WRITER_KEY, report);
     await syncOnce(remote, device);

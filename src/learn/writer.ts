@@ -16,6 +16,8 @@ export interface WriterReport {
   questions: number;
   /** "predict before you learn" questions written for this many lectures */
   predictions?: number;
+  /** lesson sections given simple lines and key-term meanings */
+  simple?: number;
   /** wrote today's morning briefing */
   briefing?: boolean;
   /** past papers read for the style guide */
@@ -33,7 +35,7 @@ export interface WriterReport {
 export const writerReport = () => kvGet<WriterReport | undefined>(WRITER_KEY, undefined);
 
 /** "3 lectures (11 lessons) and 8 review questions", or "nothing new". */
-export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'questions' | 'predictions' | 'briefing' | 'papers' | 'context'>): string {
+export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'questions' | 'predictions' | 'briefing' | 'papers' | 'context' | 'simple'>): string {
   const parts = [];
   if (r.briefing) parts.push('the morning briefing');
   if (r.sections) parts.push(`${r.lectures} lecture${r.lectures === 1 ? '' : 's'} (${r.sections} lesson section${r.sections === 1 ? '' : 's'})`);
@@ -41,5 +43,6 @@ export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'que
   if (r.papers) parts.push(`the style of ${r.papers} past paper${r.papers === 1 ? '' : 's'}`);
   if (r.context) parts.push(`context questions for ${r.context} older section${r.context === 1 ? '' : 's'}`);
   if (r.predictions) parts.push(`predictions for ${r.predictions} lecture${r.predictions === 1 ? '' : 's'}`);
+  if (r.simple) parts.push(`simple explanations for ${r.simple} section${r.simple === 1 ? '' : 's'}`);
   return parts.join(' and ') || 'nothing new';
 }

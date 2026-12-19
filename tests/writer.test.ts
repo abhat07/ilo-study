@@ -63,12 +63,15 @@ describe('write-ahead on a computer', () => {
     expect((await todaysBriefing()).byComputer).toBe(true);
     const { predictionFor } = await import('../src/learn/predict');
     expect((await predictionFor(secs[0].lectureId))?.questions.length).toBe(1);
+    const { simpleFor } = await import('../src/learn/simple');
+    expect((await simpleFor(secs[0]))?.points).toHaveLength(secs[0].points.length);
 
     // a second run has nothing to write and leaves no trace
     use(new IDBFactory());
     const before = JSON.stringify(await remote.get('sync/data.json.gz'));
     const r2 = await run({ remote, device: 'Mac (Claude Code)', backend: async (c) => fake(c), log: () => {} });
     expect(r2.sections).toBe(0);
+    expect(r2.simple).toBe(0);
     expect(JSON.stringify(await remote.get('sync/data.json.gz'))).toBe(before);
     setBackend(null);
   });
