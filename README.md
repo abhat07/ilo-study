@@ -347,6 +347,15 @@ Setup, once per computer:
    agent; a run missed during sleep happens on wake). The log is `~/Library/Logs/ilo-study-writer.log`;
    `npm run write-ahead:schedule -- --off` stops it. Schedule it on one computer only.
 
+**Notepad notes (off by default).** With `"codeNotes": true` in `~/.ilo-study-writer.json`, a scheduled run ends by trying
+the oldest waiting notepad note, one per run and only if the Claude usage limit wasn't hit (`scripts/codeNotes.ts`,
+`scripts/noteWorktree.mjs`). Claude Code (Sonnet) gets a fresh copy of the latest live version at `~/ilo-wt/note-<id>`
+and can only read and edit files there. The script then refuses changes to `.github`, `scripts/`, the package files or
+`CLAUDE.md`, runs the type check, tests and build, and commits to the local branch `note/<id>`: the note shows "Ready to
+check". A question gets an answer; a change that fails is left in its folder and the note says why. **It never goes live
+by itself**: nothing is pushed or merged until you approve the branch. The checks run the changed code on your Mac,
+before you have seen it. The folder that runs the schedule must be up to date, as an older copy doesn't know about notes.
+
 **Prompt caching.** The system prompt and the lecture material carry cache breakpoints, so the 2nd, 3rd… section
 of a lecture reads the lecture back at a tenth of the input price (`requestParams` in `src/ai/client.ts`).
 
@@ -771,6 +780,8 @@ scripts/
   write-ahead.mjs       `npm run write-ahead`: lessons and questions via Claude Code (your subscription)
   writer.ts             one write-ahead run: pull, write what's missing, sync after each lecture
   claudeCode.ts         a call as `claude -p` arguments, and reading its reply
+  codeNotes.ts          the run's optional last step: one notepad note, on a local branch
+  noteWorktree.mjs      its git worktree and checks
   schedule.mjs          `npm run write-ahead:schedule`: the Mac launchd agent
   make-*.mjs            icon generator, sample-file generator for testing
 ```

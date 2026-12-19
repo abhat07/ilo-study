@@ -8,7 +8,8 @@
  *  - the app's GitHub sync token in the keychain (Mac):
  *      security add-generic-password -s ilo-study-sync -a "$USER" -w
  *    or in the ILO_SYNC_TOKEN environment variable (any computer)
- *  - optionally ~/.ilo-study-writer.json: { "repo": "owner/ilo-study-data", "claude": "/path/to/claude" }
+ *  - optionally ~/.ilo-study-writer.json: { "repo": "owner/ilo-study-data", "claude": "/path/to/claude", "codeNotes": true }
+ *    (codeNotes: also try one notepad note a run, on a local branch; see scripts/codeNotes.ts)
  * `npm run write-ahead:schedule` makes a Mac run it at login and every 2 hours (see scripts/schedule.mjs).
  */
 import 'fake-indexeddb/auto';
@@ -17,6 +18,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync, unlinkSync } from
 import { homedir, hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { noteWorktree } from './noteWorktree.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const stamp = () => new Date().toLocaleString('en-GB');
@@ -59,33 +61,42 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), clear: () => mem.clear(), key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; } },
 });
 
-/** Each AI call as one `claude -p` run, in an empty folder so no project files or memories are picked up. */
-const cwd = mkdtempSync(join(tmpdir(), 'ilo-writer-'));
-function claudeBackend(bin, { claudeArgs, parseResult, StopRun }, timeoutMs = 15 * 60_000) {
-  return (call) =>
-    new Promise((resolve, reject) => {
-      const child = spawn(bin, claudeArgs(call), {
-        cwd,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        // the same reply limit as the API call: Haiku's thinking counts towards it, so long lectures need the room
-        env: { ...process.env, CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(call.maxTokens) },
-      });
-      let out = '', err = '';
-      const timer = setTimeout(() => child.kill(), timeoutMs);
-      child.stdout.on('data', (d) => (out += d));
-      child.stderr.on('data', (d) => (err += d));
-      child.on('error', (e) => { clearTimeout(timer); reject(new StopRun(`Could not start Claude Code (${bin}): ${e.message}`)); });
-      child.on('close', (code) => {
-        clearTimeout(timer);
-        try {
-          resolve(parseResult(out));
-        } catch (e) {
-          reject(code && !out.trim() ? new StopRun(`Claude Code stopped (${code}): ${err.trim().slice(0, 300)}`) : e);
-        }
-      });
-      child.stdin.end((call.prefix ? call.prefix + '\n\n' : '') + call.user);
+/** One `claude -p` run: the prompt goes in on stdin, its JSON reply comes back. */
+function runClaude(bin, args, input, { cwd, env, timeoutMs }, { parseResult, StopRun }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env });
+    let out = '', err = '', late = false;
+    const timer = setTimeout(() => { late = true; child.kill(); }, timeoutMs);
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('error', (e) => { clearTimeout(timer); reject(new StopRun(`Could not start Claude Code (${bin}): ${e.message}`)); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (late) return reject(new Error(`Claude Code took longer than ${timeoutMs / 60_000} minutes.`));
+      try {
+        resolve(parseResult(out));
+      } catch (e) {
+        reject(code && !out.trim() ? new StopRun(`Claude Code stopped (${code}): ${err.trim().slice(0, 300)}`) : e);
+      }
     });
+    child.stdin.end(input);
+  });
 }
+
+/** Each of the app's AI calls, in an empty folder so no project files or memories are picked up. */
+const cwd = mkdtempSync(join(tmpdir(), 'ilo-writer-'));
+const callClaude = (bin, lib) => (call) =>
+  runClaude(bin, lib.claudeArgs(call), (call.prefix ? call.prefix + '\n\n' : '') + call.user, {
+    cwd,
+    timeoutMs: 15 * 60_000,
+    // the same reply limit as the API call: Haiku's thinking counts towards it, so long lectures need the room
+    env: { ...process.env, CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(call.maxTokens) },
+  }, lib);
+
+/** All that Claude gets of the environment when it edits code for a note: no sync or GitHub token. */
+const noteEnv = () => Object.fromEntries(
+  ['HOME', 'USER', 'LOGNAME', 'SHELL', 'PATH', 'TMPDIR', 'LANG', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]),
+);
 
 const { createServer, createServerModuleRunner } = await import('vite');
 const server = await createServer({ root, configFile: join(root, 'vite.config.ts'), logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false } });
@@ -93,15 +104,20 @@ const runner = createServerModuleRunner(server.environments.ssr, { hmr: false })
 let code = 0;
 try {
   const { run } = await runner.import('/scripts/writer.ts');
-  const { claudeArgs, parseResult, StopRun } = await runner.import('/scripts/claudeCode.ts');
+  const { codeNote } = await runner.import('/scripts/codeNotes.ts');
+  const lib = await runner.import('/scripts/claudeCode.ts');
   const { GitHubRemote } = await runner.import('/src/sync/remote.ts');
   const bin = claudeBin();
+  const modules = process.argv.slice(2);
+  const remote = new GitHubRemote(repo, token());
+  let stopped = false; // the usage limit, or Claude Code signed out
+  const backend = (call) => callClaude(bin, lib)(call).catch((e) => { stopped ||= e instanceof lib.StopRun; throw e; });
   const device = `${hostname().replace(/\.local$/, '')} (Claude Code)`;
   log(`Using ${bin} · sync repo ${repo}`);
   // right after login the network may not be up yet: try a few times
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await run({ remote: new GitHubRemote(repo, token()), backend: claudeBackend(bin, { claudeArgs, parseResult, StopRun }), device, modules: process.argv.slice(2), log });
+      const r = await run({ remote, backend, device, modules, log });
       if (r.error) code = 2;
       break;
     } catch (e) {
@@ -111,6 +127,13 @@ try {
       await new Promise((r) => setTimeout(r, 60_000));
     }
   }
+  // last, so lessons come first: one notepad note (not when you asked for particular modules)
+  await codeNote({
+    enabled: cfg.codeNotes === true && !stopped && !modules.length,
+    remote, device, log,
+    ...noteWorktree({ root, log }),
+    code: ({ dir }, prompt) => runClaude(bin, lib.codeArgs(), prompt, { cwd: dir, env: noteEnv(), timeoutMs: 20 * 60_000 }, lib),
+  });
 } catch (e) {
   console.error(`[${stamp()}] Failed: ${e.message}`);
   code = 1;

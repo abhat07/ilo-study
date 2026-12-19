@@ -30,6 +30,29 @@ export function claudeArgs(call: JsonCall): string[] {
   ];
 }
 
+/**
+ * Claude Code editing the files in its working folder, for a notepad note (codeNotes.ts). No Bash and no web.
+ * acceptEdits allows edits inside the folder; --restricted keeps reading and editing inside it, and anything that
+ * would ask permission is refused. (Naming Edit or Write in --allowedTools would let them out of the folder.)
+ */
+export function codeArgs(): string[] {
+  return [
+    '-p',
+    '--model', MODELS.MARK,
+    '--effort', 'medium',
+    '--json-schema', JSON.stringify({ type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'], additionalProperties: false }),
+    '--output-format', 'json',
+    '--tools', 'Read,Edit,Write,Glob,Grep',
+    '--permission-mode', 'acceptEdits',
+    '--permission-prompts', 'none',
+    '--restricted',
+    '--setting-sources', '',
+    '--strict-mcp-config',
+    '--disable-slash-commands',
+    '--no-session-persistence',
+  ];
+}
+
 /** The `--output-format json` result → the reply object. */
 export function parseResult(stdout: string): unknown {
   let r: { is_error?: boolean; result?: string; structured_output?: unknown; subtype?: string };
