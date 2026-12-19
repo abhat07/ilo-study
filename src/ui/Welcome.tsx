@@ -3,7 +3,9 @@ import { byModule, ensureModules } from '../db';
 import { loadGame } from '../engine/game';
 import { loadReef } from '../reef/state';
 import { examDate } from '../plan/store';
-import { fmtLectures, loadTarget } from '../plan/target';
+import { fmtLectures, loadTarget, learnMinutes } from '../plan/target';
+import { fmtMin } from '../learn/progress';
+import { targetMetrics } from './neural/summary';
 import { settings } from '../settings';
 import { examDaysText, greeting } from '../welcome';
 import { useLive } from './common';
@@ -91,15 +93,15 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
                 <div class="welcome-task">
                   <span class={`welcome-tick${module.doneToday >= module.goal ? ' done' : ''}`}>{module.doneToday >= module.goal ? '✓' : ''}</span>
                   <span>{module.next?.label ?? `${module.short} lectures`} · {fmtLectures(module.doneToday)} / {fmtLectures(module.goal)}</span>
-                  <small>{Math.max(5, Math.round(module.goal * 20))} min</small>
+                  <small>{fmtMin(learnMinutes(module))}</small>
                 </div>
               )}
             </div>
           ))}
           <div class="welcome-total">
             Total · {data?.target
-              ? data.target.modules.reduce((sum, module) => sum + module.reviewGoal + (module.goal > 0 ? Math.max(5, Math.round(module.goal * 20)) : 0), 0)
-              : '…'} min
+              ? (targetMetrics(data.target).minutes ? fmtMin(targetMetrics(data.target).minutes) : '0 min')
+              : '…'}
           </div>
         </section>
 

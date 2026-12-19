@@ -1,6 +1,7 @@
 import { dayKey, QUEST_XP } from '../engine/game';
 import { daysToExam } from '../plan/deadline';
-import { TARGET_XP, type Target, type TargetModule } from '../plan/target';
+import { fmtMin } from '../learn/progress';
+import { TARGET_XP, learnMinutes, type Target, type TargetModule } from '../plan/target';
 import { loadWeek, weekStart } from '../reef/report';
 import { ReefNotice, SeasonNote } from './Reef';
 import { useLive } from './common';
@@ -43,7 +44,7 @@ export function targetTasks(target?: Target | null): TodayTask[] {
         key: `${module.id}-learn`,
         short: module.short,
         label: `Learn: ${lectureLabel}`,
-        minutes: Math.max(5, Math.round(module.goal * 20)),
+        minutes: learnMinutes(module),
         done: module.doneToday >= module.goal,
         path: module.next.path,
       });
@@ -83,7 +84,7 @@ export function TodayHub({ data, target }: { data: HomeData; target?: Target | n
       {tasks.length > 0 ? tasks.map((task) => <a class={`mock-task mod-edge${task.done ? ' done' : ''}`} style={themeStyle(themeFor({ short: task.short }))} href={`#${task.path}`} key={task.key}>
         <span class="mock-tick" aria-hidden="true">{task.done ? '✓' : ''}</span>
         <span class="mock-task-title">{task.label}</span>
-        <small>{task.minutes} min</small>
+        <small>{fmtMin(task.minutes)}</small>
       </a>) : !reviews.length && <p class="mock-muted">Nothing left on today’s target.</p>}
       <p class="mock-low-energy">Not feeling it? <a href={`#${quickPath}`}>Just 5 questions</a> still counts for your streak.</p>
     </article>

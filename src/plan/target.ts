@@ -81,6 +81,8 @@ export interface TargetModuleIn {
   progress: number;
   /** exam date, YYYY-MM-DD ('' = none) */
   exam?: string;
+  /** minutes a whole lecture takes, from what's left at your pace (the same estimate as the exam plan) */
+  lectureMin?: number;
   /** where to go to continue */
   next?: { path: string; label: string };
   /** reviews left today (questions you've seen whose review date is today or earlier) */
@@ -243,6 +245,17 @@ export async function doneDays(): Promise<Set<string>> {
   return new Set((await kvKeys(DONE_PREFIX)).map((k) => k.slice(DONE_PREFIX.length)));
 }
 
+/** Minutes per whole lecture: from the unfinished ones, or all of them once every lecture is done. */
+export function minutesEach(lectures: { left: number; done: boolean; total?: number; frac?: number }[]): number | undefined {
+  const todo = lectures.filter((l) => !l.done);
+  const share = todo.reduce((s, l) => s + 1 - (l.frac ?? 0), 0);
+  if (share > 0) return todo.reduce((s, l) => s + l.left, 0) / share;
+  return lectures.length ? lectures.reduce((s, l) => s + (l.total ?? 0), 0) / lectures.length : undefined;
+}
+
+/** Minutes today's lecture goal takes (40 a lecture until there's an estimate). */
+export const learnMinutes = (m: Pick<TargetModule, 'goal' | 'lectureMin'>) => (m.goal > 0 ? Math.max(5, Math.round(m.goal * (m.lectureMin ?? 40))) : 0);
+
 export async function loadTarget(now = Date.now()): Promise<Target | null> {
   const [{ sortedModules }, { plannedLectures }, { lectureOverview }, { examDate, learnByDate }] = await Promise.all([
     import('../reef/state'), import('./load'), import('../learn/overview'), import('./store'),
@@ -263,6 +276,7 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
       forecast: reviewForecast(live, now),
       id: m.id, short: m.short, name: m.name, exam, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),
+      lectureMin: minutesEach(lectures),
       next: !next ? undefined : next.placeholder
         ? { path: `/m/${m.id}/upload`, label: `Upload L${next.number}` }
         : { path: `/m/${m.id}/l/${next.id}`, label: `L${next.number} · ${next.title}` },
