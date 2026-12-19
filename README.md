@@ -172,9 +172,9 @@ Your answers are never deleted.
 ### Extras
 
 * **☀️ Today's briefing** (`src/learn/briefing.ts`, home screen). What today's target holds and your 3 shakiest
-  outcomes, each with the lesson step you miss most. The app builds this plain version itself, free; the
-  write-ahead computer's first run of the day writes a friendlier one with Claude Code (kv `brief:<date>`, synced),
-  which replaces it. ✕ hides it for the day.
+  outcomes, each with the lesson step you miss most. The app builds this itself, free, and its review
+  counts are live, the same as the review buttons; the write-ahead computer's first run of the day writes friendlier
+  reminders with Claude Code (kv `brief:<date>`, synced). ✕ hides it for the day.
 * **🎯 How sure vs how right** (module page). For each confidence level, how often you were right (the line marks
   where it should be), plus **blind spots**: outcomes you answer "Fairly sure"/"Certain" on but get wrong at least
   a third of the time (from 3 such answers).

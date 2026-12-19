@@ -3,8 +3,8 @@
  * one-line reminder.
  *  - The app builds a plain version itself, free, from your data (today's target and each weak outcome's
  *    lesson intro).
- *  - The write-ahead computer, on its first run of the day, writes a friendlier one with Claude Code (your
- *    subscription) and syncs it as kv `brief:<YYYY-MM-DD>`; it replaces the plain one when it arrives.
+ *  - The write-ahead computer, on its first run of the day, writes better reminders with Claude Code (your
+ *    subscription) and syncs them as kv `brief:<YYYY-MM-DD>`. The plan above them is always live.
  */
 import { byModule, db, kvGet, notifyChange } from '../db';
 import { callJSON, type JsonCall } from '../ai/client';
@@ -15,15 +15,18 @@ import { sortedModules } from '../reef/state';
 export const BRIEF_PREFIX = 'brief:';
 export interface Weak { iloId: string; text: string; reminder: string; label: string }
 export interface Briefing { day: string; headline: string; today: string[]; weak: Weak[]; byComputer: boolean }
-export interface BriefRec { upd: number; headline: string; tips: { ilo_id: string; reminder: string }[]; /** the day's plan it was written from */ today?: string[] }
+export interface BriefRec { upd: number; tips: { ilo_id: string; reminder: string }[]; /** the day's plan it was written from */ today?: string[] }
 
 export const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-/** The free briefing, from your data only. */
+const dueText = (n: number) => `${n} due review${n === 1 ? '' : 's'}`;
+
+/** The free briefing, from your data only. Its counts are what's left now, the same as the review buttons. */
 export async function plainBriefing(now = Date.now()): Promise<Briefing> {
   const target = await loadTarget(now);
+  const due = (target?.modules ?? []).reduce((n, m) => n + (m.dueNow ?? 0), 0);
   const today = (target?.modules ?? []).filter((m) => m.goal > 0 || m.next || m.reviewGoal > 0).map((m) =>
-    `${m.short}: ${m.hit ? 'target done ✓' : `${!m.reviewsHit ? `${m.reviewGoal - m.reviewsDone} due reviews first, then ` : ''}${m.next ? m.next.label : 'review'}`}${m.goal && !m.hit ? ` (${fmtLectures(m.doneToday)}/${fmtLectures(m.goal)} lecture${m.goal === 1 ? '' : 's'} today)` : ''}`);
+    `${m.short}: ${m.hit ? 'target done ✓' : `${m.dueNow ? `${dueText(m.dueNow)} first, then ` : ''}${m.next ? m.next.label : 'review'}`}${m.goal && !m.hit ? ` (${fmtLectures(m.doneToday)}/${fmtLectures(m.goal)} lecture${m.goal === 1 ? '' : 's'} today)` : ''}`);
   // weakest outcomes you've been taught (have a lesson and some answers), weakest first
   const weak: (Weak & { v: number })[] = [];
   for (const m of await sortedModules()) {
@@ -44,31 +47,28 @@ export async function plainBriefing(now = Date.now()): Promise<Briefing> {
   const top = weak.slice(0, 3).map(({ v, ...w }) => (void v, w));
   return {
     day: dayKey(now),
-    headline: target ? (target.hit ? 'Today’s target is already done. Anything more is a bonus.' : `Today: ${target.reviewGoal ? `${target.reviewGoal} due reviews first, then ` : ''}${fmtLectures(target.goal)} lecture${target.goal === 1 ? '' : 's'} to hit your target.`) : 'Set up a module to get a daily plan.',
+    headline: target ? (target.hit ? 'Today’s target is already done. Anything more is a bonus.' : `Today: ${due ? `${dueText(due)} first, then ` : ''}${fmtLectures(target.goal)} lecture${target.goal === 1 ? '' : 's'} to hit your target.`) : 'Set up a module to get a daily plan.',
     today,
     weak: top,
     byComputer: false,
   };
 }
 
-/** Today's briefing: the computer's version when it has written one, otherwise the plain one. */
+/** Today's briefing, with the computer's reminders when it has written them. */
 export async function todaysBriefing(now = Date.now()): Promise<Briefing> {
   const plain = await plainBriefing(now);
   const rec = await kvGet<BriefRec | undefined>(BRIEF_PREFIX + plain.day, undefined);
   if (!rec) return plain;
   const tips = new Map(rec.tips.map((t) => [t.ilo_id, t.reminder]));
-  // a headline written before today's target existed would be out of date: keep the plain one then
-  const fresh = !!rec.today?.length || !plain.today.length;
-  return { ...plain, headline: (fresh && rec.headline) || plain.headline, weak: plain.weak.map((w) => ({ ...w, reminder: tips.get(w.iloId) || w.reminder })), byComputer: true };
+  return { ...plain, weak: plain.weak.map((w) => ({ ...w, reminder: tips.get(w.iloId) || w.reminder })), byComputer: true };
 }
 
 const BRIEF_SCHEMA = {
   type: 'object',
   properties: {
-    headline: { type: 'string' },
     tips: { type: 'array', items: { type: 'object', properties: { ilo_id: { type: 'string' }, reminder: { type: 'string' } }, required: ['ilo_id', 'reminder'], additionalProperties: false } },
   },
-  required: ['headline', 'tips'],
+  required: ['tips'],
   additionalProperties: false,
 };
 
@@ -76,10 +76,9 @@ export function briefCall(b: Briefing): JsonCall {
   return {
     purpose: 'briefing',
     tier: 'BULK',
-    system: `You write a 60-second morning study briefing for a second-year Biological Sciences undergraduate. Warm, concrete, never cheesy, UK English.
-- headline: one sentence (at most 25 words) on what today holds, from TODAY.
+    system: `You write the reminders in a 60-second morning study briefing for a second-year Biological Sciences undergraduate. Warm, concrete, never cheesy, UK English.
 - tips: for each WEAK outcome, one reminder sentence (at most 30 words) that states the key idea they keep missing, correctly and specifically, using its lesson summary. ilo_id = that outcome's id.`,
-    user: `TODAY:\n${b.today.join('\n') || '(no target set)'}\n\nWEAK OUTCOMES (id: outcome | lesson summary):\n${b.weak.map((w) => `- ${w.iloId}: ${w.text} | ${w.reminder}`).join('\n') || '(none yet)'}`,
+    user: `WEAK OUTCOMES (id: outcome | lesson summary):\n${b.weak.map((w) => `- ${w.iloId}: ${w.text} | ${w.reminder}`).join('\n') || '(none yet)'}`,
     schema: BRIEF_SCHEMA,
     maxTokens: 8000,
     expectedOutputTokens: 300,
@@ -95,8 +94,8 @@ export async function writeBriefing(now = Date.now()): Promise<boolean> {
   if (!plain.today.length && !plain.weak.length) return false;
   // one per day, rewritten once if it was written before the day's target existed
   if (old && (old.today?.length || !plain.today.length)) return false;
-  const out = await callJSON<{ headline: string; tips: { ilo_id: string; reminder: string }[] }>(briefCall(plain));
-  await (await db()).put('kv', { upd: Date.now(), headline: out.headline?.trim() ?? '', tips: out.tips ?? [], today: plain.today } satisfies BriefRec, BRIEF_PREFIX + day);
+  const out = await callJSON<{ tips: { ilo_id: string; reminder: string }[] }>(briefCall(plain));
+  await (await db()).put('kv', { upd: Date.now(), tips: out.tips ?? [], today: plain.today } satisfies BriefRec, BRIEF_PREFIX + day);
   notifyChange();
   return true;
 }

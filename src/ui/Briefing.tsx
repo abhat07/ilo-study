@@ -1,4 +1,4 @@
-/** Today hub: today's briefing (learn/briefing.ts). The computer's version when it has written one, else the plain one. */
+/** Today hub: today's briefing (learn/briefing.ts). The plan is live; the reminders are the computer's once it has written them. */
 import { useState } from 'preact/hooks';
 import { todaysBriefing } from '../learn/briefing';
 import { useLive } from './common';
@@ -25,7 +25,7 @@ export function BriefingCard() {
           </ul>
         </>
       )}
-      <p class="small muted">{b.byComputer ? <><Icon name="computer" /> Written by your computer this morning.</> : 'Your computer adds a friendlier version on its first run of the day.'}</p>
+      <p class="small muted">{b.byComputer ? <><Icon name="computer" /> Reminders written by your computer this morning.</> : 'Your computer adds friendlier reminders on its first run of the day.'}</p>
     </div>
   );
 }
