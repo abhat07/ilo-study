@@ -36,7 +36,8 @@ export function spotFiller(item: Item, pool: Item[]): string | null {
       const candidate = c.answer.trim(), aw = words(answer), cw = words(candidate), low = candidate.toLowerCase();
       return cw.length === aw.length && (candidate.endsWith('s') === answer.endsWith('s')) && capParity(candidate) === capParity(answer) && candidate.includes('-') === answer.includes('-')
         && !forbidden.includes(low) && !stems.some((s) => cw.some((w) => w.slice(0, 5).toLowerCase() === s))
-        && !prompt.includes(low) && suffix(answer.toLowerCase(), low) >= 2
+        && !forbidden.some((f) => f.includes(low) || low.includes(f)) // "populations" for "subpopulations" could still be true
+        && !prompt.includes(low) && suffix(answer.toLowerCase(), low) >= (c.lectureId === item.lectureId ? 2 : 3)
         && (!article || (article === 'an') === /^[aeiou]/i.test(candidate));
     }).map((c) => ({ c, score: Math.min(4, suffix(answer.toLowerCase(), c.answer.toLowerCase())) + (c.lectureId === item.lectureId ? 4 : 0), tie: hash(`${item.id}${c.answer}`) }))
     .sort((a, b) => b.score - a.score || a.tie - b.tie);

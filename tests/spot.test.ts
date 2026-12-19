@@ -19,6 +19,9 @@ describe('spot turns', () => {
   it('excludes accepted synonyms and shared stems', () => {
     expect(spotFiller(item({ acceptedAnswers: ['lipase'] }), [item(), candidate('lipase'), candidate('protease-like')])).toBeNull();
   });
+  it('excludes a term that contains the answer, or is part of it', () => {
+    expect(spotFiller(item({ prompt: 'It splits into ____.', answer: 'subpopulations' }), [candidate('populations')])).toBeNull();
+  });
   it('excludes terms already in the prompt', () => {
     expect(spotFiller(item({ prompt: 'An lipase ____ acts.' }), [item(), candidate('lipase')])).toBeNull();
   });
