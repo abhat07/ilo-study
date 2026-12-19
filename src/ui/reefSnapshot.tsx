@@ -92,10 +92,14 @@ export const TARGET_PATH = 'widget/target.json';
 const TARGET_STATE = 'local:widget-target';
 const TARGET_GAP = 2 * 60_000;
 
-/** Today's target as the small JSON file the desktop widget shows (null before any module is set up). */
+/**
+ * Today's target as the small JSON file the desktop widgets (and Asal) show; null before any module is set up.
+ * They show reviewGoal - reviewsDone, so reviewGoal here is done + still to do: the same number as the app's buttons.
+ */
 export async function targetJson(): Promise<string | null> {
   const t = await loadTarget();
   if (!t) return null;
+  const reviews = (m: { reviewsDone: number; toDo: number }) => m.reviewsDone + m.toDo;
   return JSON.stringify({
     day: t.day,
     goal: t.goal,
@@ -107,9 +111,9 @@ export async function targetJson(): Promise<string | null> {
     left: t.modules.reduce((s, m) => s + m.left, 0),
     daysLeft: t.daysLeft,
     learnBy: new Date(t.learnBy).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-    reviewGoal: t.reviewGoal,
-    reviewsDone: t.reviewsDone,
-    modules: t.modules.map((m) => ({ short: m.short, goal: m.goal, doneToday: m.doneToday, hit: m.hit, next: m.next?.label ?? '', reviewGoal: m.reviewGoal, reviewsDone: m.reviewsDone })),
+    reviewGoal: t.modules.reduce((s, m) => s + reviews(m), 0),
+    reviewsDone: t.modules.reduce((s, m) => s + m.reviewsDone, 0),
+    modules: t.modules.map((m) => ({ short: m.short, goal: m.goal, doneToday: m.doneToday, hit: m.hit, next: m.next?.label ?? '', reviewGoal: reviews(m), reviewsDone: m.reviewsDone })),
     updated: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
   });
 }

@@ -798,7 +798,6 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .tcf-bar i { display: block; }
 .tcf-legend { display: flex; gap: 12px; margin: 4px 0; }
 .tcf-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
-.tc-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: -4px 0 12px; }
 .detail-why { background: var(--card-2); border-left: 4px solid var(--brand-2); border-radius: 0 12px 12px 0; padding: 10px 12px; }
 .complete-tick { gap: 10px; align-items: center; cursor: pointer; }
 .complete-tick input { width: 22px; height: 22px; margin: 0; }
@@ -1447,16 +1446,6 @@ dialog.sheet .btn.bad-fill { background: var(--bad); border-color: transparent; 
 .mock-task.done .mock-task-title {
   color: var(--muted);
   text-decoration: line-through;
-}
-.mock-low-energy {
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.mock-low-energy a {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 .mock-bars {
   display: flex;

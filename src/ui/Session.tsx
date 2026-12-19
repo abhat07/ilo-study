@@ -26,10 +26,9 @@ import { Icon } from './Icon';
 type Phase = 'loading' | 'question' | 'empty' | 'summary';
 
 /**
- * quick = a short review for low-energy days: just this many questions you've seen before, due ones first.
- * review = everything due today in the module, with no time or question limit. Neither: mixed practice, new questions included.
+ * review = everything due today in the module, with no time or question limit. Otherwise (and not a lecture's recap): mixed practice, new questions included.
  */
-export function Session({ moduleId, lectureId, quick, review }: { moduleId: string; lectureId?: string; quick?: number; review?: boolean }) {
+export function Session({ moduleId, lectureId, review }: { moduleId: string; lectureId?: string; review?: boolean }) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [loadingMsg, setLoadingMsg] = useState('');
   const ctxRef = useRef<SessionCtx | null>(null);
@@ -48,7 +47,7 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
   const lastRef = useRef<Done | null>(null);
   const [prev, setPrev] = useState<Done | null>(null);
   const [looking, setLooking] = useState<Done | null>(null);
-  const [title, setTitle] = useState(lectureId ? 'Recap' : quick ? `Just ${quick}` : review ? 'Review' : 'Session');
+  const [title, setTitle] = useState(lectureId ? 'Recap' : review ? 'Review' : 'Session');
   const celebrate = async () => {
     const before = gameRef.current;
     const after = await loadGame();
@@ -88,12 +87,12 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
       // recap: only this lecture's questions you have already met
       const started = await startedSections();
       const inCovered = await reviewable();
-      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 && inCovered(i) : review ? inCovered : (i) => unlocked(i, started) && inCovered(i), review);
+      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : review ? inCovered : (i) => unlocked(i, started) && inCovered(i), review);
       ctxRef.current = ctx;
       const today = review ? (await loadTarget())?.modules.find((m) => m.id === moduleId) : undefined;
       if (today?.toDo && today.toDo < (today.dueNow ?? 0)) ctx.limit = today.toDo; // its part of the day, while another exam comes first
       let it = await nextItem(ctx);
-      if (!it && !lectureId && !quick && !review) {
+      if (!it && !lectureId && !review) {
         const st = await aiStatus();
         if (st.ready && !settings.waitForComputer()) {
           setLoadingMsg('Writing your first questions from the slides…');
@@ -112,7 +111,7 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
         }
       }
       if (!it) {
-        setEmptyMsg(review ? `No ${mod.name} reviews left today. You're all caught up.` : quick ? 'Nothing to review yet: start a lesson first.' : 'Nothing to recap in this lecture yet: finish its lesson first.');
+        setEmptyMsg(review ? `No ${mod.name} reviews left today. You're all caught up.` : 'Nothing to recap in this lecture yet: finish its lesson first.');
         return setPhase('empty');
       }
       setItem(it);
@@ -133,7 +132,7 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
       setCombo(nextCombo);
     } else setCombo(0);
     celebrate();
-    if (!lectureId && !quick && !review) {
+    if (!lectureId && !review) {
       const unseen = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;
       if (unseen < 6 && !settings.waitForComputer()) topUpPool(moduleId); // only while you're doing a mixed review and it's running low
     }
@@ -156,7 +155,6 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
       if (lastRef.current) { setPrev(lastRef.current); lastRef.current = null; }
       setPhase('loading');
       setLoadingMsg('');
-      if (quick && ctx.served.length >= quick) return await finish();
       const it = await nextItem(ctx);
       if (it) {
         setItem(it);
@@ -180,7 +178,7 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
   const answered = ctxRef.current?.record.attemptIds.length ?? 0;
   const left = review ? ctxRef.current?.left ?? 0 : undefined;
 
-  if (phase === 'summary' && summary) return <Summary summary={summary} moduleId={moduleId} xp={sessionXp} game={gameRef.current} quick={!!quick} review={review} left={leftAtEnd.current} />;
+  if (phase === 'summary' && summary) return <Summary summary={summary} moduleId={moduleId} xp={sessionXp} game={gameRef.current} review={review} left={leftAtEnd.current} />;
 
   const fixing = !!item && ctxRef.current?.fix === item.id && fixedFor !== ctxRef.current.served.length;
   return (
@@ -227,7 +225,7 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
   );
 }
 
-function Summary({ summary, moduleId, xp, game, quick, review, left }: { summary: SessionSummary; moduleId: string; xp: number; game: GameState | null; quick?: boolean; review?: boolean; left: number }) {
+function Summary({ summary, moduleId, xp, game, review, left }: { summary: SessionSummary; moduleId: string; xp: number; game: GameState | null; review?: boolean; left: number }) {
   const pct = summary.answered ? Math.round((summary.correct / summary.answered) * 100) : 0;
   useEffect(() => {
     if (summary.answered > 0) {
@@ -282,9 +280,7 @@ function Summary({ summary, moduleId, xp, game, quick, review, left }: { summary
             </p>
           )}
           {review && <p class="small">{left ? `${left} still to go today. Start the review again to carry on.` : "Today's reviews are done."}</p>}
-          {quick && summary.answered > 0 && <p class="small">Done: today counts. Feeling warmer? Carry on with the rest of your reviews.</p>}
           <button class="btn primary big" onClick={() => go('/')}>Finish</button>
-          {quick && <button class="btn" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}/review`)}>Keep going →</button>}
           {review && !left && <button class="btn" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}/study`)}>Try some new questions</button>}
           <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>See what I know</button>
         </div>

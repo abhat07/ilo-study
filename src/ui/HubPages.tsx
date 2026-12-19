@@ -59,16 +59,9 @@ export function targetStart(target?: Target | null) {
   return first ? { path: first.path, label: first.label } : undefined;
 }
 
-export function quickFivePath(target?: Target | null) {
-  const module = [...(target?.modules ?? [])]
-    .sort((a, b) => b.toDo - a.toDo)[0];
-  return module ? `/m/${module.id}/study/5` : '/plan';
-}
-
 export function TodayHub({ data, target }: { data: HomeData; target?: Target | null }) {
   const tasks = targetTasks(target).filter((t) => !t.key.endsWith('-reviews'));
   const reviews = [...(target?.modules ?? [])].sort((a, b) => a.short.localeCompare(b.short)); // same places every day
-  const quickPath = quickFivePath(target);
   const bars = [data.cards.reduce((sum, card) => sum + card.due, 0), ...data.forecast.slice(0, 6)];
   const max = Math.max(1, ...bars);
 
@@ -86,7 +79,6 @@ export function TodayHub({ data, target }: { data: HomeData; target?: Target | n
         <span class="mock-task-title">{task.label}</span>
         <small>{fmtMin(task.minutes)}</small>
       </a>) : !reviews.length && <p class="mock-muted">Nothing left on today’s target.</p>}
-      <p class="mock-low-energy">Not feeling it? <a href={`#${quickPath}`}>Just 5 questions</a> still counts for your streak.</p>
     </article>
 
     <article class="card neural-card hub-card forecast-card">

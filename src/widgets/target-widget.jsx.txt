@@ -81,7 +81,7 @@ export const render = ({ output, error }) => {
       </div>
     );
   }
-  const rg = t.reviewGoal || 0, rd = t.reviewsDone || 0;
+  const todo = Math.max(0, (t.reviewGoal || 0) - (t.reviewsDone || 0));
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }} onClick={open}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -98,7 +98,7 @@ export const render = ({ output, error }) => {
         ))}
       </div>
       <div style={{ ...small, color: 'var(--fg)', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {t.hit ? `Hit! +${t.xp} XP` : `${fmt(t.doneToday)}/${fmt(t.goal)} lectures${rg > 0 ? ` · ${rd}/${rg} reviews` : ''}`}
+        {t.hit ? `Hit! +${t.xp} XP` : `${fmt(t.doneToday)}/${fmt(t.goal)} lectures${todo > 0 ? ` · ${todo} review${todo === 1 ? '' : 's'} left` : ''}`}
       </div>
     </div>
   );

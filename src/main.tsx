@@ -109,7 +109,7 @@ function Screen() {
     if (parts[2] === 'upload') return <Upload key={id} moduleId={id} />;
     if (parts[2] === 'ilos') return <IloConfirm key={id} moduleId={id} />;
     if (parts[2] === 'review') return <Session key={route} moduleId={id} review />;
-    if (parts[2] === 'study') return <Session key={route} moduleId={id} quick={Number(parts[3]) || undefined} />;
+    if (parts[2] === 'study') return <Session key={route} moduleId={id} />;
     if (parts[2] === 'lectures') return <LectureEdit key={id} moduleId={id} />;
     if (parts[2] === 'map') return <MapPage key={id} moduleId={id} />;
     if (parts[2] === 'l' && parts[3]) {

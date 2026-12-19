@@ -452,10 +452,6 @@ leaves the target on its exam day.
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
 * **Forecast.** Under the modules, a "Forecast" row (closed until you tap it) charts the reviews that will newly
   fall due on each of the next 7 days, split by module, counting only the questions you already have.
-* **⚡ Just 5 questions** (low-energy days): 5 questions you've seen before, due ones first, from the module with
-  the most reviews left (`#/m/<id>/study/5`). About 2 minutes; it counts as a study day for the streak and towards
-  the day's reviews, and ends with "Keep going →" into the full review. Once the target is hit, a small "Keep going:
-  5 more" action remains on the card to start another short round. It does not change the target or its reward.
 * **The first exam first** (`deadline.ts`). While lessons are left, the module with the earlier exam leads each day and
   takes 60% of the day's lectures (more if it has more left), so it finishes some days before the other; the other then
   gets the whole day. The day itself is no longer than an even split. After the learn-by date the first exam's module does
@@ -480,7 +476,7 @@ leaves the target on its exam day.
 
 Home is a one-screen neural network with Today, Knowledge and Progress hubs. The hero shows the live date, a time-aware greeting, the daily target summary, exam countdowns, streak and XP readouts, yesterday’s score when available, search, and reef alerts. Select a neuron, use Enter or Space, or press 1, 2 or 3 to open its hub. Escape and “← Home” return to the network. Hub routes can also be opened directly at `#/hub/today`, `#/hub/knowledge` and `#/hub/progress`.
 
-- **Today**: today's plan as a checklist (each row opens its study step) with "Just 5 questions", reviews over the next 7 days, weakest topics with Drill buttons, and the morning briefing.
+- **Today**: today's plan as a checklist (each row opens its study step), reviews over the next 7 days, weakest topics with Drill buttons, and the morning briefing.
 - **Knowledge**: the lecture map (brighter = stronger) and each module's lectures with mastery, plus Add a module.
 - **Progress**: streak and XP, the 12-week activity map, this week, badges, a compact reef card (creatures, pending picks, bleaching, season) and daily quests.
 - Opening a hub: the other neurons fire into it, its membrane swells to fill the screen, and a synapse grows to each card, which opens out from where it lands. Closing runs it backwards.
