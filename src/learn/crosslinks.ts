@@ -64,6 +64,7 @@ const ready = (secs: LearnSection[]) => secs.filter((s) => s.points.length).sort
 
 /** Write link questions for a pair of modules when there's enough new material. Returns how many were added. */
 export async function writeLinks(A: Module, B: Module): Promise<number> {
+  if (A.id > B.id) [A, B] = [B, A]; // one record per pair: the writer's module order changes with the exam dates
   const [sa, sb] = [ready(await byModule('sections', A.id)), ready(await byModule('sections', B.id))];
   if (!sa.length || !sb.length) return 0;
   const key = LINKS_KEY(A.id, B.id);

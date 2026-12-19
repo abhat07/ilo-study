@@ -253,6 +253,7 @@ describe('links between modules', () => {
     expect(it1.crossLink).toEqual(['AMB', 'GEN']);
     expect(it1.needs).toEqual(['AMB-L1|AMB-01', 'GEN-L1|GEN-01']);
     expect(await writeLinks(AMB, mod)).toBe(0);
+    expect(await writeLinks(mod, AMB)).toBe(0); // the same pair whichever module comes first
     expect(calls).toBe(1);
     for (const n of [2, 3, 4]) await (await db()).put('sections', sec('GEN', n));
     await writeLinks(AMB, mod);
