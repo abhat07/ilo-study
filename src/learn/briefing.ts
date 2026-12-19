@@ -7,6 +7,8 @@
  *    subscription) and syncs them as kv `brief:<YYYY-MM-DD>`. The plan above them is always live.
  */
 import { byModule, db, kvGet, notifyChange } from '../db';
+import { daysToExam } from '../plan/deadline';
+import { examDate } from '../plan/store';
 import { callJSON, type JsonCall } from '../ai/client';
 import { estimateMastery } from '../engine/mastery';
 import { fmtLectures, loadTarget } from '../plan/target';
@@ -24,12 +26,13 @@ const dueText = (n: number) => `${n} due review${n === 1 ? '' : 's'}`;
 /** The free briefing, from your data only. Its counts are what's left now, the same as the review buttons. */
 export async function plainBriefing(now = Date.now()): Promise<Briefing> {
   const target = await loadTarget(now);
-  const due = (target?.modules ?? []).reduce((n, m) => n + (m.dueNow ?? 0), 0);
+  const due = (target?.modules ?? []).reduce((n, m) => n + m.toDo, 0);
   const today = (target?.modules ?? []).filter((m) => m.goal > 0 || m.next || m.reviewGoal > 0).map((m) =>
-    `${m.short}: ${m.hit ? 'target done ✓' : `${m.dueNow ? `${dueText(m.dueNow)} first, then ` : ''}${m.next ? m.next.label : 'review'}`}${m.goal && !m.hit ? ` (${fmtLectures(m.doneToday)}/${fmtLectures(m.goal)} lecture${m.goal === 1 ? '' : 's'} today)` : ''}`);
+    `${m.short}: ${m.hit ? 'target done ✓' : `${m.toDo ? `${dueText(m.toDo)} first, then ` : ''}${m.next ? m.next.label : 'review'}`}${m.goal && !m.hit ? ` (${fmtLectures(m.doneToday)}/${fmtLectures(m.goal)} lecture${m.goal === 1 ? '' : 's'} today)` : ''}`);
   // weakest outcomes you've been taught (have a lesson and some answers), weakest first
   const weak: (Weak & { v: number })[] = [];
   for (const m of await sortedModules()) {
+    if (daysToExam(await examDate(m.id), now) <= 0) continue; // nothing more to prepare for
     const [ilos, items, attempts, sections] = await Promise.all([byModule('ilos', m.id), byModule('items', m.id), byModule('attempts', m.id), byModule('sections', m.id)]);
     const im = new Map(items.map((i) => [i.id, i]));
     for (const ilo of ilos) {
@@ -47,7 +50,7 @@ export async function plainBriefing(now = Date.now()): Promise<Briefing> {
   const top = weak.slice(0, 3).map(({ v, ...w }) => (void v, w));
   return {
     day: dayKey(now),
-    headline: target ? (target.hit ? 'Today’s target is already done. Anything more is a bonus.' : `Today: ${due ? `${dueText(due)} first, then ` : ''}${fmtLectures(target.goal)} lecture${target.goal === 1 ? '' : 's'} to hit your target.`) : 'Set up a module to get a daily plan.',
+    headline: target ? (target.hit ? 'Today’s target is already done. Anything more is a bonus.' : `Today: ${due ? `${dueText(due)} first, then ` : ''}${fmtLectures(target.goal)} lecture${target.goal === 1 ? '' : 's'} to hit your target.`) : 'No exam ahead: add a module to get a daily plan.',
     today,
     weak: top,
     byComputer: false,

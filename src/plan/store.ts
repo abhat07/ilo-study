@@ -18,6 +18,17 @@ export const DEFAULT_EXAMS: Record<string, string> = {
   LIFE50011: '2027-01-14', // Genetics
 };
 
+/** Every module's exam date from a set of synced records (sync merges before anything is stored). */
+export function examsFrom(kv: { key: string; value: unknown }[]): Record<string, string> {
+  const best = new Map<string, ExamRec>();
+  for (const { key, value } of kv) {
+    if (!key.startsWith('plan:exam:')) continue;
+    const v = value as ExamRec;
+    if (!best.has(v.moduleId) || v.at > best.get(v.moduleId)!.at) best.set(v.moduleId, v);
+  }
+  return { ...DEFAULT_EXAMS, ...Object.fromEntries([...best].map(([id, v]) => [id, v.date])) };
+}
+
 async function latest<T extends { at: number }>(prefix: string): Promise<T | undefined> {
   const d = await db();
   const keys = (await d.getAllKeys('kv')).map(String).filter((k) => k.startsWith(prefix));
@@ -77,8 +88,8 @@ export async function setUploadsComplete(moduleId: string, complete: boolean): P
   await put(`plan:complete:${moduleId}:${at}`, { moduleId, complete, at } satisfies CompleteRec);
 }
 
-/** Finish learning every lecture by this date (January is kept for review and past papers). */
-export const DEFAULT_LEARN_BY = '2026-12-31';
+/** Finish learning every lecture by this date (the days after it are for review and essay practice). */
+export const DEFAULT_LEARN_BY = '2027-01-05';
 interface LearnByRec { date: string; at: number }
 
 export async function learnByIso(): Promise<string> {

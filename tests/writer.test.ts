@@ -17,7 +17,7 @@ function use(f: IDBFactory) {
   __resetDbForTests();
 }
 const T0 = new Date('2026-11-20T10:00:00Z').getTime();
-const mod: Module = { id: 'LIFE50016', short: 'AMB', name: 'Applied Molecular Biology', createdAt: T0, updatedAt: T0, ilosAt: T0, iloStatus: 'confirmed' };
+const mod: Module = { id: 'TEST50016', short: 'AMB', name: 'Applied Molecular Biology', createdAt: T0, updatedAt: T0, ilosAt: T0, iloStatus: 'confirmed' };
 const ilo: Ilo = { id: 'AMB-01', moduleId: mod.id, text: 'Describe the steps of the polymerase chain reaction', lecture: '', order: 1 };
 const file: SourceFile = { id: 'f1', moduleId: mod.id, name: 'Lecture_01_PCR.pdf', kind: 'pdf', size: 1, hash: 'h1', uploadedAt: T0, hasIlos: false, status: 'active', version: 1, chunkCount: 2, ocrCount: 0 };
 const chunk = (n: number, text: string): Chunk => ({
@@ -70,6 +70,24 @@ describe('write-ahead on a computer', () => {
     const r2 = await run({ remote, device: 'Mac (Claude Code)', backend: async (c) => fake(c), log: () => {} });
     expect(r2.sections).toBe(0);
     expect(JSON.stringify(await remote.get('sync/data.json.gz'))).toBe(before);
+    setBackend(null);
+  });
+
+  it('writes nothing for a module whose exam has come', async () => {
+    const remote = new MemoryRemote();
+    use(new IDBFactory());
+    const d = await db();
+    await d.put('modules', mod);
+    await d.put('ilos', ilo);
+    await d.put('files', file);
+    await d.put('chunks', chunk(1, 'The polymerase chain reaction copies a chosen stretch of DNA many millions of times in a tube using repeated heating cycles.'));
+    await d.put('kv', { moduleId: mod.id, date: '2026-01-12', at: 1 }, `plan:exam:${mod.id}:1`);
+    await syncOnce(remote, 'phone');
+    use(new IDBFactory());
+    const asked: string[] = [];
+    const r = await run({ remote, device: 'Mac', backend: async (c) => { asked.push(c.purpose); return fake(c); }, log: () => {} });
+    expect(r.error).toBeUndefined();
+    expect(asked).toEqual([]);
     setBackend(null);
   });
 

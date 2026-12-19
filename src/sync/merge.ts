@@ -12,7 +12,7 @@
  *  - items (questions): union; most severe status wins (retired > flagged > active); the FSRS
  *    schedule and seen-count are rebuilt from the merged answers when neither side has them all;
  *    duplicate questions generated on two devices for the same passage are retired if unanswered
- *  - kv: only cached explanations, the progress-reset time, reef records, rest-day choices, plan: settings, the write-ahead computer's report, lecture predictions and morning briefings are synced
+ *  - kv: only cached explanations, the progress-reset time, reef records, rest-day choices, plan: settings, the write-ahead computer's report and core-concept picks, lecture predictions and morning briefings are synced
  *  - progress reset ("Start again"): the latest reset time wins; answers, sessions and disputes from before
  *    it are dropped and lesson reading progress recorded before it is cleared, on both sides, before merging
  *  - images (slide pictures, metadata only): union; removed wins; uploaded/pruned flags are kept once set
@@ -22,7 +22,8 @@ import { ALL_STORES } from '../db';
 import { replayCard } from '../engine/scheduler';
 import { NOT_POOL } from '../engine/generate';
 import { historyOf, isSyncedGameKey, RESET_KEY } from './reset';
-import { sharePointCards } from '../learn/points';
+import { capPoints, sharePointCards } from '../learn/points';
+import { examsFrom } from '../plan/store';
 
 export type SyncFile = Omit<SourceFile, 'blob'>;
 export type SyncImage = Omit<SlideImage, 'blob'>;
@@ -217,7 +218,8 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
     if (hist.length === it.seenCount) return it; // one side already had every answer
     return { ...it, seenCount: hist.length, card: replayCard(hist, it.createdAt, !!it.core) };
   });
-  items = sharePointCards(items, answersByItem); // questions on one point keep one schedule
+  // questions on one point keep one schedule, and no review lands after the exam
+  items = capPoints(sharePointCards(items, answersByItem), examsFrom(kv));
 
   // Same passage + ILO + level generated on two devices: retire the unanswered duplicates.
   const byKey = new Map<string, Item[]>();

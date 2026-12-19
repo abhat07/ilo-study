@@ -51,13 +51,13 @@ describe('daily target', () => {
 });
 
 describe('exam plan with a learn-by date', () => {
-  it('finishes lessons by the learn-by date and leaves January for review and past papers', () => {
+  it('finishes lessons by the learn-by date and leaves the days after for review and essay practice', () => {
     const lec = (n: number) => ({ id: `L${n}`, number: n, title: `L${n}`, left: 40, done: false });
     const plan = computePlan([{ id: 'A', short: 'AMB', exam: '2027-01-12', lectures: Array.from({ length: 20 }, (_, i) => lec(i + 1)), due: 0, weak: [] }], NOW, LEARN_BY);
     const lastLearn = Math.max(...plan.days.filter((d) => d.tasks.some((t) => t.kind === 'learn')).map((d) => d.date));
     expect(lastLearn).toBeLessThanOrEqual(LEARN_BY);
     const jan5 = plan.days.find((d) => new Date(d.date).getMonth() === 0 && new Date(d.date).getDate() === 5)!;
-    expect(jan5.tasks[0].label).toContain('past papers');
+    expect(jan5.tasks[0].label).toContain('essay practice');
   });
 });
 

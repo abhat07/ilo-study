@@ -1,6 +1,7 @@
 /** FSRS spaced repetition (ts-fsrs). One card per item. */
 import { FSRS, Rating, State, createEmptyCard, type Card, type Grade } from 'ts-fsrs';
 import type { Confidence } from '../types';
+import { parseDay } from '../plan/deadline';
 
 /** Recall the schedule aims for: 85% (90% asked for several hundred reviews a day at 20 lectures a module). */
 export const RETENTION = 0.85;
@@ -34,7 +35,6 @@ export const EXAM_SPREAD_DAYS = 7;
  * the day before the exam is pulled to a random day in that week, so every point gets a final review. An answer given
  * inside the week is that final review, so it isn't capped again (re-capping piles everything onto the day before).
  */
-// shortcut: replayCard (sync merge, reset, dedupe) rebuilds cards uncapped; the next live answer re-caps. Cap replays too if two-device use grows.
 export function review(card: Card, score: number, confidence: Confidence, now = new Date(), hinted = false, core = false, examDate = ''): Card {
   const next = (core ? fCore : f).next(reviveCard(card), now, gradeFor(score, confidence, hinted)).card;
   if (!examDate) return next;
@@ -43,6 +43,21 @@ export function review(card: Card, score: number, confidence: Confidence, now = 
   if (start <= now || next.due <= new Date(y, m - 1, d - 1)) return next;
   start.setDate(start.getDate() + Math.floor(Math.random() * EXAM_SPREAD_DAYS));
   return { ...next, due: start };
+}
+
+/**
+ * The same limit for a schedule that wasn't set by a live answer (rebuilt after a sync or regrouping, or the exam date
+ * changed). The day comes from the point's key, not chance, so every device picks the same one.
+ */
+export function capToExam(card: Card, exam: string, key: string): Card {
+  if (!exam) return card;
+  const c = reviveCard(card);
+  const at = new Date(parseDay(exam));
+  const day = (back: number) => new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
+  if (c.state === State.New || c.due <= day(1) || (c.last_review && c.last_review >= day(EXAM_SPREAD_DAYS))) return card;
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return { ...card, due: day(EXAM_SPREAD_DAYS - (h % EXAM_SPREAD_DAYS)) };
 }
 
 export function retrievability(card: Card, now = new Date()): number {

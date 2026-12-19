@@ -436,8 +436,9 @@ different content, so papers are used for the **style** of assessment, not its t
 ## Daily target (`src/plan/target.ts`, Today hub at `#/hub/today`)
 
 A daily target in **lecture progress** (the same rings as the lectures: 1.0 = one whole lecture), aimed at
-finishing every lecture of both modules by **31 Dec** (editable on the plan page), so January is free for review
-and past papers.
+finishing every lecture of both modules by **5 Jan** (editable on the plan page; today's target updates at once), so
+the days after it are free for review and essay practice. Lectures still left after that date spread over the days up to the exam's review days, and a module
+leaves the target on its exam day.
 
 * **Due reviews first.** Today's plan has one button per module, "Start AMB review" and "Start Genetics review"
   (`#/m/<id>/review`), each ticked off only once nothing is left for today. A review asks every subtopic due by midnight
@@ -445,7 +446,8 @@ and past papers.
   first answer moves the schedule. Press End to pause: what's left is still there when you come back. Subtopics
   you haven't met yet are offered once the reviews are finished (the mixed session, `#/m/<id>/study`).
   The target itself asks for up to 30 due reviews a day (split between the modules by how many each has due), fixed
-  for the day when you first open the app, so a backlog clears over a few days. An answer today to a question you'd already
+  for the day when you first open the app, so a backlog clears over a few days. The day before a module's exam it asks for
+  all of that module's reviews. An answer today to a question you'd already
   answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
 * **Forecast.** Under the modules, a "Forecast" row (closed until you tap it) charts the reviews that will newly
@@ -454,7 +456,13 @@ and past papers.
   the most reviews left (`#/m/<id>/study/5`). About 2 minutes; it counts as a study day for the streak and towards
   the day's reviews, and ends with "Keep going →" into the full review. Once the target is hit, a small "Keep going:
   5 more" action remains on the card to start another short round. It does not change the target or its reward.
-* **Both modules every day**, each as its own block, starting with a different one each day. Spacing research
+* **The first exam first** (`deadline.ts`). While lessons are left, the module with the earlier exam leads each day and
+  takes 60% of the day's lectures (more if it has more left), so it finishes some days before the other; the other then
+  gets the whole day. The day itself is no longer than an even split. After the learn-by date the first exam's module does
+  all its reviews and takes 60% of the revision, climbing evenly to 90% on the day before its exam. The other module is held to
+  the rest ("5 to do · 12 can wait"); once the first exam is over, what waited is shared over the days left (60 a day, more
+  only if it wouldn't fit).
+* **Both modules every day**, each as its own block, starting with a different one each day when no exam comes first. Spacing research
   favours short gaps (each module every day); new material sticks better studied in one block before switching.
 * **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)
   spread evenly over the days to the deadline. It's fixed when you first open the app each day and worked out
@@ -494,6 +502,17 @@ The page shows all time for all modules, one row per module, and the last seven 
 
 ## Exam plan (`src/plan/`, `#/plan`)
 
+**The exam is a hard deadline** (`src/plan/deadline.ts`, the only place with these rules):
+
+* *Before it:* lessons finish before the review days, and every review falls by the day before. This holds for answers
+  you give, and for schedules rebuilt by a sync, a regrouping or a changed exam date (`capToExam`: the day in the last
+  week comes from the subtopic's name, so every device picks the same one).
+* *On the day:* the module leaves the target, plan and briefing, and the write-ahead run stops writing for it. Its
+  reviews stay open if you want a last look.
+* *After it:* the module is over: nothing is due, practised, planned or written for it. Its data stays until you delete it.
+* The write-ahead run does the module with the nearest exam first.
+* A module with no exam date and no learn-by date still ahead is spread over 30 days. Set its exam date on the plan page.
+
 Exam dates (AMB 12 Jan 2027, Genetics 14 Jan 2027 to start with; change them on the plan page, synced as
 `plan:exam:<module>:<time>`) drive a **rolling plan** worked out afresh from what's left each time, so a missed day
 just spreads over the days remaining. Until a module's uploading is marked complete (tick at the bottom of its upload
@@ -502,8 +521,8 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 * Each module's unfinished lectures, in order, are spread evenly over the days before its **review days** (about a
   fifth of the time left, 1–5 days), with at least 25 minutes per study day so a light load isn't sliced into
   2-minute bits. Both modules are planned together.
-* Days after the lessons are done are light "keep-up" days (recap and weak spots); the review days are for weak
-  spots, recap and exam-style questions.
+* Days after the lessons are done are light "keep-up" days (recap and weak spots); after the learn-by date each day is
+  80 minutes of review and essay practice, shared between the modules as in the daily target.
 * **Home** shows a countdown card with today's tasks (each with a Go button); **#/plan** has the countdown, minutes
   a day needed, today's list, weak spots (taught ILOs under 60%), the dates, write-ahead buttons, and a day-by-day
   calendar.
@@ -596,7 +615,7 @@ creatures arrive with the next picture. Widgets downloaded before this change ne
 | Principle | Where it lives |
 |---|---|
 | Retrieval practice / pretesting: answer before any explanation; "I don't know — show me" still counts as an attempt | `ui/Session.tsx` |
-| Spaced repetition: FSRS via `ts-fsrs`, aiming for 85% recall (90% for core concepts); one schedule per subtopic of an ILO, not per question: about 3 neighbouring lesson steps are a subtopic, and every other question on the ILO (context, evidence, module links, end-of-section, extras) joins the one it fits best by passage and wording (`joinSubtopics`, when the app opens, at the start of a review and in the write-ahead run). Each review asks the subtopic's least-practised question, so they take turns. Past-paper questions keep their own schedule. Extra review questions stop at a fair share per ILO (one per idea its lesson teaches, at least 3; double for core concepts). Grade comes from correctness **and** confidence (a correct guess is scheduled sooner): under 50% is Again, under 70% or an unsure answer is Hard, and 70% or more with confidence 3 or 4 is Good. There are no minute-long steps: a missed question is next due tomorrow at the earliest. In a session only an answer under 50% comes back for one more try later that session, and that retry is never retried again. A review is never set after the module's exam: one that would be is pulled to a random day in the exam's last week, so every point comes back once more without all landing on the day before (an answer given in that week counts as the final review) | `engine/scheduler.ts` |
+| Spaced repetition: FSRS via `ts-fsrs`, aiming for 85% recall (90% for core concepts); one schedule per subtopic of an ILO, not per question: about 3 neighbouring lesson steps are a subtopic, and every other question on the ILO (context, evidence, module links, end-of-section, extras) joins the one it fits best by passage and wording (`joinSubtopics`, when the app opens, at the start of a review and in the write-ahead run). Each review asks the subtopic's least-practised question, so they take turns. Past-paper questions keep their own schedule. Extra review questions stop at a fair share per ILO (one per idea its lesson teaches, at least 3; double for core concepts). Grade comes from correctness **and** confidence (a correct guess is scheduled sooner): under 50% is Again, under 70% or an unsure answer is Hard, and 70% or more with confidence 3 or 4 is Good. There are no minute-long steps: a missed question is next due tomorrow at the earliest. In a session only an answer under 50% comes back for one more try later that session, and that retry is never retried again. A review is never set after the module's exam, whether from an answer or a rebuilt schedule: one that would be is pulled to a day in the exam's last week, so every point comes back once more without all landing on the day before (an answer given in that week counts as the final review) | `engine/scheduler.ts` |
 | Spacing per ILO: new questions target the ILOs with the lowest mastery; mastery decays with time since last success | `engine/generate.ts`, `engine/mastery.ts` |
 | Interleaving: the next question avoids the last two ILOs and the last lecture file; wrong answers return once after 4 other questions | `engine/session.ts` (`selectNext`) |
 | Elaboration / self-explanation: "Why does this happen?" prompt after level-2+ questions, compared with the lecture | Feedback in `ui/Session.tsx` |

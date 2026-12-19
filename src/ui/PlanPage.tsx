@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { byModule } from '../db';
 import { loadPlan } from '../plan/load';
 import type { DayTask, Plan } from '../plan/plan';
+import { joinSubtopics } from '../learn/points';
 import { examDate, learnByIso, moduleAims, setExamDate, setLearnBy } from '../plan/store';
 import { planWriteAhead, writeAhead, writeAheadError, writeAheadProgress } from '../learn/writeAhead';
 import { fmtMin } from '../learn/progress';
@@ -50,14 +51,14 @@ export function PlanPage() {
           {mods?.map(({ m, date }) => (
             <label key={m.id} class="row spread exam-date">
               <span><b>{m.short}</b> <span class="small muted">{m.name}</span></span>
-              <input type="date" value={date} onChange={(e) => void setExamDate(m.id, e.currentTarget.value).then(() => toast(`📅 ${m.short} exam date saved`))} />
+              <input type="date" value={date} onChange={(e) => void setExamDate(m.id, e.currentTarget.value).then(() => joinSubtopics(m.id)).then(() => toast(`📅 ${m.short} exam date saved: reviews now end the day before`))} />
             </label>
           ))}
           <label class="row spread exam-date">
-            <span><b>Finish all lectures by</b> <span class="small muted">the daily target's deadline; January is for review</span></span>
-            <input type="date" value={learnBy ?? ''} onChange={(e) => void setLearnBy(e.currentTarget.value).then(() => toast('📅 Saved: the daily target updates tomorrow'))} />
+            <span><b>Finish all lectures by</b> <span class="small muted">what the daily target aims for; then review and essays</span></span>
+            <input type="date" value={learnBy ?? ''} onChange={(e) => void setLearnBy(e.currentTarget.value).then(() => toast('📅 Saved: today’s target is updated'))} />
           </label>
-          <p class="small muted">Saved and synced to your other devices. Clear an exam date to leave a module out of the plan.</p>
+          <p class="small muted">Saved and synced to your other devices. The exam is the hard deadline: every review lands before it, and afterwards the module stops being planned, reviewed or written for.</p>
         </div>
         <ComputerLine />
         {mods?.map(({ m }) => <WriteAheadCard key={m.id} moduleId={m.id} title={`Write ${m.short} lessons ahead`} />)}
@@ -76,7 +77,7 @@ function Overview({ plan }: { plan: Plan }) {
         {live.map((m) => (
           <div key={m.id} class={'cd mod-edge' + (m.phase === 'past' ? ' past' : m.daysLeft <= 7 ? ' soon' : '')} style={themeStyle(themeFor({ short: m.short }))}>
             <b>{m.phase === 'past' ? '✓' : m.daysLeft}</b>
-            <span>{m.phase === 'past' ? `${m.short} exam done` : `day${m.daysLeft === 1 ? '' : 's'} to ${m.short}`}</span>
+            <span>{m.phase === 'past' ? m.daysLeft === 0 ? `${m.short} exam today` : `${m.short} exam done` : `day${m.daysLeft === 1 ? '' : 's'} to ${m.short}`}</span>
             <small>{fmtDate(m.examAt)}</small>
           </div>
         ))}
@@ -91,7 +92,7 @@ function Overview({ plan }: { plan: Plan }) {
           <div class="small muted">
             {m.phase === 'learn'
               ? m.learnLeft
-                ? `≈ ${fmtMin(m.perDay)} a day finishes every lesson by ${fmtDate(m.learnEnds)}; the last ${m.reviewDays} day${m.reviewDays === 1 ? '' : 's'} before the exam are for review.`
+                ? `≈ ${fmtMin(m.perDay)} a day${m.after ? ` for now, more once ${m.after} is done,` : ''} finishes every lesson by ${fmtDate(m.learnEnds)}; the last ${m.reviewDays} day${m.reviewDays === 1 ? '' : 's'} before the exam are for review.`
                 : `Every lesson is done: keep it fresh with recap until the last ${m.reviewDays} days, which are for review.`
               : 'Review phase: weak spots, recap and exam-style questions.'}
           </div>

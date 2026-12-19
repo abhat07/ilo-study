@@ -25,6 +25,8 @@ import { auditQuestions } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
 import { writeVariants } from '../src/learn/variants';
 import { evenOptions } from '../src/learn/lengths';
+import { daysToExam } from '../src/plan/deadline';
+import { examDate } from '../src/plan/store';
 
 /** Fewer unseen mixed-review questions than this in a module: write some more. */
 const POOL_LOW = 10;
@@ -66,8 +68,12 @@ export async function run({ remote, backend, device, modules = [], log = console
   await syncOnce(remote, device);
   const d = await db();
   const want = modules.map((m) => m.toLowerCase());
-  const mods = (await d.getAll('modules')).filter((m) => !want.length || want.includes(m.id.toLowerCase()) || want.includes(m.name.toLowerCase()));
-  if (want.length && !mods.length) throw new Error(`No module called ${modules.join(', ')}.`);
+  const all = (await d.getAll('modules')).filter((m) => !want.length || want.includes(m.id.toLowerCase()) || want.includes(m.name.toLowerCase()));
+  if (want.length && !all.length) throw new Error(`No module called ${modules.join(', ')}.`);
+  // the next exam's module first, so a run cut short has done what's needed soonest; nothing once the exam has come
+  const left = new Map<string, number>();
+  for (const m of all) left.set(m.id, daysToExam(await examDate(m.id)));
+  const mods = all.filter((m) => left.get(m.id)! > 0).sort((a, b) => (left.get(a.id)! < left.get(b.id)! ? -1 : left.get(a.id)! > left.get(b.id)! ? 1 : 0));
 
   const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, papers: 0, context: 0, evidence: 0, links: 0 };
   let contextLeft = CONTEXT_PER_RUN;

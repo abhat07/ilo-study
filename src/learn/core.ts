@@ -49,7 +49,7 @@ export async function markCore(moduleId: string): Promise<number | null> {
     }), { core: [] });
     const known = new Set(ilos.map((i) => i.id));
     rec = { sig, ids: (out.core ?? []).filter((id) => known.has(id)) };
-    await kvSet(KEY + moduleId, rec);
+    await kvSet(KEY + moduleId, { ...rec, upd: Date.now() }); // synced (newest wins): the computer starts each run from the synced copy
   }
   const core = new Set(rec.ids);
   const d = await db();

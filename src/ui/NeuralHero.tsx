@@ -40,12 +40,12 @@ export function NeuralHero({
           const [year, month, day] = exam.date.split('-').map(Number);
           const date = new Date(year, month - 1, day);
           const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-          const days = Math.max(0, Math.ceil((date.getTime() - today.getTime()) / 86_400_000));
+          const left = Math.round((date.getTime() - today.getTime()) / 86_400_000), days = Math.max(0, left);
           const circumference = 2 * Math.PI * 13;
           const style = { '--exam-color': themeFor({ short: exam.short }).accent } as any;
           return <div class="neural-exam" key={exam.short} style={style}>
             <svg viewBox="0 0 34 34" aria-hidden="true"><circle class="track" cx="17" cy="17" r="13"/><circle cx="17" cy="17" r="13" stroke-dasharray={`${circumference * (1 - Math.min(1, days / 60))} ${circumference}`} /></svg>
-            <div><b>{exam.short} · {days} days</b><small>{date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</small></div>
+            <div><b>{exam.short} · {left < 0 ? 'done' : left === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</b><small>{date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</small></div>
           </div>;
         })}
       </div>

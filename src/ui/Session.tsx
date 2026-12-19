@@ -8,6 +8,9 @@ type Done = { item: Item; attempt: Attempt; mark: MarkDetail };
 import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
 import { settings } from '../settings';
+import { daysToExam } from '../plan/deadline';
+import { examDate } from '../plan/store';
+import { loadTarget } from '../plan/target';
 import { FocusMode } from './Focus';
 import { SESSION_TARGET_MS, endSession, nextItem, reviewLeft, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go, where } from './common';
@@ -71,6 +74,10 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
       try {
       const mod = await (await db()).get('modules', moduleId);
       if (!mod || mod.iloStatus !== 'confirmed') return go(`/m/${moduleId}/ilos`);
+      if (!lectureId && daysToExam(await examDate(moduleId)) < 0) {
+        setEmptyMsg(`The ${mod.name} exam is over, so there is nothing left to practise. If the date is wrong, change it on the exam plan page.`);
+        return setPhase('empty');
+      }
       setIlos(new Map((await byModule('ilos', moduleId)).map((i) => [i.id, i])));
       if (lectureId) {
         const lec = await (await db()).get('lectures', lectureId);
@@ -83,6 +90,8 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
       const inCovered = await reviewable();
       const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && i.seenCount > 0 : quick ? (i) => i.seenCount > 0 && inCovered(i) : review ? inCovered : (i) => unlocked(i, started) && inCovered(i), review);
       ctxRef.current = ctx;
+      const today = review ? (await loadTarget())?.modules.find((m) => m.id === moduleId) : undefined;
+      if (today?.toDo && today.toDo < (today.dueNow ?? 0)) ctx.limit = today.toDo; // its part of the day, while another exam comes first
       let it = await nextItem(ctx);
       if (!it && !lectureId && !quick && !review) {
         const st = await aiStatus();
@@ -197,7 +206,7 @@ export function Session({ moduleId, lectureId, quick, review }: { moduleId: stri
           <div class="card">
             <p>{emptyMsg}</p>
             <div class="row">
-              {review && <button class="btn primary" onClick={() => go(`/m/${moduleId}/study`)}>Try some new questions</button>}
+              {review && emptyMsg.startsWith('No ') && <button class="btn primary" onClick={() => go(`/m/${moduleId}/study`)}>Try some new questions</button>}
               <button class="btn" onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>
               <button class="btn ghost" onClick={() => go('/')}>Home</button>
             </div>
@@ -272,7 +281,7 @@ function Summary({ summary, moduleId, xp, game, quick, review, left }: { summary
               Next review due {summary.nextDue.getTime() <= Date.now() + 3600_000 ? 'within the hour' : summary.nextDue.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.
             </p>
           )}
-          {review && <p class="small">{left ? `${left} still to go today. Start the review again to carry on.` : "Every review due today is done."}</p>}
+          {review && <p class="small">{left ? `${left} still to go today. Start the review again to carry on.` : "Today's reviews are done."}</p>}
           {quick && summary.answered > 0 && <p class="small">Done: today counts. Feeling warmer? Carry on with the rest of your reviews.</p>}
           <button class="btn primary big" onClick={() => go('/')}>Finish</button>
           {quick && <button class="btn" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}/review`)}>Keep going →</button>}

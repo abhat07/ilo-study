@@ -42,6 +42,8 @@ export interface SessionCtx {
   tries?: Record<string, number>;
   /** module review: points still to do, the one on screen included */
   left?: number;
+  /** module review: stop after this many points (a later exam's part of the day, see plan/target.ts toDo) */
+  limit?: number;
 }
 
 export async function masteryMap(moduleId: string): Promise<Record<string, number>> {
@@ -192,7 +194,12 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   if (!ctx.review && ctx.served.length >= SESSION_MAX_ITEMS) return null;
   if (!ctx.review && Date.now() - ctx.record.startedAt >= SESSION_TARGET_MS && ctx.served.length > 0) return null;
   const [all, mastery, attempts] = await Promise.all([byModule('items', moduleId), masteryMap(moduleId), byModule('attempts', moduleId)]);
-  const items = ctx.filter ? all.filter(ctx.filter) : all;
+  let items = ctx.filter ? all.filter(ctx.filter) : all;
+  const room = (ctx.limit ?? Infinity) - Object.keys(ctx.tries ?? {}).length;
+  if (room <= 0) { // only the misses still to be asked again
+    const again = new Set(ctx.retry.map((r) => pointOf(all.find((x) => x.id === r.itemId) ?? { id: r.itemId })));
+    items = items.filter((i) => again.has(pointOf(i)));
+  }
   const confusable = confusablePairs(attempts, all);
   const stuck = stuckPoints(all, attempts);
   const it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck);
@@ -206,7 +213,7 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
     ctx.retry = ctx.retry.filter((r) => r.itemId !== it.id && !(ctx.review && pointOf(all.find((x) => x.id === r.itemId) ?? it) === point));
     if (ctx.review) {
       const open = dueKeys(items, endOfToday());
-      ctx.left = open.size + ctx.retry.length + (open.has(point) ? 0 : 1);
+      ctx.left = Math.min(open.size, Math.max(0, room)) + ctx.retry.length + (open.has(point) ? 0 : 1);
     }
     ctx.served.push(it.id);
   }
@@ -216,7 +223,7 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
 /** Module review: what is still to do, from what's stored now (answering a point moves it past today). */
 export async function reviewLeft(ctx: SessionCtx): Promise<number> {
   const items = (await byModule('items', ctx.record.moduleId)).filter(ctx.filter ?? (() => true));
-  return dueKeys(items, endOfToday()).size;
+  return Math.min(dueKeys(items, endOfToday()).size, Math.max(0, (ctx.limit ?? Infinity) - Object.keys(ctx.tries ?? {}).length));
 }
 
 // ---------------- marking (local, free) ----------------

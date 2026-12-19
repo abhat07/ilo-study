@@ -7,6 +7,8 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, ItemType, QData } from '../types';
 import { AiUnavailableError, callJSON } from '../ai/client';
 import { MODELS } from '../ai/pricing';
+import { daysToExam } from '../plan/deadline';
+import { examDate } from '../plan/store';
 import { styleGuide } from '../papers/store';
 import { GEN_SCHEMA, GEN_SYSTEM, styleBlock, toVisual, genUser, type GenDataOut, type GenItemOut, type GenOut } from '../ai/prompts';
 import { parseNumber } from './itemText';
@@ -287,6 +289,7 @@ export function topUpPool(moduleId: string, maxCalls = 4): Promise<number> {
   const p = (async () => {
     let made = 0;
     try {
+      if (daysToExam(await examDate(moduleId)) < 0) return 0; // the exam is over: never pay for more
       const targets = await pickTargets(moduleId, maxCalls);
       // run two at a time to keep it quick without bursting the rate limit
       for (let i = 0; i < targets.length; i += 2) {

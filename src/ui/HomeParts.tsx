@@ -6,7 +6,8 @@ import { masteryMap } from '../engine/session';
 import { loadGame, type GameState } from '../engine/game';
 import { lectureOverview, type LectureRow } from '../learn/overview';
 import { loadReef, type ReefState } from '../reef/state';
-import { uploadsComplete } from '../plan/store';
+import { examDate, uploadsComplete } from '../plan/store';
+import { daysToExam } from '../plan/deadline';
 import { reviewForecast } from '../plan/target';
 import type { Module } from '../types';
 
@@ -21,6 +22,8 @@ export interface CardInfo {
   pendingIlos: boolean;
   lectures: LectureRow[];
   complete: boolean;
+  /** exam date, YYYY-MM-DD ('' = none) */
+  exam: string;
 }
 
 export type HomeData = Awaited<ReturnType<typeof load>>;
@@ -37,6 +40,7 @@ export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; ree
       byModule('items', module.id),
     ]);
     const activeItems = items.filter((item) => item.status === 'active');
+    const exam = await examDate(module.id);
     const masteryValues = Object.values(await masteryMap(module.id));
 
     cards.push({
@@ -44,7 +48,7 @@ export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; ree
       files: files.filter((file) => file.status === 'active').length,
       ilos: ilos.length,
       due: dueKeys(activeItems.filter(canReview), endOfToday()).size,
-      fresh: activeItems.filter((item) => item.seenCount === 0).length,
+      fresh: daysToExam(exam) < 0 ? 0 : activeItems.filter((item) => item.seenCount === 0).length,
       mastery: masteryValues.length
         ? masteryValues.reduce((sum, value) => sum + value, 0) / masteryValues.length
         : 0,
@@ -52,6 +56,7 @@ export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; ree
       pendingIlos: module.iloStatus !== 'confirmed',
       lectures: await lectureOverview(module.id),
       complete: await uploadsComplete(module.id),
+      exam,
     });
   }
 
@@ -64,7 +69,7 @@ export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; ree
     cards,
     stats,
     reef: await loadReef(stats),
-    forecast: reviewForecast(allItems, Date.now(), 7),
+    forecast: reviewForecast(allItems.filter(canReview), Date.now(), 7),
   };
 }
 

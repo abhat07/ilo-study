@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
 import { dayKey, QUEST_XP } from '../engine/game';
-import { examDate } from '../plan/store';
+import { daysToExam } from '../plan/deadline';
 import { TARGET_XP, type Target, type TargetModule } from '../plan/target';
 import { loadWeek, weekStart } from '../reef/report';
 import { ReefNotice, SeasonNote } from './Reef';
@@ -20,7 +19,7 @@ export interface TodayTask {
 
 /** "Genetics", or the short name when the full one is long ("AMB"). */
 const callIt = (m: TargetModule) => (m.name && !m.name.includes(' ') ? m.name : m.short);
-const reviewLabel = (m: TargetModule) => (m.dueNow ? `Start ${callIt(m)} review` : `${callIt(m)} reviews done`);
+const reviewLabel = (m: TargetModule) => (m.toDo ? `Start ${callIt(m)} review` : `${callIt(m)} reviews done`);
 
 export function targetTasks(target?: Target | null): TodayTask[] {
   if (!target) return [];
@@ -31,8 +30,8 @@ export function targetTasks(target?: Target | null): TodayTask[] {
         key: `${module.id}-reviews`,
         short: module.short,
         label: reviewLabel(module),
-        minutes: module.dueNow ?? 0,
-        done: !module.dueNow,
+        minutes: module.toDo,
+        done: !module.toDo,
         path: `/m/${module.id}/review`,
       });
     }
@@ -76,9 +75,9 @@ export function TodayHub({ data, target }: { data: HomeData; target?: Target | n
     <article class="card neural-card hub-card today-plan-card">
       <h3>Today’s plan</h3>
       {reviews.length > 0 && <div class="review-starts">
-        {reviews.map((m) => <a class={`review-start mod-edge${m.dueNow ? '' : ' done'}`} style={themeStyle(themeFor({ short: m.short }))} href={`#/m/${m.id}/review`} key={m.id}>
-          <span class="mock-tick" aria-hidden="true">{m.dueNow ? '' : '✓'}</span>
-          <span><b>{reviewLabel(m)}</b><small>{m.dueNow ? `${m.dueNow} to do` : 'Nothing left today'}</small></span>
+        {reviews.map((m) => <a class={`review-start mod-edge${m.toDo ? '' : ' done'}`} style={themeStyle(themeFor({ short: m.short }))} href={`#/m/${m.id}/review`} key={m.id}>
+          <span class="mock-tick" aria-hidden="true">{m.toDo ? '' : '✓'}</span>
+          <span><b>{reviewLabel(m)}</b><small>{m.toDo ? `${m.toDo} to do${m.toDo < (m.dueNow ?? 0) ? ` · ${m.dueNow! - m.toDo} can wait` : ''}` : 'Nothing left today'}</small></span>
         </a>)}
       </div>}
       {tasks.length > 0 ? tasks.map((task) => <a class={`mock-task mod-edge${task.done ? ' done' : ''}`} style={themeStyle(themeFor({ short: task.short }))} href={`#${task.path}`} key={task.key}>
@@ -110,7 +109,7 @@ export function TodayHub({ data, target }: { data: HomeData; target?: Target | n
 }
 
 function WeakTopics({ modules }: { modules: HomeData['cards'] }) {
-  const weakest = modules.flatMap((module) => module.lectures
+  const weakest = modules.filter((module) => daysToExam(module.exam) > 0).flatMap((module) => module.lectures
     .filter((row) => row.lecture.iloIds.length)
     .map((row) => ({ module, row })))
     .sort((a, b) => a.row.st.frac - b.row.st.frac)
@@ -137,22 +136,6 @@ export function KnowledgeHub({ data, addingModule, onAddModule, onDoneAdding }: 
   onAddModule: () => void;
   onDoneAdding: () => void;
 }) {
-  const [examDays, setExamDays] = useState<Record<string, number | null>>({});
-  useEffect(() => {
-    let alive = true;
-    const today = new Date();
-    const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-    void Promise.all(data.cards.map(async (module) => {
-      const date = await examDate(module.m.id);
-      if (!date) return [module.m.id, null] as const;
-      const [year, month, day] = date.split('-').map(Number);
-      return [module.m.id, Math.ceil((new Date(year, month - 1, day).getTime() - midnight) / 86_400_000)] as const;
-    })).then((entries) => {
-      if (alive) setExamDays(Object.fromEntries(entries));
-    });
-    return () => { alive = false; };
-  }, [data.cards]);
-
   return <div class="hub-grid knowledge-grid">
     <article class="card neural-card hub-card knowledge-map-card">
       <h3>Knowledge map · brighter = stronger</h3>
@@ -165,10 +148,10 @@ export function KnowledgeHub({ data, addingModule, onAddModule, onDoneAdding }: 
       </header>
       <div class="mock-modules-grid">
         {data.cards.map((module) => {
-          const days = examDays[module.m.id];
-          const examLabel = days === null || days === undefined
+          const days = daysToExam(module.exam);
+          const examLabel = days === Infinity
             ? 'exam date not set'
-            : days < 0 ? 'exam passed' : `exam in ${days} days`;
+            : days < 0 ? 'exam over' : days === 0 ? 'exam today' : `exam in ${days} day${days === 1 ? '' : 's'}`;
           return <section class="mock-module mod-edge" style={themeStyle(themeFor(module.m))} key={module.m.id}>
             <h4><a href={`#/m/${module.m.id}`}>{module.m.short}</a><span>{Math.round(module.mastery * 100)}% · {examLabel}</span></h4>
             {module.lectures.map(({ lecture, st }) => <a class="mock-lecture-row" href={`#/m/${module.m.id}/l/${lecture.id}`} key={lecture.id}>

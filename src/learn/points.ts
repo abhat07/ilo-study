@@ -6,7 +6,9 @@
  */
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
-import { isDue, newCard, replayCard } from '../engine/scheduler';
+import { capToExam, isDue, newCard, replayCard } from '../engine/scheduler';
+import { daysToExam } from '../plan/deadline';
+import { examDate } from '../plan/store';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item, Lecture, LearnSection } from '../types';
 
@@ -48,7 +50,8 @@ export const movedLinkBack = (i: Pick<Item, 'kind' | 'pointIndex' | 'createdAt' 
 /** A group's card, from every answer to any of its questions (a lone question: its own answers). */
 function groupCard(members: Item[], byItem: Map<string, Attempt[]>): Item['card'] {
   const hist = members.flatMap((m) => historyOf(m, byItem)).sort((a, b) => a.at - b.at);
-  return hist.length ? replayCard(hist, Math.min(...members.map((m) => m.createdAt)), members.some((m) => m.core)) : newCard();
+  const from = Math.min(...members.map((m) => m.createdAt)); // not the time now: every sync would see a change and upload again
+  return hist.length ? replayCard(hist, from, members.some((m) => m.core)) : newCard(new Date(from));
 }
 
 /** After a sync merge or a reset: a group whose questions disagree on the schedule gets one, rebuilt from all its answers. */
@@ -58,10 +61,21 @@ export function sharePointCards(items: Item[], byItem: Map<string, Attempt[]>): 
   const fix = new Map<string, Item['card']>();
   for (const [k, members] of groups) {
     if (members.length < 2) continue;
-    const same = members.every((m) => String(m.card.due) === String(members[0].card.due) && m.card.reps === members[0].card.reps);
-    if (!same) fix.set(k, groupCard(members, byItem));
+    const agree = (ms: Item[]) => ms.every((m) => String(m.card.due) === String(ms[0].card.due) && m.card.reps === ms[0].card.reps);
+    if (agree(members)) continue;
+    // a question you haven't answered just takes the schedule the answered ones share: rebuilding it could move the date
+    const seen = members.filter((m) => m.seenCount > 0);
+    fix.set(k, seen.length && agree(seen) ? seen[0].card : groupCard(members, byItem));
   }
   return fix.size ? items.map((it) => { const g = groupOf(it); return g && fix.has(g) ? { ...it, card: fix.get(g)! } : it; }) : items;
+}
+
+/** The exam deadline on stored schedules: any point next due after its module's exam is pulled into the exam's last week. */
+export function capPoints(items: Item[], exams: Record<string, string>): Item[] {
+  return items.map((it) => {
+    const card = capToExam(it.card, exams[it.moduleId] ?? '', pointOf(it));
+    return card === it.card ? it : { ...it, card };
+  });
 }
 
 /**
@@ -82,7 +96,7 @@ export const unlocked = (i: Item, started: Set<string>) => {
   return i.needs.every((id) => begun.has(iloOf(id)));
 };
 
-/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet and ones still waiting on other lessons. */
+/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet, ones still waiting on other lessons, and modules whose exam is over. */
 export async function reviewable(): Promise<(i: Item) => boolean> {
   const d = await db();
   const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
@@ -90,7 +104,9 @@ export async function reviewable(): Promise<(i: Item) => boolean> {
   const ok = covered(sections, lectures, started);
   // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
   const reached = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
-  return (i) => ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i))));
+  const over = new Set<string>();
+  for (const id of new Set(items.map((i) => i.moduleId))) if (daysToExam(await examDate(id)) < 0) over.add(id);
+  return (i) => !over.has(i.moduleId) && ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i))));
 }
 
 const SCHEMA = {
@@ -163,10 +179,12 @@ const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{4,}/g) ?? [
  * Spaced repetition is by subtopic (about 3 neighbouring lesson steps), not by question. Every question written outside
  * the steps (context, evidence, module links, end-of-section, extras) joins the subtopic of its own ILO it fits best, so a
  * review that comes due can ask any of them. Free: matched by passage, then by shared words. Past-paper questions stay
- * on their own, as does a question whose ILO has no lesson yet. Returns how many joined.
+ * on their own, as does a question whose ILO has no lesson yet. Also holds every schedule to the exam deadline (capPoints).
+ * Returns how many joined.
  */
 export async function joinSubtopics(moduleId: string): Promise<number> {
   const d = await db();
+  const exam = await examDate(moduleId); // awaited before the transaction opens
   const tx = d.transaction(['items', 'sections', 'attempts'], 'readwrite'); // one go, so an answer given meanwhile isn't overwritten
   const [items, sections, attempts] = await Promise.all([
     tx.objectStore('items').index('byModule').getAll(moduleId), tx.objectStore('sections').index('byModule').getAll(moduleId), tx.objectStore('attempts').index('byModule').getAll(moduleId),
@@ -186,14 +204,18 @@ export async function joinSubtopics(moduleId: string): Promise<number> {
     }
     if (best) joined.set(it.id, { ...it, point: best, editedAt: Date.now() });
   }
+  let next = items.map((it) => joined.get(it.id) ?? it);
   if (joined.size) {
     const byItem = new Map<string, Attempt[]>();
     for (const a of attempts) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
     const groups = new Set([...joined.values()].map(groupOf));
-    const members = items.map((it) => joined.get(it.id) ?? it).filter((it) => groups.has(groupOf(it)));
-    for (const it of sharePointCards(members, byItem)) await tx.objectStore('items').put(it);
+    const shared = new Map(sharePointCards(next.filter((it) => groups.has(groupOf(it))), byItem).map((it) => [it.id, it]));
+    next = next.map((it) => shared.get(it.id) ?? it);
   }
+  next = capPoints(next, { [moduleId]: exam });
+  let changed = false;
+  for (const [k, it] of next.entries()) if (it !== items[k]) { await tx.objectStore('items').put(it); changed = true; }
   await tx.done;
-  if (joined.size) notifyChange();
+  if (changed) notifyChange();
   return joined.size;
 }
