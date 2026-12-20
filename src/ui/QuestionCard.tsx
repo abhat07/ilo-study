@@ -327,11 +327,7 @@ export function QuestionCard(props: {
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
             {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} order={opts} />}
             {item.type === 'number' && <NumberInput value={text} onChange={setText} />}
-            <div class="conf-label" aria-live="polite">
-              {confirming
-                ? <>How sure are you? Press <kbd>1</kbd>–<kbd>4</kbd> (<kbd>Esc</kbd> to change your answer).</>
-                : <>How sure are you? Tap one, or press <kbd>Enter</kbd> and choose with <kbd>1</kbd>–<kbd>4</kbd>{item.type === 'short' ? ' (Shift+Enter for a new line)' : item.type === 'mcq' ? ' (A–D picks an option)' : item.type === 'multi' ? ' (A–E ticks an option; wrong ticks cost a mark, like the exam)' : ''}.</>}
-            </div>
+            <div class="conf-label" aria-live="polite">{confirming ? <>How sure are you? <kbd>1</kbd>–<kbd>4</kbd> · <kbd>Esc</kbd> to edit</> : <>How sure are you? <kbd>Enter</kbd>, then <kbd>1</kbd>–<kbd>4</kbd>{item.type === 'short' ? ' · Shift+Enter for a new line' : item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</>}</div>
             <div class={'conf' + (confirming ? ' confirming' : '')} ref={confRef} tabIndex={-1} role="group" aria-label="How sure are you?">
               {([1, 2, 3, 4] as Confidence[]).map((c) => (
                 <button key={c} disabled={responseString() === null} onClick={() => submit(c)}>
@@ -363,14 +359,15 @@ export function QuestionCard(props: {
             practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' && !pending ? () => setRewriting(true) : undefined} />
         </>))}
       </div>
-      <HelpChat
+      <div class="lesson-step-tools"><HelpChat
         item={item}
         ilo={ilos.get(item.iloIds[0])}
         answered={phase === 'feedback'}
         studentAnswer={attempt?.response ?? ''}
         correctAnswer={correctTextOf(item)}
         onUsedBeforeAnswer={() => { hintedRef.current = true; }}
-      />
+        compact
+      /></div>
     </>
   );
 }
@@ -553,9 +550,12 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
             <div key={oi} class={'opt' + (oi === item.correctIndex ? ' right' : oi === props.choice ? ' wrong' : '')}>
               <span class="letter">{String.fromCharCode(65 + k)}</span>{item.options[oi]}
               {(oi === item.correctIndex || oi === props.choice) && <span class="res"><Icon name={oi === item.correctIndex ? 'check' : 'close'} size={18} /></span>}
-              <span class="why">{item.distractorWhy[oi]}</span>
+              {(oi === item.correctIndex || oi === props.choice) && <span class="why">{item.distractorWhy[oi]}</span>}
             </div>
           ))}
+          <details class="small muted"><summary>Why the others are wrong</summary>
+            <ul>{props.opts.filter((oi) => oi !== item.correctIndex && oi !== props.choice).map((oi) => <li key={oi}><b>{item.options[oi]}:</b> {item.distractorWhy[oi]}</li>)}</ul>
+          </details>
         </div>
       )}
       {item.type === 'multi' && (
@@ -591,7 +591,6 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       )}
       {item.type === 'short' && (() => {
         const ai = mark.by === 'ai';
-        const folded = ai && !!mark.feedback; // the tutor block below holds the points and model answer, folded
         const points = (
           <ul class="rubric">
             {(mark.points ?? item.rubric.map((r) => ({ point: r.point, awarded: false, reasoning: '' }))).map((p, i) => (
@@ -602,32 +601,23 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
             ))}
           </ul>
         );
+        const missed = (mark.points ?? []).filter((p) => !p.awarded);
         const model = <div><b>{mark.modelAnswer ? 'Model answer (100%):' : 'Model answer:'}</b> {mark.modelAnswer ?? item.answer}</div>;
         return (<>
           <div class="small stack">
             <div><b>Your answer:</b> {attempt.response || '—'}</div>
-            {!folded && (<>
-              <div><b>What the marker looked for</b> {!ai && <span class="tag warn">self-marked</span>}</div>
-              {points}
-              {model}
-            </>)}
             {item.diagram && (
-              <div class="diagram-compare">
-                <div><div class="small muted">Your diagram</div>{props.drawing ? <img class="your-drawing" src={props.drawing} alt="Your drawing" /> : <div class="small muted">None drawn</div>}</div>
-                <div><div class="small muted">Model diagram</div>
-                  {item.diagram.svg && <ModelDiagram svg={item.diagram.svg} alt={item.diagram.ask} />}
-                  {item.diagram.svg ? <details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details> : <Visual v={item.diagram.model} />}
-                </div>
-              </div>
+              <div><div class="small muted">Your diagram</div>{props.drawing ? <img class="your-drawing" src={props.drawing} alt="Your drawing" /> : <div class="small muted">None drawn</div>}</div>
             )}
           </div>
           {mark.feedback && (
             <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}
               {mark.firstGaps?.length && (mark.exam?.pct ?? 0) < 90 ? <div class="next-level"><b>{mark.exam?.cls === 'first' ? 'To reach 80%+:' : 'For a first:'}</b><ul>{mark.firstGaps.map((g, i) => <li key={i}>{g}</li>)}</ul></div>
                 : !mark.firstGaps?.length && mark.nextLevel && <div class="next-level"><b>For a first:</b> {mark.nextLevel}</div>}
-              {ai && <details class="next-level"><summary>Marking points and model answer</summary>{points}{model}</details>}
             </div>
           )}
+          {ai && !!missed.length && <div><b>What you missed</b><ul class="rubric">{missed.map((p, i) => <li key={i}><span class="no"><Icon name="close" size={14} /></span> {p.point}</li>)}</ul></div>}
+          <details class="next-level" open={!ai}><summary>{item.diagram ? 'Model answer and diagram' : 'Model answer'}</summary>{!ai && <div><b>What the marker looked for</b> <span class="tag warn">self-marked</span></div>}{points}{model}{item.diagram && <div><div class="small muted">Model diagram</div>{item.diagram.svg ? <ModelDiagram svg={item.diagram.svg} alt={item.diagram.ask} /> : <Visual v={item.diagram.model} />}<details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details></div>}</details>
         </>);
       })()}
 
@@ -635,10 +625,10 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         <div class="detail-why"><b>Why:</b> {detail.explanation}{toVisual(detail.diagram) && <Visual v={toVisual(detail.diagram)!} />}</div>
       ) : (
         <div><b>{item.type === 'number' ? 'Working:' : 'Why:'}</b> <span class={item.type === 'number' ? 'working' : ''}>{item.explanation}</span>{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}
-          {mode === 'button' && !detailBusy && <div>{detailFailed && <span class="small muted">Couldn't get a fuller explanation right now. </span>}<button class="btn ghost sm" onClick={fetchDetail}>{detailFailed ? 'Try again' : 'Explain more'}</button></div>}</div>
+          {mode === 'button' && !detailBusy && <div class="lesson-step-tools">{detailFailed && <span class="small muted">Couldn't get a fuller explanation right now. </span>}<button class="study-tool-button" onClick={fetchDetail}>{detailFailed ? 'Try again' : 'Explain more'}</button></div>}</div>
       )}
       {detail?.beyond_materials && <div class="beyond"><b>Beyond course materials:</b> {detail.beyond_materials}</div>}
-      {!item.paper && <SourceView item={item} />}
+      {!item.paper && <div class="lesson-step-tools"><SourceView item={item} /></div>}
 
       {item.beyondMaterials && (
         <div class="beyond"><b>Beyond course materials:</b> {item.beyondMaterials}</div>
@@ -671,7 +661,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       {props.practice && <div class="small muted"><Icon name="pencil" size={13} /> This is your rewrite's mark (practice: it doesn't change your review schedule).</div>}
       <div class="row spread">
         {props.practice ? <span /> : !disputed ? (
-          <button class="btn ghost sm" onClick={() => setDisputing(!disputing)}>Dispute this mark</button>
+          <button class="study-tool-button" onClick={() => setDisputing(!disputing)}>Dispute</button>
         ) : (
           <span class="small muted">Dispute logged — this answer no longer counts towards your mastery estimate.</span>
         )}
@@ -688,15 +678,16 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       {remark?.after && (
         <div class="detail-why">
           <b>Re-marked:</b> {Math.round(remark.before * 100)}% → <b>{remark.after.exam ? `${remark.after.exam.cls === 'first' ? 'First' : remark.after.exam.cls} · ${remark.after.exam.pct}%` : `${Math.round(remark.after.score * 100)}%`}</b>{remark.after.score > remark.before ? ' (mark raised)' : remark.after.score < remark.before ? ' (kept at the new mark)' : ' (unchanged)'}.
-          {' '}{remark.after.feedback || remark.after.reasoning}
+          {' '}{remark.after.changeReason && <><b>Why the mark changed:</b> {remark.after.changeReason} </>}{remark.after.feedback || remark.after.reasoning}
           <ul class="rubric">
             {(remark.after.points ?? []).map((p, i) => <li key={i}><span class={p.awarded ? 'yes' : 'no'}><Icon name={p.awarded ? 'check' : 'close'} size={14} /></span> {p.point}</li>)}
           </ul>
         </div>
       )}
 
-      {props.onRewrite && <button class="btn ghost" onClick={props.onRewrite}><Icon name="pencil" size={14} /> Rewrite and re-mark</button>}
+      <div class="row q-feedback-actions">{props.onRewrite && <button class="btn ghost" onClick={props.onRewrite}><Icon name="pencil" size={14} /> Rewrite</button>}
       <button class="btn primary big" onClick={props.onNext}>{props.nextLabel ?? 'Next  →'}</button>
+      </div>
     </div>
   );
 }

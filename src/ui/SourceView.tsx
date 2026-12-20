@@ -48,7 +48,7 @@ export function SourceView({ item }: { item: Item }) {
         {chunk?.status === 'removed' && <span class="tag bad"> removed from latest upload</span>}
       </div>
       <div>“<mark>{item.source.quote}</mark>”</div>
-      <button class="btn ghost sm" style={{ paddingLeft: '0px' }} onClick={() => setOpen(!open)}>
+      <button class="study-tool-button" onClick={() => setOpen(!open)}>
         {open ? 'Hide' : 'Show'} the full {loc.kind === 'time' ? 'transcript passage' : loc.kind === 'page' ? 'page' : 'slide'}
       </button>
       {open && chunk && (

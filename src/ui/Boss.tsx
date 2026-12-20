@@ -105,8 +105,8 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
         {phase === 'intro' && (
           <div class="card center boss-card">
             <h2>The {lecture?.title} boss</h2>
-            <p>{BOSS_SIZE} of this lecture's hardest questions, picked from the ones you've missed most or are closest to forgetting.</p>
-            <p class="small muted">Get all {BOSS_SIZE} right in one go to win a rare creature. Miss one and it's back tomorrow with a fresh set. Your answers count like any others.</p>
+            <p>{BOSS_SIZE} hard questions from this lecture.</p>
+            <details class="small muted"><summary>How the boss works</summary>Get all {BOSS_SIZE} right to win a rare creature. A missed question returns tomorrow. Your answers count like any others.</details>
             <button class="btn primary big" onClick={() => void start()}>Fight</button>
           </div>
         )}

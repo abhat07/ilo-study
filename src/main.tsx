@@ -16,7 +16,6 @@ import { ModulePage } from './ui/ModulePage';
 import { Learn } from './ui/Learn';
 import { LectureEdit } from './ui/LectureEdit';
 import { LecturePage } from './ui/LecturePage';
-import { MapPage } from './ui/MapPage';
 import { Boss } from './ui/Boss';
 import { ReefPage } from './ui/ReefPage';
 import { PlanPage } from './ui/PlanPage';
@@ -113,7 +112,6 @@ function Screen() {
     if (parts[2] === 'review') return <Session key={route} moduleId={id} review />;
     if (parts[2] === 'study') return <Session key={route} moduleId={id} />;
     if (parts[2] === 'lectures') return <LectureEdit key={id} moduleId={id} />;
-    if (parts[2] === 'map') return <MapPage key={id} moduleId={id} />;
     if (parts[2] === 'l' && parts[3]) {
       if (parts[4] === 'page') return <LecturePage key={route} moduleId={id} lectureId={parts[3]} />;
       if (parts[4] === 'recap') return <Session key={route} moduleId={id} lectureId={parts[3]} />;

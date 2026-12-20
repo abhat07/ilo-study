@@ -547,7 +547,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   const nextLabel = index + 1 < n ? section.points[index + 1].label || `Step ${index + 2}` : null;
   return (
     <div class="card paper explain step-card mod-edge">
-      <div class="row small"><ModTag short={short} /><span class="tag"><Icon name={review ? 'chevron-left' : 'book'} size={12} /> {review ? 'Looking back' : 'Learn'}</span>{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
+      <div class="row small"><ModTag short={short} />{review && <span class="tag"><Icon name="chevron-left" size={12} /> Looking back</span>}{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
       {index === 0 && (
         <>
           <h2 class="ex-title">{section.title}</h2>
@@ -744,7 +744,8 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
     <div class="card center">
       <Ring value={1} size={110} stroke={10} />
       <h2 style={{ marginTop: '10px' }}>{lecture.title}: lecture complete</h2>
-      <p class="small muted">{data.sections.length} sections · {total} questions all answered correctly. From now on it comes back as spaced recap (FSRS), timed to just before you'd forget.</p>
+      <p class="small muted">{data.sections.length} sections · {total} questions all answered correctly.</p>
+      <details class="small muted"><summary>How spaced recap works</summary>Questions return for review before you are likely to forget them.</details>
       <button class="btn primary big" disabled={st.due === 0} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>
         {st.due ? `Recap now (${st.due} due)` : 'Nothing due for recap yet'}
       </button>

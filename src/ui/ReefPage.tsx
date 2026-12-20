@@ -70,7 +70,7 @@ export function ReefPage() {
           <h2>Your corals</h2>
           {reef.modules.map((m) => (
             <div class="coral-row" key={m.id}>
-              <div class="coral-sw" style={{ background: `linear-gradient(135deg, ${m.coral.c}, ${m.coral.c2})` }} />
+              <div class="coral-sw" style={{ background: m.coral.c }} />
               <div>
                 <b>{m.coral.name}</b> <i class="small muted">{m.coral.latin}</i>
                 <div class="small">{m.short}: {m.polyps} polyps from {m.xp.toLocaleString()} XP · {m.lecturesDone} lecture{m.lecturesDone === 1 ? '' : 's'} finished</div>

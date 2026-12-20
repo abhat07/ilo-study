@@ -6,7 +6,7 @@ choice you make is which module to study.
 
 Runs in the browser on a phone or laptop. It is an installable PWA (progressive web app), and all learning data stays on the device.
 
-Cortex opens with a one-second, skippable soft blue glow, then shows a daily welcome on the home route. A floating icon dock links Home, Plan, Reef, modules and Settings; ⌘K opens the screen and lecture command palette. The dashboard uses flat cards, while launch and welcome use frosted glass.
+Home shows today’s target, review links, planned lessons, module progress, exam dates, streak and XP. A slim sidebar links to Plan, Progress, Reef, modules and Settings. Pages use warm light and dark surfaces, short headings and plain lists.
 
 ---
 
@@ -82,12 +82,6 @@ to sync to a public repository.
 
 **When it syncs:** when the app opens, when it returns to the foreground, 20 s after changes (an upload, an
 answer, confirming ILOs), right after a session ends, every 5 minutes, and from **Sync now**.
-
-**Notepad** (`src/ui/Notepad.tsx`, `src/notes.ts`). The notepad button in the top right corner of every screen is for
-jotting down a problem with the app or a small thing you'd like; ⌘ Enter adds the note. Each note is its own synced record (kv
-`notes:<id>`) with the page it was written on, its status ("Saved", "Ready to check", "Answered",
-"Couldn't do it") and the Mac's reply. A deleted note is kept as an empty record, so another device can't bring it
-back. "Start again" keeps your notes. In demo mode, or with sync off, they stay on the device.
 
 **How merging works** (`src/sync/merge.ts`): pull, then merge with this device, then apply locally, then push
 if anything changed. If another device pushed in the meantime, it merges again.
@@ -172,22 +166,10 @@ Your answers are never deleted.
 ### Extras
 
 The CommandPalette, Briefing, MapPage, CalibrationCard, Notepad, Focus and Doodles components remain in the code
-but are off screen in this redesign. Notepad storage and scheduled note work remain available to the writer.
+but are off screen. Notepad storage and scheduled note work remain available to the writer.
 
-* **☀️ Today's briefing** (`src/learn/briefing.ts`, home screen). What today's target holds and your 3 shakiest
-  outcomes, each with the lesson step you miss most. The app builds this itself, free, and its review
-  counts are live, the same as the review buttons; the write-ahead computer's first run of the day writes friendlier
-  reminders with Claude Code (kv `brief:<date>`, synced). ✕ hides it for the day.
-* **🎯 How sure vs how right** (module page). For each confidence level, how often you were right (the line marks
-  where it should be), plus **blind spots**: outcomes you answer "Fairly sure"/"Certain" on but get wrong at least
-  a third of the time (from 3 such answers).
-* **🗺️ Concept map** (`#/m/<module>/map`). Every ILO as a dot in its lecture's column, coloured by mastery, with
-  the module-wide ILOs on top. Lines join ILOs taught by the same passages (2 or more), dashed lines show which
-  module-wide ILO a lesson feeds. Tap a dot for its details and its lesson.
-* **Module pages.** Each page opens with a large title. Outcomes, material, lectures, papers and sync use Mac-style
-  grouped lists, empty lists show a short placeholder, and every "are you sure?" is a Mac-style alert sheet
-  (`src/ui/Confirm.tsx`, a native dialog, so Esc cancels).
-* **🔀 Outcomes you mix up** (`src/engine/confusion.ts`). Two slips between the same pair of ILOs (a written answer
+Module pages use compact lists for outcomes, materials, lectures, papers and sync, with clear empty states and
+native confirmation sheets. **Outcomes you mix up** (`src/engine/confusion.ts`): two slips between the same pair of ILOs (a written answer
   that is another ILO's answer, or a wrong multiple-choice pick that reads like another ILO) make them a pair. Mixed
   review then asks them back to back, tagged "often mixed up with …", so you have to tell them apart.
 
@@ -233,7 +215,7 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    dropped). Admin and anecdotes are left out. Step text and its growing diagram stay visible together. Simpler
    wording, source material, step chat and earlier steps are behind short disclosures. Text and diagram sit side by
    side when there is room and stack on phones.
-2. **Question on that step straight away.** Press "Got it" and answer 1–2 questions on just that idea. Any step
+2. **Question on that step straight away.** Press **Got it: question on X** and answer 1–2 questions on just that idea. Any step
    the model missed gets an on-device fill-the-gap from its quote, so nothing goes untested. Because the exams are
    mostly essays, lessons written from 5 Dec 2026 lean on **written answers**: at least half the questions are short
    explanations, with multiple choice kept for common misconceptions (lessons written earlier are unchanged).
@@ -393,10 +375,6 @@ seadragon, zebra shark, dugong, in that order). A miss is saved straight away, a
 with a fresh set. Answers count like any others. Record: kv `reef:boss:<lectureId>` `{at, upd, won, used}`;
 `at` never changes and `upd` grows, so sync keeps the latest try everywhere.
 
-**Focus mode** (`ui/Focus.tsx`). Press **F** in a lesson, session or boss to hide everything
-but the question. Optional ocean sound, made in the browser (filtered noise that swells like waves); silent by
-default. Both are remembered per device.
-
 ## Essay building blocks
 
 * **Evidence cards** (`src/learn/evidence.ts`): mark schemes reward named experimental evidence. The write-ahead
@@ -456,8 +434,8 @@ leaves the target on its exam day.
   all of that module's reviews. An answer today to a question you'd already
   answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
-* **Forecast.** Under the modules, a "Forecast" row (closed until you tap it) charts the reviews that will newly
-  fall due on each of the next 7 days, split by module, counting only the questions you already have.
+* **Forecast.** The Plan page charts reviews newly due over the next 7 days, split by module. It counts questions
+  already on the device.
 * **The first exam first** (`deadline.ts`). While lessons are left, the module with the earlier exam leads each day and
   takes 60% of the day's lectures (more if it has more left), so it finishes some days before the other; the other then
   gets the whole day. The day itself is no longer than an even split. After the learn-by date the first exam's module does
@@ -466,7 +444,7 @@ leaves the target on its exam day.
   only if it wouldn't fit).
 * **Both modules every day**, each as its own block, starting with a different one each day when no exam comes first. Spacing research
   favours short gaps (each module every day); new material sticks better studied in one block before switching.
-* **Time:** the minutes on Home, the welcome screen and the Today hub use the same estimate as the exam plan: what is left of
+* **Time:** Home and Plan use the same estimate as the exam plan: what is left of
   your lectures, at your own pace.
 * **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)
   spread evenly over the days to the deadline. It's fixed when you first open the app each day and worked out
@@ -480,17 +458,17 @@ leaves the target on its exam day.
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows a greeting, the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Review rows appear before lecture rows; review rows open that module’s review and task rows open the planned lesson or review. Plan, Progress, Reef, modules, Add a module and Settings are in the sidebar. `#/hub/today` and `#/hub/knowledge` now return to Home; `#/hub/progress` opens Progress.
+Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to Plan, Progress, Reef, modules and Settings.
 
 Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and reef summary. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
-On phones (up to 768px), the sidebar becomes a bottom bar with Home, short module names, Progress, Reef and Settings; Plan remains available from Home. It respects the safe area. Home shows Offline when the device loses its connection and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
+On phones (up to 768px), navigation moves to a safe-area bottom bar. Plan remains available from Home. Home reports offline status and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
 
 Each module opens on Lectures, with separate **What I know** and **Materials** tabs. The tabs are in the hash, so browser Back returns to the previous tab or page.
 
 ## Progress (`src/learn/tracker.ts`, `src/ui/Progress.tsx`, `#/progress`)
 
-Opened from **Progress** in the sidebar. Nothing new is stored: every number comes from the answers already saved. The summary shows the streak, daily XP goal, study days over 12 weeks, this week and daily quests. Detailed totals can be switched between all modules and an individual module; badges appear last, with earned badges first.
+Opened from **Progress** in the sidebar. Nothing new is stored: every number comes from saved answers. A compact summary shows the streak, daily XP goal, study days, this week and daily quests. Switch detailed totals between all modules and one module; earned badges appear first.
 
 - **Study time**: each answer's time, capped at five minutes, so time on the home screen does not count. Reading lessons is not timed, so it is not counted.
 - **Answers, reviews, new**: reviews are answers to questions seen before; new are first-time questions. Elaboration answers are left out.
@@ -501,9 +479,10 @@ The page shows all-time totals for the selected module and the last seven days.
 
 ## Colour and study layout
 
-Shared screens use clay, Genetics uses teal and AMB uses blue. Wrong answers stay violet. Lesson steps, questions,
-feedback, review, boss and completion use a centred study column; lesson diagrams sit beside their text on wide
-screens and stack on phones. Question tools remain available where their question needs them.
+Shared screens use clay, Genetics uses teal and AMB uses blue. Wrong answers stay violet. Lessons, questions,
+feedback, review, boss and completion use a centred study column. Question options are plain rows; feedback shows
+the mark and tutor notes first, with model answers and marking points in one disclosure. Lesson diagrams sit beside
+their text on wide screens and stack on phones. Question tools appear only when needed.
 
 ## Exam plan (`src/plan/`, `#/plan`)
 
@@ -643,27 +622,16 @@ one. It is marked as the same question; needing the mistake shown to you counts 
 A module review runs until everything due today is done. Mixed sessions aim for **15 minutes or 24 questions**. Both then show a summary: answered, % correct, mastery changes per
 ILO, over- and under-confidence split by question type, and the next review due.
 
-### Colour choices and the evidence
+### Colour choices and study screens
 
-Cortex uses Inter and one palette in both Mac light and dark appearances: pale blue-grey surfaces in light mode and
-navy surfaces in dark mode. Settings retains the System, Light and Dark appearance choice. The floating dock carries
-Home, Plan, Reef, modules and Settings, with a search button for ⌘K. Dashboard cards are flat with 14px corners;
-buttons are pills. Electric blue is the accent, ice blue carries charts and data, and violet appears in gradients and
-for wrong answers. Correct answers use soft green; warnings use soft amber. Glass and drifting colour orbs appear only
-in the startup and welcome screens. Night-time and learning-stage states do not replace the palette.
-AMB keeps the existing blue and GEN uses teal; a short module tag and coloured card edge identify each module while
-keeping text, buttons and page surfaces neutral. Linked questions show both module tags and a two-colour edge.
+Shared pages use warm off-white in light mode and charcoal in dark mode. AMB uses blue, Genetics uses teal, and wrong
+answers stay violet. Headings and question prompts use local serif fonts; other text uses the system font. No web
+fonts are needed, so the app works offline. Home, Progress and module pages use short text and plain lists.
 
-The opening has no words or drawings: one soft blue glow blooms in the centre of the screen, then drifts into place as
-the welcome screen's first glow. It takes about a second and plays on every open. Click, Esc or any key skips it; reduced-motion settings skip it
-automatically. The welcome screen gives the day's plan, exam countdown, streak and available study facts. Dashboard
-Home arranges today's plan, streak, reef, knowledge network, review forecast, activity heatmap and weakest topics in
-a 12-column card grid; the remaining briefing, exam and reward tools sit under More. ⌘K opens a keyboard-accessible
-palette for screens, lecture search and review.
-
-On study screens the four confidence buttons remain a quiet segmented control. Right and wrong answers also get a tick
-or cross, so colour is never the only cue. Answer feedback uses a short transition, with confetti reserved for session
-ends, level-ups and finishing a lecture or section. Prompts and lesson text are capped at about 65 characters a line.
+The sidebar is slim and hides while studying. On phones it becomes a safe-area bottom bar. Lesson text and diagrams
+sit side by side on wide screens and stack on phones. Questions use plain full-width options and a four-part confidence
+control. Feedback shows the mark and what to improve first; model answers and marking points are in a disclosure.
+Reduced motion is respected. Confetti and XP remain on completion.
 
 ### Game layer (`engine/game.ts`)
 
