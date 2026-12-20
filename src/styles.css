@@ -449,7 +449,9 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; }
 .bdg .bn { font-size: var(--fs-caption); font-weight: 700; margin-top: 3px; line-height: 1.15; }
 .bdg.locked { opacity: 0.38; filter: grayscale(1); }
 .bdg.earned { border-color: rgba(var(--brand-rgb), 0.55); }
-.xp-chip { margin-left: auto; color: var(--muted); font-weight: 500; font-size: var(--fs-footnote); white-space: nowrap; }
+.xp-chip { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: var(--fs-body); color: var(--on-brand); background: var(--brand); padding: 4px 12px; border-radius: 999px; animation: xpPop 0.6s cubic-bezier(.2,1.2,.4,1) both; }
+.verdict .xp-chip { margin-left: auto; padding: 0; background: none; color: var(--muted); font-weight: 500; font-size: var(--fs-footnote); animation: none; }
+.wrap:has(.q-card) { padding-bottom: 12px; }
 .xp-parts { font-size: var(--fs-caption); color: var(--muted); margin-top: -4px; }
 .toasts { position: fixed; top: max(64px, calc(env(safe-area-inset-top) + 56px)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 60; pointer-events: none; }
 .toast { background: var(--card); color: var(--ink); border: 1px solid rgba(var(--brand-rgb), 0.6); box-shadow: var(--shadow-lg); padding: 10px 16px; border-radius: 10px; font-weight: 700; animation: toastIn 0.45s cubic-bezier(.2,1.4,.4,1); transition: opacity 0.4s, transform 0.4s; }
