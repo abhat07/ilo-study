@@ -727,16 +727,13 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
     <>
     <WrappedCards lecture={lecture} sections={data.sections} items={data.items} attempts={data.attempts} prediction={data.prediction} guess={data.guess} />
     <div class="card center">
-      <Ring value={1} size={110} stroke={10} />
-      <h2 style={{ marginTop: '10px' }}>{lecture.title}: lecture complete</h2>
+      <h2>{lecture.title}: lecture complete</h2>
       <p class="small muted">{data.sections.length} sections · {total} questions, all right in the end.</p>
       <details class="small muted"><summary>How spaced recap works</summary>Questions return for review before you are likely to forget them.</details>
-      <button class="btn primary big" disabled={st.due === 0} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>
-        {st.due ? `Recap now (${st.due} due)` : 'Nothing due for recap yet'}
-      </button>
+      {st.due > 0 && <button class="btn primary big" onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>Recap now ({st.due} due)</button>}
+      {next && <button class={'btn big' + (st.due ? '' : ' primary')} style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}
       <button class="btn" style={{ marginTop: '8px', width: '100%' }} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/page`)}>Fill in the lecture from memory</button>
       <BossButton lecture={lecture} />
-      {next && <button class="btn big" style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}
       <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>All lectures</button>
     </div>
     </>
