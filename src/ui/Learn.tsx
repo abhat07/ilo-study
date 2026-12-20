@@ -655,7 +655,8 @@ function ExplainCard({ section, ilo, onDone }: { section: LearnSection; ilo?: Il
           {section.points.map((p, i) => (
             <li key={i} style={{ '--i': i }}>
               <span>{p.label && <b>{p.label}: </b>}{p.text}{p.stressed && <span class="tag warn stressed"><Icon name="star" size={12} /> stressed</span>}</span>
-              <SourceQuote chunkId={p.chunkId} quote={p.quote} open={openQuote === i} onToggle={() => setOpenQuote(openQuote === i ? null : i)} />
+              <button type="button" class="study-tool-button" aria-expanded={openQuote === i} onClick={() => setOpenQuote(openQuote === i ? null : i)}>Source</button>
+              {openQuote === i && <SourceQuote chunkId={p.chunkId} quote={p.quote} />}
             </li>
           ))}
         </ol>
