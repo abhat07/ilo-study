@@ -533,6 +533,8 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   return (
     <div class="card paper explain step-card mod-edge">
       <div class="row small"><ModTag short={short} />{review && <span class="tag"><Icon name="chevron-left" size={12} /> Looking back</span>}{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
+      <div class="lesson-step-body">
+        <div class="lesson-step-copy">
       {index === 0 && (
         <>
           <h2 class="ex-title">{section.title}</h2>
@@ -546,8 +548,6 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
       </div>
       <div class="step-k">Step {index + 1} of {n}</div>
       <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording"><Icon name="star" size={12} /> Lecturer stressed this</span>}</h3>
-      <div class="lesson-step-body">
-        <div class="lesson-step-copy">
           <p class="step-text">{splitTerms(p.text, simple?.terms ?? []).map((part, i) => 'term' in part ? <button type="button" class="term-link" key={i} aria-expanded={openTerm === part.term} onClick={() => setOpenTerm(openTerm === part.term ? null : part.term)}>{part.term}</button> : <span key={i}>{part.text}</span>)}</p>
           {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
         </div>
