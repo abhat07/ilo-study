@@ -71,7 +71,7 @@ export function ProgressPage() {
       <div class="wrap progress-page">
         <PageTitle title="Progress" />
         <section class="progress-summary">
-          <div><h2>Streak</h2><strong>{home?.stats.streak ?? 0} days</strong><p>{home?.stats.todayXp ?? 0} of {DAILY_XP_GOAL.toLocaleString('en-GB')} XP</p><div class="bar thin" role="progressbar" aria-valuenow={Math.min(100, Math.round((home?.stats.todayXp ?? 0) / DAILY_XP_GOAL * 100))} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.min(100, (home?.stats.todayXp ?? 0) / DAILY_XP_GOAL * 100)}%` }} /></div></div>
+          <div><h2>Streak</h2><strong>{home?.stats.streak ?? 0} {home?.stats.streak === 1 ? 'day' : 'days'}</strong><p>{home?.stats.todayXp ?? 0} of {DAILY_XP_GOAL.toLocaleString('en-GB')} XP</p><div class="bar thin" role="progressbar" aria-valuenow={Math.min(100, Math.round((home?.stats.todayXp ?? 0) / DAILY_XP_GOAL * 100))} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.min(100, (home?.stats.todayXp ?? 0) / DAILY_XP_GOAL * 100)}%` }} /></div></div>
           {home && <div class="progress-quests"><DailyQuests quests={home.stats.quests} /></div>}
           <div><h2>This week</h2><strong>{week?.days.filter((d) => d.answers > 0).length ?? 0} of 7 days</strong></div>
           <div><h2>Study days · last 12 weeks</h2><div class="mock-heatmap" role="img" aria-label="Study activity for the last 12 weeks">{activity.map(({ d, count }) => <i key={d.toISOString()} class={`level-${count ? Math.min(3, Math.ceil(count / 8)) : 0}`} title={`${d.toLocaleDateString('en-GB')}: ${count} answers`} />)}</div></div>

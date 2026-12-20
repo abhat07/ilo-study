@@ -126,6 +126,8 @@ h1, .q-text, .question-text, .q-prompt { font-family: var(--font-serif); font-we
   .home-page { padding: 22px 18px; }
   .home-columns { gap: 22px; }
   .progress-summary { grid-template-columns: 1fr 1fr; }
+  .progress-summary > div:last-child { grid-column: 1 / -1; }
+  .progress-page .card { overflow-x: auto; }
   .mock-quests { grid-template-columns: 1fr; }
 }
 @media (max-width: 768px) {

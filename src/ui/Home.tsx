@@ -34,7 +34,7 @@ export function Home() {
   return <>
     <main class="home-page">
       <div class="home-heading"><h1>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''}</h1><a class="phone-plan" href="#/plan">Plan</a></div>
-      <p class="home-summary">{target && !start ? 'Today’s target is complete.' : [target && reviewsLeft(target) ? `${reviewsLeft(target)} reviews` : '', Number(lectureCount) ? `about ${Math.round(Number(lectureCount) * 2) / 2} lecture${Math.round(Number(lectureCount) * 2) / 2 === 1 ? '' : 's'}` : '', metrics.minutes ? `about ${metrics.minutes} min` : ''].filter(Boolean).join(', ')}</p>
+      <p class="home-summary">{target && !start ? 'Today’s target is complete.' : [target && reviewsLeft(target) ? `${reviewsLeft(target)} review${reviewsLeft(target) === 1 ? '' : 's'}` : '', Number(lectureCount) ? `${Math.round(Number(lectureCount) * 2) / 2} lecture${Math.round(Number(lectureCount) * 2) / 2 === 1 ? '' : 's'}` : '', metrics.minutes ? `about ${fmtMin(metrics.minutes)}` : ''].filter(Boolean).join(' · ')}</p>
       {start && <a class="btn primary home-start" href={`#${start.path}`}>Start</a>}
       <div class="home-columns">
         <section><h2>Today</h2>
