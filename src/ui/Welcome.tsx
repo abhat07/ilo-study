@@ -7,6 +7,7 @@ import { loadTarget } from '../plan/target';
 import { settings } from '../settings';
 import { examDaysText, greeting } from '../welcome';
 import { useLive } from './common';
+import { todayLine } from './Home';
 
 export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () => void }) {
   const [leaving, setLeaving] = useState(false);
@@ -62,12 +63,13 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
       {/* contents fade in once the data is ready, instead of numbers popping into an empty card */}
       <div class={`welcome-inner${data ? ' ready' : ''}`}>
         <div class="welcome-date">
-          {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+          Welcome to Cortex · {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </div>
         <h1>{greeting(now, data?.firstExam)}{settings.getName() ? `, ${settings.getName()}` : ''}</h1>
-        <p class="welcome-exams"><span class="welcome-dot" />{examDaysText(now, data?.exams ?? [])}</p>
+        <p class="welcome-exams">{examDaysText(now, data?.exams ?? [])}</p>
 
-        {data && <p class="welcome-summary">{data.game.streak} day streak · yesterday {data.yesterdayScore ?? 0}% · {data.reefNote ?? '0 creatures in the reef'}</p>}
+{data && <p class="welcome-today"><b>Today:</b> {todayLine(data.target)}</p>}
+        {data && <p class="welcome-summary">{[`${data.game.streak} day streak`, data.yesterdayScore === undefined ? '' : `yesterday ${data.yesterdayScore}%`, data.reefNote].filter(Boolean).join(' · ')}</p>}
         <div class="welcome-actions">
           <button class="btn primary" onClick={enter}>Continue</button>
         </div>

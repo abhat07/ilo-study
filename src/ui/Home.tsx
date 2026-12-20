@@ -10,6 +10,16 @@ import { onUpdatePending, updatePending } from '../update';
 import { themeFor, themeStyle } from './fun';
 import { fmtMin } from '../learn/progress';
 
+/** Today's plan in one line, shared by Home and the welcome. */
+export function todayLine(target: Parameters<typeof targetStart>[0]): string {
+  if (!target) return '';
+  if (!targetStart(target)) return 'Today’s target is complete.';
+  const reviews = reviewsLeft(target);
+  const lectures = Math.round(Number(fmtLectures(target.goal)) * 2) / 2;
+  const { minutes } = targetMetrics(target);
+  return [reviews ? `${reviews} review${reviews === 1 ? '' : 's'}` : '', lectures ? `${lectures} lecture${lectures === 1 ? '' : 's'}` : '', minutes ? `about ${fmtMin(minutes)}` : ''].filter(Boolean).join(' · ');
+}
+
 export function Home() {
   const data = useLive(load);
   const target = useLive(loadTarget);
@@ -27,14 +37,12 @@ export function Home() {
   const start = targetStart(target);
   const reviews = target?.modules ?? [];
   const exams = data?.cards.filter((card) => card.exam).map((card) => ({ label: card.m.short, date: card.exam })) ?? [];
-  const metrics = targetMetrics(target);
-  const lectureCount = fmtLectures(target?.goal ?? 0);
   const reefNeedsAttention = !!data && (data.reef.pending.length > 0 || data.reef.weather.level >= 2 || data.stats.streakInfo.bleach > 0);
   const aiNeedsAttention = !!ai && ((ai.cap !== null && ai.spent >= ai.cap * .9) || (!ai.ready && ai.reason !== 'offline'));
   return <>
     <main class="home-page">
       <div class="home-heading"><h1>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''}</h1><a class="phone-plan" href="#/plan">Plan</a></div>
-      <p class="home-summary">{target && !start ? 'Today’s target is complete.' : [target && reviewsLeft(target) ? `${reviewsLeft(target)} review${reviewsLeft(target) === 1 ? '' : 's'}` : '', Number(lectureCount) ? `${Math.round(Number(lectureCount) * 2) / 2} lecture${Math.round(Number(lectureCount) * 2) / 2 === 1 ? '' : 's'}` : '', metrics.minutes ? `about ${fmtMin(metrics.minutes)}` : ''].filter(Boolean).join(' · ')}</p>
+      <p class="home-summary">{todayLine(target)}</p>
       {start && <a class="btn primary home-start" href={`#${start.path}`}>Start</a>}
       <div class="home-columns">
         <section><h2>Today</h2>
