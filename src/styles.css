@@ -640,6 +640,8 @@ body[data-stage='miss'] .doodles.calm .doodle { opacity: 0.48; }
 /* lecture list + mini rings */
 .lec-row { display: flex; align-items: flex-start; gap: 12px; }
 .lec-row .btn { margin-top: 4px; }
+.lec-row .pring { margin-top: 4px; }
+.lec-row .pring b { font-size: var(--fs-caption); }
 .lec-row.next b { color: var(--brand); }
 .lec-row .lec-main { flex: 1; min-width: 0; }
 .lec-row .lec-main b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

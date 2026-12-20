@@ -89,6 +89,14 @@ describe('lesson progress', () => {
     expect(st2.done).toBe(true);
     expect(st2.frac).toBe(1);
   });
+  it('a later miss (boss, review) leaves a finished lecture finished, but still returns in an unfinished one', () => {
+    const lec: Lecture = { id: 'L1', moduleId: 'M', number: 1, title: 'x', fileIds: [], iloIds: ['S1', 'S2'], updatedAt: 0 };
+    const secs = [sec('S1', ['a'], 1), sec('S2', ['b'], 1)];
+    const after = lectureState(lec, secs, items, latestScores([at('a', 1, 1), at('b', 1, 2), at('a', 0.2, 3)]));
+    expect(after).toMatchObject({ done: true, frac: 1, currentSectionId: undefined });
+    const midway = lectureState(lec, secs, items, latestScores([at('a', 1, 1), at('a', 0.2, 3)]));
+    expect(midway).toMatchObject({ done: false, currentSectionId: secs[0].id });
+  });
 });
 
 import { DEFAULT_PACE, lectureMinutes, nextLessonStep } from '../src/learn/progress';

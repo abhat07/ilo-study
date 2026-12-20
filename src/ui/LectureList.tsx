@@ -4,6 +4,7 @@ import { go, useLive } from './common';
 import { TranscriptButton } from './Transcript';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
+import { Ring } from './Visual';
 
 /** The module's lectures, each with its progress ring, and what to do next. */
 export function LectureList({ moduleId }: { moduleId: string }) {
@@ -36,6 +37,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
           const path = r.st.done && r.st.due ? `/m/${moduleId}/l/${L.id}/recap` : `/m/${moduleId}/l/${L.id}`;
           return (
             <div key={L.id} class={'group-row lec-row' + (isNext ? ' next' : '') + (r.st.done ? ' done' : '')}>
+              {L.iloIds.length > 0 && <Ring value={r.st.frac} size={44} stroke={5} />}
               <div class="lec-main">
                 <div class="small muted">{L.number ? `Lecture ${L.number}` : 'Not tied to a lecture'}</div>
                 <b>{L.title}</b>

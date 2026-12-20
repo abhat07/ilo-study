@@ -307,7 +307,7 @@ requests that come straight from a web page ("Disallowed CORS origin"), and this
 **Let my computer write lessons** (Settings, on by default; `npm run write-ahead`). Lessons and mixed-review
 questions can be written by Claude Code on your Mac or PC, paid by your Claude subscription instead of the API.
 `scripts/write-ahead.mjs` runs the app's own code in Node with a throwaway database: it pulls the synced copy,
-writes the day's briefing (first run of the day), every lesson section still missing, predictions for any lecture
+writes every lesson section still missing, predictions for any lecture
 without them, and tops up any module with fewer than 10 unseen review questions,
 then syncs after each lecture (`scripts/writer.ts`). Only the AI call changes (`setBackend` in
 `src/ai/client.ts`): each one is a `claude -p` run with the same model (Haiku 5.5), effort, instructions and
@@ -372,7 +372,8 @@ got right; your prediction against the answer; and how sure you felt against how
 the 5 hardest questions you've met in it (most missed, then closest to forgotten, written and ordering questions
 first). All 5 right in one go wins a rare reef creature (great hammerhead, hawksbill turtle, ocean sunfish, leafy
 seadragon, zebra shark, dugong, in that order). A miss is saved straight away, and the boss returns the next day
-with a fresh set. Answers count like any others. Record: kv `reef:boss:<lectureId>` `{at, upd, won, used}`;
+with a fresh set. Answers count like any others,
+but a miss there (or in any later review) never reopens a finished lecture: FSRS brings the question back instead. Record: kv `reef:boss:<lectureId>` `{at, upd, won, used}`;
 `at` never changes and `upd` grows, so sync keeps the latest try everywhere.
 
 ## Essay building blocks
@@ -556,7 +557,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 * Everything uses Haiku 5.5, including marking written answers (about 0.02p each, 25 times cheaper than Sonnet).
   Sonnet only re-marks when Haiku is unsure or you dispute a mark. Select-all and calculation answers are marked on
   the device, free.
-* The write-ahead computer's jobs (lessons, predictions, briefing, past-paper style guides, context questions for
+* The write-ahead computer's jobs (lessons, predictions, past-paper style guides, context questions for
   older lessons) use your Claude subscription, not the API.
 * Mixed-review questions are only written when you start a mixed review and its pool runs low, not in the
   background (lessons have their own).
@@ -654,8 +655,8 @@ It is all hand-drawn SVG with real species and one true fact each: 67 creatures 
   table, …) from the XP earned on it, so the reef grows with every answer.
 * **Schools from lectures.** Each lecture you finish adds 3 fish to that module's school (blue-green chromis,
   sea goldies, …), so many lectures build one big shoal. Every 3rd lecture of a module also brings a special
-  creature (clownfish in an anemone, octopus, moray, giant clam, …). The lecture list shows what each lecture adds.
-  A lecture's fish stay even if a later wrong answer drops its ring below 100%.
+  creature (clownfish in an anemone, octopus, moray, giant clam, …). A later
+  wrong answer doesn't take a finished lecture's fish or its full ring away.
 * **A choice at every level-up.** Pick one of 3 creatures (47 to collect). The offers are the same on every device.
 * **Streak visitors.** 3 days: cleaner shrimp; 7: green sea turtle; 14: manta ray; 30: whale shark;
   60: humpback whale; 100: coelacanth.

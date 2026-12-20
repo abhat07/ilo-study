@@ -446,12 +446,13 @@ function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lect
         <ol class="flow-map">
           {data.sections.map((s) => {
             const ss = sectionState(s, data.items, data.latest);
-            const state = ss.done ? 'done' : s.id === currentId ? 'now' : 'next';
+            const read = ss.done || st.done; // a finished lecture's sections stay ticked
+            const state = read ? 'done' : s.id === currentId ? 'now' : 'next';
             const readTo = readToOf(s);
             return (
               <li key={s.id} class={state}>
-                <button class="fm-node" disabled={!ss.done && !readTo} onClick={() => onOpen(s)} title="Re-read this section">
-                  <span class="dot">{ss.done ? '✓' : ''}</span>
+                <button class="fm-node" disabled={!read && !readTo} onClick={() => onOpen(s)} title="Re-read this section">
+                  <span class="dot">{read ? '✓' : ''}</span>
                   <span class="fm-text">
                     <b>{s.title}</b>
                     <span>{ss.total ? `${ss.correct}/${ss.total}` : 'no slides matched'}</span>

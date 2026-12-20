@@ -4,7 +4,8 @@
  * A section is taught in small steps: read one point, answer its question(s), answer a link-back question
  * tying it to the step before, then move on. It is complete only when every step has been read AND your
  * most recent answer to every one of its questions was correct. Wrong answers keep coming back until they are right, so the lecture ring
- * stalls rather than moving on with gaps. Once a lecture reaches 100% it switches to spaced recap (FSRS).
+ * stalls rather than moving on with gaps. Once a lecture reaches 100% it switches to spaced recap (FSRS) and stays
+ * finished: a later miss (boss, review, recap) is rescheduled by FSRS, it doesn't reopen the lecture.
  */
 import type { Attempt, Item, LearnSection, Lecture } from '../types';
 import { isDue, retrievability } from '../engine/scheduler';
@@ -17,14 +18,17 @@ const EXPLAIN_SHARE = 0.1;
 /** Done with for this lesson: right (70%+), or already re-asked once in the same session. A missed one returns through FSRS reviews from tomorrow. */
 const settled = (l?: { score: number; retry?: boolean }) => !!l && (l.score >= CORRECT || !!l.retry);
 
-export type Latest = Map<string, { score: number; at: number; retry?: boolean }>;
+/** The latest answer per question; `once` = some answer to it was settled, so a finished lecture stays finished. */
+export type Latest = Map<string, { score: number; at: number; retry?: boolean; once?: boolean }>;
 
 export function latestScores(attempts: Attempt[]): Latest {
   const m: Latest = new Map();
   for (const a of attempts) {
     if (a.elaboration) continue;
     const cur = m.get(a.itemId);
-    if (!cur || a.at > cur.at) m.set(a.itemId, { score: a.disputed ? 1 : a.score, at: a.at, retry: a.retry });
+    const mine = { score: a.disputed ? 1 : a.score, at: a.at, retry: a.retry };
+    const once = !!cur?.once || settled(mine);
+    m.set(a.itemId, { ...(!cur || a.at > cur.at ? mine : cur), once });
   }
   return m;
 }
@@ -79,11 +83,14 @@ export function lectureState(lecture: Lecture, sections: LearnSection[], items: 
     if (!st.done && !current) current = s.id;
   }
   const frac = sum / expected;
-  const done = mine.length >= lecture.iloIds.length && mine.length > 0 && !current;
+  // finished = every step read and every question settled at some point
+  const finished = mine.every((s) => liveItems(s, items).every((i) => latest.get(i.id)?.once)
+    && (s.points.length ? readToOf(s) >= s.points.length : !!s.seenAt));
+  const done = mine.length >= lecture.iloIds.length && mine.length > 0 && (!current || finished);
   const due = done
     ? dueKeys(mine.flatMap((s) => liveItems(s, items)), now).size
     : 0;
-  return { frac: done ? 1 : Math.min(frac, 0.99), done, started, sections: mine.length, expected, currentSectionId: current, due };
+  return { frac: done ? 1 : Math.min(frac, 0.99), done, started, sections: mine.length, expected, currentSectionId: done ? undefined : current, due };
 }
 
 export type LessonStep = { kind: 'read'; index: number } | { kind: 'item'; item: Item; review: boolean } | null;

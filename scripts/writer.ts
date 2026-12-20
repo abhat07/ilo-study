@@ -14,7 +14,6 @@ import { describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer'
 import { predictionFor, writePrediction } from '../src/learn/predict';
 import { needsSimple, simpleFor, writeSimple } from '../src/learn/simple';
 import { sectionsOf } from '../src/learn/lectures';
-import { writeBriefing } from '../src/learn/briefing';
 import { papersFor } from '../src/papers/store';
 import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
@@ -85,11 +84,6 @@ export async function run({ remote, backend, device, modules = [], log = console
   let simpleLeft = SIMPLE_PER_RUN;
   const activeItems = async (moduleId: string) => (await byModule('items', moduleId)).filter((i) => i.status === 'active').length;
   try {
-    // first run of the day: the morning briefing
-    if (!want.length) {
-      report.briefing = await writeBriefing();
-      if (report.briefing) log('Wrote this morning’s briefing.');
-    }
     for (const mod of mods) {
       // past papers: read once for the module's exam style guide (and which ILOs they examine)
       for (const p of (await papersFor(mod.id)).filter((x) => !x.guide)) {
@@ -275,7 +269,7 @@ export async function run({ remote, backend, device, modules = [], log = console
     report.error = (e as Error).message;
   }
   // only report (and push) when something happened, so a run with nothing to do leaves no trace
-  if (report.sections || report.questions || report.predictions || report.simple || report.briefing || report.papers || report.context || report.error) {
+  if (report.sections || report.questions || report.predictions || report.simple || report.papers || report.context || report.error) {
     report.upd = Date.now();
     await kvSet(WRITER_KEY, report);
     await syncOnce(remote, device);
