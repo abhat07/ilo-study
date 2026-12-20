@@ -38,12 +38,12 @@ export function ReefPage() {
             <div class="reef-hud bottom"><span class="grow" /><MotionChip /></div>
           </div>
           {full && <FullReef reef={reef} onClose={() => location.replace('#/reef')} />}
-          {memory && <div class="reef-note season" role="status">🏺 <b>Souvenir {memory.n}</b>: {memory.memory} <button class="btn sm ghost" onClick={() => setMemory(null)}>Close</button></div>}
+          {memory && <div class="reef-note season" role="status"><b>Souvenir {memory.n}</b>: {memory.memory} <button class="btn sm ghost" onClick={() => setMemory(null)}>Close</button></div>}
           <ReefNotice reef={reef} />
           <SeasonNote reef={reef} full />
         </div>
         {reef.pending.length > 0 && (
-          <button class="btn primary big" onClick={() => setPicking(true)}>🎁 Choose a new creature ({reef.pending.length} waiting)</button>
+          <button class="btn primary big" onClick={() => setPicking(true)}>Choose a new creature ({reef.pending.length} waiting)</button>
         )}
         {picking && <PickModal reef={reef} onClose={() => setPicking(false)} />}
 
@@ -52,9 +52,9 @@ export function ReefPage() {
             <div><b>{reef.polyps}</b><span>polyps</span></div>
             <div><b>{reef.creatures}</b><span>creatures</span></div>
             <div><b>{reef.owned.length}</b><span>of {SCHOOLS.length + LECTURE_SPECIALS.length + STREAK_VISITORS.length + TARGET_VISITORS.length + BOSS_CREATURES.length + NIGHT_CREATURES.length + SEASONAL.length + PICKS.length} species</span></div>
-            <div><b>🔥 {g.streak}</b><span>day streak</span></div>
+            <div><b>{g.streak}</b><span>day streak</span></div>
             <div><b>{si.longest}</b><span>longest</span></div>
-            <div><b>❄️ {si.freezes}</b><span>freezes</span></div>
+            <div><b>{si.freezes}</b><span>freezes</span></div>
           </div>
           <p class="small muted" style={{ marginBottom: '0px' }}>
             Every {POLYP_XP} XP lays down a polyp, so the coral grows with every answer. Each module grows its own coral, each
@@ -68,7 +68,7 @@ export function ReefPage() {
         <StreakCard reef={reef} />
 
         <div class="card">
-          <h2>🪸 Your corals</h2>
+          <h2>Your corals</h2>
           {reef.modules.map((m) => (
             <div class="coral-row" key={m.id}>
               <div class="coral-sw" style={{ background: `linear-gradient(135deg, ${m.coral.c}, ${m.coral.c2})` }} />
@@ -81,16 +81,16 @@ export function ReefPage() {
           ))}
         </div>
 
-        <Collection reef={reef} title="🐟 Schools" sub="+3 fish for every lecture you finish in that module" list={SCHOOLS.slice(0, Math.max(1, reef.modules.length))} how={(o) => `Finish lectures in ${reef.modules[SCHOOLS.indexOf(o)]?.short ?? 'a module'}`} />
-        <Collection reef={reef} title="✨ Lecture creatures" sub="Every 3rd lecture of a module brings one of these" list={LECTURE_SPECIALS} how={() => 'Finish every 3rd lecture of a module'} />
-        <Collection reef={reef} title="🌊 Streak visitors" sub="Arrive when your streak reaches their length, and stay" list={STREAK_VISITORS} how={(o) => `Reach a ${o.streakAt}-day streak`} />
-        <Collection reef={reef} title="🎯 Target visitors" sub="Hit your daily target this many days in a row" list={TARGET_VISITORS} how={(o) => `Hit your daily target ${o.streakAt} days in a row`} />
-        <Collection reef={reef} title="⚔️ Boss trophies" sub="Beat a finished lecture's boss (its 5 hardest questions, all right in one go)" list={BOSS_CREATURES} how={() => 'Beat a lecture boss'} />
-        <Collection reef={reef} title="🌙 Night dives" sub={`Answer questions between sunset and sunrise (${reef.nightAnswers} so far); they only come out at night`} list={NIGHT_CREATURES} how={(o) => `${o.streakAt} answers at night`} />
+        <Collection reef={reef} title="Schools" sub="+3 fish for every lecture you finish in that module" list={SCHOOLS.slice(0, Math.max(1, reef.modules.length))} how={(o) => `Finish lectures in ${reef.modules[SCHOOLS.indexOf(o)]?.short ?? 'a module'}`} />
+        <Collection reef={reef} title="Lecture creatures" sub="Every 3rd lecture of a module brings one of these" list={LECTURE_SPECIALS} how={() => 'Finish every 3rd lecture of a module'} />
+        <Collection reef={reef} title="Streak visitors" sub="Arrive when your streak reaches their length, and stay" list={STREAK_VISITORS} how={(o) => `Reach a ${o.streakAt}-day streak`} />
+        <Collection reef={reef} title="Target visitors" sub="Hit your daily target this many days in a row" list={TARGET_VISITORS} how={(o) => `Hit your daily target ${o.streakAt} days in a row`} />
+        <Collection reef={reef} title="Boss trophies" sub="Beat a finished lecture's boss (its 5 hardest questions, all right in one go)" list={BOSS_CREATURES} how={() => 'Beat a lecture boss'} />
+        <Collection reef={reef} title="Night dives" sub={`Answer questions between sunset and sunrise (${reef.nightAnswers} so far); they only come out at night`} list={NIGHT_CREATURES} how={(o) => `${o.streakAt} answers at night`} />
         <Structures reef={reef} />
         <Souvenirs list={reef.souvenirs} />
-        <Collection reef={reef} title="🗓 Seasonal visitors" sub="Reach your daily goal on enough days during a seasonal event" list={SEASONAL} how={(o) => seasonHow(reef, o)} />
-        <Collection reef={reef} title="🎁 Level-up creatures" sub="Choose one of three at every level-up" list={PICKS} how={() => 'Choose at a level-up'} />
+        <Collection reef={reef} title="Seasonal visitors" sub="Reach your daily goal on enough days during a seasonal event" list={SEASONAL} how={(o) => seasonHow(reef, o)} />
+        <Collection reef={reef} title="Level-up creatures" sub="Choose one of three at every level-up" list={PICKS} how={() => 'Choose at a level-up'} />
       </div>
     </>
   );
@@ -138,7 +138,7 @@ function StreakCard({ reef }: { reef: ReefState }) {
   };
   return (
     <div class="card">
-      <h2>🔥 Streak</h2>
+      <h2>Streak</h2>
       <div class="tiers">
         {TIERS.map((t) => (
           <div key={t.at} class={'tier' + (g.streak >= t.at ? ' on' : '') + (si.tier.at === t.at ? ' now' : '')}>
@@ -148,17 +148,17 @@ function StreakCard({ reef }: { reef: ReefState }) {
           </div>
         ))}
       </div>
-      <h3>🧬 Your last 5 weeks, as a gel</h3>
+      <h3>Your last 5 weeks, as a gel</h3>
       <Gel days={si.days.slice(-35)} />
-      <p class="small muted">Each lane is a day; the brighter and thicker the band, the more you answered. ❄️ a freeze covered it, 🩹 repaired, 💤 rest day.</p>
+      <p class="small muted">Each lane is a day; brighter and thicker bands mean more answers. The marks show freezes, repairs and rest days.</p>
       <ul class="small streak-rules">
         <li><b>Any answer counts.</b> One question keeps the streak alive on a bad day.</li>
-        <li><b>❄️ Cryptobiosis freezes</b> ({si.freezes}/{MAX_FREEZES}): every 7 days of streak earns one. A missed day uses one automatically, like a tardigrade drying out and reviving later.</li>
-        <li><b>🩹 Repair window:</b> miss a day with no freeze and you have 2 days to save the streak with a big day of {REPAIR_GOAL} answers.</li>
-        <li><b>⚡ Streak boost:</b> +10% XP for each full week of streak (up to +50%), on days you reach your goal of {DAILY_GOAL}.{si.boostToday > 0 ? ` Today: +${Math.round(si.boostToday * 100)}%.` : ''}</li>
-        <li><b>🤍 Bleaching:</b> each missed day drains colour from the coral. One study day brings it straight back.</li>
+        <li><b>Cryptobiosis freezes</b> ({si.freezes}/{MAX_FREEZES}): every 7 days of streak earns one. A missed day uses one automatically, like a tardigrade drying out and reviving later.</li>
+        <li><b>Repair window:</b> miss a day with no freeze and you have 2 days to save the streak with a big day of {REPAIR_GOAL} answers.</li>
+        <li><b>Streak boost:</b> +10% XP for each full week of streak (up to +50%), on days you reach your goal of {DAILY_GOAL}.{si.boostToday > 0 ? ` Today: +${Math.round(si.boostToday * 100)}%.` : ''}</li>
+        <li><b>Bleaching:</b> each missed day drains colour from the coral. One study day brings it straight back.</li>
       </ul>
-      <label class="field">💤 Rest day (never breaks the streak; starts tomorrow)</label>
+      <label class="field">Rest day (never breaks the streak; starts tomorrow)</label>
       <select value={String(si.restDay)} onChange={(e) => void setRest(Number(e.currentTarget.value))}>
         <option value="-1">No rest day</option>
         {WEEKDAYS.map((d, i) => <option value={String(i)}>{d}</option>)}
@@ -187,9 +187,9 @@ function Gel({ days }: { days: DayInfo[] }) {
             {d && d.answers > 0 && (
               <rect x={x + 3} y={y + 22 - amt * 6} width={lane - 6} height={2 + amt * 10} rx="2" fill="#9cc0ff" opacity={0.35 + amt * 0.65} style={{ filter: 'drop-shadow(0 0 3px #4f7dff)' }} />
             )}
-            {d && d.status === 'frozen' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">❄️</text>}
-            {d && d.status === 'repaired' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">🩹</text>}
-            {d && d.status === 'rest' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">💤</text>}
+            {d && d.status === 'frozen' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">F</text>}
+            {d && d.status === 'repaired' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">R</text>}
+            {d && d.status === 'rest' && <text x={x + lane / 2} y={y + 27} text-anchor="middle" font-size="12">·</text>}
             {d && d.status === 'today' && <rect x={x} y={y} width={lane} height={rowH - 8} rx="3" fill="none" stroke="#4f7dff" stroke-dasharray="3 2" />}
             {d && <text x={x + lane / 2} y={y + rowH - 11} text-anchor="middle" font-size="7" fill="#7f8db0">{new Date(d.date).getDate()}</text>}
           </g>
@@ -216,7 +216,7 @@ function Structures({ reef }: { reef: ReefState }) {
   const has = new Set(reef.structures);
   return (
     <div class="card">
-      <div class="row spread"><h2>🏗️ Reef structures</h2><span class="tag">{has.size}/{STRUCTURES.length}</span></div>
+      <div class="row spread"><h2>Reef structures</h2><span class="tag">{has.size}/{STRUCTURES.length}</span></div>
       <p class="small muted">Scenery that gives your reef height. The kelp grows with every lecture you finish; the rest are earned, sparingly.</p>
       <ul class="small struct-list">
         <li class="earned"><b>🌾 {KELP.name}</b> <i class="muted">{KELP.latin}</i> · {Math.round(reef.kelp * 100)}% of the way to the surface<div class="muted">{KELP.fact}</div></li>
@@ -234,7 +234,7 @@ function Structures({ reef }: { reef: ReefState }) {
 function Souvenirs({ list }: { list: Souvenir[] }) {
   return (
     <div class="card">
-      <h2>🏺 Souvenirs</h2>
+      <h2>Souvenirs</h2>
       <p class="small muted">Every {SECTIONS_PER_SOUVENIR} lesson sections you finish leave an object on the seabed. Tap one in the reef, or read them here.</p>
       {list.length === 0 && <p class="small">Your first souvenir arrives after {SECTIONS_PER_SOUVENIR} finished sections.</p>}
       <ul class="small">{[...list].reverse().map((s) => <li key={s.n}><b>#{s.n} {s.kind}</b> · {s.memory}</li>)}</ul>

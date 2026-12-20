@@ -17,7 +17,7 @@ npm run dev                                             # local app; demo mode v
 
 - `src/main.tsx`: hash router, app shell (sidebar in `ui/Sidebar.tsx`)
 - `src/types.ts`: data model · `src/db.ts`: IndexedDB schema and helpers · `src/backup.ts`: export/import (new stored fields must go here) · `src/settings.ts`: localStorage settings · `src/mode.ts`: demo flag (separate DB, fake AI, no sync)
-- `src/styles.css`: all styles in one file (~1300 lines). Light/dark tokens are defined once; reuse them, don't add new colours
+- `src/styles.css`: all styles in one file (~1300 lines). Light/dark tokens are defined once; reuse them
 - `src/ai/`: `client.ts` is the only path to the API (spend cap, logging) · `pricing.ts` model routing · `prompts.ts` prompts and schemas · `mock.ts` demo fake
 - `src/engine/`: `scheduler.ts` FSRS · `session.ts` next question + local marking · `generate.ts` question writing · `marking.ts` AI marking · `mastery.ts` · `boss.ts` · `game.ts`/`streak.ts` XP
 - `src/learn/`: lessons. `core.ts`/`points.ts`/`sections.ts` content, `progress.ts` time estimates, `writeAhead.ts`/`writer.ts` lesson writing, `briefing.ts`, `map.ts`, `predict.ts`
@@ -36,6 +36,6 @@ npm run dev                                             # local app; demo mode v
 - Other sessions edit this folder at the same time. If `git status` isn't clean, work in a git worktree off origin/main (symlink `node_modules`), rebase, then `git push origin HEAD:main`.
 - Every push to main deploys live. Small UI changes: test, then push. Features, data, sync, marking, anything costing money: ask first.
 - No new ongoing AI cost; prefer free or local. Ideas the user already declined are in memory (`ilo-study-open-findings.md`): don't suggest them again.
-- Cortex look: Inter font; navy dark and pale light surfaces follow the Mac; floating icon dock; flat dashboard cards; Glass only on the intro and welcome; pill buttons; electric blue, ice blue and gradient violet accents. Home is a one-screen neural network with Today, Knowledge and Progress hubs. Wrong answers stay violet.
+- Look: Apple structure with Claude warmth. Warm off-white or charcoal surfaces, serif page headings and question text (local fonts only), system sans for everything else. One accent per screen: clay on shared pages, teal throughout Genetics, blue throughout AMB. Plain lists before cards. No gradients, glows, background drawings or emoji in the interface (line icons from `ui/Icon.tsx`); motion is short fades. One primary button per screen. Slim left sidebar, hidden while studying. Home, short questions, lesson steps and the Progress summary fit one Mac screen. Wrong answers stay violet.
 - Plain British English in UI text and the README. Update the README section when a feature's behaviour changes.
 - Keep diffs small, reuse existing helpers, and add one test for risky logic (scheduling, marking, sync, data writes).

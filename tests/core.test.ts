@@ -316,7 +316,7 @@ describe('pricing', () => {
   });
 });
 
-import { computeGame, levelFor as gameLevel, xpForAttempt } from '../src/engine/game';
+import { computeGame, dayKey, levelFor as gameLevel, xpForAttempt } from '../src/engine/game';
 import { CONF_PROB } from '../src/engine/mastery';
 
 describe('game layer', () => {
@@ -345,6 +345,12 @@ describe('game layer', () => {
     expect(gameLevel(100).level).toBe(2);
     expect(gameLevel(300).level).toBe(3);
     expect(gameLevel(300).title).toBe('Gene');
+  });
+  it('keeps the daily target bonus at 100 XP without changing past XP totals', () => {
+    const now = new Date('2026-12-19T12:00:00').getTime();
+    const before = computeGame([], [], now).xp;
+    const after = computeGame([], [], now, [], [dayKey(now)]).xp;
+    expect(after - before).toBe(100);
   });
   it('derives streak, quests and badges from history', () => {
     const now = new Date('2026-11-24T12:00:00').getTime();

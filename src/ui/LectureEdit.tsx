@@ -4,7 +4,6 @@ import { byModule, db, notifyChange } from '../db';
 import type { Ilo, Lecture, SourceFile } from '../types';
 import { buildLectures, saveLecture } from '../learn/lectures';
 import { Spinner, TopBar, go } from './common';
-import { Doodles } from './Doodles';
 import { ask } from './Confirm';
 import { PageTitle } from './EmptyState';
 
@@ -56,7 +55,6 @@ export function LectureEdit({ moduleId }: { moduleId: string }) {
 
   return (
     <div class="has-doodles">
-      <Doodles set="settings" />
       <TopBar title="Edit lectures" back={`/m/${moduleId}`} />
       <div class="wrap">
         <PageTitle title="Edit lectures" sub="Fix the automatic grouping" />

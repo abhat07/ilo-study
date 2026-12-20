@@ -26,12 +26,12 @@ export function WeekReportCard({ r, onClose }: { r: WeekReport; onClose?: () => 
         <h2><Icon name="reef" /> {ongoing ? 'Your reef this week' : 'Your reef last week'}</h2>
         <span class="small muted">{fmt(r.start)} – {fmt(r.end - 1)}</span>
       </div>
-      {r.bestWeekEver && !ongoing && <div class="reef-note ok">🏆 Your best week yet!</div>}
+      {r.bestWeekEver && !ongoing && <div class="reef-note ok">Your best week yet!</div>}
       <div class="wk-stats">
         <div><b>+{r.xp}</b><span>XP{r.xpLastWeek || r.xp ? ` (${diff >= 0 ? '+' : ''}${diff} vs the week before)` : ''}</span></div>
-        <div><b>🪸 {r.polyps}</b><span>polyps grown</span></div>
+        <div><b>{r.polyps}</b><span>polyps grown</span></div>
         <div><b>{r.answered}</b><span>answered · {r.answered ? Math.round((r.correct / r.answered) * 100) : 0}% right</span></div>
-        <div><b>🐟 {fish}</b><span>fish from {r.lectures.length} lecture{r.lectures.length === 1 ? '' : 's'}</span></div>
+        <div><b>{fish}</b><span>fish from {r.lectures.length} lecture{r.lectures.length === 1 ? '' : 's'}</span></div>
       </div>
       <div class="wk-days" aria-label={`Studied on ${studied} of 7 days, daily goal on ${goalDays}`}>
         {r.days.map((d, i) => (

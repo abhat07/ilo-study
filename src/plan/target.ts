@@ -60,6 +60,7 @@ export function reviewForecast(items: Item[], now: number, days = 7): number[] {
 }
 
 export const TARGET_XP = 100;
+export const DAILY_XP_GOAL = 1000;
 /** Most of today's newly due reviews the target asks for (on top of the whole backlog). */
 export const REVIEW_CAP = 30;
 /** Most reviews asked for in a revision day once no earlier exam is left (more only if they wouldn't fit before the exam). */

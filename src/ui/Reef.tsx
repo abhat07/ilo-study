@@ -7,7 +7,6 @@ import type { Organism } from '../reef/catalogue';
 import { choosePick, offersFor, type ReefState } from '../reef/state';
 import { REPAIR_GOAL } from '../engine/streak';
 import { go } from './common';
-import { Notepad } from './Notepad';
 import { toast } from './fun';
 import { MotionChip } from './motion';
 import { daysUntil } from '../reef/seasons';
@@ -439,11 +438,11 @@ export function ReefCard({ reef }: { reef: ReefState }) {
         {/* wide screens: a landscape 480×300 tile at the top of the dashboard's middle column */}
         <ReefTank reef={reef} H={typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1320px)').matches ? 300 : 250} onClick={() => go('/reef')} />
         <div class="reef-hud top">
-          <span class="rchip" title="Every 50 XP lays down a polyp">🪸 {reef.polyps} polyps</span>
-          <span class="rchip" title="Creatures living in your reef">🐠 {reef.creatures}</span>
+          <span class="rchip" title="Every 50 XP lays down a polyp">{reef.polyps} polyps</span>
+          <span class="rchip" title="Creatures living in your reef">{reef.creatures} creatures</span>
           <span class="grow" />
-          <span class="rchip" title={`${si.tier.name}: ${si.tier.desc}`}>🔥 {g.streak}</span>
-          {si.freezes > 0 && <span class="rchip" title="Streak freezes: each one covers a missed day automatically">❄️ {si.freezes}</span>}
+          <span class="rchip" title={`${si.tier.name}: ${si.tier.desc}`}>{g.streak} day streak</span>
+          {si.freezes > 0 && <span class="rchip" title="Each freeze covers a missed day automatically">{si.freezes} freezes</span>}
           <button class="rchip reef-expand" title="Full screen" aria-label="Show the reef full screen" onClick={() => setFull(true)}>⛶</button>
         </div>
         <div class="reef-hud bottom">
@@ -453,7 +452,7 @@ export function ReefCard({ reef }: { reef: ReefState }) {
         </div>
       </div>
       {reef.pending.length > 0 && (
-        <button class="gift-btn" onClick={() => setPicking(true)}>🎁 Level up! Choose a new creature for your reef{reef.pending.length > 1 ? ` (${reef.pending.length} waiting)` : ''}</button>
+        <button class="gift-btn" onClick={() => setPicking(true)}>Level up: choose a new creature for your reef{reef.pending.length > 1 ? ` (${reef.pending.length} waiting)` : ''}</button>
       )}
       <ReefNotice reef={reef} />
       <SeasonNote reef={reef} />
@@ -493,22 +492,22 @@ export function ReefNotice({ reef }: { reef: ReefState }) {
   if (si.repair) {
     return (
       <div class="reef-note repair">
-        🩹 Your <b>{si.repair.saved}-day streak</b> broke. Save it with a big day: answer <b>{REPAIR_GOAL}</b> questions today ({si.repair.done}/{REPAIR_GOAL}).
+        Your <b>{si.repair.saved}-day streak</b> broke. Save it with a big day: answer <b>{REPAIR_GOAL}</b> questions today ({si.repair.done}/{REPAIR_GOAL}).
         <div class="bar thin"><span style={{ width: `${Math.min(100, (si.repair.done / REPAIR_GOAL) * 100)}%` }} /></div>
       </div>
     );
   }
   if (reef.weather.level >= 2) {
-    return <div class="reef-note bleach">{reef.weather.level === 3 ? '⛈️' : '🌧️'} {WEATHER[reef.weather.level]} over your reef: {reef.weather.due} reviews are overdue. Clear them (any session) and the water clears.</div>;
+    return <div class="reef-note bleach">{WEATHER[reef.weather.level]} over your reef: {reef.weather.due} reviews are overdue. Clear them (any session) and the water clears.</div>;
   }
   if (si.bleach > 0) {
-    return <div class="reef-note bleach">🤍 Your coral is bleaching after {si.missedInARow} missed day{si.missedInARow === 1 ? '' : 's'}. Answer anything today and the colour comes straight back.</div>;
+    return <div class="reef-note bleach">Your coral is bleaching after {si.missedInARow} missed day{si.missedInARow === 1 ? '' : 's'}. Answer anything today and the colour comes straight back.</div>;
   }
   if (!si.studiedToday && g.streak > 0) {
-    return <div class="reef-note">🔥 Answer one question today to keep your {g.streak}-day streak{si.boostToday > 0 ? `, and reach your daily goal for +${Math.round(si.boostToday * 100)}% XP` : ''}.</div>;
+    return <div class="reef-note">Answer one question today to keep your {g.streak}-day streak{si.boostToday > 0 ? `, and reach your daily goal for +${Math.round(si.boostToday * 100)}% XP` : ''}.</div>;
   }
   if (si.studiedToday && si.boostToday > 0) {
-    return <div class="reef-note ok">⚡ Streak boost: +{Math.round(si.boostToday * 100)}% XP today {g.goal.done >= g.goal.target ? `(+${g.boostXpToday} XP so far)` : `once you reach your daily goal (${g.goal.done}/${g.goal.target})`}.</div>;
+    return <div class="reef-note ok">Streak boost: +{Math.round(si.boostToday * 100)}% XP today {g.goal.done >= g.goal.target ? `(+${g.boostXpToday} XP so far)` : `once you reach your daily goal (${g.goal.done}/${g.goal.target})`}.</div>;
   }
   return null;
 }
@@ -519,7 +518,7 @@ export function PickModal({ reef, onClose }: { reef: ReefState; onClose: () => v
   const offers = level ? offersFor(level, ownedPicks) : [];
   const choose = async (o: Organism) => {
     await choosePick(level, o.id);
-    toast(`✨ <b>${o.name}</b> moved into your reef`);
+    toast(`<b>${o.name}</b> moved into your reef`);
     if (reef.pending.length <= 1) onClose();
   };
   if (!level) return null;
@@ -527,7 +526,7 @@ export function PickModal({ reef, onClose }: { reef: ReefState; onClose: () => v
     <div class="modal-back" onClick={onClose}>
       <div class="modal card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Choose a creature">
         <div class="row spread">
-          <h2>🎁 Level {level}: choose a creature</h2>
+          <h2>Level {level}: choose a creature</h2>
           <button class="btn sm ghost" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <p class="small muted" style={{ marginTop: '0px' }}>It joins your reef for good. {reef.pending.length > 1 ? `${reef.pending.length - 1} more to choose after this.` : ''}</p>
@@ -581,7 +580,6 @@ export function FullReef({ reef, onClose }: { reef: ReefState; onClose: () => vo
       <ReefTank reef={reef} H={H} live />
       <button class={'full-reef-x' + (showX ? ' on' : '')} onClick={(e) => { e.stopPropagation(); close(); }} aria-label="Exit full screen">✕</button>
       {/* only what's inside this box shows while it is full screen */}
-      <Notepad />
     </div>,
     document.body,
   );

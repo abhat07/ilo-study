@@ -9,7 +9,6 @@ import type { Ilo, Item, Lecture } from '../types';
 import { Spinner, TopBar, go, useLive } from './common';
 import { confetti } from './fun';
 import { QuestionCard } from './QuestionCard';
-import { FocusMode } from './Focus';
 import { Icon } from './Icon';
 
 const winsSoFar = async () => {
@@ -91,7 +90,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
     void syncNow('boss');
     if (won) {
       setPrize(BOSS_CREATURES[before % BOSS_CREATURES.length].name);
-      confetti(window.innerWidth / 2, 160, 140);
+      confetti(window.innerWidth / 2, 160, 24);
     }
     setPhase(won ? 'won' : 'lost');
   };
@@ -99,14 +98,12 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
   const title = `Boss · ${lecture ? `L${lecture.number} ${lecture.title}` : ''}`;
   return (
     <div>
-      <TopBar title={title} back={`/m/${moduleId}/l/${lectureId}`} />
-      {phase === 'fight' && <FocusMode />}
+      <TopBar title={title} back={`/m/${moduleId}/l/${lectureId}`} study />
       <div class="wrap">
         {phase === 'loading' && <div class="center muted"><Spinner /></div>}
         {phase === 'blocked' && <div class="card"><p>{msg}</p><button class="btn" onClick={() => go(`/m/${moduleId}/l/${lectureId}`)}>Back</button></div>}
         {phase === 'intro' && (
           <div class="card center boss-card">
-            <div class="wr-big">⚔️</div>
             <h2>The {lecture?.title} boss</h2>
             <p>{BOSS_SIZE} of this lecture's hardest questions, picked from the ones you've missed most or are closest to forgetting.</p>
             <p class="small muted">Get all {BOSS_SIZE} right in one go to win a rare creature. Miss one and it's back tomorrow with a fresh set. Your answers count like any others.</p>
@@ -125,7 +122,6 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
         )}
         {phase === 'won' && (
           <div class="card center boss-card">
-            <div class="wr-big">🏆</div>
             <h2>Boss beaten!</h2>
             <p>All {BOSS_SIZE} right. A <b>{prize}</b> has joined your reef.</p>
             <button class="btn primary big" onClick={() => go('/reef')}>See your reef</button>
@@ -134,7 +130,6 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
         )}
         {phase === 'lost' && (
           <div class="card center boss-card">
-            <div class="wr-big">🌊</div>
             <h2>The boss got away</h2>
             <p>{scores.current.filter((s) => s >= 0.7).length} of {BOSS_SIZE} right. The ones you missed come back in your recaps, and the boss returns tomorrow with a fresh set.</p>
             <button class="btn primary big" onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>

@@ -14,6 +14,7 @@ const K = {
   appearance: 'ilo.appearance', // also read by the inline script in index.html: keep both in sync
   wait: 'ilo.waitForComputer',
   intro: 'ilo.introDay',
+  demoIntro: 'ilo.demoIntroDay',
 };
 
 export const THEMES = ['brass', 'clay', 'sage', 'tide', 'ember'] as const;
@@ -80,12 +81,12 @@ export const settings = {
   setWaitForComputer(on: boolean): void {
     localStorage.setItem(K.wait, on ? '1' : '0');
   },
-  /** The opening splash + drawings play once a day; later opens that day go straight to the welcome. */
+  /** The welcome appears once per local day; this flag is device-only. */
   introPlayedToday(): boolean {
-    return localStorage.getItem(K.intro) === new Date().toDateString();
+    return localStorage.getItem(isDemo() ? K.demoIntro : K.intro) === new Date().toDateString();
   },
   markIntroPlayed(): void {
-    localStorage.setItem(K.intro, new Date().toDateString());
+    localStorage.setItem(isDemo() ? K.demoIntro : K.intro, new Date().toDateString());
   },
   /** Development only: answers come from a local fake model so the app can be tested without an API key. */
   mock(): boolean {

@@ -69,7 +69,7 @@ function useUpdatePending(): boolean {
   return p;
 }
 
-export function TopBar(props: { title: string; back?: string; children?: ComponentChildren }) {
+export function TopBar(props: { title: string; back?: string; children?: ComponentChildren; study?: boolean }) {
   const ai = useAi();
   const sync = useSync();
   const update = useUpdatePending();
@@ -98,28 +98,21 @@ export function TopBar(props: { title: string; back?: string; children?: Compone
           New version: reload
         </button>
       )}
-      {sync.state !== 'off' && (
+      {sync.state === 'error' && (
         <button
           class={'chip' + (sync.state === 'error' ? ' warn' : '')}
           onClick={() => go('/settings')}
           title={sync.state === 'error' ? sync.error : sync.state === 'syncing' ? 'Syncing…' : `Synced${sync.last ? ' ' + new Date(sync.last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}`}
           aria-label="Sync status"
         >
-          {sync.state === 'syncing' ? <span class="spin-i"><Icon name="sync" /></span> : <Icon name={sync.state === 'error' ? 'cloud-alert' : 'cloud-check'} />}
+          <Icon name="cloud-alert" />
         </button>
       )}
-      {ai && (
-        <button
-          class={'chip' + (ai.cap !== null && ai.spent >= ai.cap * 0.9 ? ' warn' : '')}
-          onClick={() => go('/settings')}
-          title="Spend this month (estimated) — open settings"
-        >
+      {ai && props.study && (
+        <span class="topbar-spend" title="Estimated AI spend this month">
           {ai.cap === null ? 'Set up AI' : `£${ai.spent.toFixed(2)} / £${ai.cap.toFixed(2)}`}
-        </button>
+        </span>
       )}
-      <button class="chip" aria-label="Settings" onClick={() => go('/settings')}>
-        <Icon name="gear" />
-      </button>
     </div>
   );
 }

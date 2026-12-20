@@ -11,7 +11,6 @@ import { DemoCard } from './Demo';
 import { StartAgain } from './StartAgain';
 import { ask } from './Confirm';
 import { TopBar, useAi, useLive } from './common';
-import { Doodles } from './Doodles';
 import { DataNotice, KeyAndCap } from './Setup';
 import { ComputerCard } from './Computer';
 import { Icon } from './Icon';
@@ -78,7 +77,6 @@ export function Settings() {
 
   return (
     <div class="has-doodles">
-      <Doodles set="settings" />
       <TopBar title="Settings" back="/" />
       <div class="wrap">
         <SyncCard />

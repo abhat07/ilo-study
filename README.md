@@ -435,7 +435,7 @@ different content, so papers are used for the **style** of assessment, not its t
 * Essays and mark schemes are kept for essay practice and mocks later.
 * Synced as kv `paper:<module>:<id>` and `paperfig:<paper>:<figure>`.
 
-## Daily target (`src/plan/target.ts`, Today hub at `#/hub/today`)
+## Daily target (`src/plan/target.ts`, shown on Home and Plan)
 
 A daily target in **lecture progress** (the same rings as the lectures: 1.0 = one whole lecture), aimed at
 finishing every lecture of both modules by **5 Jan** (editable on the plan page; today's target updates at once), so
@@ -468,37 +468,30 @@ leaves the target on its exam day.
   spread evenly over the days to the deadline. It's fixed when you first open the app each day and worked out
   again tomorrow, so a missed or light day is caught up automatically. Ticking "all uploaded" updates today's
   goal straight away.
-* **Rewards:** +100 XP when hit, confetti and a notification (allow them on the card), a 🎯 target streak, and
+* **Rewards:** +100 XP when hit, a short confetti burst and a notification (allow them on the card), a target streak, and
   reef visitors for 3, 7, 14 and 21 days in a row (banded coral shrimp, harlequin shrimp, mimic octopus,
   tasselled wobbegong).
 * Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
   removed by "Start again".
 
-## Home and study hubs (`src/ui/NeuralHome.tsx`)
+## Home and navigation (`src/ui/Home.tsx`)
 
-Home is a one-screen neural network with Today, Knowledge and Progress hubs. The hero shows the live date, a time-aware greeting, the daily target summary, exam countdowns, streak and XP readouts, yesterday’s score when available, search, and reef alerts. Select a neuron, use Enter or Space, or press 1, 2 or 3 to open its hub. Escape and “← Home” return to the network. Hub routes can also be opened directly at `#/hub/today`, `#/hub/knowledge` and `#/hub/progress`.
+Home shows a greeting, the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Review rows open that module’s review; task rows open the planned lesson or review. Plan, Progress, Reef, modules, Add a module and Settings are in the sidebar. `#/hub/today` and `#/hub/knowledge` now return to Home; `#/hub/progress` opens Progress.
 
-- **Today**: today's plan as a checklist (each row opens its study step), reviews over the next 7 days, weakest topics with Drill buttons, and the morning briefing.
-- **Knowledge**: the lecture map (brighter = stronger) and each module's lectures with mastery, plus Add a module.
-- **Progress**: streak and XP, the 12-week activity map, this week, badges, a compact reef card (creatures, pending picks, bleaching, season) and daily quests.
-- Opening a hub: the other neurons fire into it, its membrane swells to fill the screen, and a synapse grows to each card, which opens out from where it lands. Closing runs it backwards.
-- After the opening glow, the welcome screen builds in and has one Continue button (or press Enter); Home grows in behind it as it fades.
-- Reduced-motion settings skip the entrance and hub animations.
+Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown, today’s tasks, streak, yesterday’s score, reef note and a biology fact. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
-### Phones (iPhone)
-
-The floating dock stays above the safe area, scrolls sideways when needed, and leaves room below page content. On screens narrower than 700px, Home shows Today, Knowledge and Progress as large cards; the status bar and dock safe areas are respected. TopBar shows an Offline chip when the device loses its connection. Install from Safari with **Share > Add to Home Screen**. If Cortex was already installed, remove it and add it again to pick up the Cortex name.
+On phones (up to 768px), the sidebar becomes a bottom bar with Home, modules, Progress, Reef and Settings; Plan remains available from Home. It respects the safe area. TopBar shows Offline when the device loses its connection and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
 
 ## Progress (`src/learn/tracker.ts`, `src/ui/Progress.tsx`, `#/progress`)
 
-Opened from the **Progress** button on Home. Nothing new is stored: every number comes from the answers already saved.
+Opened from **Progress** in the sidebar. Nothing new is stored: every number comes from the answers already saved. The summary shows the streak, daily XP goal, study days over 12 weeks, this week and daily quests. Detailed totals can be switched between all modules and an individual module; badges appear last, with earned badges first.
 
 - **Study time**: each answer's time, capped at five minutes, so time on the home screen does not count. Reading lessons is not timed, so it is not counted.
 - **Answers, reviews, new**: reviews are answers to questions seen before; new are first-time questions. Elaboration answers are left out.
 - **Lectures done**: lectures whose every ILO lesson is read through and whose questions are all right.
 - **Accuracy**: share of answers scored 70% or more. **Confidence**: mean of the 1–4 picks.
 
-The page shows all time for all modules, one row per module, and the last seven days.
+The page shows all-time totals for the selected module and the last seven days.
 
 ## Exam plan (`src/plan/`, `#/plan`)
 

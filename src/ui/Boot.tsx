@@ -1,8 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { isHomeRoute } from '../update';
-
-/** Length of the glow's move in styles.css (.boot-glow): it ends exactly where the welcome's first glow sits. */
-const GLOW_MS = 1100;
+const GLOW_MS = 1000;
 
 export function Boot({ onDone }: { onDone: () => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -18,10 +15,8 @@ export function Boot({ onDone }: { onDone: () => void }) {
     const finish = () => {
       if (finished) return;
       finished = true;
-      // The welcome takes over the glow on Home; any other page needs a fade to avoid a hard cut
-      if (isHomeRoute(location.hash)) { onDoneRef.current(); return; }
-      host.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
-      window.setTimeout(() => onDoneRef.current(), 250);
+      host.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+      window.setTimeout(() => onDoneRef.current(), 220);
     };
     const timer = window.setTimeout(finish, GLOW_MS);
     addEventListener('keydown', finish);
@@ -33,5 +28,5 @@ export function Boot({ onDone }: { onDone: () => void }) {
     };
   }, []);
 
-  return <div class="cortex-boot" ref={host} aria-hidden="true"><div class="welcome-orbs"><i class="boot-glow" /></div></div>;
+  return <div class="cortex-boot" ref={host} aria-hidden="true"><span>Cortex</span></div>;
 }

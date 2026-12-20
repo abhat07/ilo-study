@@ -81,5 +81,5 @@ function RewardLine({ moduleIndex, lectureIndex, done }: { moduleIndex: number; 
   if (lectureIndex < 0) return null;
   const rw = lectureReward(moduleIndex, lectureIndex);
   const what = `${rw.n} ${rw.school.name.toLowerCase()}${rw.special ? ` + ${rw.special.name.toLowerCase()}` : ''}`;
-  return <div class="small lec-reward">{done ? `🐠 Added to your reef: ${what}` : `🎁 Finish to add ${what} to your reef`}</div>;
+  return <div class="small lec-reward">{done ? `Added to your reef: ${what}` : `Finish to add ${what} to your reef`}</div>;
 }

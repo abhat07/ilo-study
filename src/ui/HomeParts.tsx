@@ -8,6 +8,7 @@ import { lectureOverview, type LectureRow } from '../learn/overview';
 import { loadReef, type ReefState } from '../reef/state';
 import { examDate, uploadsComplete } from '../plan/store';
 import { daysToExam } from '../plan/deadline';
+import { learnMinutes, type Target, type TargetModule } from '../plan/target';
 import { reviewForecast } from '../plan/target';
 import type { Module } from '../types';
 
@@ -27,6 +28,42 @@ export interface CardInfo {
 }
 
 export type HomeData = Awaited<ReturnType<typeof load>>;
+
+export interface TodayTask { key: string; short: string; label: string; minutes: number; done: boolean; path: string }
+const callIt = (m: TargetModule) => (m.name && !m.name.includes(' ') ? m.name : m.short);
+export const reviewLabel = (m: TargetModule) => (m.toDo ? `Start ${callIt(m)} review` : `${callIt(m)} reviews done`);
+export function targetTasks(target?: Target | null): TodayTask[] {
+  if (!target) return [];
+  return target.modules.flatMap((module) => {
+    const tasks: TodayTask[] = [];
+    if (module.reviewGoal > 0 || module.dueNow) tasks.push({ key: `${module.id}-reviews`, short: module.short, label: reviewLabel(module), minutes: module.toDo, done: !module.toDo, path: `/m/${module.id}/review` });
+    if (module.goal > 0 && module.next) {
+      const label = module.next.label.startsWith(module.short) ? module.next.label : `${module.short} ${module.next.label}`;
+      tasks.push({ key: `${module.id}-learn`, short: module.short, label: `Learn: ${label}`, minutes: learnMinutes(module), done: module.doneToday >= module.goal, path: module.next.path });
+    }
+    return tasks;
+  });
+}
+export function targetStart(target?: Target | null) {
+  const tasks = targetTasks(target);
+  const first = tasks.find((task) => !task.done);
+  return first ? { path: first.path, label: first.label } : undefined;
+}
+
+export function ReviewForecast({ data }: { data: HomeData }) {
+  const bars = [data.cards.reduce((sum, card) => sum + card.due, 0), ...data.forecast.slice(0, 6)];
+  const max = Math.max(1, ...bars);
+  return <article class="card forecast-card">
+    <h3>Reviews · next 7 days</h3>
+    <div class="mock-bars" role="img" aria-label={`Reviews due: ${bars.join(', ')}`}>
+      {bars.map((value, index) => {
+        const date = new Date(); date.setDate(date.getDate() + index);
+        const height = Math.max(3, value / max * 110);
+        return <div class={index === 0 ? 'today' : ''} key={index}><span>{value}</span><i style={{ height: `${height}px` }} /><small>{date.toLocaleDateString('en-GB', { weekday: 'short' })}</small></div>;
+      })}
+    </div>
+  </article>;
+}
 
 export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: ReefState; forecast: number[] }> {
   const modules = await ensureModules();
@@ -99,7 +136,7 @@ export function AddModule({ onDone }: { onDone: () => void }) {
     onDone();
   };
   return (
-    <div class="card neural-card">
+    <div class="card">
       <h2>Add a module</h2>
       <label class="field">Module code</label>
       <input

@@ -10,14 +10,12 @@ export function WrappedCards({ lecture, sections, items, attempts, prediction, g
   const w = lectureWrapped(sections, items, attempts);
   const cards = [
     <>
-      <div class="wr-big">🏁</div>
       <h3>L{lecture.number} · {lecture.title}</h3>
       <p>{w.sections} sections, {w.questions} questions, {w.answers} answers{w.minutes ? ` in about ${w.minutes} min` : ''}.</p>
       <p class="wr-stat">{pct(w.firstTry)} <span>right first time</span></p>
     </>,
     w.hardest && (
       <>
-        <div class="wr-big">🧗</div>
         <h3>Your toughest step</h3>
         <p><b>{w.hardest.label}</b> <span class="muted">({w.hardest.section})</span></p>
         <p class="small">{w.hardest.text}</p>
@@ -26,7 +24,6 @@ export function WrappedCards({ lecture, sections, items, attempts, prediction, g
     ),
     w.beaten && (
       <>
-        <div class="wr-big">🥊</div>
         <h3>A mistake you beat</h3>
         <p class="small">{w.beaten.prompt}</p>
         <p class="small">You first said <s>{w.beaten.was.slice(0, 120)}</s></p>
@@ -35,7 +32,6 @@ export function WrappedCards({ lecture, sections, items, attempts, prediction, g
     ),
     prediction && guess?.answers && (
       <>
-        <div class="wr-big">🔮</div>
         <h3>Your prediction, before the lecture</h3>
         {prediction.questions.map((q, i) => guess.answers![i] ? (
           <div key={i} class="small" style={{ textAlign: 'left', margin: '8px 0' }}>
@@ -48,7 +44,6 @@ export function WrappedCards({ lecture, sections, items, attempts, prediction, g
     ),
     w.answers >= 5 && (
       <>
-        <div class="wr-big">🎯</div>
         <h3>How sure vs how right</h3>
         <p class="wr-stat">{pct(w.sure)} <span>sure on average</span></p>
         <p class="wr-stat">{pct(w.right)} <span>right</span></p>

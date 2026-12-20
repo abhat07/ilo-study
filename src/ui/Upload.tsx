@@ -7,7 +7,6 @@ import { normalise } from '../ingest/text';
 import { fileKind } from '../ingest/extract';
 import { settings } from '../settings';
 import { TopBar, go, useAi, useLive } from './common';
-import { Doodles } from './Doodles';
 import { Icon } from './Icon';
 import { PageTitle } from './EmptyState';
 import { DataNotice, KeyAndCap } from './Setup';
@@ -90,7 +89,6 @@ export function Upload({ moduleId }: { moduleId: string }) {
 
   return (
     <div class="has-doodles">
-      <Doodles set="upload" />
       <TopBar title={`Upload · ${mod?.short ?? ''}`} back="/" />
       <div class="wrap">
         <PageTitle title="Upload" sub={mod?.name} />

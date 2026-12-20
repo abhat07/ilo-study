@@ -14,6 +14,7 @@ import { settings } from '../settings';
 import { ComputerLine } from './Computer';
 import { Icon } from './Icon';
 import { EmptyState } from './EmptyState';
+import { load as loadHome, ReviewForecast } from './HomeParts';
 import { ModTag, themeFor, themeStyle, accentStrong } from './fun';
 
 const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opts);
@@ -40,23 +41,25 @@ export function PlanPage() {
   const plan = useLive(() => loadPlan());
   const mods = useLive(async () => Promise.all((await sortedModules()).map(async (m) => ({ m, date: await examDate(m.id) }))));
   const learnBy = useLive(() => learnByIso());
+  const home = useLive(loadHome);
   return (
     <>
       <TopBar title="Exam plan" back="/" />
       <div class="wrap">
         {!plan && <Spinner />}
         {plan && <Overview plan={plan} />}
+        {home && <ReviewForecast data={home} />}
         <div class="card">
           <h2><Icon name="plan" /> Exam dates</h2>
           {mods?.map(({ m, date }) => (
             <label key={m.id} class="row spread exam-date">
               <span><b>{m.short}</b> <span class="small muted">{m.name}</span></span>
-              <input type="date" value={date} onChange={(e) => void setExamDate(m.id, e.currentTarget.value).then(() => joinSubtopics(m.id)).then(() => toast(`📅 ${m.short} exam date saved: reviews now end the day before`))} />
+              <input type="date" value={date} onChange={(e) => void setExamDate(m.id, e.currentTarget.value).then(() => joinSubtopics(m.id)).then(() => toast(`${m.short} exam date saved: reviews now end the day before`))} />
             </label>
           ))}
           <label class="row spread exam-date">
             <span><b>Finish all lectures by</b> <span class="small muted">what the daily target aims for; then review and essays</span></span>
-            <input type="date" value={learnBy ?? ''} onChange={(e) => void setLearnBy(e.currentTarget.value).then(() => toast('📅 Saved: today’s target is updated'))} />
+            <input type="date" value={learnBy ?? ''} onChange={(e) => void setLearnBy(e.currentTarget.value).then(() => toast('Saved: today’s target is updated'))} />
           </label>
           <p class="small muted">Saved and synced to your other devices. The exam is the hard deadline: every review lands before it, and afterwards the module stops being planned, reviewed or written for.</p>
         </div>
@@ -163,15 +166,15 @@ export function WriteAheadCard({ moduleId, title = 'Write lessons ahead' }: { mo
   const { progress, todo, error } = info;
   const send = async () => {
     const r = await writeAhead(moduleId);
-    if (r.error) toast(`✍️ Stopped after ${r.lectures} lecture${r.lectures === 1 ? '' : 's'}: ${r.error}`, 6000);
-    else toast(r.lectures ? `✍️ Lessons written for ${r.lectures} lecture${r.lectures === 1 ? '' : 's'}` : 'Nothing left to write');
+    if (r.error) toast(`Stopped after ${r.lectures} lecture${r.lectures === 1 ? '' : 's'}: ${r.error}`, 6000);
+    else toast(r.lectures ? `Lessons written for ${r.lectures} lecture${r.lectures === 1 ? '' : 's'}` : 'Nothing left to write');
   };
   return (
     <div class="card">
       <h2>{title}</h2>
       {error && !progress && <p class="small" role="alert"><Icon name="warning" /> The last try stopped: <b>{error}</b></p>}
       {progress ? (
-        <p class="small">⏳ Writing lessons: {progress.done} of {progress.of} lecture{progress.of === 1 ? '' : 's'} done. Keep the app open; you can use it meanwhile.</p>
+        <p class="small">Writing lessons: {progress.done} of {progress.of} lecture{progress.of === 1 ? '' : 's'} done. Keep the app open; you can use it meanwhile.</p>
       ) : todo && todo.sections && settings.waitForComputer() ? (
         <>
           <p class="small">

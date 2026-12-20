@@ -8,7 +8,6 @@ import { CalibrationCard } from './Calibration';
 import { isGenerating } from '../engine/generate';
 import type { Ilo } from '../types';
 import { Bar, TopBar, go, masteryColor, useLive } from './common';
-import { Doodles } from './Doodles';
 import { LectureList } from './LectureList';
 import { AimsCard, WriteAheadCard } from './PlanPage';
 import { SplitCards } from './Split';
@@ -61,7 +60,6 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
   const active = files.filter((f) => f.status === 'active');
   return (
     <div class="has-doodles">
-      <Doodles set="module" />
       <TopBar title={`What I know · ${mod?.short ?? ''}`} back="/" />
       <div class="wrap">
         <PageTitle title={mod?.name ?? ''} sub={mod ? <ModTag short={mod.short} /> : undefined} />

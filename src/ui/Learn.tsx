@@ -24,13 +24,11 @@ import { Spinner, TopBar, go, useLive } from './common';
 import { QuestionCard } from './QuestionCard';
 import { Ring, Visual } from './Visual';
 import { useSlidePics } from './SlidePics';
-import { Doodles } from './Doodles';
 import { confetti, ModContext, ModTag, toast } from './fun';
 import { settings } from '../settings';
 import { estimateLecture } from '../learn/writeAhead';
 import { ComputerLine } from './Computer';
 import { WrappedCards } from './Wrapped';
-import { FocusMode } from './Focus';
 import { BossButton } from './Boss';
 import { Icon } from './Icon';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
@@ -240,7 +238,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   if (!data && loadErr) {
     return (
       <div class="has-doodles">
-        <TopBar title="Lesson" back={`/m/${moduleId}`} />
+        <TopBar title="Lesson" back={`/m/${moduleId}`} study />
         <div class="wrap"><div class="card">
           <div class="err">Couldn't load this lesson: {loadErr}</div>
           <div class="row" style={{ marginTop: '10px' }}>
@@ -251,11 +249,11 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       </div>
     );
   }
-  if (!data) return <TopBar title="Lesson" back={`/m/${moduleId}`} />;
+  if (!data) return <TopBar title="Lesson" back={`/m/${moduleId}`} study />;
   if (!data.lecture) {
     return (
       <div class="has-doodles">
-        <TopBar title="Lesson" back={`/m/${moduleId}`} />
+        <TopBar title="Lesson" back={`/m/${moduleId}`} study />
         <div class="wrap"><div class="card">This lecture no longer exists. <a href={`#/m/${moduleId}`}>Back to the module</a></div></div>
       </div>
     );
@@ -287,9 +285,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
 
   return (
     <div class="has-doodles learn-page">
-      <Doodles set="session" rotate={asked.current.length} />
-      <TopBar title={title} back={`/m/${moduleId}`} />
-      <FocusMode />
+      <TopBar title={title} back={`/m/${moduleId}`} study />
       <LessonRail data={data} lecture={lecture} st={st!} currentId={current?.id} onOpen={(s) => { setReread(s); setMode('reread'); }} />
       <div class="wrap">
         <LessonHeader lecture={lecture} st={st!} current={current} data={data} qPoint={qPoint} />
@@ -377,7 +373,6 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
 
         {mode === 'sectionDone' && doneSection && (
           <div class="card center section-done">
-            <div class="trophy" aria-hidden="true">✅</div>
             <h2>{doneSection.title}: complete</h2>
             <p class="muted small">Every step read and every question answered correctly. It will come back in spaced recap.</p>
             {canRebuild(doneSection.visual) && <RebuildDiagram visual={doneSection.visual} />}
@@ -444,7 +439,7 @@ function LessonHeader({ lecture, st, current, data, qPoint }: { lecture: Lecture
         <b>{current?.title ?? (st.done ? 'Lecture complete' : lecture.title)}</b>
         <div class="small muted">
           {cs && cs.total > 0 && <>{cs.correct}/{cs.total} right in this section · </>}
-          <span class="lh-time">⏱ {st.done ? 'complete' : `≈ ${fmtMin(mins.left)} left`}</span>
+          <span class="lh-time">{st.done ? 'complete' : `≈ ${fmtMin(mins.left)} left`}</span>
         </div>
         <a class="small" href={`#/m/${lecture.moduleId}/l/${lecture.id}/page`}>Lecture on one page</a>
       </div>
@@ -606,13 +601,13 @@ function SourceQuote({ chunkId, quote, open, onToggle }: { chunkId: string; quot
     return { spoken: isTranscript(f, c), where: c.locator.kind === 'time' ? fmtTime(c.locator.start) : locatorLabel(c.locator), file: c.fileName.replace(/\.[^.]+$/, '') };
   }, [chunkId]);
   const spoken = !!src?.spoken;
-  const chip = !src ? 'source' : spoken ? `🎙 lecturer${src.where.startsWith('section') ? '' : ` · ${src.where}`}` : `📽 ${src.where}`;
+  const chip = !src ? 'source' : spoken ? `Lecturer${src.where.startsWith('section') ? '' : ` · ${src.where}`}` : src.where;
   return (
     <>
       <button class={'src-chip' + (spoken ? ' spoken' : '')} onClick={onToggle} aria-expanded={open} title={src ? `${src.file} · ${src.where}` : undefined}>{chip}</button>
       {open && (
         <div class={'source small' + (spoken ? ' spoken' : '')}>
-          {spoken && <div class="src-who">🎙 In the lecture{src!.where.startsWith('section') ? '' : ` (${src!.where})`}:</div>}
+          {spoken && <div class="src-who">In the lecture{src!.where.startsWith('section') ? '' : ` (${src!.where})`}:</div>}
           “<mark>{quote}</mark>”
         </div>
       )}
@@ -740,13 +735,13 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
   const st = lectureState(lecture, data.sections, data.items, data.latest);
   const next = data.lectures.find((l) => l.number > lecture.number && l.iloIds.length);
   const total = data.sections.reduce((n, s) => n + liveItems(s, data.items).length, 0);
-  useEffect(() => { confetti(window.innerWidth / 2, 140, 90); }, []);
+  useEffect(() => { confetti(window.innerWidth / 2, 140, 24); }, []);
   return (
     <>
     <WrappedCards lecture={lecture} sections={data.sections} items={data.items} attempts={data.attempts} prediction={data.prediction} guess={data.guess} />
     <div class="card center">
       <Ring value={1} size={110} stroke={10} />
-      <h2 style={{ marginTop: '10px' }}>{lecture.title}: lecture complete 🎉</h2>
+      <h2 style={{ marginTop: '10px' }}>{lecture.title}: lecture complete</h2>
       <p class="small muted">{data.sections.length} sections · {total} questions all answered correctly. From now on it comes back as spaced recap (FSRS), timed to just before you'd forget.</p>
       <button class="btn primary big" disabled={st.due === 0} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>
         {st.due ? `Recap now (${st.due} due)` : 'Nothing due for recap yet'}

@@ -11,11 +11,9 @@ import { settings } from '../settings';
 import { daysToExam } from '../plan/deadline';
 import { examDate } from '../plan/store';
 import { loadTarget } from '../plan/target';
-import { FocusMode } from './Focus';
 import { SESSION_TARGET_MS, endSession, nextItem, reviewLeft, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go, where } from './common';
 import { syncNow } from '../sync/sync';
-import { Doodles, FootArt } from './Doodles';
 import { confetti, toast } from './fun';
 import { achievements, loadGame, type GameState } from '../engine/game';
 import { QuestionCard } from './QuestionCard';
@@ -183,9 +181,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   const fixing = !!item && ctxRef.current?.fix === item.id && fixedFor !== ctxRef.current.served.length;
   return (
     <div class="has-doodles">
-      <Doodles set="session" rotate={answered} />
-      <TopBar title={title} back={lectureId ? `/m/${moduleId}` : '/'} />
-      <FocusMode />
+      <TopBar title={title} back={lectureId ? `/m/${moduleId}` : '/'} study />
       {item && phase === 'question' && (
         <SessionRail elapsed={elapsed} answered={answered} correct={correctN} xp={sessionXp} combo={combo} item={item} ilos={ilos} left={left} />
       )}
@@ -219,7 +215,6 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
             review={looking ? { attempt: looking.attempt, mark: looking.mark } : undefined}
             tags={ctxRef.current?.paired?.[item.id] ? [{ icon: 'shuffle', text: `often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
         )}
-        {item && phase === 'question' && <FootArt rotate={answered} />}
       </div>
     </div>
   );
@@ -229,24 +224,20 @@ function Summary({ summary, moduleId, xp, game, review, left }: { summary: Sessi
   const pct = summary.answered ? Math.round((summary.correct / summary.answered) * 100) : 0;
   useEffect(() => {
     if (summary.answered > 0) {
-      confetti(window.innerWidth / 2, 140, 80);
-      setTimeout(() => confetti(window.innerWidth * 0.25, 220, 40), 250);
-      setTimeout(() => confetti(window.innerWidth * 0.75, 220, 40), 450);
+      confetti(window.innerWidth / 2, 140, 24);
     }
   }, []);
   const headline = pct >= 80 ? 'Outstanding session!' : pct >= 50 ? 'Solid work!' : summary.answered ? "Every mistake here is one you won't make in the exam." : 'Session ended';
   return (
     <div class="has-doodles">
-      <Doodles set="home" />
-      <TopBar title={review ? (left ? 'Review paused' : 'Review finished') : 'Session complete'} back="/" />
+      <TopBar title={review ? (left ? 'Review paused' : 'Review finished') : 'Session complete'} back="/" study />
       <div class="wrap">
         <div class="card">
-          <div class="trophy" aria-hidden="true">{pct >= 80 ? '🏆' : pct >= 50 ? '🌟' : '💪'}</div>
           <h2 class="center">{headline}</h2>
           {game && (
             <div class="center" style={{ marginTop: '6px' }}>
               <span class="xp-chip" style={{ marginLeft: '0px' }}>+{xp} XP</span>
-              <div class="small muted" style={{ marginTop: '6px' }}>Level {game.level.level} · {game.level.title} · {game.level.next - game.xp} XP to next level · 🔥 {game.streak}-day streak</div>
+              <div class="small muted" style={{ marginTop: '6px' }}>Level {game.level.level} · {game.level.title} · {game.level.next - game.xp} XP to next level · {game.streak}-day streak</div>
             </div>
           )}
           <div class="grid3" style={{ margin: '14px 0' }}>

@@ -7,7 +7,6 @@ import { pendingKey } from './Upload';
 import { moduleAims, setModuleAims } from '../plan/store';
 import { redoUnstartedSections } from '../learn/sections';
 import { Spinner, TopBar, go, useLive } from './common';
-import { Doodles } from './Doodles';
 import { Icon } from './Icon';
 import { PageTitle } from './EmptyState';
 
@@ -100,7 +99,6 @@ export function IloConfirm({ moduleId }: { moduleId: string }) {
     const thin = done.cov.filter((c) => c.thin);
     return (
       <div class="has-doodles">
-        <Doodles set="module" />
         <TopBar title={`ILOs · ${mod?.short ?? ''}`} back="/" />
         <div class="wrap">
           <PageTitle title="ILOs confirmed" sub={mod?.name} />
@@ -124,7 +122,6 @@ export function IloConfirm({ moduleId }: { moduleId: string }) {
 
   return (
     <div class="has-doodles">
-      <Doodles set="module" />
       <TopBar title={`ILOs · ${mod?.short ?? ''}`} back="/" />
       <div class="wrap">
         <PageTitle title="Check the ILOs" sub={mod?.name} />

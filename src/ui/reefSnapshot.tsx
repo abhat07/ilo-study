@@ -12,7 +12,7 @@ import type { GitHubRemote } from '../sync/remote';
 import { ReefTank } from './Reef';
 import { setupAgents, bakeSwim, bakeCss } from '../reef/swim';
 import { rng } from '../reef/art';
-import { loadTarget, TARGET_XP } from '../plan/target';
+import { loadTarget, DAILY_XP_GOAL } from '../plan/target';
 import TARGET_JSX from '../widgets/target-widget.jsx.txt?raw';
 import { isNightAt } from '../reef/sun';
 import { Icon } from './Icon';
@@ -105,7 +105,7 @@ export async function targetJson(): Promise<string | null> {
     goal: t.goal,
     doneToday: t.modules.reduce((s, m) => s + m.doneToday, 0),
     hit: t.hit,
-    xp: TARGET_XP,
+    xp: DAILY_XP_GOAL,
     streak: t.streak,
     best: t.best,
     left: t.modules.reduce((s, m) => s + m.left, 0),
@@ -216,7 +216,7 @@ export const render = ({ output, error }) => {
   if (error || !output || !output.trim().startsWith('<svg')) {
     return (
       <div style={{ padding: '14px', fontSize: '12px', lineHeight: 1.35, color: '#8e8e93' }}>
-        🪸 Can't load your reef yet. Check token.txt (a read-only token for {REPO}), and open the study app once so it saves the picture.
+        Can't load your reef yet. Check token.txt (a read-only token for {REPO}), and open the study app once so it saves the picture.
       </div>
     );
   }
@@ -279,8 +279,8 @@ export function WidgetCard({ repo, connected }: { repo: string; connected: boole
             <li>Move the <code>reef.widget</code> and <code>target.widget</code> folders into Übersicht's widgets folder (menu-bar icon → Open Widgets Folder).</li>
           </ol>
           <div class="row">
-            <button class="btn primary" onClick={() => void download()}>🪸 Reef widget</button>
-            <button class="btn primary" onClick={() => void downloadTarget()}>🎯 Daily-target widget</button>
+            <button class="btn primary" onClick={() => void download()}>Reef widget</button>
+            <button class="btn primary" onClick={() => void downloadTarget()}>Daily-target widget</button>
             <button class="btn" onClick={() => void preview()}>Preview the reef</button>
           </div>
         </>

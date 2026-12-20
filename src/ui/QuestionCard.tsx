@@ -424,9 +424,9 @@ function SelfMark(props: { item: Item; answer: string; note: string; ticks: bool
 }
 
 function verdict(score: number, seed: number) {
-  if (score >= 0.99) return { cls: 'ok', txt: praise(seed), emoji: '🎉' };
-  if (score >= 0.5) return { cls: 'part', txt: `Partly right (${Math.round(score * 100)}%)`, emoji: '🌗' };
-  return { cls: 'bad', txt: score > 0 ? `Not quite (${Math.round(score * 100)}%)` : 'Not this time', emoji: '🧩' };
+  if (score >= 0.99) return { cls: 'ok', txt: praise(seed) };
+  if (score >= 0.5) return { cls: 'part', txt: `Partly right (${Math.round(score * 100)}%)` };
+  return { cls: 'bad', txt: score > 0 ? `Not quite (${Math.round(score * 100)}%)` : 'Not this time' };
 }
 
 /** "2:1 · 64%", no praise */
@@ -438,9 +438,9 @@ const examText = (e: NonNullable<MarkDetail['exam']>) => `${e.cls === 'first' ? 
 /** 3+ mark written answers: the class and exam mark ("2:1 · 68%"); 100% only for a first. */
 function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {
   const name = e.cls === 'first' ? 'First' : e.cls === 'fail' ? 'Fail' : e.cls === 'third' ? 'Third' : e.cls;
-  if (e.cls === 'first') return { cls: 'ok', txt: `${praise(seed)} First · ${e.pct}%`, emoji: '🎉' };
-  if (e.cls === '2:1') return { cls: 'part', txt: `${name} · ${e.pct}%`, emoji: '🌗' };
-  return { cls: 'bad', txt: `${name} · ${e.pct}%`, emoji: '🧩' };
+  if (e.cls === 'first') return { cls: 'ok', txt: `${praise(seed)} First · ${e.pct}%` };
+  if (e.cls === '2:1') return { cls: 'part', txt: `${name} · ${e.pct}%` };
+  return { cls: 'bad', txt: `${name} · ${e.pct}%` };
 }
 
 /** Rewrite a written answer from memory (feedback and model answer hidden) and have it marked again: practice only. */
@@ -536,7 +536,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
   return (
     <div class="stack">
-      <div class={'verdict ' + v.cls}><span class="big-emoji">{v.emoji}</span>{v.txt}{item.type === 'short' && mark.by === 'ai' && mark.marks && ` · ${mark.marks.got}/${mark.marks.of} marks`}{!props.practice && <span class="xp-chip">+{xp.total} XP</span>}</div>
+      <div class={'verdict ' + v.cls}>{v.txt}{item.type === 'short' && mark.by === 'ai' && mark.marks && ` · ${mark.marks.got}/${mark.marks.of} marks`}{!props.practice && <span class="xp-chip">+{xp.total} XP</span>}</div>
       {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You had some help before answering, so this counts as half evidence and comes back a little sooner.</div>}
       {!props.practice && <div class="xp-parts">{xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}</div>}
 
@@ -660,7 +660,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
               <div class="small" style={{ marginTop: '6px' }}>How close were you?</div>
               <div class="row">
                 {[['Missed it', 0], ['Partly', 0.5], ['Got it', 1]].map(([l, s]) => (
-                  <button key={l as string} class="btn sm" onClick={async () => { await recordElaboration(props.ctx, item, elab, s as number); setElabDone(true); if (elab.trim()) toast('💭 Thought it through <b>+5 XP</b>', 1600); props.onXp(); }}>{l}</button>
+                  <button key={l as string} class="btn sm" onClick={async () => { await recordElaboration(props.ctx, item, elab, s as number); setElabDone(true); if (elab.trim()) toast('Thought it through <b>+5 XP</b>', 1600); props.onXp(); }}>{l}</button>
                 ))}
               </div>
             </>
