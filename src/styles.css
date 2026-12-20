@@ -190,10 +190,6 @@ dialog.sheet .btn.bad-fill { background: var(--bad); border-color: transparent; 
 .seg button { min-height: 30px; padding: 4px 18px; border: 0; border-radius: 6px; background: transparent; font-size: var(--fs-callout); cursor: pointer; }
 .seg button[aria-pressed='true'] { background: var(--card); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
 .prev-answer { white-space: pre-wrap; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-.dictate { position: relative; }
-.dictate textarea { width: 100%; padding-bottom: 34px; }
-.dictate-btn { position: absolute; right: 6px; bottom: 8px; }
-.dictate-btn.on { background: var(--brand-tint); }
 
 /* ============ Icons ============ */
 .icon { flex: none; vertical-align: -0.2em; }
