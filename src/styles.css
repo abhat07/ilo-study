@@ -1170,3 +1170,6 @@ button, a { touch-action: manipulation; }
 .learn-page:has(.step-card) .wrap { padding-top: 10px; }
 .q-feedback-actions { gap: 8px; align-items: stretch; }
 .q-feedback-actions .btn.big { flex: 1; }
+.verdict .xp-chip { background: none; border: 0; box-shadow: none; color: var(--muted); font-weight: 500; font-size: var(--fs-footnote); }
+.lesson-map-disclosure { padding-top: 10px; }
+.learn-page .wrap { padding-top: 8px; }

@@ -533,12 +533,11 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
   return (
     <div class="stack">
-      <div class={'verdict ' + v.cls}>{v.txt}{item.type === 'short' && mark.by === 'ai' && mark.marks && ` · ${mark.marks.got}/${mark.marks.of} marks`}{!props.practice && <span class="xp-chip">+{xp.total} XP</span>}</div>
+      <div class={'verdict ' + v.cls}>{v.txt}{item.type === 'short' && mark.by === 'ai' && mark.marks && ` · ${mark.marks.got}/${mark.marks.of} marks`}{!props.practice && <span class="xp-chip" title={xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}>+{xp.total} XP</span>}</div>
       {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You had some help before answering, so this counts as half evidence and comes back a little sooner.</div>}
-      {!props.practice && <div class="xp-parts">{xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}</div>}
 
       {attempt.confidence >= 3 && mark.score < 0.5 && (
-        <div class="small notice">You said “{CONF_LABEL[attempt.confidence]}” but this was wrong. Confident errors are the most useful ones to fix — this will come back soon.</div>
+        <div class="small muted">You said “{CONF_LABEL[attempt.confidence]}”, so this one is worth fixing. It comes back soon.</div>
       )}
       {attempt.confidence <= 2 && mark.score >= 0.99 && attempt.response && (
         <div class="small muted">Right, though you weren't sure. Spaced reviews will firm this up.</div>
