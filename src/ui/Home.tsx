@@ -50,7 +50,7 @@ export function Home() {
           {tasks.map((task) => <a class="home-row" href={`#${task.path}`} key={task.key}><i class="module-dot" style={themeStyle(themeFor({ short: task.short }))} /><span>{task.label}</span><span>{task.done ? '✓' : fmtMin(task.minutes)}</span></a>)}
           {!tasks.length && !reviews.length && <p class="muted">Today’s target is complete.</p>}
         </section>
-        <section><h2>Modules</h2>{data?.cards.map((card) => <a class="home-row" href={`#/m/${card.m.id}`} key={card.m.id}><i class="module-dot" style={themeStyle(themeFor({ short: card.m.short }))} /><span>{card.m.name}</span><span>{Math.round(card.mastery * 100)}%</span></a>)}</section>
+        <section><h2>Modules</h2>{data?.cards.map((card) => <a class="home-row" href={`#/m/${card.m.id}`} key={card.m.id}><i class="module-dot" style={themeStyle(themeFor({ short: card.m.short }))} /><span>{card.m.name}</span><span>{Math.round(card.mastery * 100)}%</span></a>)}<a class="phone-plan" href="#/add-module">Add a module</a></section>
       </div>
       <p class="muted home-foot">{examDaysText(new Date(), exams)}</p>
       <p class="muted home-foot">{data?.stats.streak ?? 0} day streak · {data?.stats.todayXp ?? 0} of {DAILY_XP_GOAL.toLocaleString('en-GB')} XP</p>

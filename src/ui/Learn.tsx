@@ -20,7 +20,7 @@ import { renderStoredPdfPage } from '../ingest/extract';
 import { fmtTime, locatorLabel } from '../ingest/text';
 import { ensureBlob, syncNow } from '../sync/sync';
 import { achievements, loadGame, type GameState } from '../engine/game';
-import { Spinner, TopBar, go, useLive } from './common';
+import { Bar, Spinner, TopBar, go, useLive } from './common';
 import { QuestionCard } from './QuestionCard';
 import { Ring, Visual } from './Visual';
 import { useSlidePics } from './SlidePics';
@@ -261,7 +261,6 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const lecture = data.lecture;
   const title = `${lecture.number ? `L${lecture.number} · ` : ''}${lecture.title}`;
   const stepSec = step ? data.sections.find((s) => s.id === step.secId) ?? null : null;
-  const qPoint = item && !item.review && current && (item.it.pointIndex ?? -1) >= 0 ? item.it.pointIndex! : null;
   // every step already read in this lecture, in order: what "◀ Back" walks through
   const trail = data.sections.flatMap((s) => s.points.slice(0, readToOf(s)).map((_, k) => ({ sec: s, k })));
   const at = (secId: string, k: number) => trail.findIndex((t) => t.sec.id === secId && t.k === k);
@@ -288,7 +287,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       <TopBar title={title} back={`/m/${moduleId}`} study />
       <details class="lesson-map-disclosure"><summary>Lesson map</summary><LessonRail data={data} lecture={lecture} st={st!} currentId={current?.id} onOpen={(s) => { setReread(s); setMode('reread'); }} /></details>
       <div class="wrap">
-        <LessonHeader lecture={lecture} st={st!} current={current} data={data} qPoint={qPoint} />
+        <LessonHeader lecture={lecture} st={st!} current={current} data={data} />
 
         {mode === 'loading' && <div class="center muted"><Spinner /></div>}
         {mode === 'waiting' && (
@@ -420,29 +419,14 @@ function RebuildDiagram({ visual }: { visual: LearnSection['visual'] }) {
   );
 }
 
-function LessonHeader({ lecture, st, current, data, qPoint }: { lecture: Lecture; st: ReturnType<typeof lectureState>; current: LearnSection | null; data: Data; qPoint: number | null }) {
-  const short = useContext(ModContext);
+function LessonHeader({ lecture, st, current, data }: { lecture: Lecture; st: ReturnType<typeof lectureState>; current: LearnSection | null; data: Data }) {
   const idx = current ? data.sections.findIndex((s) => s.id === current.id) + 1 : data.sections.length;
-  const cs = current ? sectionState(current, data.items, data.latest) : null;
   const mins = lectureMinutes(lecture, data.sections, data.items, data.latest, data.pace, data.allSections);
-  const n = current?.points.length ?? 0;
-  const readTo = current ? readToOf(current) : 0;
   return (
-    <div class="lesson-head card mod-edge">
-      <Ring value={st.frac} size={58} />
-      <div class="lh-text">
-        <ModTag short={short} />
-        <div class="small muted">
-          Lecture {lecture.number || ''} · section {Math.max(1, idx)} of {st.expected}
-          {current && n > 0 && ` · step ${Math.min(n, qPoint !== null ? qPoint + 1 : readTo + (readTo < n ? 1 : 0))} of ${n}`}
-        </div>
-        <b>{current?.title ?? (st.done ? 'Lecture complete' : lecture.title)}</b>
-        <div class="small muted">
-          {cs && cs.total > 0 && <>{cs.correct}/{cs.total} right in this section · </>}
-          <span class="lh-time">{st.done ? 'complete' : `≈ ${fmtMin(mins.left)} left`}</span>
-        </div>
-        <a class="small" href={`#/m/${lecture.moduleId}/l/${lecture.id}/page`}>Lecture on one page</a>
-      </div>
+    <div class="session-top small muted">
+      <Bar value={st.frac} thin />
+      <span>{st.done ? 'Complete' : `Section ${Math.max(1, idx)} of ${st.expected} · ≈ ${fmtMin(mins.left)} left`}</span>
+      <button class="btn sm" onClick={() => go(`/m/${lecture.moduleId}`)}>End</button>
     </div>
   );
 }
@@ -458,6 +442,7 @@ function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lect
       </div>
       <div class="rail-card">
         <div class="rail-h">Lesson map</div>
+        <a class="small" href={`#/m/${lecture.moduleId}/l/${lecture.id}/page`}>Lecture on one page</a>
         <ol class="flow-map">
           {data.sections.map((s) => {
             const ss = sectionState(s, data.items, data.latest);
@@ -744,7 +729,7 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
     <div class="card center">
       <Ring value={1} size={110} stroke={10} />
       <h2 style={{ marginTop: '10px' }}>{lecture.title}: lecture complete</h2>
-      <p class="small muted">{data.sections.length} sections · {total} questions all answered correctly.</p>
+      <p class="small muted">{data.sections.length} sections · {total} questions, all right in the end.</p>
       <details class="small muted"><summary>How spaced recap works</summary>Questions return for review before you are likely to forget them.</details>
       <button class="btn primary big" disabled={st.due === 0} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>
         {st.due ? `Recap now (${st.due} due)` : 'Nothing due for recap yet'}

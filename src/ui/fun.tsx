@@ -33,8 +33,11 @@ export const accentStrong = (t: Theme) => `color-mix(in srgb, ${t.accent} 65%, v
 
 export function themeStyle(t: Theme): Record<string, string> {
   const a = t.accent;
+  const rgb = a.replace(')', '-rgb)');
+  // text on the accent (--on-brand) comes from the light/dark tokens, so it stays readable in both
   return { '--accent': a, '--accent-2': t.accent2, '--brand': a, '--brand-2': a, '--brand-3': a,
-    '--brand-deep': a, '--brand-deeper': a, '--brand-soft': a, '--brand-hi': a, '--brand-tint': `color-mix(in srgb, ${a} 12%, transparent)`, '--brand-ink': '#fff', '--on-brand': '#fff', '--brand-rgb': t.accent === 'var(--mod1a)' ? 'var(--mod1a-rgb)' : 'var(--mod2a-rgb)', '--brand-3-rgb': t.accent === 'var(--mod1a)' ? 'var(--mod1a-rgb)' : 'var(--mod2a-rgb)', '--mark': `rgba(${t.accent === 'var(--mod1a)' ? 'var(--mod1a-rgb)' : 'var(--mod2a-rgb)'}, .3)` };
+    '--brand-deep': a, '--brand-deeper': a, '--brand-soft': a, '--brand-hi': a, '--brand-tint': `color-mix(in srgb, ${a} 12%, transparent)`,
+    '--brand-rgb': rgb, '--brand-3-rgb': rgb, '--mark': `rgba(${rgb}, .3)` };
 }
 
 export function ModTag({ short }: { short: string }) {

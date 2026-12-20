@@ -4,6 +4,8 @@ import { homeSummary, progressFraction, reviewsLeft, targetMetrics } from '../sr
 
 const card = (short: string, due: number, fresh: number) => ({ m: { short }, due, fresh }) as never;
 
+import { targetStart } from '../src/ui/HomeParts';
+
 describe('neural home numbers', () => {
   it('sums today’s reviews and lectures and picks the first actionable module', () => {
     const result = homeSummary([card('AMB', 0, 0), card('GEN', 3, 2), card('BIO', 4, 1)]);
@@ -22,6 +24,15 @@ describe('neural home numbers', () => {
     const target = { modules: [{ reviewGoal: 13, reviewsDone: 13, toDo: 0, goal: 0 }, { reviewGoal: 22, reviewsDone: 9, toDo: 13, goal: 0 }] } as never;
     expect(reviewsLeft(target)).toBe(13);
     expect(targetMetrics(target).minutes).toBe(13);
+  });
+
+  it('starts with every module’s due reviews before any new lecture', () => {
+    const next = { path: '/lecture', label: 'L1' };
+    const target = { modules: [
+      { id: 'a', name: 'A', short: 'A', reviewGoal: 2, toDo: 0, goal: 1, doneToday: 0, next },
+      { id: 'b', name: 'B', short: 'B', reviewGoal: 3, toDo: 3, goal: 1, doneToday: 0, next },
+    ] } as never;
+    expect(targetStart(target)?.path).toBe('/m/b/review');
   });
 
   it('keeps progress rings within their track', () => {

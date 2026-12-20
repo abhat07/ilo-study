@@ -110,7 +110,7 @@ function Overview({ plan }: { plan: Plan }) {
       )}
       {plan.today.length > 0 && (
         <>
-          <h3>Today</h3>
+          <h3>Next in the plan</h3>
           <ul class="tasks">{plan.today.map((t, i) => <TaskRow key={i} t={t} />)}</ul>
         </>
       )}

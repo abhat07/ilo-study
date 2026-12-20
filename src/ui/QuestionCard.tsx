@@ -79,6 +79,7 @@ export function QuestionCard(props: {
   useEffect(() => () => { draft.del('draft:' + item.id); draft.del('draw:' + item.id); }, []);
   // rewrite and re-mark (written answers): practice only, it doesn't change the review schedule or mastery
   const [rewriting, setRewriting] = useState(false);
+  const [rewriteText, setRewriteText] = useState('');
   const [rewrites, setRewrites] = useState(0);
   // options are reshuffled each time it comes round again (fixed while this card is up)
   const [opts] = useState(() => optionOrder(item, item.seenCount));
@@ -254,7 +255,7 @@ export function QuestionCard(props: {
       if (e.key === 'Enter' && !e.shiftKey && !e.repeat) {
         if (el?.tagName === 'TEXTAREA' && el !== document.querySelector('.q-card textarea')) return;
         // a focused button other than an option (a confidence button, "I don't know") keeps its own Enter
-        if (el?.tagName === 'BUTTON' && !el.classList.contains('opt')) return;
+        if (el?.tagName === 'BUTTON' && !el.classList.contains('opt') && !el.classList.contains('mv')) return;
         if (responseString() === null) return;
         e.preventDefault(); // also stops a focused option clicking again
         setConfirming(true);
@@ -268,7 +269,7 @@ export function QuestionCard(props: {
         if (item.type === 'mcq') setChoice(oi);
         else setPicks((p) => (p.includes(oi) ? p.filter((x) => x !== oi) : [...p, oi]));
       }
-    } else if (phase === 'feedback' && e.key === 'Enter' && !e.repeat && !typing && Date.now() - shownFeedbackAt.current > 500) {
+    } else if (phase === 'feedback' && !rewriting && e.key === 'Enter' && !e.repeat && !typing && Date.now() - shownFeedbackAt.current > 500) {
       // a focused button (e.g. "Dispute this mark") keeps its own Enter; the Next button is handled here, once
       if (el?.tagName === 'BUTTON' && !el.classList.contains('big')) return;
       e.preventDefault();
@@ -350,12 +351,12 @@ export function QuestionCard(props: {
 
         {phase === 'feedback' && mark && attempt && (rewriting ? (
           <Rewrite item={item} ctx={props.ctx} prev={{ exam: mark.exam, firstGaps: mark.firstGaps }} onCancel={() => setRewriting(false)}
-            onMarked={(m, d) => { setMark(m); setDrawing(d); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
+            onMarked={(m, d, t) => { setMark(m); setRewriteText(t); setDrawing(d); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
         ) : (<>
           {addedTo?.mark.exam && rewrites === 0 && <div class="small muted">Last time {examText(addedTo.mark.exam)} → now {mark.exam ? `${examText(mark.exam)} (${mark.exam.pct >= addedTo.mark.exam.pct ? '+' : ''}${mark.exam.pct - addedTo.mark.exam.pct})` : `${Math.round(mark.score * 100)}%`}</div>}
           {pending && <div class="small muted"><Spinner /> {pending === 'rest' ? 'Writing the checklist and model answer…' : 'A stronger marker is double-checking this mark…'}</div>}
           {checkedFrom && rewrites === 0 && <div class="small notice">A stronger marker checked this and changed it from {checkedFrom.exam ? examText(checkedFrom.exam) : `${Math.round(checkedFrom.score * 100)}%`} to {mark.exam ? examText(mark.exam) : `${Math.round(mark.score * 100)}%`}. The new mark is the one that counts.{mark.changeReason && <> <b>Why:</b> {mark.changeReason}</>}</div>}
-          <Feedback key={rewrites} item={item} mark={mark} attempt={attempt} order={order} opts={opts} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
+          <Feedback key={rewrites} item={item} mark={mark} attempt={rewrites > 0 ? { ...attempt, response: rewriteText } : attempt} order={order} opts={opts} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
             practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' && !pending ? () => setRewriting(true) : undefined} />
         </>))}
       </div>
@@ -441,7 +442,7 @@ function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {
 }
 
 /** Rewrite a written answer from memory (feedback and model answer hidden) and have it marked again: practice only. */
-function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: SessionCtx; prev: { exam?: MarkDetail['exam']; firstGaps?: string[] }; onCancel: () => void; onMarked: (m: MarkDetail, drawing: string | null) => void }) {
+function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: SessionCtx; prev: { exam?: MarkDetail['exam']; firstGaps?: string[] }; onCancel: () => void; onMarked: (m: MarkDetail, drawing: string | null, text: string) => void }) {
   const [text, setText] = useState('');
   const [drawing, setDrawing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -452,12 +453,13 @@ function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: Ses
     try {
       const m = await markShortAI(item, text.trim() || '(diagram only)', drawing ?? undefined, undefined, prev);
       await recordElaboration(ctx, item, text.trim(), m.score);
-      onMarked(m, drawing);
+      onMarked(m, drawing, text.trim());
     } catch (e) {
       setErr(e instanceof AiUnavailableError ? `Couldn't mark it: ${e.message}` : "Couldn't mark it just now.");
       setBusy(false);
     }
   };
+  useEffect(() => (document.querySelector('.rewrite textarea') as HTMLElement | null)?.focus(), []);
   return (
     <div class="stack rewrite">
       <div class="small"><b><Icon name="pencil" size={14} /> Rewrite it from memory.</b> <span class="muted">Practice only: it's marked, but doesn't change when this question comes back.</span></div>
@@ -479,12 +481,13 @@ function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: Ses
 
 function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; opts: number[]; choice: number | null; picks: number[]; drawing: string | null; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string; practice?: boolean; onRewrite?: () => void }) {
   const { item, mark, attempt } = props;
-  const v = mark.exam ? examVerdict(mark.exam, attempt.at) : verdict(mark.score, attempt.at);
   const xp = xpForAttempt(attempt);
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState('');
   const [disputed, setDisputed] = useState(false);
   const [remark, setRemark] = useState<{ busy: boolean; before: number; after?: MarkDetail; failed?: boolean } | null>(null);
+  const now = remark?.after ?? mark; // the mark that counts, after any re-mark
+  const v = now.exam ? examVerdict(now.exam, attempt.at) : verdict(now.score, attempt.at);
   const dispute = async () => {
     await disputeMark(attempt, reason.trim());
     setDisputed(true);
@@ -533,13 +536,13 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
 
   return (
     <div class="stack">
-      <div class={'verdict ' + v.cls}>{v.txt}{item.type === 'short' && mark.by === 'ai' && mark.marks && ` · ${mark.marks.got}/${mark.marks.of} marks`}{!props.practice && <span class="xp-chip" title={xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}>+{xp.total} XP</span>}</div>
+      <div class={'verdict ' + v.cls}>{v.txt}{item.type === 'short' && now.by === 'ai' && now.marks && ` · ${now.marks.got}/${now.marks.of} marks`}{!props.practice && <span class="xp-chip" title={xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}>+{xp.total} XP</span>}</div>
       {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You had some help before answering, so this counts as half evidence and comes back a little sooner.</div>}
 
-      {attempt.confidence >= 3 && mark.score < 0.5 && (
+      {!props.practice && attempt.confidence >= 3 && now.score < 0.5 && (
         <div class="small muted">You said “{CONF_LABEL[attempt.confidence]}”, so this one is worth fixing. It comes back soon.</div>
       )}
-      {attempt.confidence <= 2 && mark.score >= 0.99 && attempt.response && (
+      {!props.practice && attempt.confidence <= 2 && now.score >= 0.99 && attempt.response && (
         <div class="small muted">Right, though you weren't sure. Spaced reviews will firm this up.</div>
       )}
 
@@ -661,13 +664,13 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       <div class="row spread">
         {props.practice ? <span /> : !disputed ? (
           <button class="study-tool-button" onClick={() => setDisputing(!disputing)}>Dispute</button>
-        ) : (
-          <span class="small muted">Dispute logged — this answer no longer counts towards your mastery estimate.</span>
+        ) : remark?.after ? <span /> : (
+          <span class="small muted">Dispute logged. This answer doesn't count towards your mastery estimate.</span>
         )}
       </div>
       {disputing && !disputed && (
         <div class="stack">
-          <textarea style={{ minHeight: '60px' }} placeholder="Why is the mark wrong? (e.g. my answer says the same thing in other words)" value={reason} onInput={(e) => setReason(e.currentTarget.value)} />
+          <textarea ref={(el) => { if (el && !reason) el.focus(); }} style={{ minHeight: '60px' }} placeholder="Why is the mark wrong? (e.g. my answer says the same thing in other words)" value={reason} onInput={(e) => setReason(e.currentTarget.value)} />
           <button class="btn sm" disabled={!reason.trim()} onClick={dispute}>{item.type === 'short' && mark.by === 'ai' ? 'Dispute and re-mark' : 'Log dispute'}</button>
         </div>
       )}

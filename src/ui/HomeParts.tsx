@@ -34,7 +34,7 @@ const callIt = (m: TargetModule) => (m.name && !m.name.includes(' ') ? m.name : 
 export const reviewLabel = (m: TargetModule) => (m.toDo ? `Start ${callIt(m)} review` : `${callIt(m)} reviews done`);
 export function targetTasks(target?: Target | null): TodayTask[] {
   if (!target) return [];
-  return target.modules.flatMap((module) => {
+  const all = target.modules.flatMap((module) => {
     const tasks: TodayTask[] = [];
     if (module.reviewGoal > 0 || module.dueNow) tasks.push({ key: `${module.id}-reviews`, short: module.short, label: reviewLabel(module), minutes: module.toDo, done: !module.toDo, path: `/m/${module.id}/review` });
     if (module.goal > 0 && module.next) {
@@ -43,6 +43,9 @@ export function targetTasks(target?: Target | null): TodayTask[] {
     }
     return tasks;
   });
+  // every module's due reviews come before any new lecture
+  const isReview = (t: TodayTask) => t.key.endsWith('-reviews');
+  return [...all.filter(isReview), ...all.filter((t) => !isReview(t))];
 }
 export function targetStart(target?: Target | null) {
   const tasks = targetTasks(target);

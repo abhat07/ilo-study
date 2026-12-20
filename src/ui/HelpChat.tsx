@@ -78,7 +78,7 @@ export function HelpChat(props: {
         </button>
       )}
       {open && (
-        <div class="help-panel" role="dialog" aria-label="Study helper">
+        <div class="help-panel" onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }} role="dialog" aria-label="Study helper">
           <div class="help-head">
             <div>
               <b>Study helper</b>

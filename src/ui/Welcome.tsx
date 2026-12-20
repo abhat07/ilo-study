@@ -68,7 +68,7 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
         <h1>{greeting(now, data?.firstExam)}{settings.getName() ? `, ${settings.getName()}` : ''}</h1>
         <p class="welcome-exams">{examDaysText(now, data?.exams ?? [])}</p>
 
-{data && <p class="welcome-today"><b>Today:</b> {todayLine(data.target)}</p>}
+{data && <p class="welcome-today">{todayLine(data.target)}</p>}
         {data && <p class="welcome-summary">{[`${data.game.streak} day streak`, data.yesterdayScore === undefined ? '' : `yesterday ${data.yesterdayScore}%`, data.reefNote].filter(Boolean).join(' · ')}</p>}
         <div class="welcome-actions">
           <button class="btn primary" onClick={enter}>Continue</button>
