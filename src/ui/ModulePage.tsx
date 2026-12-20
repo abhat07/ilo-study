@@ -14,7 +14,6 @@ import { AimsCard, WriteAheadCard } from './PlanPage';
 import { SplitCards } from './Split';
 import { PapersCard } from './Papers';
 import { examinedTags } from '../papers/store';
-import { Icon } from './Icon';
 import { ask } from './Confirm';
 import { EmptyState, PageTitle } from './EmptyState';
 

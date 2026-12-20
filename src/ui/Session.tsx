@@ -12,12 +12,11 @@ import { daysToExam } from '../plan/deadline';
 import { examDate } from '../plan/store';
 import { loadTarget } from '../plan/target';
 import { SESSION_TARGET_MS, endSession, nextItem, reviewLeft, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
-import { Bar, Spinner, TopBar, go, where } from './common';
+import { Bar, Spinner, TopBar, go } from './common';
 import { syncNow } from '../sync/sync';
 import { confetti, toast } from './fun';
 import { achievements, loadGame, type GameState } from '../engine/game';
 import { QuestionCard } from './QuestionCard';
-import { tipFor } from '../engine/itemText';
 import { FixIt } from './FixIt';
 import { Icon } from './Icon';
 
@@ -31,13 +30,11 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   const [loadingMsg, setLoadingMsg] = useState('');
   const ctxRef = useRef<SessionCtx | null>(null);
   const [item, setItem] = useState<Item | null>(null);
-  const [fixedFor, setFixedFor] = useState(0); // which question (by count) has had its fix-it round
   const [ilos, setIlos] = useState<Map<string, Ilo>>(new Map());
+  const [fixedFor, setFixedFor] = useState(0); // which question (by count) has had its fix-it round
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [emptyMsg, setEmptyMsg] = useState('');
   const [now, setNow] = useState(Date.now());
-  const [combo, setCombo] = useState(0);
-  const [correctN, setCorrectN] = useState(0);
   const gameRef = useRef<GameState | null>(null);
   const startXp = useRef(0);
   const [sessionXp, setSessionXp] = useState(0);
@@ -71,11 +68,11 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
       try {
       const mod = await (await db()).get('modules', moduleId);
       if (!mod || mod.iloStatus !== 'confirmed') return go(`/m/${moduleId}/ilos`);
+      setIlos(new Map((await byModule('ilos', moduleId)).map((i) => [i.id, i])));
       if (!lectureId && daysToExam(await examDate(moduleId)) < 0) {
         setEmptyMsg(`The ${mod.name} exam is over, so there is nothing left to practise. If the date is wrong, change it on the exam plan page.`);
         return setPhase('empty');
       }
-      setIlos(new Map((await byModule('ilos', moduleId)).map((i) => [i.id, i])));
       if (lectureId) {
         const lec = await (await db()).get('lectures', lectureId);
         if (lec) setTitle(`Recap · ${lec.number ? 'L' + lec.number + ' ' : ''}${lec.title}`);
@@ -124,11 +121,6 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
 
   const onAnswered = async (_a: Attempt, m: MarkDetail) => {
     lastRef.current = { item: item!, attempt: _a, mark: m };
-    if (m.score >= 0.7) setCorrectN((n) => n + 1);
-    if (m.score >= 0.99 && _a.response) {
-      const nextCombo = combo + 1;
-      setCombo(nextCombo);
-    } else setCombo(0);
     celebrate();
     if (!lectureId && !review) {
       const unseen = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;
@@ -182,15 +174,10 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   return (
     <div class="has-doodles">
       <TopBar title={title} back={lectureId ? `/m/${moduleId}` : '/'} study />
-      {item && phase === 'question' && (
-        <SessionRail elapsed={elapsed} answered={answered} correct={correctN} xp={sessionXp} combo={combo} item={item} ilos={ilos} left={left} />
-      )}
       <div class="wrap">
         <div class="session-top small muted">
           <Bar value={left === undefined ? elapsed / SESSION_TARGET_MS : answered / Math.max(1, answered + left)} thin />
-          {combo >= 2 && <span class="combo" key={combo}><Icon name="flame" size={13} /> {combo} in a row</span>}
-          {sessionXp > 0 && <span class="tag"><Icon name="bolt" size={12} /> {sessionXp} XP</span>}
-          <span>{answered} done{left !== undefined && phase === 'question' && ` · ${left} to go`}</span>
+          <span>{answered}{left !== undefined && phase === 'question' ? ` of ${answered + left}` : ' done'}</span>
           {phase === 'question' && prev && !looking && <button class="btn sm ghost" onClick={() => setLooking(prev)}>Back to last mark</button>}
           <button class="btn sm" onClick={stop}>End</button>
         </div>
@@ -277,42 +264,5 @@ function Summary({ summary, moduleId, xp, game, review, left }: { summary: Sessi
         </div>
       </div>
     </div>
-  );
-}
-
-/** Wide screens: a quiet side panel with session progress and what is being tested. */
-function SessionRail(props: { elapsed: number; answered: number; correct: number; xp: number; combo: number; item: Item; ilos: Map<string, Ilo>; left?: number }) {
-  const pct = props.left === undefined ? Math.min(1, props.elapsed / SESSION_TARGET_MS) : props.answered / Math.max(1, props.answered + props.left);
-  const r = 30, c = 2 * Math.PI * r;
-  const mins = Math.max(0, Math.ceil((SESSION_TARGET_MS - props.elapsed) / 60_000));
-  const ilo = props.ilos.get(props.item.iloIds[0]);
-  return (
-    <aside class="rail" aria-label="Session progress">
-      <div class="rail-card">
-        <div class="rail-ring">
-          <svg width={74} height={74} viewBox="0 0 74 74">
-            <circle cx={37} cy={37} r={r} class="track" />
-            <circle cx={37} cy={37} r={r} class="val" stroke-dasharray={c} stroke-dashoffset={c * (1 - pct)} />
-          </svg>
-          <div><b>{props.left ?? mins}</b><span>{props.left === undefined ? 'min left' : 'to go'}</span></div>
-        </div>
-        <div class="rail-stats">
-          <div><b>{props.answered}</b><span>answered</span></div>
-          <div><b>{props.answered ? Math.round((props.correct / props.answered) * 100) : 0}%</b><span>correct</span></div>
-          <div><b>{props.xp}</b><span>XP</span></div>
-          <div><b>{props.combo}</b><span>streak</span></div>
-        </div>
-      </div>
-      <div class="rail-card">
-        <div class="rail-h">Now testing</div>
-        <div class="small"><b class="ilo-id">{props.item.iloIds[0]}</b> {ilo?.text}</div>
-        <div class="small muted" style={{ marginTop: '6px' }}>From {where(props.item.source.fileName, props.item.source.locator)}</div>
-        <div class="small muted">Level {props.item.level} · {['', 'recall', 'explain', 'apply'][props.item.level]}{props.item.seenCount ? ' · review' : ' · new'}</div>
-      </div>
-      <div class="rail-card">
-        <div class="rail-h">Tip</div>
-        <div class="small">{tipFor(props.item)}</div>
-      </div>
-    </aside>
   );
 }

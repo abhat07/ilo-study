@@ -904,6 +904,16 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .split-pt.on { border-color: var(--brand-2); background: var(--card-2); }
 .step-nav { gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: stretch; }
 .step-nav .btn.big { flex: 1; }
+.lesson-step-tools { display:flex; gap:20px; align-items:center; margin:12px 0 4px; font-size:var(--fs-callout); }
+.lesson-step-body { display:grid; grid-template-columns:minmax(0, 1fr) minmax(260px, .9fr); gap:22px; align-items:start; }
+.lesson-step-art { min-width:0; max-height:48vh; overflow:auto; }
+.study-tool-button { border: 0; background: transparent; color: var(--brand); padding: 6px 0; cursor: pointer; }
+.study-tool-button[aria-expanded='true'] { text-decoration: underline; text-underline-offset: 4px; }
+.lesson-step-body:not(:has(.lesson-step-art > *)) { grid-template-columns: minmax(0, 1fr); }
+.step-source .one-slide { max-width: 420px; margin-top: 10px; }
+.learn-page .lesson-head { display:none; }
+.lesson-map-disclosure { margin:0 auto 8px; width:min(680px, calc(100% - 32px)); font-size:var(--fs-footnote); }
+@media (max-width:768px) { .lesson-step-body { grid-template-columns:1fr; gap:10px; } .lesson-step-art { max-height:none; } }
 .back-steps { margin-bottom: 8px; }
 /* confidence: a quiet segmented control (one grey track, four equal segments) */
 .conf { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 8px; padding: 2px; background: var(--fill); border-radius: 10px; }

@@ -286,7 +286,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   return (
     <div class="has-doodles learn-page">
       <TopBar title={title} back={`/m/${moduleId}`} study />
-      <LessonRail data={data} lecture={lecture} st={st!} currentId={current?.id} onOpen={(s) => { setReread(s); setMode('reread'); }} />
+      <details class="lesson-map-disclosure"><summary>Lesson map</summary><LessonRail data={data} lecture={lecture} st={st!} currentId={current?.id} onOpen={(s) => { setReread(s); setMode('reread'); }} /></details>
       <div class="wrap">
         <LessonHeader lecture={lecture} st={st!} current={current} data={data} qPoint={qPoint} />
 
@@ -507,7 +507,8 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   review?: { back?: () => void; forward?: () => void; close: () => void; to: string };
 }) {
   const short = useContext(ModContext);
-  const [quote, setQuote] = useState(false);
+  const [tool, setTool] = useState<'simple' | 'source' | 'sofar' | null>(null);
+  useEffect(() => setTool(null), [section.id, index]);
   // Enter moves on (after a short pause, so the Enter that answered the last question doesn't skip this step)
   const next = useRef(onNext);
   next.current = onNext;
@@ -540,6 +541,9 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
     );
   }
   const label = p.label || `Step ${index + 1}`;
+  const toolButton = (id: NonNullable<typeof tool>, text: string) => (
+    <button type="button" class="study-tool-button" aria-expanded={tool === id} onClick={() => setTool(tool === id ? null : id)}>{text}</button>
+  );
   const nextLabel = index + 1 < n ? section.points[index + 1].label || `Step ${index + 2}` : null;
   return (
     <div class="card paper explain step-card mod-edge">
@@ -557,18 +561,22 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
       </div>
       <div class="step-k">Step {index + 1} of {n}</div>
       <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording"><Icon name="star" size={12} /> Lecturer stressed this</span>}</h3>
-      {simple?.line && <div class="simple-line"><b>In simple terms</b><div>{simple.line}</div></div>}
-      <p class="step-text">{splitTerms(p.text, simple?.terms ?? []).map((part, i) => 'term' in part ? <button type="button" class="term-link" key={i} aria-expanded={openTerm === part.term} onClick={() => setOpenTerm(openTerm === part.term ? null : part.term)}>{part.term}</button> : <span key={i}>{part.text}</span>)}</p>
-      {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
-      <SourceQuote chunkId={p.chunkId} quote={p.quote} open={quote} onToggle={() => setQuote(!quote)} />
-      <Visual v={builtTo(section, index)} active={p.visualItem} />
-      <ChunkSlide chunkId={p.chunkId} />
-      {index > 0 && (
-        <details class="so-far">
-          <summary>Steps so far ({index})</summary>
-          <ol>{section.points.slice(0, index).map((q, k) => <li key={k}><b>{q.label || `Step ${k + 1}`}:</b> {q.text}</li>)}</ol>
-        </details>
-      )}
+      <div class="lesson-step-body">
+        <div class="lesson-step-copy">
+          <p class="step-text">{splitTerms(p.text, simple?.terms ?? []).map((part, i) => 'term' in part ? <button type="button" class="term-link" key={i} aria-expanded={openTerm === part.term} onClick={() => setOpenTerm(openTerm === part.term ? null : part.term)}>{part.term}</button> : <span key={i}>{part.text}</span>)}</p>
+          {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
+        </div>
+        <div class="lesson-step-art"><Visual v={builtTo(section, index)} active={p.visualItem} /></div>
+      </div>
+      <div class="lesson-step-tools">
+        {simple?.line && toolButton('simple', 'Simpler')}
+        {toolButton('source', 'Source')}
+        <HelpChat step={{ chunkId: p.chunkId, label, text: p.text, quote: p.quote }} ilo={ilo} answered studentAnswer="" correctAnswer="" onUsedBeforeAnswer={() => {}} compact />
+        {index > 0 && toolButton('sofar', 'Steps so far')}
+      </div>
+      {tool === 'simple' && simple?.line && <div class="simple-line">{simple.line}</div>}
+      {tool === 'source' && <div class="step-source"><SourceQuote chunkId={p.chunkId} quote={p.quote} /><ChunkSlide chunkId={p.chunkId} /></div>}
+      {tool === 'sofar' && <ol class="so-far">{section.points.slice(0, index).map((q, k) => <li key={k}><b>{q.label || `Step ${k + 1}`}:</b> {q.text}</li>)}</ol>}
       {review ? (
         <div class="row step-nav">
           <button class="btn" disabled={!review.back} onClick={review.back}><Icon name="chevron-left" size={14} /> Back</button>
@@ -583,7 +591,6 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
           </button>
         </div>
       )}
-      <HelpChat step={{ chunkId: p.chunkId, label, text: p.text, quote: p.quote }} ilo={ilo} answered studentAnswer="" correctAnswer="" onUsedBeforeAnswer={() => {}} />
     </div>
   );
 }
@@ -592,7 +599,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
  * Where a point comes from, and its verbatim quote: "📽 slide 12" for slides, "🎙 lecturer · 12:30" for
  * the recording transcript (quoted as the lecturer's words).
  */
-function SourceQuote({ chunkId, quote, open, onToggle }: { chunkId: string; quote: string; open: boolean; onToggle: () => void }) {
+function SourceQuote({ chunkId, quote }: { chunkId: string; quote: string }) {
   const src = useLive(async () => {
     const d = await db();
     const c = await d.get('chunks', chunkId);
@@ -601,17 +608,11 @@ function SourceQuote({ chunkId, quote, open, onToggle }: { chunkId: string; quot
     return { spoken: isTranscript(f, c), where: c.locator.kind === 'time' ? fmtTime(c.locator.start) : locatorLabel(c.locator), file: c.fileName.replace(/\.[^.]+$/, '') };
   }, [chunkId]);
   const spoken = !!src?.spoken;
-  const chip = !src ? 'source' : spoken ? `Lecturer${src.where.startsWith('section') ? '' : ` · ${src.where}`}` : src.where;
   return (
-    <>
-      <button class={'src-chip' + (spoken ? ' spoken' : '')} onClick={onToggle} aria-expanded={open} title={src ? `${src.file} · ${src.where}` : undefined}>{chip}</button>
-      {open && (
-        <div class={'source small' + (spoken ? ' spoken' : '')}>
-          {spoken && <div class="src-who">In the lecture{src!.where.startsWith('section') ? '' : ` (${src!.where})`}:</div>}
-          “<mark>{quote}</mark>”
-        </div>
-      )}
-    </>
+    <div class={'source small' + (spoken ? ' spoken' : '')}>
+      <div class="src-who" title={src?.file}>{spoken ? `In the lecture${src!.where.startsWith('section') ? '' : ` (${src!.where})`}` : src?.where ?? 'Source'}</div>
+      “<mark>{quote}</mark>”
+    </div>
   );
 }
 

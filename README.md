@@ -171,6 +171,9 @@ Your answers are never deleted.
 
 ### Extras
 
+The CommandPalette, Briefing, MapPage, CalibrationCard, Notepad, Focus and Doodles components remain in the code
+but are off screen in this redesign. Notepad storage and scheduled note work remain available to the writer.
+
 * **☀️ Today's briefing** (`src/learn/briefing.ts`, home screen). What today's target holds and your 3 shakiest
   outcomes, each with the lesson step you miss most. The app builds this itself, free, and its review
   counts are live, the same as the review buttons; the write-ahead computer's first run of the day writes friendlier
@@ -227,8 +230,9 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
 1. **One idea at a time.** The section is broken into 5–14 steps in teaching order (for PCR: what PCR does →
    denaturation → annealing → extension → why it repeats). Each step has a short name, 1–3 sentences written only
    from that lecture's passages, and a verbatim quote checked on the device (steps that fail the check are
-   dropped). Admin and anecdotes are left out. Each step card shows the section's **animated diagram with this
-   step highlighted** and **the slide it comes from** (PDF page or PowerPoint pictures).
+   dropped). Admin and anecdotes are left out. Step text and its growing diagram stay visible together. Simpler
+   wording, source material, step chat and earlier steps are behind short disclosures. Text and diagram sit side by
+   side when there is room and stack on phones.
 2. **Question on that step straight away.** Press "Got it" and answer 1–2 questions on just that idea. Any step
    the model missed gets an on-device fill-the-gap from its quote, so nothing goes untested. Because the exams are
    mostly essays, lessons written from 5 Dec 2026 lean on **written answers**: at least half the questions are short
@@ -389,7 +393,7 @@ seadragon, zebra shark, dugong, in that order). A miss is saved straight away, a
 with a fresh set. Answers count like any others. Record: kv `reef:boss:<lectureId>` `{at, upd, won, used}`;
 `at` never changes and `upd` grows, so sync keeps the latest try everywhere.
 
-**Focus mode** (`ui/Focus.tsx`). Press **F** (or 🎧 bottom-left) in a lesson, session or boss to hide everything
+**Focus mode** (`ui/Focus.tsx`). Press **F** in a lesson, session or boss to hide everything
 but the question. Optional ocean sound, made in the browser (filtered noise that swells like waves); silent by
 default. Both are remembered per device.
 
@@ -494,6 +498,12 @@ Opened from **Progress** in the sidebar. Nothing new is stored: every number com
 - **Accuracy**: share of answers scored 70% or more. **Confidence**: mean of the 1–4 picks.
 
 The page shows all-time totals for the selected module and the last seven days.
+
+## Colour and study layout
+
+Shared screens use clay, Genetics uses teal and AMB uses blue. Wrong answers stay violet. Lesson steps, questions,
+feedback, review, boss and completion use a centred study column; lesson diagrams sit beside their text on wide
+screens and stack on phones. Question tools remain available where their question needs them.
 
 ## Exam plan (`src/plan/`, `#/plan`)
 

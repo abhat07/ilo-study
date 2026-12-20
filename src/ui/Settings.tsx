@@ -80,7 +80,6 @@ export function Settings() {
     <div class="has-doodles">
       <div class="wrap settings-page">
         <PageTitle title="Settings" />
-        <div class="group-label">Look</div>
         <LookCard />
         <NameCard />
         <div class="group-label">Sync and backup</div>

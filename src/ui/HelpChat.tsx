@@ -25,6 +25,7 @@ export function HelpChat(props: {
   studentAnswer: string;
   correctAnswer: string;
   onUsedBeforeAnswer: () => void;
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -72,9 +73,8 @@ export function HelpChat(props: {
   return (
     <>
       {!open && (
-        <button class="help-fab" onClick={() => setOpen(true)} aria-label="Ask the study helper">
-          <Icon name="chat" size={18} />
-          <b>Ask</b>
+        <button class={props.compact ? 'study-tool-button' : 'help-fab'} onClick={() => setOpen(true)} aria-label="Ask the study helper">
+          {props.compact ? 'Ask' : <><Icon name="chat" size={18} /> <b>Ask</b></>}
         </button>
       )}
       {open && (

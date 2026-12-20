@@ -178,19 +178,19 @@ export function WriteAheadCard({ moduleId, title = 'Write lessons ahead' }: { mo
         <p class="small">Writing lessons: {progress.done} of {progress.of} lecture{progress.of === 1 ? '' : 's'} done. Keep the app open; you can use it meanwhile.</p>
       ) : todo && todo.sections && settings.waitForComputer() ? (
         <>
-          <p class="small">
+          <details class="small"><summary>Writing details</summary><p>
             <Icon name="computer" /> {todo.sections} lesson section{todo.sections === 1 ? '' : 's'} across {todo.lectures} lecture{todo.lectures === 1 ? '' : 's'} are waiting for
             your computer, which writes them on your Claude subscription when it's next on (or run <code>npm run write-ahead</code>).
-          </p>
+          </p></details>
           <button class="btn sm ghost" onClick={() => void send()}>Write them now with the API instead (≈ £{todo.estimate.toFixed(2)})</button>
         </>
       ) : todo && todo.sections ? (
         <>
-          <p class="small">
+          <details class="small"><summary>{todo.sections} lesson sections still need writing</summary><p>
             {todo.sections} lesson section{todo.sections === 1 ? '' : 's'} across {todo.lectures} lecture{todo.lectures === 1 ? '' : 's'} still need writing.
             Write them all now (≈ £{todo.estimate.toFixed(2)}, usually less: each lecture's material is cached after its first section), so lessons open instantly later.
             It takes a few minutes; keep the app open.
-          </p>
+          </p></details>
           <button class="btn primary" onClick={() => void send()}>Write {todo.sections} ahead (≈ £{todo.estimate.toFixed(2)})</button>
         </>
       ) : (
@@ -214,7 +214,7 @@ export function AimsCard({ moduleId }: { moduleId: string }) {
         <a class="small" href={`#/m/${moduleId}/ilos`}>{data.aims.length ? 'Edit' : 'Add them'}</a>
       </div>
       {data.aims.length === 0 ? (
-        <p class="small muted">The module's overarching outcomes. Add them on the ILO page (tick "Module-wide ILO"): lessons then say how each lecture feeds into them and ask essay-style questions that connect the two.</p>
+        <details class="small muted"><summary>About module-wide ILOs</summary><p>The module's overarching outcomes. Add them on the ILO page (tick "Module-wide ILO"): lessons then say how each lecture feeds into them and ask essay-style questions that connect the two.</p></details>
       ) : (
         <ul class="small aims">
           {data.aims.map((a) => {

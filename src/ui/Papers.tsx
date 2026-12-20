@@ -36,12 +36,12 @@ export function PapersCard({ moduleId }: { moduleId: string }) {
   return (
     <>
       <div class="group-label"><Icon name="doc" size={13} /> Past papers</div>
-      <p class="small muted group-note">
+      <details class="small muted group-note"><summary>How papers are used</summary>
         Used for the <b>style</b> of the exam, not its topics: future papers can test quite different content. Each paper
         is read once to learn how questions are asked and marked, and every new lesson and review question follows that
         style. Papers stay <b>unseen</b> so you can sit them as mocks: nothing from a paper is shown until you tap
         "I've sat it", then its multiple-choice questions join mixed review and the outcomes it examined get a tag.
-      </p>
+      </details>
       {data.papers.length > 0 && <div class="group">{data.papers.map((p) => <PaperRow key={p.id} p={p} short={short} />)}</div>}
       <input ref={input} type="file" accept=".docx" multiple hidden onChange={(e) => void upload(e.currentTarget.files)} />
       <button class="btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? <><Spinner /> Reading…</> : '＋ Upload a past paper (.docx, answers highlighted)'}</button>
