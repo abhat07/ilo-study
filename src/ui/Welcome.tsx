@@ -3,19 +3,10 @@ import { byModule, ensureModules } from '../db';
 import { loadGame } from '../engine/game';
 import { loadReef } from '../reef/state';
 import { examDate } from '../plan/store';
-import { fmtLectures, loadTarget, learnMinutes } from '../plan/target';
-import { fmtMin } from '../learn/progress';
-import { targetMetrics } from './neural/summary';
+import { loadTarget } from '../plan/target';
 import { settings } from '../settings';
 import { examDaysText, greeting } from '../welcome';
 import { useLive } from './common';
-
-const FACTS = [
-  'Mitochondria have their own genome, inherited maternally in humans.',
-  'A mature human red blood cell has no nucleus.',
-  'Enzymes lower activation energy; they do not change reaction equilibrium.',
-  'DNA polymerases add nucleotides to a growing strand in the 5′ to 3′ direction.',
-];
 
 export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () => void }) {
   const [leaving, setLeaving] = useState(false);
@@ -50,7 +41,6 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
 
   const now = new Date();
   const enter = () => { setLeaving(true); onLeave?.(); };
-  const dayIndex = Math.floor(now.getTime() / 86_400_000);
 
   useEffect(() => {
     if (!leaving) return;
@@ -69,7 +59,6 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
 
   return (
     <div class={`cortex-welcome${leaving ? ' entered' : ''}`} id="welcome">
-      <div class="welcome-orbs" aria-hidden="true"><i /><i /><i /></div>
       {/* contents fade in once the data is ready, instead of numbers popping into an empty card */}
       <div class={`welcome-inner${data ? ' ready' : ''}`}>
         <div class="welcome-date">
@@ -78,42 +67,7 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
         <h1>{greeting(now, data?.firstExam)}{settings.getName() ? `, ${settings.getName()}` : ''}</h1>
         <p class="welcome-exams"><span class="welcome-dot" />{examDaysText(now, data?.exams ?? [])}</p>
 
-        <section class="glass-card welcome-today">
-          <h2>Today</h2>
-          {data?.target?.modules.map((module) => (
-            <div key={module.id}>
-              {(module.reviewGoal > 0 || module.toDo > 0) && (
-                <div class="welcome-task">
-                  <span class={`welcome-tick${module.toDo ? '' : ' done'}`}>{module.toDo ? '' : '✓'}</span>
-                  <span>{module.short} · {module.toDo ? `${module.toDo} review${module.toDo === 1 ? '' : 's'} to do` : 'reviews done'}</span>
-                  {module.toDo > 0 && <small>{module.toDo} min</small>}
-                </div>
-              )}
-              {module.goal > 0 && (
-                <div class="welcome-task">
-                  <span class={`welcome-tick${module.doneToday >= module.goal ? ' done' : ''}`}>{module.doneToday >= module.goal ? '✓' : ''}</span>
-                  <span>{module.next?.label ?? `${module.short} lectures`} · {fmtLectures(module.doneToday)} / {fmtLectures(module.goal)}</span>
-                  <small>{fmtMin(learnMinutes(module))}</small>
-                </div>
-              )}
-            </div>
-          ))}
-          <div class="welcome-total">
-            Total · {data?.target
-              ? (targetMetrics(data.target).minutes ? fmtMin(targetMetrics(data.target).minutes) : '0 min')
-              : '…'}
-          </div>
-        </section>
-
-        <div class="welcome-stats">
-          <div class="glass-card"><b>{data?.game.streak ?? '—'}</b><small>day streak</small></div>
-          {data?.yesterdayScore !== undefined && (
-            <div class="glass-card"><b>{data.yesterdayScore}%</b><small>yesterday’s score</small></div>
-          )}
-          {data?.reefNote && <div class="glass-card"><b>Reef</b><small>{data.reefNote}</small></div>}
-        </div>
-
-        <p class="welcome-fact"><b>Biology fact</b> · {FACTS[((dayIndex % FACTS.length) + FACTS.length) % FACTS.length]}</p>
+        {data && <p class="welcome-summary">{data.game.streak} day streak · yesterday {data.yesterdayScore ?? 0}% · {data.reefNote ?? '0 creatures in the reef'}</p>}
         <div class="welcome-actions">
           <button class="btn primary" onClick={enter}>Continue</button>
         </div>

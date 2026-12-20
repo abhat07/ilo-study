@@ -1,17 +1,28 @@
-import { useLive } from './common';
-import { TopBar } from './common';
-import { useAi } from './common';
+import { useEffect, useState } from 'preact/hooks';
+import { useAi, useLive, useSync } from './common';
 import { load, reviewLabel, targetTasks, targetStart } from './HomeParts';
 import { loadTarget, fmtLectures, DAILY_XP_GOAL } from '../plan/target';
 import { targetMetrics, reviewsLeft } from './neural/summary';
 import { examDaysText } from '../welcome';
 import { greeting } from './fun';
 import { settings } from '../settings';
+import { onUpdatePending, updatePending } from '../update';
+import { themeFor, themeStyle } from './fun';
+import { fmtMin } from '../learn/progress';
 
 export function Home() {
   const data = useLive(load);
   const target = useLive(loadTarget);
   const ai = useAi();
+  const sync = useSync();
+  const [update, setUpdate] = useState(updatePending());
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const off = onUpdatePending(setUpdate);
+    const updateOnline = () => setOnline(navigator.onLine);
+    addEventListener('online', updateOnline); addEventListener('offline', updateOnline);
+    return () => { off(); removeEventListener('online', updateOnline); removeEventListener('offline', updateOnline); };
+  }, []);
   const tasks = targetTasks(target).filter((task) => !task.key.endsWith('-reviews'));
   const start = targetStart(target);
   const reviews = target?.modules ?? [];
@@ -20,22 +31,23 @@ export function Home() {
   const lectureCount = fmtLectures(target?.goal ?? 0);
   const reefNeedsAttention = !!data && (data.reef.pending.length > 0 || data.reef.weather.level >= 2 || data.stats.streakInfo.bleach > 0);
   const aiNeedsAttention = !!ai && ((ai.cap !== null && ai.spent >= ai.cap * .9) || (!ai.ready && ai.reason !== 'offline'));
-  return <><TopBar title="Home"><a href="#/plan">Plan</a></TopBar>
+  return <>
     <main class="home-page">
-      <h1>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''}</h1>
-      <p class="home-summary">{target && !start ? 'Today’s target is complete.' : `${target ? reviewsLeft(target) : 0} reviews and ${lectureCount} lecture${lectureCount === '1' ? '' : 's'}, about ${metrics.minutes} min`}</p>
+      <div class="home-heading"><h1>{greeting()}{settings.getName() ? `, ${settings.getName()}` : ''}</h1><a class="phone-plan" href="#/plan">Plan</a></div>
+      <p class="home-summary">{target && !start ? 'Today’s target is complete.' : [target && reviewsLeft(target) ? `${reviewsLeft(target)} reviews` : '', Number(lectureCount) ? `about ${Math.round(Number(lectureCount) * 2) / 2} lecture${Math.round(Number(lectureCount) * 2) / 2 === 1 ? '' : 's'}` : '', metrics.minutes ? `about ${metrics.minutes} min` : ''].filter(Boolean).join(', ')}</p>
       {start && <a class="btn primary home-start" href={`#${start.path}`}>Start</a>}
       <div class="home-columns">
         <section><h2>Today</h2>
-          {tasks.map((task) => <a class="home-row" href={`#${task.path}`} key={task.key}><span>{task.label}</span><span>{task.done ? '✓' : ''}</span></a>)}
-          {reviews.map((module) => <a class="home-row" href={`#/m/${module.id}/review`} key={module.id}><span>{reviewLabel(module)} · {module.toDo ? `${module.toDo} to do${module.toDo < (module.dueNow ?? 0) ? ` · ${module.dueNow! - module.toDo} can wait` : ''}` : 'Nothing left today'}</span><span>{module.toDo ? '' : '✓'}</span></a>)}
+          {reviews.map((module) => <a class="home-row" href={`#/m/${module.id}/review`} key={module.id}><i class="module-dot" style={themeStyle(themeFor({ short: module.short }))} /><span>{module.toDo ? `${reviewLabel(module)} · ${module.toDo} to do` : `${module.short} reviews done`}</span><span>{module.toDo ? fmtMin(module.toDo) : '✓'}</span></a>)}
+          {tasks.map((task) => <a class="home-row" href={`#${task.path}`} key={task.key}><i class="module-dot" style={themeStyle(themeFor({ short: task.short }))} /><span>{task.label}</span><span>{task.done ? '✓' : fmtMin(task.minutes)}</span></a>)}
           {!tasks.length && !reviews.length && <p class="muted">Today’s target is complete.</p>}
         </section>
-        <section><h2>Modules</h2>{data?.cards.map((card) => <a class="home-row" href={`#/m/${card.m.id}`} key={card.m.id}><span>{card.m.name}</span><span>{Math.round(card.mastery * 100)}%</span></a>)}</section>
+        <section><h2>Modules</h2>{data?.cards.map((card) => <a class="home-row" href={`#/m/${card.m.id}`} key={card.m.id}><i class="module-dot" style={themeStyle(themeFor({ short: card.m.short }))} /><span>{card.m.name}</span><span>{Math.round(card.mastery * 100)}%</span></a>)}</section>
       </div>
       <p class="muted home-foot">{examDaysText(new Date(), exams)}</p>
       <p class="muted home-foot">{data?.stats.streak ?? 0} day streak · {data?.stats.todayXp ?? 0} of {DAILY_XP_GOAL.toLocaleString('en-GB')} XP</p>
       {(reefNeedsAttention || aiNeedsAttention) && <a class="muted home-foot" href={reefNeedsAttention ? '#/reef' : '#/settings'}>{reefNeedsAttention ? data?.reef.pending.length ? 'Choose a reef creature' : 'Reef needs attention' : ai?.reason === 'cap-reached' ? 'AI spending limit reached' : ai?.cap !== null && ai && ai.spent >= ai.cap * .9 ? 'AI spending limit nearly reached' : 'Check AI settings'}</a>}
+      {(!online || update || sync.state === 'error') && <div class="home-status">{!online && <span>Offline</span>}{update && <button onClick={() => location.reload()}>New version: reload</button>}{sync.state === 'error' && <a href="#/settings" title={sync.error}>Sync needs attention</a>}</div>}
     </main>
   </>;
 }

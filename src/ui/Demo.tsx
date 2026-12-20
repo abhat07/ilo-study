@@ -16,7 +16,7 @@ export function DemoBanner() {
   };
   return (
     <div class="demo-banner" role="status">
-      <span><Icon name="flask" /> <b>Demo mode</b>: sample lectures, fake AI (free), kept apart from your real data. Nothing syncs.</span>
+      <span><Icon name="flask" /> <b>Demo mode</b> · Sample data, fake AI, no sync.</span>
       <span class="demo-actions">
         <button class="btn sm ghost" onClick={reset}>Reset</button>
         <button class="btn sm" onClick={() => setDemo(false)}>Exit demo</button>

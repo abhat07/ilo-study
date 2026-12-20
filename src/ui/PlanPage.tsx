@@ -8,7 +8,7 @@ import { examDate, learnByIso, moduleAims, setExamDate, setLearnBy } from '../pl
 import { planWriteAhead, writeAhead, writeAheadError, writeAheadProgress } from '../learn/writeAhead';
 import { fmtMin } from '../learn/progress';
 import { sortedModules } from '../reef/state';
-import { Bar, Spinner, TopBar, go, useLive } from './common';
+import { Bar, Spinner, go, useLive } from './common';
 import { toast } from './fun';
 import { settings } from '../settings';
 import { ComputerLine } from './Computer';
@@ -16,6 +16,7 @@ import { Icon } from './Icon';
 import { EmptyState } from './EmptyState';
 import { load as loadHome, ReviewForecast } from './HomeParts';
 import { ModTag, themeFor, themeStyle, accentStrong } from './fun';
+import { PageTitle } from './EmptyState';
 
 const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opts);
 
@@ -44,11 +45,12 @@ export function PlanPage() {
   const home = useLive(loadHome);
   return (
     <>
-      <TopBar title="Exam plan" back="/" />
-      <div class="wrap">
+      <div class="wrap plan-page">
+        <PageTitle title="Exam plan" />
         {!plan && <Spinner />}
         {plan && <Overview plan={plan} />}
         {home && <ReviewForecast data={home} />}
+        {plan && <Calendar plan={plan} />}
         <div class="card">
           <h2><Icon name="plan" /> Exam dates</h2>
           {mods?.map(({ m, date }) => (
@@ -65,7 +67,6 @@ export function PlanPage() {
         </div>
         <ComputerLine />
         {mods?.map(({ m }) => <WriteAheadCard key={m.id} moduleId={m.id} title={`Write ${m.short} lessons ahead`} />)}
-        {plan && <Calendar plan={plan} />}
       </div>
     </>
   );

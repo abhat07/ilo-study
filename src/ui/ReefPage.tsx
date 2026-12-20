@@ -1,6 +1,6 @@
 /** #/reef: the big tank, your collection, and everything about the streak. */
 import { useState } from 'preact/hooks';
-import { TopBar, go, useLive, useRoute } from './common';
+import { go, useLive, useRoute } from './common';
 import { PageTitle } from './EmptyState';
 import { FullReef, ReefNotice, ReefTank, PickModal, SeasonNote } from './Reef';
 import { WeekSoFar } from './WeekReport';
@@ -23,13 +23,12 @@ export function ReefPage() {
   const [memory, setMemory] = useState<Souvenir | null>(null);
   // the dock's fish opens /reef/full; closing it lands on the plain reef page
   const full = useRoute() === '/reef/full';
-  if (!reef) return <><TopBar title="Your reef" back="/" /><div class="wrap"><p class="muted">Loading…</p></div></>;
+  if (!reef) return <div class="wrap"><p class="muted">Loading…</p></div>;
   const g = reef.game;
   const si = g.streakInfo;
   return (
     <>
-      <TopBar title="Your reef" back="/" />
-      <div class="wrap">
+      <div class="wrap reef-page">
         <PageTitle title="Your reef" />
         <div class="reef-card">
           <div class="reef-wrap">
@@ -151,13 +150,13 @@ function StreakCard({ reef }: { reef: ReefState }) {
       <h3>Your last 5 weeks, as a gel</h3>
       <Gel days={si.days.slice(-35)} />
       <p class="small muted">Each lane is a day; brighter and thicker bands mean more answers. The marks show freezes, repairs and rest days.</p>
-      <ul class="small streak-rules">
+      <details class="small streak-rules"><summary>Streak rules</summary><ul>
         <li><b>Any answer counts.</b> One question keeps the streak alive on a bad day.</li>
         <li><b>Cryptobiosis freezes</b> ({si.freezes}/{MAX_FREEZES}): every 7 days of streak earns one. A missed day uses one automatically, like a tardigrade drying out and reviving later.</li>
         <li><b>Repair window:</b> miss a day with no freeze and you have 2 days to save the streak with a big day of {REPAIR_GOAL} answers.</li>
         <li><b>Streak boost:</b> +10% XP for each full week of streak (up to +50%), on days you reach your goal of {DAILY_GOAL}.{si.boostToday > 0 ? ` Today: +${Math.round(si.boostToday * 100)}%.` : ''}</li>
         <li><b>Bleaching:</b> each missed day drains colour from the coral. One study day brings it straight back.</li>
-      </ul>
+      </ul></details>
       <label class="field">Rest day (never breaks the streak; starts tomorrow)</label>
       <select value={String(si.restDay)} onChange={(e) => void setRest(Number(e.currentTarget.value))}>
         <option value="-1">No rest day</option>

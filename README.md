@@ -476,11 +476,13 @@ leaves the target on its exam day.
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows a greeting, the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Review rows open that module’s review; task rows open the planned lesson or review. Plan, Progress, Reef, modules, Add a module and Settings are in the sidebar. `#/hub/today` and `#/hub/knowledge` now return to Home; `#/hub/progress` opens Progress.
+Home shows a greeting, the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Review rows appear before lecture rows; review rows open that module’s review and task rows open the planned lesson or review. Plan, Progress, Reef, modules, Add a module and Settings are in the sidebar. `#/hub/today` and `#/hub/knowledge` now return to Home; `#/hub/progress` opens Progress.
 
-Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown, today’s tasks, streak, yesterday’s score, reef note and a biology fact. The daily welcome date is stored on this device only. Reduced motion skips the title.
+Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and reef summary. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
-On phones (up to 768px), the sidebar becomes a bottom bar with Home, modules, Progress, Reef and Settings; Plan remains available from Home. It respects the safe area. TopBar shows Offline when the device loses its connection and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
+On phones (up to 768px), the sidebar becomes a bottom bar with Home, short module names, Progress, Reef and Settings; Plan remains available from Home. It respects the safe area. Home shows Offline when the device loses its connection and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
+
+Each module opens on Lectures, with separate **What I know** and **Materials** tabs. The tabs are in the hash, so browser Back returns to the previous tab or page.
 
 ## Progress (`src/learn/tracker.ts`, `src/ui/Progress.tsx`, `#/progress`)
 

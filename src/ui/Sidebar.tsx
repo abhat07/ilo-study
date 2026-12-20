@@ -32,7 +32,7 @@ export function Sidebar({ route }: { route: string }) {
         <Item href="/reef/full" icon="reef" label="Reef" on={top === 'reef'} />
         {!!mods?.length && <div class="side-h">Modules</div>}
         {mods?.map((m) => (
-          <a key={m.id} class="side-item" style={themeStyle(themeFor(m))} href={`#/m/${encodeURIComponent(m.id)}`} title={m.name} aria-current={modId === m.id ? 'page' : undefined}><i class="side-dot" /><span>{m.name}</span></a>
+          <a key={m.id} class="side-item" style={themeStyle(themeFor(m))} href={`#/m/${encodeURIComponent(m.id)}`} title={m.name} aria-current={modId === m.id ? 'page' : undefined}><i class="side-dot" /><span class="side-name">{m.name}</span><span class="side-short">{m.short}</span></a>
         ))}
         <Item href="/add-module" icon="plus" label="Add a module" on={top === 'add-module'} />
       </div>

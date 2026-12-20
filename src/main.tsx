@@ -103,8 +103,8 @@ function Screen() {
   if (parts[0] === 'reef') return <ReefPage />;
   if (parts[0] === 'plan') return <PlanPage />;
   if (parts[0] === 'progress') return <ProgressPage />;
-  if (parts[0] === 'hub' && parts[1] === 'progress') { location.hash = '#/progress'; return null; }
-  if (parts[0] === 'hub' && ['today', 'knowledge'].includes(parts[1] ?? '')) { location.hash = '#/'; return null; }
+  if (parts[0] === 'hub' && parts[1] === 'progress') { location.replace('#/progress'); return null; }
+  if (parts[0] === 'hub' && ['today', 'knowledge'].includes(parts[1] ?? '')) { location.replace('#/'); return null; }
   if (parts[0] === 'add-module') return <div class="wrap"><AddModule onDone={() => { location.hash = '#/'; }} /></div>;
   if (parts[0] === 'm' && parts[1]) {
     const id = parts[1];

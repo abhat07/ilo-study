@@ -75,7 +75,7 @@ function SplitCard({ p, chunks, cands }: { p: SplitProposal; chunks: Chunk[]; ca
             const cand = cands.find((x) => x.index === i);
             return (
               <button key={c.id} class={'split-pt' + (i === index ? ' on' : '')} aria-pressed={i === index} onClick={() => setIndex(i)}>
-                <b>{where(c, i, n)}</b> {top.has(i) && <span title="A likely break">⭐</span>} {c.text.slice(0, 110)}…
+                <b>{where(c, i, n)}</b> {top.has(i) && <span class="tag">Likely break</span>} {c.text.slice(0, 110)}…
                 {cand?.reasons.length ? <small class="muted"> · {cand.reasons.join(', ')}</small> : null}
               </button>
             );

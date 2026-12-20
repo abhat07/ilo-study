@@ -10,10 +10,11 @@ import { SyncCard } from './SyncCard';
 import { DemoCard } from './Demo';
 import { StartAgain } from './StartAgain';
 import { ask } from './Confirm';
-import { TopBar, useAi, useLive } from './common';
+import { useAi, useLive } from './common';
 import { DataNotice, KeyAndCap } from './Setup';
 import { ComputerCard } from './Computer';
 import { Icon } from './Icon';
+import { PageTitle } from './EmptyState';
 
 function LookCard() {
   const [ap, setAp] = useState<Appearance>(settings.getAppearance());
@@ -77,14 +78,15 @@ export function Settings() {
 
   return (
     <div class="has-doodles">
-      <TopBar title="Settings" back="/" />
-      <div class="wrap">
-        <SyncCard />
-        <WidgetCard repo={syncSettings.repo()} connected={syncSettings.configured()} />
+      <div class="wrap settings-page">
+        <PageTitle title="Settings" />
+        <div class="group-label">Look</div>
         <LookCard />
         <NameCard />
+        <div class="group-label">Sync and backup</div>
+        <SyncCard />
+        <div class="group-label">AI and spending</div>
         <KeyAndCap />
-        <ComputerCard />
 
         <div class="card">
           <h2>Spend this month</h2>
@@ -123,6 +125,11 @@ export function Settings() {
           </p>
         </div>
 
+        <div class="group-label">Mac widgets</div>
+        <WidgetCard repo={syncSettings.repo()} connected={syncSettings.configured()} />
+        <ComputerCard />
+
+        <div class="group-label">Data</div>
         <div class="card">
           <h2>Data notice</h2>
           <p class="small">
@@ -176,6 +183,7 @@ export function Settings() {
             </label>
           </div>
         )}
+        <div class="group-label">Demo</div>
         <DemoCard />
       </div>
     </div>
