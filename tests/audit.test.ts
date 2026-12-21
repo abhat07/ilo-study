@@ -22,7 +22,7 @@ describe('quality check of older questions', () => {
     const d = await db();
     await d.put('items', item({ id: 'a' }));
     await d.put('items', item({ id: 'b', prompt: 'They act as the ____ scissors of the toolkit.', answer: 'molecular' }));
-    await d.put('items', item({ id: 'c', prompt: 'Restriction enzymes cut DNA at specific ____.', answer: 'sequences', rubric: [{ point: 'Sketch of the cut site', marks: 1 }, { point: 'Sticky ends', marks: 1 }] }));
+    await d.put('items', item({ id: 'c', prompt: 'Restriction enzymes cut DNA at specific ____.', answer: 'sequences', rubric: [{ point: 'Sticky ends', marks: 1 }] }));
     await d.put('items', item({ id: 'p', prompt: 'past paper', paper: { id: 'x', label: 'GEN', figs: [] } }));
     let calls = 0;
     setBackend(async () => {
@@ -41,7 +41,7 @@ describe('quality check of older questions', () => {
     expect(a!.seenCount).toBe(2); // its answers still count
     expect(b!.status).toBe('retired');
     expect(c!.prompt).toBe('Restriction enzymes cut DNA at specific ____.');
-    expect(c!.rubric.map((r) => r.point)).toEqual(['Sticky ends']); // no drawing box, so no drawing mark
+    expect(c!.rubric.map((r) => r.point)).toEqual(['Sticky ends']);
     expect([a, b, c].every((x) => x!.qualityChecked)).toBe(true);
     expect(p!.qualityChecked).toBeUndefined(); // past papers are left alone
     expect(await auditQuestions('M')).toBeNull();

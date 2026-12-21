@@ -51,7 +51,6 @@ export function tipFor(it: Item): string {
   if (it.data) return it.type === 'number'
     ? 'Find the right values in the data first (check the units), then calculate.'
     : 'Read the axes or headings and units first, and quote actual numbers from the data in your answer.';
-  if (it.diagram) return `Include ${it.diagram.ask} and label every part: the drawing is worth a mark of its own.`;
   if (it.type === 'short' && marks >= 3) return `${cmd ?? 'Say why, not just what.'} Worth ${marks} marks, so aim for ${marks} distinct points.`;
   if (it.transfer) return 'A new scenario: first work out which lecture idea it is testing, then apply that idea step by step.';
   if (it.crossLink?.length) return `This links ${it.crossLink.join(' and ')}: use an idea from each module.`;

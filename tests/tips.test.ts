@@ -9,9 +9,8 @@ describe('the tip fits the question', () => {
     expect(tipFor(q({ prompt: 'Compare mitosis and meiosis.', rubric: [{ point: 'a', marks: 4 }] }))).toMatch(/^Compare.*4 marks/);
     expect(tipFor(q({ prompt: 'Evaluate the evidence that…', rubric: [{ point: 'a', marks: 3 }] }))).toMatch(/judgement.*3 distinct points/);
   });
-  it('data and diagram questions get their own advice', () => {
+  it('data questions get advice about reading the values', () => {
     expect(tipFor(q({ data: { kind: 'table' } as any }))).toMatch(/quote actual numbers/);
-    expect(tipFor(q({ diagram: { ask: 'a labelled diagram of PCR', model: {} as any } }))).toMatch(/^Include a labelled diagram of PCR/);
   });
   it('falls back to the question type', () => {
     expect(tipFor(q({ type: 'cloze' }))).toMatch(/key term/);

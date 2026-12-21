@@ -23,6 +23,7 @@ import { checkTarget } from './plan/target';
 import { confetti, ModContext, themeFor, themeStyle, toast } from './ui/fun';
 import { mapModule, scrubRemovedFiles } from './ingest/pipeline';
 import { retireBadQuestions } from './engine/generate';
+import { dropDrawings } from './learn/diagrams';
 import { mendGaps } from './learn/sections';
 import { relinkSplit } from './learn/split';
 import { applyTheme, settings } from './settings';
@@ -42,7 +43,12 @@ const safeToReload = () => isHomeRoute(location.hash) && !document.activeElement
 
 applyTheme();
 void scrubRemovedFiles().finally(startAutoSync);
-void retireBadQuestions().then(mendGaps).then(relinkSplit).catch(console.warn);
+void ensureModules()
+  .then(async (mods) => { for (const mod of mods) await dropDrawings(mod.id); })
+  .then(retireBadQuestions)
+  .then(mendGaps)
+  .then(relinkSplit)
+  .catch(console.warn);
 
 // Installed apps keep a cached copy. Check for a new version when the app is opened, every time it comes back
 // to the foreground, and every 30 minutes. A new version applies only on Home (never mid-question); elsewhere a

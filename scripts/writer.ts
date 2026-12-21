@@ -19,7 +19,7 @@ import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
-import { addDiagrams, drawModels, dropNonDrawings, dropRedundantDrawings } from '../src/learn/diagrams';
+import { drawModels, dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
@@ -161,40 +161,24 @@ export async function run({ remote, backend, device, modules = [], log = console
         if (fixed) log(`${mod.name}: quality check fixed or retired ${fixed} question${fixed === 1 ? '' : 's'} that needed the lecture to answer`);
         await syncOnce(remote, device);
       }
-      // a flowchart or table isn't a diagram: those questions go back to plain written answers
-      const dropped = await dropNonDrawings(mod.id);
-      if (dropped) {
-        log(`${mod.name}: ${dropped} question${dropped === 1 ? '' : 's'} no longer ask for a flowchart or table`);
+      const drawings = await dropDrawings(mod.id);
+      if (drawings) {
+        log(`${mod.name}: removed drawing tasks from ${drawings} question${drawings === 1 ? '' : 's'}`);
         await syncOnce(remote, device);
       }
-      // drawings that only repeat the written answer: back to plain written answers (each drawing is checked once)
-      let plain = 0;
-      for (let k = 0; k < 3; k++) {
-        const n = await unlessDeclined(`drawing check for ${mod.name}`, () => dropRedundantDrawings(mod.id), null);
-        if (n === null) break;
-        plain += n;
+      let reworded = 0, drawingBatches = 0;
+      for (; drawingBatches < 3; drawingBatches++) {
+        const n = await unlessDeclined(`written wording for drawing questions in ${mod.name}`, () => rewordDrawingQuestions(mod.id), null);
+        if (n === null || n === 0) break;
+        reworded += n;
       }
-      if (plain) {
-        log(`${mod.name}: ${plain} question${plain === 1 ? '' : 's'} no longer ask for a drawing that only repeated the written answer`);
+      if (drawingBatches) {
+        if (reworded) log(`${mod.name}: rewrote or retired ${reworded} question${reworded === 1 ? '' : 's'} that relied on drawing`);
         await syncOnce(remote, device);
       }
-      // older written questions: add a diagram where the best answer would have one (a few batches a run)
-      let diag = 0;
-      for (let k = 0; k < 3; k++) {
-        const n = await addDiagrams(mod.id);
-        if (n === null) break;
-        diag += n;
-      }
-      if (diag) {
-        log(`${mod.name}: ${diag} older question${diag === 1 ? '' : 's'} now ask for a diagram`);
-        report.questions += diag;
-        await syncOnce(remote, device);
-      }
-      // the model diagram for each drawing question, drawn as a real labelled diagram
-      // (after new diagram questions are added, so they're drawn in the same run)
-      const drawn = await unlessDeclined(`model drawings for ${mod.name}`, () => drawModels(mod.id, 12), null);
-      if (drawn?.tried) {
-        log(`${mod.name}: ${drawn.drawn} model diagram${drawn.drawn === 1 ? '' : 's'} drawn${drawn.tried > drawn.drawn ? ` (${drawn.tried - drawn.drawn} came out unusable: the feature list stays)` : ''}`);
+      const models = await unlessDeclined(`model diagrams for ${mod.name}`, () => drawModels(mod.id, 12), null);
+      if (models?.tried) {
+        log(`${mod.name}: ${models.drawn} model diagram${models.drawn === 1 ? '' : 's'} drawn for feedback${models.tried > models.drawn ? ` (${models.tried - models.drawn} unusable)` : ''}`);
         await syncOnce(remote, device);
       }
       // questions that only reword another on the same ILO: fold them into one (a few ILOs a run)

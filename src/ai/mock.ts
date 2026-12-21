@@ -141,7 +141,7 @@ export function mockRespond(call: JsonCall): unknown {
         questions.push({ ...base, type: 'mcq', prompt: `Which word completes this statement from the lecture? "${cloze}"`, options: opts, correct_index: at,
           option_explanations: opts.map((o) => (o === key ? `Correct: the slide says "${pt.quote}"` : `"${o}" is a term from this section, but not the one used here.`)), answer: key });
       } else if (i % 3 === 2) {
-        questions.push({ ...base, type: 'short', ...(i === 2 ? { diagram: { ask: 'a labelled diagram of the structure described', kind: 'parts', title: 'Labelled features', columns: [], items: points.slice(0, 4).map((x) => ({ label: (x.label ?? 'Step').slice(0, 30), detail: x.text.split(' ').slice(0, 10).join(' ') })) } } : {}), prompt: `Explain this point from the lecture in your own words: "${pt.text.split(' ').slice(0, 8).join(' ')}…"`, answer: pt.text,
+        questions.push({ ...base, type: 'short', prompt: `Explain this point from the lecture in your own words: "${pt.text.split(' ').slice(0, 8).join(' ')}…"`, answer: pt.text,
           rubric: [{ point: `Uses the key term "${key}"`, marks: 1 }, { point: 'States the cause or mechanism given on the slide', marks: 1 }] });
       } else {
         questions.push({ ...base, type: 'cloze', prompt: cloze, answer: key, accepted_answers: [key.toLowerCase()] });
@@ -220,10 +220,6 @@ export function mockRespond(call: JsonCall): unknown {
       diagram: { kind: 'process', title: '(Demo) How it works', columns: [], items: [{ label: 'First', detail: 'the starting point' }, { label: 'Next', detail: 'the key change' }, { label: 'Finally', detail: 'the outcome' }] },
     } satisfies ReviewOut;
   }
-  if (call.purpose.startsWith('diagram')) {
-    // demo: the first question of each batch gets a simple labelled drawing
-    return { questions: [{ n: 1, ask: 'a labelled diagram of the structure', kind: 'parts', title: 'Labelled features', columns: [], items: [{ label: 'Part 1', detail: 'where it sits' }, { label: 'Part 2', detail: 'what it does' }, { label: 'Part 3', detail: 'how it connects' }] }] };
-  }
   if (call.purpose.startsWith('evidence')) {
     const ilo = (u.match(/This lecture's ILOs:\n([A-Z]+-\d+): /) ?? [])[1] ?? '';
     const ps = [...u.matchAll(/<passage id="([^"]+)"[^>]*>\n([\s\S]*?)\n<\/passage>/g)];
@@ -277,9 +273,8 @@ export function mockRespond(call: JsonCall): unknown {
   if (call.purpose === 'repeat check') return { groups: [] };
   if (call.purpose === 'point groups') return { groups: [] };
   if (call.purpose === 'question audit') return { questions: [] };
+  if (call.purpose === 'reword drawing questions') return { questions: [] };
   if (call.purpose === 'core concepts') return { core: [] };
-  if (call.purpose === 'redundant drawings') return { redundant: [] };
-  if (call.purpose === 'model drawing') return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420"><rect width="640" height="420" fill="#fff"/><text x="320" y="210" text-anchor="middle" font-size="16">(Demo) model drawing</text></svg>' };
   if (call.purpose === 'variant check') return { working: '', correct: true };
   throw new Error('mock: unknown purpose ' + call.purpose);
 }

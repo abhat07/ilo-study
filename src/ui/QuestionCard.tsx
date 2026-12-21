@@ -18,7 +18,6 @@ import { SpotMistake } from './SpotMistake';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, optionOrder } from './answers';
 import { DataView } from './DataView';
 import { Calc } from './Calc';
-import { DrawPad } from './DrawPad';
 import { Visual } from './Visual';
 import { toVisual } from '../ai/prompts';
 import { PaperFigure } from './Papers';
@@ -68,15 +67,14 @@ export function QuestionCard(props: {
   const [choice, setChoice] = useState<number | null>(review && item.type === 'mcq' ? item.options.indexOf(review.attempt.response) : null);
   const [picks, setPicks] = useState<number[]>(review && item.type === 'multi' ? item.options.flatMap((o, i) => (review.attempt.response.split('; ').includes(o) ? [i] : [])) : []);
   const [text, setText] = useState(() => draft.get('draft:' + item.id) ?? '');
-  const [drawing, setDrawing] = useState<string | null>(null);
-  // a typed answer survives a reload: saved as you type, cleared on submit (the drawing restores itself via DrawPad)
+  // a typed answer survives a reload: saved as you type, cleared on submit
   useEffect(() => {
     if (phase !== 'answer') return; // leaving the answer phase cancels a pending save, so a submitted answer never comes back
     const t = setTimeout(() => (text ? draft.set('draft:' + item.id, text) : draft.del('draft:' + item.id)), 500);
     return () => clearTimeout(t);
   }, [text, phase]);
   // moving on or leaving the session drops an unsubmitted draft (a page reload doesn't unmount, so it survives that)
-  useEffect(() => () => { draft.del('draft:' + item.id); draft.del('draw:' + item.id); }, []);
+  useEffect(() => () => { draft.del('draft:' + item.id); }, []);
   // rewrite and re-mark (written answers): practice only, it doesn't change the review schedule or mastery
   const [rewriting, setRewriting] = useState(false);
   const [rewriteText, setRewriteText] = useState('');
@@ -123,14 +121,12 @@ export function QuestionCard(props: {
     if (item.type === 'mcq') return choice === null ? null : String(choice);
     if (item.type === 'order') return JSON.stringify(order);
     if (item.type === 'multi') return picks.length ? JSON.stringify([...picks].sort()) : null;
-    if (item.type === 'short' && !text.trim() && drawing) return '(diagram only)';
     if (addOn) return text.trim() ? addOn.response + '\n\n' + text.trim() : null;
     return text.trim() ? text.trim() : null;
   };
 
   const finishAttempt = async (resp: string, conf: Confidence, m: MarkDetail) => {
     draft.del('draft:' + item.id);
-    draft.del('draw:' + item.id);
     const a = await recordAttempt(props.ctx, item, resp, conf, m, Date.now() - shownAt.current, hintedRef.current || !!props.looked);
     setAddedTo(addOn);
     setAttempt(a);
@@ -145,11 +141,11 @@ export function QuestionCard(props: {
   type Early = { key: string; first: Promise<MarkDetail>; full: Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }>; done?: boolean };
   const early = useRef<Early | null>(null);
   const markEarly = (resp: string) => {
-    const key = `${item.id}\u0000${resp}\u0000${drawing ?? ''}`;
+    const key = `${item.id}\u0000${resp}`;
     if (early.current?.key !== key) {
       let show!: (m: MarkDetail) => void;
       const shown = new Promise<MarkDetail>((r) => { show = r; });
-      const full = markShortFast(item, resp, drawing ?? undefined, addOn ? { before: addOn.response, beforeExam: addOn.mark.exam!, beforeGaps: addOn.mark.firstGaps } : undefined, undefined, show);
+      const full = markShortFast(item, resp, addOn ? { before: addOn.response, beforeExam: addOn.mark.exam!, beforeGaps: addOn.mark.firstGaps } : undefined, undefined, show);
       const e: Early = { key, first: Promise.race([shown, full.then((r) => r.mark)]), full };
       full.then(() => { e.done = true; }, () => {}); // a failure is handled when you submit
       e.first.catch(() => {});
@@ -233,7 +229,7 @@ export function QuestionCard(props: {
   keys.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null;
     // keys belong to the help chat, shortcuts, or the lesson steps you went back to (this card is hidden then)
-    if (el?.closest('.help-panel, .calc, .drawpad') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
+    if (el?.closest('.help-panel, .calc') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     if (phase === 'answer') {
       if (confirming) {
@@ -299,7 +295,7 @@ export function QuestionCard(props: {
         </div>
         {spotting
           ? <SpotMistake prompt={item.prompt} filler={spot!} value={text} onChange={setText} onRevealed={() => { hintedRef.current = true; }} />
-          : spot !== undefined && <div class="prompt">{item.prompt}{item.diagram && <span class="diagram-ask"> (include a diagram)</span>}</div>}
+          : spot !== undefined && <div class="prompt">{item.prompt}</div>}
         <div class="ilo-line">
           {item.iloIds.map((id) => <span key={id}><Icon name="target" size={12} /> <b>{id}</b> {ilos.get(id)?.text}</span>)}
         </div>
@@ -312,12 +308,7 @@ export function QuestionCard(props: {
           <>
             {item.type === 'mcq' && <McqInput item={item} value={choice} onChange={setChoice} order={opts} />}
             {item.type === 'cloze' && spot === null && <ClozeInput value={text} onChange={setText} onEnter={() => {}} />}
-            {item.type === 'short' && (item.diagram ? (
-              <div class="answer-split">
-                <ShortInput value={text} onChange={setText} />
-                <DrawPad ask={item.diagram.ask} onChange={setDrawing} draftKey={'draw:' + item.id} />
-              </div>
-            ) : addOn ? (
+            {item.type === 'short' && (addOn ? (
               <div class="stack">
                 <div class="small"><b>Your last answer</b> <span class="muted">· {examText(addOn.mark.exam!)}. Add only what was missing.</span></div>
                 <div class="prev-answer small">{addOn.response}</div>
@@ -351,12 +342,12 @@ export function QuestionCard(props: {
 
         {phase === 'feedback' && mark && attempt && (rewriting ? (
           <Rewrite item={item} ctx={props.ctx} prev={{ exam: mark.exam, firstGaps: mark.firstGaps }} onCancel={() => setRewriting(false)}
-            onMarked={(m, d, t) => { setMark(m); setRewriteText(t); setDrawing(d); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
+            onMarked={(m, t) => { setMark(m); setRewriteText(t); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
         ) : (<>
           {addedTo?.mark.exam && rewrites === 0 && <div class="small muted">Last time {examText(addedTo.mark.exam)} → now {mark.exam ? `${examText(mark.exam)} (${mark.exam.pct >= addedTo.mark.exam.pct ? '+' : ''}${mark.exam.pct - addedTo.mark.exam.pct})` : `${Math.round(mark.score * 100)}%`}</div>}
           {pending && <div class="small muted"><Spinner /> {pending === 'rest' ? 'Writing the checklist and model answer…' : 'A stronger marker is double-checking this mark…'}</div>}
           {checkedFrom && rewrites === 0 && <div class="small notice">A stronger marker checked this and changed it from {checkedFrom.exam ? examText(checkedFrom.exam) : `${Math.round(checkedFrom.score * 100)}%`} to {mark.exam ? examText(mark.exam) : `${Math.round(mark.score * 100)}%`}. The new mark is the one that counts.{mark.changeReason && <> <b>Why:</b> {mark.changeReason}</>}</div>}
-          <Feedback key={rewrites} item={item} mark={mark} attempt={rewrites > 0 ? { ...attempt, response: rewriteText } : attempt} order={order} opts={opts} choice={choice} picks={picks} drawing={drawing} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
+          <Feedback key={rewrites} item={item} mark={mark} attempt={rewrites > 0 ? { ...attempt, response: rewriteText } : attempt} order={order} opts={opts} choice={choice} picks={picks} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
             practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' && !pending ? () => setRewriting(true) : undefined} />
         </>))}
       </div>
@@ -371,31 +362,6 @@ export function QuestionCard(props: {
       /></div>
     </>
   );
-}
-
-/** The model diagram, with a pop-out box (drawn on the page, like DrawPad's, so the card's transform doesn't trap it). */
-function ModelDiagram(props: { svg: string; alt: string }) {
-  const [full, setFull] = useState(false);
-  const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(props.svg);
-  useEffect(() => {
-    if (!full) return;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [full]);
-  return (<>
-    <img class="model-drawing" src={src} alt={props.alt} />
-    <button class="btn ghost sm" onClick={() => setFull(true)}><Icon name="expand" size={13} /> Make bigger</button>
-    {full && createPortal(
-      <div class="modal-back popout" onPointerDown={(e) => { if (e.target === e.currentTarget) setFull(false); }}>
-        <div class="model-pop" role="dialog" aria-modal="true" aria-label="Model diagram, bigger">
-          <div class="model-pop-bar"><button class="btn ghost sm" onClick={() => setFull(false)}><Icon name="close" size={13} /> Done</button></div>
-          <img src={src} alt={props.alt} />
-        </div>
-      </div>,
-      document.body,
-    )}
-  </>);
 }
 
 function SelfMark(props: { item: Item; answer: string; note: string; ticks: boolean[]; setTicks: (t: boolean[]) => void; onDone: () => void }) {
@@ -421,6 +387,31 @@ function SelfMark(props: { item: Item; answer: string; note: string; ticks: bool
   );
 }
 
+/** The model diagram shown after answering, with a pop-out on the page. */
+function ModelDiagram(props: { svg: string; alt: string }) {
+  const [full, setFull] = useState(false);
+  const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(props.svg);
+  useEffect(() => {
+    if (!full) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [full]);
+  return (<>
+    <img class="model-drawing" src={src} alt={props.alt} />
+    <button class="btn ghost sm" onClick={() => setFull(true)}><Icon name="expand" size={13} /> Make bigger</button>
+    {full && createPortal(
+      <div class="modal-back popout" onPointerDown={(e) => { if (e.target === e.currentTarget) setFull(false); }}>
+        <div class="model-pop" role="dialog" aria-modal="true" aria-label="Model diagram, bigger">
+          <div class="model-pop-bar"><button class="btn ghost sm" onClick={() => setFull(false)}><Icon name="close" size={13} /> Done</button></div>
+          <img src={src} alt={props.alt} />
+        </div>
+      </div>,
+      document.body,
+    )}
+  </>);
+}
+
 function verdict(score: number, seed: number) {
   if (score >= 0.99) return { cls: 'ok', txt: praise(seed) };
   if (score >= 0.5) return { cls: 'part', txt: `Partly right (${Math.round(score * 100)}%)` };
@@ -442,18 +433,17 @@ function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {
 }
 
 /** Rewrite a written answer from memory (feedback and model answer hidden) and have it marked again: practice only. */
-function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: SessionCtx; prev: { exam?: MarkDetail['exam']; firstGaps?: string[] }; onCancel: () => void; onMarked: (m: MarkDetail, drawing: string | null, text: string) => void }) {
+function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: SessionCtx; prev: { exam?: MarkDetail['exam']; firstGaps?: string[] }; onCancel: () => void; onMarked: (m: MarkDetail, text: string) => void }) {
   const [text, setText] = useState('');
-  const [drawing, setDrawing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const submit = async () => {
     setBusy(true);
     setErr('');
     try {
-      const m = await markShortAI(item, text.trim() || '(diagram only)', drawing ?? undefined, undefined, prev);
+      const m = await markShortAI(item, text.trim(), undefined, prev);
       await recordElaboration(ctx, item, text.trim(), m.score);
-      onMarked(m, drawing, text.trim());
+      onMarked(m, text.trim());
     } catch (e) {
       setErr(e instanceof AiUnavailableError ? `Couldn't mark it: ${e.message}` : "Couldn't mark it just now.");
       setBusy(false);
@@ -463,23 +453,18 @@ function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: Ses
   return (
     <div class="stack rewrite">
       <div class="small"><b><Icon name="pencil" size={14} /> Rewrite it from memory.</b> <span class="muted">Practice only: it's marked, but doesn't change when this question comes back.</span></div>
-      {item.diagram ? (
-        <div class="answer-split">
-          <ShortInput value={text} onChange={setText} />
-          <DrawPad ask={item.diagram.ask} onChange={setDrawing} />
-        </div>
-      ) : <ShortInput value={text} onChange={setText} />}
+      <ShortInput value={text} onChange={setText} />
       {busy && <div class="small muted"><Spinner /> Marking your rewrite…</div>}
       {err && <div class="small notice">{err}</div>}
       <div class="row">
-        <button class="btn primary" disabled={busy || (!text.trim() && !drawing)} onClick={submit}>Mark my rewrite</button>
+        <button class="btn primary" disabled={busy || !text.trim()} onClick={submit}>Mark my rewrite</button>
         <button class="btn ghost" disabled={busy} onClick={onCancel}>Back to the feedback</button>
       </div>
     </div>
   );
 }
 
-function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; opts: number[]; choice: number | null; picks: number[]; drawing: string | null; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string; practice?: boolean; onRewrite?: () => void }) {
+function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; opts: number[]; choice: number | null; picks: number[]; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string; practice?: boolean; onRewrite?: () => void }) {
   const { item, mark, attempt } = props;
   const xp = xpForAttempt(attempt);
   const [disputing, setDisputing] = useState(false);
@@ -496,7 +481,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
     if (item.type !== 'short' || mark.by !== 'ai') return;
     setRemark({ busy: true, before: mark.score });
     try {
-      const m = await remarkShortAI(item, attempt.response, reason.trim(), props.drawing ?? undefined);
+      const m = await remarkShortAI(item, attempt.response, reason.trim());
       await applyRemark(attempt, m);
       setRemark({ busy: false, before: mark.score, after: m });
     } catch {
@@ -608,9 +593,6 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         return (<>
           <div class="small stack">
             <div><b>Your answer:</b> {attempt.response || '—'}</div>
-            {item.diagram && (
-              <div><div class="small muted">Your diagram</div>{props.drawing ? <img class="your-drawing" src={props.drawing} alt="Your drawing" /> : <div class="small muted">None drawn</div>}</div>
-            )}
           </div>
           {mark.feedback && (
             <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}

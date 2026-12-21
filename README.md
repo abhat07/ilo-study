@@ -49,8 +49,8 @@ Hosted on GitHub Pages. Every push to `main` runs the tests, builds, and redeplo
 (`.github/workflows/deploy.yml`). On a phone, open the link and choose **Add to Home Screen** (iPhone: Share →
 Add to Home Screen; Android Chrome: ⋮ → Install app). After the first visit it opens offline.
 A new version waits until you are on Home before it reloads, so it never interrupts a question; elsewhere a
-**New version: reload** chip in the top bar applies it sooner. A half-typed answer or drawing is also kept if the
-page reloads, and cleared once you submit.
+**New version: reload** chip in the top bar applies it sooner. A half-typed answer is also kept if the page reloads,
+and cleared once you submit.
 
 Only the app's code is hosted. Each device and browser keeps its **own** data: your key, ILOs, questions and
 progress. To move them, use Settings → **Export backup** on one device and **Restore** on the other. The key
@@ -219,6 +219,9 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    the model missed gets an on-device fill-the-gap from its quote, so nothing goes untested. Because the exams are
    mostly essays, lessons written from 5 Dec 2026 lean on **written answers**: at least half the questions are short
    explanations, with multiple choice kept for common misconceptions (lessons written earlier are unchanged).
+   **Dictation**: every written-answer box has a mic button (bottom right). Click it, speak, click again to stop;
+   what you said is added to the end of your answer. It uses the browser's own speech recognition (free, no AI
+   cost), so it only shows in browsers that have it (Safari and Chrome do).
    **Exam-style questions** (modelled on the Genetics 2026 paper; lessons and review questions written from then on):
    about one question in three puts the idea in context: data to interpret, a calculation, a new scenario
    (tagged "new scenario"), or the experiment behind the idea.
@@ -516,6 +519,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   word like "speculate"), with every acceptable synonym listed; rubrics list the scientific ideas, as many as the
   question needs. Questions with spoken filler or a filler-word blank are rejected on the device, and older ones
   like that are retired on start (your answers are kept).
+* **Written questions are typed only.** There is no drawing box; questions never ask you to draw or award marks for a drawing. Model diagrams can still appear in feedback after you answer. The Mac write-ahead run rewords older questions that relied on drawing so they can be answered in words.
 * **Multiple-choice options are the same length.** No option may stand out as the longest or most detailed one:
   the model is told to write all four alike, and on the device a question whose longest option is noticeably longer
   than its shortest (over 25% and 8+ characters longer) is rejected, whichever option it is. Questions you already
@@ -534,7 +538,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   attempt that wasn't a First, you see that answer and its grade and write only what was missing. The old answer
   and your additions are marked together in the same call, and the feedback says what the additions earned, what is
   still missing and one thing to remember. It counts as weaker evidence for the review schedule. **Write it fresh
-  instead** gives the usual blank box. Diagram questions always start blank.
+  instead** gives the usual blank box.
 * **Back to last mark.** During a session, once you move on from a question you can reopen the one before from
   the **Back to last mark** button. It shows that question's answer and mark again, and Next returns you to where
   you were. Nothing is recorded or rescheduled. Ending the session still ends it.

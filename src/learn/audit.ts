@@ -8,7 +8,6 @@
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
 import { QUESTION_QUALITY } from '../ai/prompts';
-import { DRAWING_WORDS } from '../engine/generate';
 import type { Item } from '../types';
 
 export const AUDIT_BATCH = 20;
@@ -41,7 +40,7 @@ export const AUDIT_SYSTEM = `You check exam-practice questions for a second-year
 
 ${QUESTION_QUALITY}
 
-Return only the questions that break these rules: they mention the passage, lecture, lecturer or a slide; copy spoken phrasing; leave out context the answer depends on; test the lecturer's own words, metaphors or examples rather than the science; or ask for a diagram, drawing, sketch or flowchart without a drawing box (reword it to ask for a written answer; a question marked "has a drawing box" may ask for its drawing).
+Return only questions that mention the passage, lecture, lecturer or a slide; copy spoken phrasing; leave out context the answer depends on; or test the lecturer's own words, metaphors or examples rather than the science.
 - action "fix": rewrite it so it stands on its own and tests the same science, adding the context it needs from the SOURCE. Keep the same type. For a cloze, the prompt keeps exactly one "____" and its answer must fit with only one scientifically correct answer. Give prompt; answer and accepted_answers only if they change (else "" and []); options only if they change, in the same order and number (else []).
 - action "retire": it can't be saved, e.g. it only tests the lecturer's wording or an aside (prompt "", answer "", [] for the rest).
 Most questions are fine; return questions: [] when none break the rules.`;
@@ -54,7 +53,7 @@ export async function auditQuestions(moduleId: string): Promise<number | null> {
     purpose: 'question audit',
     tier: 'BULK',
     system: AUDIT_SYSTEM,
-    user: todo.map((it, k) => `${k + 1}. [${it.type}${it.diagram ? ', has a drawing box' : ''}] ${it.prompt}${it.options.length ? `\n   OPTIONS: ${it.options.join(' | ')}` : ''}\n   ANSWER: ${it.answer}\n   SOURCE: ${it.source.quote}`).join('\n\n'),
+    user: todo.map((it, k) => `${k + 1}. [${it.type}] ${it.prompt}${it.options.length ? `\n   OPTIONS: ${it.options.join(' | ')}` : ''}\n   ANSWER: ${it.answer}\n   SOURCE: ${it.source.quote}`).join('\n\n'),
     schema: SCHEMA,
     maxTokens: 16_000,
     expectedOutputTokens: 1500,
@@ -65,8 +64,7 @@ export async function auditQuestions(moduleId: string): Promise<number | null> {
   let n = 0;
   for (const [k, it] of todo.entries()) {
     const q = verdict.get(k + 1);
-    // no drawing box: no marking point for a drawing
-    let next: Item = { ...it, qualityChecked: true, editedAt: Date.now(), ...(it.diagram ? {} : { rubric: it.rubric.filter((r) => !DRAWING_WORDS.test(r.point)) }) };
+    let next: Item = { ...it, qualityChecked: true, editedAt: Date.now() };
     if (q?.action === 'retire') {
       next = { ...next, status: 'retired', flagReason: 'Needed the lecture to answer (quality check)' };
       n++;

@@ -118,8 +118,8 @@ export interface Item {
   crossLink?: string[];
   /** lesson sections you must have started before this is asked in mixed review */
   needs?: string[];
-  /** a written question that asks for a diagram: what to draw, and the model diagram (shown after marking) */
-  diagram?: { ask: string; model: Visual; /** the model drawn as a labelled SVG (learn/diagrams.ts); '' = tried, couldn't */ svg?: string };
+  /** Feedback-only model diagram; never part of the question or its marking. */
+  diagram?: { ask: string; model: Visual; svg?: string };
   /** repeats of this question (same marking points, only the wording differed) folded into it: their answers count as its history */
   mergedFrom?: string[];
   /** the write-ahead computer has checked this question for repeats on its ILO */
@@ -134,14 +134,12 @@ export interface Item {
   variantAt?: number;
   /** the write-ahead computer has checked it stands on its own (no lecture-only wording or missing context) */
   qualityChecked?: boolean;
+  /** the write-ahead computer has checked that this question can be answered in words without drawing */
+  drawingFree?: boolean;
   /** when its content was last changed after it was written (sync keeps the newer content; answers and schedule merge separately) */
   editedAt?: number;
   /** a longer written question: a light steer on what to cover, like a past-paper essay's "consider..." */
   guide?: string;
-  /** the write-ahead computer has checked whether this older question should ask for a diagram */
-  diagramChecked?: boolean;
-  /** the drawing was rechecked and shows more than the written answer (learn/diagrams.ts) */
-  drawingKept?: boolean;
   distractorWhy: string[]; // mcq: why each option is right/wrong
   answer: string; // model answer / cloze answer
   acceptedAnswers: string[]; // cloze alternatives

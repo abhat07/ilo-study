@@ -8,7 +8,7 @@ import type { Locator } from '../types';
 import { Icon } from './Icon';
 import { applyUpdate, onUpdatePending, updatePending } from '../update';
 
-/** sessionStorage drafts (typed answers, drawings) that survive a reload; storage errors are ignored. */
+/** sessionStorage drafts for typed answers that survive a reload; storage errors are ignored. */
 export const draft = {
   get: (k: string): string | null => { try { return sessionStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string): void => { try { sessionStorage.setItem(k, v); } catch { /* full or blocked: just no draft */ } },

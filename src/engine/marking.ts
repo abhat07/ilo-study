@@ -48,16 +48,16 @@ export function pastMisses(attempts: Attempt[], it: Item, limit = 5, skipLatest 
 
 /** The last attempt to add to instead of rewriting: an AI-marked 3+ mark written answer, not a First, within 2 hours. */
 export function addOnBase(attempts: Attempt[], item: Item, now: number): Attempt | null {
-  if (item.type !== 'short' || item.diagram) return null;
+  if (item.type !== 'short') return null;
   const last = attempts.reduce<Attempt | null>((b, a) => (!b || a.at > b.at ? a : b), null);
   if (!last || last.mark.by !== 'ai' || !last.mark.exam || last.mark.exam.cls === 'first') return null;
-  if (!last.response.trim() || last.response === '(diagram only)' || now - last.at > 2 * 3600_000) return null;
+  if (!last.response.trim() || now - last.at > 2 * 3600_000) return null;
   return last;
 }
 
 /** Marks a written answer like a tutor, waiting for any second check. Throws AiUnavailableError when AI can't be used. */
-export async function markShortAI(it: Item, response: string, drawing?: string, addOn?: AddOn, prev?: PrevMark): Promise<MarkDetail> {
-  const r = await markShortFast(it, response, drawing, addOn, prev);
+export async function markShortAI(it: Item, response: string, addOn?: AddOn, prev?: PrevMark): Promise<MarkDetail> {
+  const r = await markShortFast(it, response, addOn, prev);
   return (await r.check) ?? r.mark;
 }
 
@@ -66,10 +66,10 @@ export async function markShortAI(it: Item, response: string, drawing?: string, 
  * they are written (the checklist and model answer still to come); the result is the cheap marker's full mark. If it
  * was unsure, `check` is the stronger marker's mark (null if that failed), arriving a few seconds later.
  */
-export async function markShortFast(it: Item, response: string, drawing?: string, addOn?: AddOn, prev?: PrevMark, onEarly?: (m: MarkDetail) => void): Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }> {
-  // the same answer (and drawing) to the same question, e.g. retyped on a repeat, is marked once; an add-on never shares an entry with a plain mark
+export async function markShortFast(it: Item, response: string, addOn?: AddOn, prev?: PrevMark, onEarly?: (m: MarkDetail) => void): Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }> {
+  // the same answer to the same question, e.g. retyped on a repeat, is marked once; an add-on never shares an entry with a plain mark
   const misses = await missesFor(it, !!(prev || addOn));
-  const key = `${addOn ? 'markadd' : 'mark'}:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' ') + (drawing ?? '') + it.rubric.length + (prev ? JSON.stringify(prev) : addOn?.beforeGaps ? JSON.stringify(addOn.beforeGaps) : '') + misses.join('|'))).slice(0, 16)}`;
+  const key = `${addOn ? 'markadd' : 'mark'}:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' ') + it.rubric.length + (prev ? JSON.stringify(prev) : addOn?.beforeGaps ? JSON.stringify(addOn.beforeGaps) : '') + misses.join('|'))).slice(0, 16)}`;
   const cached = await kvGet<MarkOut | null>(key, null);
   if (cached) return { mark: markFrom(cached) };
   let shown = false;
@@ -77,13 +77,13 @@ export async function markShortFast(it: Item, response: string, drawing?: string
     const e = shown ? null : earlyMark(soFar);
     if (e) { shown = true; onEarly(markFrom(e)); }
   });
-  const out = await markCall(it, response, 'BULK', undefined, drawing, addOn, prev, misses, onText);
+  const out = await markCall(it, response, 'BULK', undefined, addOn, prev, misses, onText);
   if (out.confidence !== 'low') {
     await kvSet(key, out);
     return { mark: markFrom(out) };
   }
   // the cheap marker isn't sure: a stronger one checks while you read (the cheap mark stays if it fails)
-  const check = markCall(it, response, 'MARK', undefined, drawing, addOn, prev, misses, undefined, out)
+  const check = markCall(it, response, 'MARK', undefined, addOn, prev, misses, undefined, out)
     .then(async (o) => { await kvSet(key, o); return markFrom(o); }, async () => { await kvSet(key, out); return null; });
   return { mark: markFrom(out), check };
 }
@@ -101,26 +101,20 @@ export function earlyMark(soFar: string): MarkOut | null {
 }
 
 /** You disputed a written answer's mark: Sonnet marks it again, reading your reason. */
-export async function remarkShortAI(it: Item, response: string, reason: string, drawing?: string): Promise<MarkDetail> {
-  return markFrom(await markCall(it, response, 'MARK', reason, drawing, undefined, undefined, await missesFor(it, true)));
+export async function remarkShortAI(it: Item, response: string, reason: string): Promise<MarkDetail> {
+  return markFrom(await markCall(it, response, 'MARK', reason, undefined, undefined, await missesFor(it, true)));
 }
-
-/** What the marker is told about a diagram question: what was asked for, the model, and whether one is attached. */
-const diagramNote = (it: Item, drawing?: string) => !it.diagram ? '' :
-  `\n\nDIAGRAM ASKED FOR: ${it.diagram.ask}\nMODEL DIAGRAM (${it.diagram.model.kind}): ${it.diagram.model.title}; ${it.diagram.model.items.map((x) => `${x.label}: ${x.detail}`).join('; ')}\n` +
-  (drawing ? "The student's drawing is attached as an image." : 'The student did not draw a diagram.');
 
 async function missesFor(it: Item, skipLatest: boolean) {
   return pastMisses(await (await db()).getAllFromIndex('attempts', 'byModule', it.moduleId), it, 5, skipLatest);
 }
 
-function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute: string | undefined, drawing: string | undefined, addOn: AddOn | undefined, prev: PrevMark | undefined, misses: string[], onText?: (soFar: string) => void, earlier?: MarkOut): Promise<MarkOut> {
+function markCall(it: Item, response: string, tier: 'BULK' | 'MARK', dispute: string | undefined, addOn: AddOn | undefined, prev: PrevMark | undefined, misses: string[], onText?: (soFar: string) => void, earlier?: MarkOut): Promise<MarkOut> {
   return (async () => callJSON<MarkOut>({
     purpose: tier === 'BULK' ? 'mark short answer' : dispute ? 'mark again (disputed)' : 'mark again (unsure)',
     tier,
     system: MARK_SYSTEM,
-    ...(drawing ? { images: [drawing.replace(/^data:image\/png;base64,/, '')] } : {}),
-    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it), await styleGuide(it.moduleId)) + diagramNote(it, drawing) +
+    user: markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it), await styleGuide(it.moduleId)) +
       (misses.length ? `\n\nPAST MISSES ON THIS ILO (most recent first):\n${misses.map((m) => `- ${m}`).join('\n')}` : '') +
       (prev?.exam ? `\n\nEARLIER MARK: the student is rewriting an earlier answer, which was marked ${prev.exam.cls} · ${prev.exam.pct}%.${checklist(prev.firstGaps)}\n${CONSISTENT}` : '') +
       (addOn ? `\n\nThe answer above is the student's earlier answer (marked ${addOn.beforeExam.cls} · ${addOn.beforeExam.pct}%) followed by additions written now. THE ADDITIONS:\n<additions>\n${response.slice(addOn.before.length).trim()}\n</additions>\nMark the combined answer as usual. The feedback is still ONE paragraph: within it say what the additions earned (or that they added nothing creditable), what is still missing, and any recurring misconception; then end with one separate line starting 'Remember:' naming the single most important thing to remember.${addOn.beforeGaps?.length ? `${checklist(addOn.beforeGaps)}\n${CONSISTENT}` : ''}` : '') +

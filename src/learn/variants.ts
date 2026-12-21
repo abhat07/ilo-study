@@ -95,7 +95,7 @@ export async function writeVariants(moduleId: string, max = 10): Promise<number>
       source: { ...it.source, quote: g.source_quote }, cacheKey: `variant|${it.id}|${now}`, model: MODELS.BULK, createdAt: now, editedAt: now,
       // the old version's answers are its history, so the schedule (copied) and answer count stay right after a sync
       mergedFrom: [it.id, ...(it.mergedFrom ?? [])], variantAt: undefined,
-      qualityChecked: true, dupChecked: true, pointChecked: true, diagramChecked: true,
+      qualityChecked: true, dupChecked: true, pointChecked: true,
     };
     const tx = d.transaction('items', 'readwrite');
     await tx.store.put(v);

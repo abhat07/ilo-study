@@ -14,7 +14,6 @@ describe('addOnBase', () => {
   it('returns the last attempt when eligible', () => { const a = att({}); expect(addOnBase([a], item, now)).toBe(a); });
   it('is null after 2 hours', () => expect(addOnBase([att({ at: now - 2 * 3600_000 - 1 })], item, now)).toBeNull());
   it('is null when the last was a First', () => expect(addOnBase([att({ cls: 'first' })], item, now)).toBeNull());
-  it('is null for diagram items', () => expect(addOnBase([att({})], { ...item, diagram: {} } as Item, now)).toBeNull());
   it('uses the latest attempt, not an older eligible one', () => {
     const old = att({ at: now - 120_000 });
     const latest = att({ at: now - 60_000, cls: 'first' });

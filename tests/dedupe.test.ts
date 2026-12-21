@@ -64,11 +64,12 @@ describe('repeat questions', () => {
     const answers = [att('1', 'a', T0 + 1), att('2', 'a', T0 + 2), att('3', 'a', T0 + 3)];
     const snap = (items: Item[]) => ({ app: 'ilo-study', v: 1, at: T0, stores: { items, attempts: answers } }) as any;
     const app = item({ id: 'a', seenCount: 3, card: { ...newCard(new Date(T0)), reps: 3 } });
-    const writer = item({ id: 'a', seenCount: 2, prompt: 'Rewritten to stand alone.', qualityChecked: true, editedAt: T0 + 5 });
+    const writer = item({ id: 'a', seenCount: 2, prompt: 'Rewritten to stand alone.', qualityChecked: true, drawingFree: true, editedAt: T0 + 5 });
     for (const [x, y] of [[app, writer], [writer, app]]) {
       const m = mergeSnapshots(snap([x]), snap([y])).stores.items[0] as Item;
       expect(m.prompt).toBe('Rewritten to stand alone.');
       expect(m.qualityChecked).toBe(true);
+      expect(m.drawingFree).toBe(true);
       expect(m.seenCount).toBe(3);
     }
     // the app's copy takes the edit too, keeping its own answers
@@ -77,6 +78,7 @@ describe('repeat questions', () => {
     await applySnapshot(mergeSnapshots(snap([{ ...writer, seenCount: 3 }]), snap([])));
     const a = (await d.get('items', 'a'))!;
     expect(a.prompt).toBe('Rewritten to stand alone.');
+    expect(a.drawingFree).toBe(true);
     expect(a.card.reps).toBe(3);
   });
 

@@ -10,7 +10,7 @@ import { MODELS } from '../ai/pricing';
 import { daysToExam } from '../plan/deadline';
 import { examDate } from '../plan/store';
 import { styleGuide } from '../papers/store';
-import { GEN_SCHEMA, GEN_SYSTEM, styleBlock, toVisual, genUser, type GenDataOut, type GenItemOut, type GenOut } from '../ai/prompts';
+import { GEN_SCHEMA, GEN_SYSTEM, styleBlock, genUser, type GenDataOut, type GenItemOut, type GenOut } from '../ai/prompts';
 import { parseNumber } from './itemText';
 import { locatorLabel, normalise, quoteInPassage } from '../ingest/text';
 import { newCard } from './scheduler';
@@ -72,9 +72,6 @@ export function toData(d: GenDataOut | undefined): QData | undefined {
 /** Words that ask for a drawing (not "drawback"). */
 export const DRAWING_WORDS = /\b(diagram|drawing|draw|sketch|flow ?chart)s?\b/i;
 
-/** The marking point a diagram question adds: the drawing itself. */
-export const diagramPoint = (ask: string) => ({ point: `Diagram: ${ask.trim().replace(/^(draw|include)\s+/i, '')}`, marks: 1 });
-
 /**
  * The questions already written on an ILO, for the question writer, so it doesn't ask the same thing again in
  * new words. shortcut: the 40 newest only, to bound the prompt; the Mac's repeat check catches anything older.
@@ -90,18 +87,15 @@ export async function alreadyAsked(moduleId: string, iloId: string): Promise<str
 }
 
 /** The type-specific fields of a question (shared by lessons and review questions). */
-export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data' | 'diagram' | 'guide'> {
+export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data' | 'guide'> {
   const choice = g.type === 'mcq' || g.type === 'multi';
-  const model = g.type === 'short' && g.diagram?.ask?.trim() && g.diagram.kind === 'parts' ? toVisual(g.diagram) : undefined; // drawings only: never a flowchart or table
   return {
     options: choice ? g.options : [],
     correctIndex: g.type === 'mcq' ? g.correct_index : 0,
     ...(g.type === 'multi' ? { correctIndices: [...new Set(g.correct_indices ?? [])].sort((a, b) => a - b) } : {}),
     distractorWhy: choice ? g.option_explanations : [],
     steps: g.type === 'order' ? g.steps : [],
-    // a marking point for a drawing only comes with a drawing box (the app adds it)
-    rubric: g.type === 'short' ? [...g.rubric.filter((r) => !DRAWING_WORDS.test(r.point)), ...(model ? [diagramPoint(g.diagram!.ask)] : [])] : [],
-    ...(model ? { diagram: { ask: g.diagram!.ask.trim(), model } } : {}),
+    rubric: g.type === 'short' ? g.rubric.filter((r) => !DRAWING_WORDS.test(r.point)) : [],
     ...(g.type === 'short' && g.guide?.trim() && g.rubric.reduce((n, r) => n + r.marks, 0) >= 3 ? { guide: g.guide.trim() } : {}),
     ...(g.type === 'number' ? { tolerance: Math.max(0, Number(g.tolerance) || 0) } : {}),
     ...(toData(g.data) ? { data: toData(g.data) } : {}),
