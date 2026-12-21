@@ -34,4 +34,7 @@ describe('pastMisses', () => {
     const list = [a(1, 'A', [pt('old')]), { ...a(5, 'A', [pt('self')]), itemId: 'i' } as Attempt];
     expect(pastMisses(list, it2, 5, true)).toEqual(['old (r)']);
   });
+  it('ignores missed drawing marks from before diagrams were dropped', () => {
+    expect(pastMisses([a(1, 'A', [pt('Diagram: a labelled operon'), pt('real')])], it2)).toEqual(['real (r)']);
+  });
 });

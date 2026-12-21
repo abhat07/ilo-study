@@ -41,7 +41,8 @@ export function pastMisses(attempts: Attempt[], it: Item, limit = 5, skipLatest 
   for (const a of [...attempts].sort((x, y) => y.at - x.at)) {
     if (skip && a.itemId === it.id) { skip = false; continue; }
     if (a.mark.by !== 'ai' || !a.iloIds.some((id) => it.iloIds.includes(id))) continue;
-    for (const p of a.mark.points ?? []) if (!p.awarded) out.add(`${p.point} (${p.reasoning})`);
+    // drawing marks are no longer asked for, so a missed one isn't a mistake to repeat
+    for (const p of a.mark.points ?? []) if (!p.awarded && !p.point.startsWith('Diagram:')) out.add(`${p.point} (${p.reasoning})`);
   }
   return [...out].slice(0, limit);
 }
