@@ -84,8 +84,8 @@ export interface TargetModuleIn {
   exam?: string;
   /** minutes a whole lecture takes, from what's left at your pace (the same estimate as the exam plan) */
   lectureMin?: number;
-  /** where to go to continue */
-  next?: { path: string; label: string };
+  /** where to go to continue, and the minutes left in that lecture */
+  next?: { path: string; label: string; left: number };
   /** reviews left today (questions you've seen whose review date is today or earlier) */
   dueNow?: number;
   /** answers today to questions you'd seen before */
@@ -279,8 +279,8 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),
       lectureMin: minutesEach(lectures),
       next: !next ? undefined : next.placeholder
-        ? { path: `/m/${m.id}/upload`, label: `Upload L${next.number}` }
-        : { path: `/m/${m.id}/l/${next.id}`, label: `L${next.number} · ${next.title}` },
+        ? { path: `/m/${m.id}/upload`, label: `Upload L${next.number}`, left: next.left }
+        : { path: `/m/${m.id}/l/${next.id}`, label: `L${next.number} · ${next.title}`, left: next.left },
     });
   }
   if (!mods.length) return null;

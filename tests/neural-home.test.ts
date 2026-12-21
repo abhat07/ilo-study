@@ -4,7 +4,7 @@ import { homeSummary, progressFraction, reviewsLeft, targetMetrics } from '../sr
 
 const card = (short: string, due: number, fresh: number) => ({ m: { short }, due, fresh }) as never;
 
-import { targetStart } from '../src/ui/HomeParts';
+import { targetStart, targetTasks } from '../src/ui/HomeParts';
 
 describe('neural home numbers', () => {
   it('sums today’s reviews and lectures and picks the first actionable module', () => {
@@ -33,6 +33,12 @@ describe('neural home numbers', () => {
       { id: 'b', name: 'B', short: 'B', reviewGoal: 3, toDo: 3, goal: 1, doneToday: 0, next },
     ] } as never;
     expect(targetStart(target)?.path).toBe('/m/b/review');
+  });
+
+  it('a lecture’s row shows that lecture’s own time, not the whole day’s goal under its name', () => {
+    const target = { modules: [{ id: 'a', short: 'AMB', reviewGoal: 0, toDo: 0, goal: 1.45, doneToday: 0, lectureMin: 127.3, next: { path: '/l2', label: 'L2 · The toolkit', left: 77 } }] } as never;
+    expect(targetTasks(target)[0]).toMatchObject({ label: 'Learn: AMB L2 · The toolkit', minutes: 77 });
+    expect(targetMetrics(target).minutes).toBe(185); // the day's total still covers the whole goal
   });
 
   it('keeps progress rings within their track', () => {

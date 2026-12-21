@@ -8,7 +8,7 @@ import { lectureOverview, type LectureRow } from '../learn/overview';
 import { loadReef, type ReefState } from '../reef/state';
 import { examDate, uploadsComplete } from '../plan/store';
 import { daysToExam } from '../plan/deadline';
-import { learnMinutes, type Target, type TargetModule } from '../plan/target';
+import { type Target, type TargetModule } from '../plan/target';
 import { reviewForecast } from '../plan/target';
 import type { Module } from '../types';
 
@@ -39,7 +39,7 @@ export function targetTasks(target?: Target | null): TodayTask[] {
     if (module.reviewGoal > 0 || module.dueNow) tasks.push({ key: `${module.id}-reviews`, short: module.short, label: reviewLabel(module), minutes: module.toDo, done: !module.toDo, path: `/m/${module.id}/review` });
     if (module.goal > 0 && module.next) {
       const label = module.next.label.startsWith(module.short) ? module.next.label : `${module.short} ${module.next.label}`;
-      tasks.push({ key: `${module.id}-learn`, short: module.short, label: `Learn: ${label}`, minutes: learnMinutes(module), done: module.doneToday >= module.goal, path: module.next.path });
+      tasks.push({ key: `${module.id}-learn`, short: module.short, label: `Learn: ${label}`, minutes: module.next.left, done: module.doneToday >= module.goal, path: module.next.path });
     }
     return tasks;
   });
