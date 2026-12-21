@@ -446,8 +446,9 @@ leaves the target on its exam day.
 * **Both modules every day**, each as its own block, starting with a different one each day when no exam comes first. Spacing research
   favours short gaps (each module every day); new material sticks better studied in one block before switching.
 * **Time:** Home and Plan use the same estimate as the exam plan: what is left of
-  your lectures, at your own pace. A lecture's row on Home shows what is left of that lecture; the line at the
-  top adds up the whole day's goal, which can be more than one lecture per module.
+  your lectures, at your own pace. Home lists every lecture in today's goal with its own time
+  ("up to 65%" when only part of one is needed; 90% or more counts as the whole lecture), and the line at the top adds up
+  exactly those rows and the reviews, counting down as you go.
 * **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)
   spread evenly over the days to the deadline. It's fixed when you first open the app each day and worked out
   again tomorrow, so a missed or light day is caught up automatically. Ticking "all uploaded" updates today's
