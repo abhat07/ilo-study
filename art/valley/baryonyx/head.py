@@ -203,7 +203,7 @@ def teeth(gape):
         L = np.interp(u, [150, 185, 225, 270, 330, 420, 560, 740], [14, 27, 40, 38, 29, 21, 14, 7])
         up.append((u, L, 2.6 + L * .088)); u += 13 + L * .30
     for i, (u, L, r) in enumerate(up):
-        L *= (rng.choice([1, 1, 1, .55]) if i > 6 else 1) * rng.uniform(.84, 1.10); w = f(UP, u, 3) * .84
+        L *= (rng.choice([1, 1, 1, .55]) if i > 6 else 1) * rng.uniform(.84, 1.10); w = f(UP, u, 3) * (.84 if u < 130 else .90)
         if u < 40: w = np.interp(u, [0, 12, 27, 40], [4, 24, 42, 49])
         v = f(UP, u, 2); ou = .16 if u < 130 else .10
         fw = np.interp(u, [0, 60, 130, 300], [.22, .05, -.05, -.10])

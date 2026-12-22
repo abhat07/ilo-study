@@ -8,7 +8,7 @@ from sculpt import skull_uv, GAPE
 from head import EYE, ER, mouth_lining
 
 lin = lambda *c: (np.array(c, float) / 255) ** 2.2
-PAL = dict(rust=lin(170, 98, 58), amber=lin(200, 138, 84), brick=lin(122, 66, 44), back=lin(74, 50, 40), band=lin(40, 32, 32), cream=lin(218, 202, 170), peach=lin(202, 156, 114),
+PAL = dict(tan=lin(176, 134, 92), umber=lin(84, 64, 54), rust=lin(164, 92, 54), amber=lin(204, 146, 84), brick=lin(122, 66, 44), back=lin(74, 50, 40), band=lin(40, 32, 32), cream=lin(230, 206, 160), peach=lin(202, 156, 114),
            slate=lin(84, 88, 92), slate2=lin(134, 134, 128), pale=lin(168, 164, 150), crest=lin(232, 128, 30), crest2=lin(196, 52, 26), mouth=lin(168, 78, 72), gum=lin(112, 58, 60), throat=lin(96, 28, 30),
            horn=lin(40, 35, 32), horntip=lin(134, 116, 92), tooth=lin(232, 220, 190), root=lin(158, 122, 78), tongue=lin(186, 92, 86))
 
@@ -35,16 +35,20 @@ def skin(V, F, G, c):
     W = base + [0, 0, 0]
     n1, n2, n3 = noise(W, .55, 61, 3), noise(W, .16, 62, 3), noise(W, .045, 63, 2)
     top = np.interp(d, SP[:, 0], SP[:, 1]); bot = np.interp(d, SP[:, 0], SP[:, 2]); t = (z - bot) / (top - bot)
-    leg = S(.05, -.02, G['leg']); arm = S(.04, -.015, np.minimum.reduce([G[n] for n in ('arm', 'fin1', 'fin2', 'fin3')]))
+    leg = S(.13, -.05, G['leg']); arm = S(.04, -.015, np.minimum.reduce([G[n] for n in ('arm', 'fin1', 'fin2', 'fin3')]))
     # height used for shading runs past the trunk onto the limbs, so there is no line where they join
     ht = np.where(d < 4.3, S(1.05, 2.25, z + .10 * np.clip(1.5 - d, 0, 1) - np.interp(d, [.8, 1.3, 1.9, 2.4], [.62, .60, .22, 0])), np.clip(t, 0, 1) * .62 + .33)
     outer = S(-.25, .45, NA[:, 1])
     ht = np.maximum(ht, leg * (.18 + .50 * outer) * S(.55, 1.0, z)); ht = np.maximum(ht, S(.03, -.02, G['arm']) * (.14 + .48 * outer))
     ht = ht + .10 * n1 + .07 * n2 + .05 * n3
-    C = mix(mix(P['cream'] * one[:, None], P['peach'], S(.16, .30, ht)), P['rust'], S(.24, .42, ht))
-    C = mix(C, P['amber'], .75 * S(.05, .55, n1 + .4 * n2) * S(.2, .4, ht) * S(.85, .6, ht))
-    C = mix(C, P['brick'], .8 * S(.0, .6, -n1 + .5 * n2) * S(.35, .55, ht))
-    C = mix(C, P['back'], .88 * S(.72, .98, ht + .06 * n2))
+    # cream belly, golden lower flank, rust above, dark saddle: long soft steps with dapples pushed across them
+    dap = .10 * S(.0, .5, noise(W, .085, 73, 2)) - .09 * S(.0, .5, noise(W, .11, 74, 2))
+    hh = ht + dap * S(.1, .3, ht)
+    C = mix(P['cream'] * one[:, None], P['peach'], S(.12, .30, hh)); C = mix(C, P['amber'], S(.24, .44, hh)); C = mix(C, P['rust'], S(.40, .62, hh + .10 * n1))
+    C = mix(C, P['brick'], .85 * S(.56, .86, hh + .14 * n2)); C = mix(C, P['back'], .92 * S(.76, 1.0, hh + .05 * n2))
+    C = mix(C, P['amber'], .55 * S(.10, .6, n1 + .5 * n2) * S(.35, .5, ht) * S(.85, .65, ht))
+    ochre = S(4.4, 6.6, d) * S(.98, .70, ht)                      # the tail loses its red towards the tip
+    C = mix(C, P['tan'], .62 * ochre)
     C = mix(C, P['peach'], .7 * S(.30, .05, t + .12 * n2) * S(4.4, 5.0, d) * S(8.4, 7, d))
     # broken bands: faint blotches on the flank, firm rings down the tail
     lat = np.clip(1 - np.clip(t, 0, 1), 0, 1)
@@ -64,15 +68,21 @@ def skin(V, F, G, c):
     C = mix(C, P['back'], .55 * bar)
     zl = z + .12 * n1 + .07 * n2 + .04 * n3
     ink = S(1.22, .62, zl) * (d > 2.6)
-    C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], S(-.2, .6, n2 + .4 * n3) * .6), .94 * ink)
+    C = mix(C, P['umber'], .75 * S(1.36, .95, zl) * (d > 2.6) * S(.1, .4, ht))
+    C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], S(-.2, .6, n2 + .4 * n3) * .6), .92 * ink)
+    C = mix(C, P['umber'], .40 * ink * S(-.1, .5, n1 + .6 * n2))
+    C = mix(C, P['pale'], .32 * ink * S(.2, .8, NA[:, 0]) * S(.65, .4, z) * S(.4, .9, c['rnd'] + .3 * n3))
     C = mix(C, P['band'], .45 * ink * S(.40, .06, z) + .25 * ink * S(.2, .6, n1 + n2))
     armd = arm * S(1.52, 1.20, z + .05 * n1 + .04 * n2)
-    C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], S(-.1, .6, n2) * .5), .90 * armd)
+    C = mix(C, P['umber'], .70 * arm * S(1.66, 1.34, z + .05 * n1) * S(.1, .4, ht))
+    C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], S(-.1, .6, n2) * .5), .88 * armd)
+    C = mix(C, P['umber'], .35 * armd * S(-.1, .5, n1 + .6 * n2))
     fin = S(.03, .0, np.minimum.reduce([G[n] for n in ('fin1', 'fin2', 'fin3')])); C = mix(C, P['band'], .35 * fin)
     # head: slate snout easing into rust behind the eye, pale lips and jaw, dark eye patch, bright crest
     hd = S(1.25, 1.0, d); um = u + 60 * n1 + 26 * n2 + 10 * n3
     J = S(.012, -.004, G['jaw'] - np.minimum(G['skull'], 1)) * hd
-    face = hd * S(930, 700, um + .55 * (v < 0) * -v)
+    face = hd * S(940, 700, um + .55 * (v < 0) * -v)
+    C = mix(C, P['umber'], .6 * hd * S(1010, 860, um) * S(.25, .45, ht))
     C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], .55 * S(-.2, .5, n2 + .5 * n3)), .95 * face)
     C = mix(C, P['band'], .42 * hd * S(35, 100, v + 14 * n2) * S(900, 760, um) * S(.2, .8, NA[:, 2]))
     C = mix(C, P['band'], .28 * hd * S(150, 30, u + 25 * n2) * S(-60, 20, v))
@@ -90,8 +100,8 @@ def skin(V, F, G, c):
     # figurine finish: dark wash in grooves and folds, dry-brushed high points, scale-to-scale variation
     line = c['line']; sm, big = cavity(V, F, normals(V, F))
     rnd, bd = c['rnd'], c['bd']
-    C = C * (1 + (.30 * (rnd - .5)) * (1 - line))[:, None]
-    wash = np.clip(.38 * (1 - bd) ** 1.3 * (1 - line) + .55 * S(0, -.0030, big) + .25 * S(0, -.0012, sm), 0, .82)
+    C = C * (1 + (.24 * (rnd - .5)) * (1 - line))[:, None]
+    wash = np.clip((.30 - .14 * S(.35, .1, ht)) * (1 - bd) ** 1.3 * (1 - line) + .55 * S(0, -.0030, big) + .25 * S(0, -.0012, sm), 0, .82)
     C = mix(C, C * np.array([.30, .25, .25]), wash)
     dry = .34 * S(.0004, .0026, big) + .20 * S(.45, 1, bd) * S(.0, .0008, sm)
     C = mix(C, np.clip(C * 1.55 + .018, 0, 1), dry * (1 - line))

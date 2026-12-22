@@ -197,7 +197,7 @@ def scale_layer(V, N, G, amp=1.0, k=1.0):
     from body import SP
     A = V * [1, 0, 1] + np.abs(V) * [0, 1, 0]
     NA = N * np.where(V[:, 1:2] < 0, [1, -1, 1], [1, 1, 1])
-    size = scale_size(A, NA, G, k * .82)
+    size = scale_size(A, NA, G, k * .74)
     d = HIP - A[:, 0]
     offhead = smoothstep(.0, .08, np.minimum(np.minimum(G['skull'], G['jaw']), G['cheek']))
     half = np.where(V[:, 1] >= 0)[0]
@@ -206,8 +206,8 @@ def scale_layer(V, N, G, amp=1.0, k=1.0):
     pick = half if len(half) < 1.2e6 else rng.choice(half, 1200000, replace=False)
     # scattered feature scales, laid down first so the small ones pack round them
     body = offhead[pick] * smoothstep(1.0, 1.4, A[pick, 2])
-    f = scale_seeds(A[pick], np.where(body > .5, .075 + .05 * rng.random(len(pick)), 9.), 9); f = f[body[f] > .5]
-    big = np.zeros(len(size), bool); big[pick[f]] = True; want[big] *= 2.5
+    f = scale_seeds(A[pick], np.where(body > .5, .105 + .08 * rng.random(len(pick)), 9.), 9); f = f[body[f] > .5]
+    big = np.zeros(len(size), bool); big[pick[f]] = True; want[big] *= 2.1
     sd = pick[scale_seeds(A[pick], want[pick], first=big[pick])]
     # mirrored neighbours close the pattern over the midline
     P = np.vstack([A[sd], A[sd] * [1, -1, 1]])
@@ -224,18 +224,22 @@ def scale_layer(V, N, G, amp=1.0, k=1.0):
     # raised, keeled midline scutes: small, blunt, evenly spaced
     x = A[:, 0]
     top = np.interp(d, SP[:, 0], SP[:, 1])
-    pitch = np.interp(d, [1, 3, 6, 8.7], [.036, .055, .042, .022])
-    ph = np.cumsum(np.interp(np.arange(0, 9, .001), np.arange(0, 9, .001), 1 / np.interp(np.arange(0, 9, .001), [1, 3, 6, 8.7], [.036, .055, .042, .022]))) * .001
+    pitch = np.interp(d, [1, 3, 6, 8.7], [.034, .064, .050, .024])
+    ph = np.cumsum(np.interp(np.arange(0, 9, .001), np.arange(0, 9, .001), 1 / np.interp(np.arange(0, 9, .001), [1, 3, 6, 8.7], [.034, .064, .050, .024]))) * .001
     f = np.interp(d, np.arange(0, 9, .001), ph) % 1
     ridge = smoothstep(1.0, 1.9, d) * smoothstep(8.6, 8.0, d) * smoothstep(.3, .7, N[:, 2]) * offhead
-    q = np.hypot((f - .5) * 1.9, A[:, 1] / (pitch * .30))
-    jit = .65 + .6 * noise(np.c_[np.floor(np.interp(d, np.arange(0, 9, .001), ph)) * 7.3, 0 * d, 0 * d], 3.1, 8) 
-    h += ridge * pitch * .17 * np.clip(jit, .3, 1.2) * np.clip(1 - q ** 1.8, 0, 1)
+    q = np.hypot((f - .5) * 1.75, (A[:, 1] + .10 * pitch * noise(A, .05, 81)) / (pitch * .52))
+    jit = .65 + 1.1 * noise(np.c_[np.floor(np.interp(d, np.arange(0, 9, .001), ph)) * 7.3, 0 * d, 0 * d], 3.1, 8) 
+    h += ridge * pitch * .12 * np.clip(jit, .15, 1.3) * np.clip(1 - q ** 1.8, 0, 1)
     from head import mouth_lining
     line = mouth_lining(A, NA, GAPE) * smoothstep(1.2, 1.0, d); inner = 1 - line
     u, _ = skull_uv(A)
     h = h * inner + line * .0011 * np.sin(u / 2.6 + 1.2 * np.abs(A[:, 1]) / .03) * smoothstep(-.2, -.8, N[:, 2]); inner = 1
-    fine = .0009 * fold_lines(A, A[:, 0] * .8 + A[:, 2] * .3, .021, 41, warp=.7) * offhead * smoothstep(.5, 1.0, A[:, 2])
+    # fine criss-cross wrinkling, strongest on the flank and tail root, so skin reads before scales do
+    zz = smoothstep(.45, .9, A[:, 2]) * offhead; soft = zz * (.45 + .55 * smoothstep(8.0, 5.0, d)); up = smoothstep(.75, .2, NA[:, 2])
+    fine = soft * (.35 + .65 * up) * (.0019 * fold_lines(A, A[:, 0] * .95 + A[:, 2] * .30, .027, 41, warp=.7, rough=.6) + .0014 * fold_lines(A, A[:, 0] * .80 - A[:, 2] * .60, .021, 42, warp=.7, rough=.8)
+                                         + .0008 * fold_lines(A, A[:, 2] + .2 * A[:, 0], .024, 43, warp=.8, rough=.9))
+    h = h * (1 - .35 * soft * up * smoothstep(0, -.0012, fine))
     from head import EYE, ER
     uu, vv = skull_uv(A); r = np.hypot((uu - EYE[0]) / 1.15, vv - EYE[1]) / (ER * 1e3)
     h *= 1 - .8 * smoothstep(1.15, .95, r) * smoothstep(1.2, 1.0, d) * (A[:, 1] > .04)
