@@ -71,7 +71,7 @@ const MOVES: Record<string, Command> = { Walk: { speed: 1.3, turn: 0 }, 'Slow wa
 let move = 'Walk', time = 1;
 function command(a: Animal): Command {
   const c = { ...MOVES[move] }, l = a.look, t = a.walker.time, still = c.speed === 0;
-  if (t > l.next) { l.yaw = (Math.random() * 2 - 1) * (still ? 0.75 : 0.25); l.pitch = (Math.random() * 2 - 1) * (still ? 0.2 : 0.06); l.jaw = still && Math.random() < 0.35 ? 0.2 : 0; l.next = t + (l.jaw ? 1.3 : 3.5 + Math.random() * 4); }
+  if (t > l.next) { l.yaw = (Math.random() * 2 - 1) * (still ? 0.75 : 0.25); l.pitch = (Math.random() * 2 - 1) * (still ? 0.2 : 0.06); l.jaw = still && Math.random() < 0.35 ? 0.3 : 0; l.next = t + (l.jaw ? 1.3 : 3.5 + Math.random() * 4); }
   if (move === 'Walk' && t > 22 && animals.length === 1) c.turn = 0.1; // a wide circle, so it never leaves
   c.speed *= a.pace; return { ...c, lookYaw: l.yaw, lookPitch: l.pitch, jaw: l.jaw };
 }
@@ -113,7 +113,7 @@ ready.catch((e: unknown) => { $('stats').textContent = `Could not load the model
 // ---- repeatable pictures: the same run every time, at exactly 60 steps a second
 const CASES: Record<string, (t: number) => Command> = {
   walk: () => MOVES.Walk, slow: () => MOVES['Slow walk'], turn: (t) => ({ speed: 1.1, turn: t < 6 ? 0.35 : -0.35 }), spot: () => ({ speed: 0, turn: 0.4 }), idle: () => MOVES.Stop, bind: () => MOVES.Stop,
-  stop: (t) => ({ speed: t < 5 ? 1.3 : t < 9.5 ? 0 : 1.3, turn: 0 }), look: (t) => ({ speed: 0, turn: 0, lookYaw: Math.sin(t) * 0.8, lookPitch: Math.sin(t * 0.7) * 0.2, jaw: t % 4 > 3 ? 0.25 : 0 }),
+  stop: (t) => ({ speed: t < 5 ? 1.3 : t < 9.5 ? 0 : 1.3, turn: 0 }), look: (t) => ({ speed: 0, turn: 0, lookYaw: Math.sin(t) * 0.8, lookPitch: Math.sin(t * 0.7) * 0.2, jaw: t % 4 > 3 ? 0.35 : 0 }),
 };
 async function run(name: string, start: number, every: number, count: number, px: number, each: (a: Animal, i: number, shoot: (v: string) => HTMLCanvasElement) => void | Promise<void>) {
   await ready; renderer.setAnimationLoop(null); for (const a of animals) a.root.visible = false; if (animals.length > 1) spread(6.5, 2048);

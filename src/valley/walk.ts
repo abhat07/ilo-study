@@ -54,8 +54,8 @@ export const GAIT = {
   peel: [[-0.80, -42], [-0.62, -22], [-0.40, 0]] as [number, number][], // heel pad and ball lifting off, toes still down
   // foot in the air, by share of the swing
   airLean: [[0, -13], [0.26, -34], [0.52, -8], [0.8, 30], [1, 32]] as [number, number][],
-  airToe: [[0, -42], [0.2, -58], [0.45, -36], [0.74, 3], [1, 9]] as [number, number][],
-  airCurl: [[0, 42], [0.32, -26], [0.58, -20], [0.82, 2], [1, 0]] as [number, number][],
+  airToe: [[0, -42], [0.16, -46], [0.42, -20], [0.72, 5], [1, 9]] as [number, number][],
+  airCurl: [[0, 42], [0.32, -12], [0.58, -14], [0.82, 0], [1, 0]] as [number, number][],
 };
 
 interface Foot { side: number; ball: V; yaw: number; swing: boolean; u: number; q: number; age: number; from: V; lean0: number; toe0: number; curl0: number; yaw0: number; span: number; lean: number; toe: number; curl: number; at: V; load: number }
@@ -145,7 +145,7 @@ export class Walker {
         f.yaw = lerp(f.yaw0, hm2, smooth(0.05, 0.95, u));
         // swing wide of the standing leg, and land with the toe lifted a little so the heel pad touches first
         const out = side * (0.06 * a + 0.12 * min(1, abs(this.turn) * 2)) * sin(PI * u), land = l.B[1] + this.heel(f.toe);
-        const y = lerp(f.from[1], land, smooth(0, 0.9, u)) + 0.11 * a * sin(PI * u ** 0.85) ** 1.2;
+        const y = lerp(f.from[1], land, smooth(0, 0.9, u)) + 0.09 * a * sin(PI * u ** 0.85) ** 1.2;
         f.at = [lerp(f.from[0], to[0], e) + out * s, max(y, this.clear(f.toe, f.curl) + 0.03 * sin(PI * u)), lerp(f.from[2], to[2], e) + out * c]; f.load = 0;
         if (u >= 1) { f.swing = false; f.u = 0; f.ball = to; f.ball[1] = l.B[1]; f.age = 0; f.toe0 = f.toe; }
       }
@@ -208,8 +208,8 @@ export class Walker {
     let dy = 0, dp = 0; for (let i = 0; i < 3; i++) { aim(dy, dp); this.fk(); const e = sub(goal, this.wp[N.head]), r = sub(this.wp[N.head], this.wp[N.neck2]); dp += (e[1] * 0.9) / max(0.4, r[0]); dy -= (e[2] * 0.9) / max(0.4, r[0]); }
     aim(dy, dp); this.fk();
     { const want = qmul(qmul(RZ(0.012 * w * cos(2 * (c.a - c.m) + 0.6)), face), [0, 0, 0, 1]), cur = this.wq[N.head], fix = qmul(qinv(this.wq[N.neck4]), qmul(qmul(want, qinv(cur)), this.wq[N.neck4])); this.q[N.neck5] = qmul(part(fix, 0.5), this.q[N.neck5]); this.fk(N.neck5); this.q[N.head] = qmul(qinv(this.wq[N.neck5]), want); }
-    // the model was made with its mouth open 11 degrees; nearly shut when walking
-    const jaw = this.look.j + 1.6 * D * (0.5 + 0.5 * sin(this.time * TAU / lerp(4.6, 3.1, w) - 0.7)); this.set('jaw', RZ((11 * D - 1.8 * D) - jaw));
+    // the model was made with its mouth open; 15 degrees tighter the lips meet and the front teeth interlock
+    const jaw = this.look.j + 1.6 * D * (0.5 + 0.5 * sin(this.time * TAU / lerp(4.6, 3.1, w) - 0.7)); this.set('jaw', RZ(15 * D - jaw));
     const shut = this.blink > 0 ? sin(PI * clamp(this.blink / 0.26, 0, 1)) : 0; const tuck = shut * 80 * D; (['L', 'R'] as const).forEach((e, i) => { const s = sin((tuck * (i ? 1 : -1)) / 2); this.set('lid' + e, [0.956 * s, -0.292 * s, 0, cos(tuck / 2)]); }); // swings down round the skull's long axis
     const gz = clamp(cmd.lookYaw ?? 0, -0.5, 0.5) - this.look.y; for (const e of ['L', 'R']) this.set('eye' + e, qmul(RY(clamp(gz, -0.2, 0.2)), RZ(0.05 * id * this.drift(8))));
 
