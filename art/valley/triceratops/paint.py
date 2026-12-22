@@ -29,9 +29,9 @@ def skin(V, F, G, c):
     C = mix(P['cream'] * one, P['sand'], S(.10, .32, hh)); C = mix(C, P['stone'], .85 * S(.30, .56, hh)); C = mix(C, P['olive'], .90 * S(.46, .74, hh + .08 * n1)); C = mix(C, P['umber'], .85 * S(.70, .96, hh + .06 * n2))
     C = mix(C, P['sand'], .45 * S(.12, .6, n1 + .5 * n2) * S(.34, .5, ht) * S(.9, .7, ht))
     # broken dark bands, faint at the shoulder, firm on the tail
-    lat = 1 - np.clip(t, 0, 1); ph = x / np.interp(x, [-2.8, -1.6, -.4, 1, 2.4], [.17, .25, .38, .46, .44]) + .75 * noise(W, 1.0, 64, 2) + .14 * n2 + .30 * lat
-    wid = .02 + .6 * noise(np.c_[np.round(ph) * 3.7, 0 * x, 0 * x], 3.3, 69); b = S(wid - .06, wid + .40, np.sin(2 * np.pi * ph) + .45 * n2 + .28 * n3)
-    b *= np.interp(x, [-2.8, -1.4, -.4, 1, 2.2, 2.8], [.92, .84, .70, .52, .36, 0]) * S(-.44, .08, noise(W, .32, 65, 2) + np.interp(x, [-2.4, -1, .5], [.5, .28, .02]))
+    lat = 1 - np.clip(t, 0, 1); ph = x / np.interp(x, [-2.8, -1.6, -.4, 1, 2.4], [.17, .25, .38, .46, .44]) + .75 * noise(W, 1.0, 64, 2) + .55 * noise(W, .42, 75, 2) * S(-2.3, -1.2, x) + .14 * n2 + .55 * lat + .22 * np.sign(base[:, 1]) * S(.0, .10, y) * S(-2.4, -1.4, x)
+    wid = .06 + 1.0 * noise(np.c_[np.round(ph) * 3.7, 0 * x, 0 * x], 3.3, 69); b = S(wid - .06, wid + .40, np.sin(2 * np.pi * ph) + .45 * n2 + .28 * n3)
+    b *= np.interp(x, [-2.8, -1.4, -.4, 1, 2.2, 2.8], [.86, .76, .62, .50, .36, 0]) * S(-.44, .08, noise(W, .32, 65, 2) + np.interp(x, [-2.4, -1, .5], [.42, .10, -.02]))
     lo = np.interp(x, [-2.8, -1.6, -.6, .4, 2.4], [-.1, .15, .36, .50, .56]); b *= S(lo - .10, lo + .16, t + .14 * n2 + .05 * n3) * (1 - .6 * limb * S(1.9, 1.5, z))
     C = mix(C, P['dark'], b)
     # small dark flecks on the upper side; the large raised scales catch a little light
