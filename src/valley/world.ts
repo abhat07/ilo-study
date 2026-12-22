@@ -16,7 +16,7 @@ export function leave(x: number, z: number) {
 type Chain = [number, number, number][];
 const curve = (p: Chain, steps = 14): Chain => { const out: Chain = []; for (let i = 1; i < p.length - 2; i++) for (let k = 0; k < steps; k++) { const t = k / steps, q = [0, 1, 2].map((n) => { const [a, b, c, d] = [p[i - 1][n], p[i][n], p[i + 1][n], p[i + 2][n]]; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }); out.push(q as [number, number, number]); } out.push(p[p.length - 2]); return out; };
 /** Downstream: from the pool under the waterfall, round the back of the forest, past the bend, across the plain and into the sea. */
-export const RIVER = curve([[-425, -40, 8], [-409, -72, 9], [-404, -112, 8], [-372, -146, 8.5], [-300, -168, 9.5], [-215, -150, 9.5], [-135, -108, 9.5], [-80, -66, 9.5], [-38, -39, 9.5], [-4, -33, 9.5], [26, -29, 9.5], [44, -13, 9.5], [48, 10, 9.5], [52, 32, 9.5], [70, 58, 9.5], [110, 84, 9.5], [168, 92, 9.5], [222, 64, 10], [270, 26, 10.5], [330, 8, 11], [395, 10, 11], [455, 22, 12], [512, 20, 14], [560, 4, 19], [612, -22, 26]]);
+export const RIVER = curve([[-404, -140, 5], [-399, -131, 8], [-384, -120, 7], [-358, -124, 7.5], [-330, -144, 8.5], [-290, -164, 9.5], [-215, -150, 9.5], [-135, -108, 9.5], [-80, -66, 9.5], [-38, -39, 9.5], [-4, -33, 9.5], [26, -29, 9.5], [44, -13, 9.5], [48, 10, 9.5], [52, 32, 9.5], [70, 58, 9.5], [110, 84, 9.5], [168, 92, 9.5], [222, 64, 10], [270, 26, 10.5], [330, 8, 11], [395, 10, 11], [455, 22, 12], [512, 20, 14], [560, 4, 19], [612, -22, 26]]);
 export const LAGOON = curve([[540, 12, 6], [566, 32, 5], [588, 52, 9], [622, 64, 16], [652, 66, 13], [676, 62, 5], [688, 60, 2]]);
 export const MARSH: Chain[] = [curve([[-372, -8, 4], [-352, -14, 7], [-326, -4, 10], [-300, -12, 7], [-280, -2, 4], [-270, 6, 3]]), curve([[-268, -44, 3], [-256, -34, 6], [-240, -26, 8], [-226, -30, 4], [-215, -36, 3]])];
 /** The sea lies to the left of this line, walking along it: down past the headland, over the river mouth, then along the beach. */
@@ -41,7 +41,7 @@ export function spot(x: number, z: number): Spot {
   if (!w) return { d: old!.d, soft: old!.inner ? 1 : 0, deep: max(0, WATER - bedOf(old!.d, old!.inner)), flow: old!.flow, sea: 0, sand: 0, rock: 0, leave: 0 };
   const wob = (noise(x * 0.11, z * 0.11) - 0.5) * 3 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.7, r = river(x, z), p = still(x, z), s = sea(x, z), dr = r.d - wob, dp = p.d - wob * 1.5, d = min(dr, dp, s);
   const out = max(0, -s), deep = max(min(1.7, max(0, -dr) * 0.16), min(0.7, max(0, -dp) * 0.09), 0.055 * min(out, 26) + 13 * smooth(18, 95, out)); // the sea shelves, then falls away to about 14 m
-  const beach = smooth(545, 575, x) * smooth(150, 40, s) * smooth(-28, 2, z), rock = cliff(x, z);
+  const beach = smooth(545, 575, x) * smooth(150, 40, s) * smooth(-28, 2, z), step = behind(x, z), rock = max(cliff(x, z), smooth(-2, 0, step) * smooth(16, 8, step));
   const n: Spot = { d, soft: 1, deep, flow: s < 0 ? [1, 0.2] : r.flow, sea: smooth(6, -10, s), sand: clamp(max(beach, smooth(30, -5, s)) * (1 - rock), 0, 1), rock, leave: w };
   if (!old) return n; const soft = lerp(old.inner ? 1 : 0, 1, w);
   return { ...n, d: lerp(old.d, d, w), soft, deep: lerp(max(0, WATER - bedOf(old.d, old.inner)), deep, w), flow: w < 0.5 ? old.flow : n.flow };
@@ -49,8 +49,12 @@ export function spot(x: number, z: number): Spot {
 const bedOf = (d: number, inner: boolean) => (d < 0 ? WATER - min(1.7, -d * (inner ? 0.1 : 0.34)) : WATER);
 /** The headland on the north side of the river mouth: how much of a point is in it. */
 const cliff = (x: number, z: number) => smooth(395, 505, x + (noise(x * 0.03, z * 0.03) - 0.5) * 34) * smooth(-335, -215, z) * smooth(22, 8, z); // rises slowly from the plain, ends in a face above the river and the sea
-/** The step the waterfall comes over, at the left end of the forest. */
-const scarp = (x: number, z: number) => { const e = -x - 419 - (noise(z * 0.05, 3) - 0.5) * 14 - smooth(-40, 60, z) * 16; return smooth(0, 9, e) * 13 + smooth(5, 170, e) * 26 * (0.5 + 0.5 * noise(x * 0.012, z * 0.012)); };
+/** The foot of the rock step that closes the forest's left end. It turns to face the camera where the water comes over. */
+const STEP: P[] = [[-440, 420], [-436, 60], [-432, -60], [-425, -112], [-413, -137], [-399, -142], [-385, -138], [-371, -150], [-362, -185], [-352, -260], [-420, -900]];
+/** Metres behind the foot of the step: negative in front of it. */
+export const behind = (x: number, z: number) => { if (x > -330) return -60; let best = Infinity, side = 1; for (let i = 0; i < STEP.length - 1; i++) { const [ax, az] = STEP[i], dx = STEP[i + 1][0] - ax, dz = STEP[i + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = hypot(x - ax - dx * t, z - az - dz * t); if (d < best) { best = d; side = dx * (z - az) - dz * (x - ax); } } const e = side < 0 ? best : -best; return e + (abs(x + 399) < 7 && z < -130 ? 0 : (noise(x * 0.13, z * 0.13) - 0.5) * 7 * smooth(5, 14, abs(x + 399)) + (noise(x * 0.4, z * 0.4) - 0.5) * 1.6); };
+export const FALL = { x: -399, z: -142.5, top: 12.6, wide: 5.2 };
+const scarp = (x: number, z: number) => { const e = behind(x, z); if (e < 0) return 0; const lip = 1 - 0.13 * smooth(5, 1.5, abs(x - FALL.x)) * smooth(-160, -150, z); /* worn down where the water comes over */ return (smooth(0, 1.6, e) * 7.4 + smooth(2.4, 4.4, e) * 5.6 + 1.3 * noise(x * 0.2, z * 0.2) * smooth(3, 7, e)) * lip + smooth(8, 170, e) * 26 * (0.5 + 0.5 * noise(x * 0.012, z * 0.012)); };
 
 /** Level ground, exactly y = 0, where animals walk: [x, z, half-width, half-depth]. */
 export const LEVEL: [number, number, number, number][] = [[-306, -72, 62, 42], [330, 84, 92, 66], [650, 62, 96, 30]];
@@ -58,11 +62,11 @@ const uneven = (x: number, z: number) => { let e = 60; for (const [a, b, w, h] o
 export function height(x: number, z: number, s = spot(x, z)): number {
   const old = s.leave < 1 ? bend.height(x, z) : 0; if (!s.leave) return old;
   let y: number;
-  if (s.deep > 0 && s.d < 0) y = WATER - s.deep;
+  if (s.deep > 0 && s.d < 0 && !(x < -330 && behind(x, z) > 0)) y = WATER - s.deep;
   else {
     const d = s.d, dry = smooth(5, 16, d), up = WATER * max(0, 1 - d / 5.5) ** 2, ridge = smooth(-215, -470, z) * smooth(20, 130, sea(x, z)) * (8 + 34 * layered(x * 0.009, z * 0.009)); // far hills that close the view
-    y = up + dry * (uneven(x, z) * (0.35 + 1.7 * layered(x * 0.03, z * 0.03)) + ridge) + smooth(3, 12, d) * scarp(x, z);
-    if (s.rock > 0) y += s.rock * smooth(1.5, 7.5, d + (noise(x * 0.16, z * 0.16) - 0.5) * 3.4) * (15 + 9 * noise(x * 0.025, z * 0.025)) * lerp(1, 0.62, smooth(20, 90, d)); // the face stands back from a strip of shore
+    y = up + dry * (uneven(x, z) * (0.35 + 1.7 * layered(x * 0.03, z * 0.03)) + ridge) + (x < -330 ? scarp(x, z) : 0);
+    if (s.rock > 0 && x > 0) y += s.rock * smooth(1.5, 7.5, d + (noise(x * 0.16, z * 0.16) - 0.5) * 3.4) * (15 + 9 * noise(x * 0.025, z * 0.025)) * lerp(1, 0.62, smooth(20, 90, d)); // the face stands back from a strip of shore
   }
   return lerp(old, y, s.leave);
 }
@@ -86,7 +90,7 @@ export const PLACES: (Place & { y?: number })[] = [...bend.PLACES.slice(0, 10),
   { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40 }, { kind: 'pteranodon', at: [543, -34, -1.1], y: height(543, -34) + 0.6 },
 ];
 /** Ground kept clear for landmarks: x, z, radius. */
-export const LANDMARKS = { waterfall: [-420, -72, 11], 'fern marsh': [-326, -4, 16], 'nesting ground': [420, 90, 14], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;
+export const LANDMARKS = { waterfall: [-399, -136, 13], 'fern marsh': [-326, -4, 16], 'nesting ground': [420, 90, 14], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;
 const ground = ROUTES.slice(5).filter((r) => r.y === undefined).map((r) => ({ wide: STANDINS[r.kind].wide + 0.4, back: STANDINS[r.kind].back, r: r.r, path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => on(r, i * 1.5)), box: [r.x, r.z, r.l + r.r + 14] }));
 const stood = PLACES.slice(10).filter((p) => typeof p.at !== 'number' && p.y === undefined);
 /** Metres of free ground between a point and anything that can walk or stand there; 99 when well away. A long straight body cuts inside and swings outside its loop, and that is allowed for. */
@@ -107,10 +111,11 @@ export interface Stone { x: number; y: number; z: number; size: number; turn: nu
 let rocks: Stone[] | undefined;
 export function stones(): Stone[] {
   if (rocks) return rocks; const out: Stone[] = (rocks = []), r = random(401);
-  const put = (x: number, z: number, size: number) => { if (leave(x, z) < 0.9 || toAnimals(x, z) < size + 0.6 || toNests(x, z) < size) return; out.push({ x, y: height(x, z) + size * 0.12, z, size, turn: r() * PI * 2, look: r() }); };
+  const put = (x: number, z: number, size: number) => { if (leave(x, z) < 0.9 || (x < -330 && behind(x, z) > 1.5) || toAnimals(x, z) < size + 0.6 || toNests(x, z) < size) return; out.push({ x, y: height(x, z) + size * 0.12, z, size, turn: r() * PI * 2, look: r() }); };
   /** One big block with smaller ones fallen round it. */
   const heap = (x: number, z: number, size: number, n: number, wide = 2.6) => { put(x, z, size); for (let i = 0; i < n; i++) { const a = r() * PI * 2, d = size * (0.9 + r() ** 1.5 * wide); put(x + cos(a) * d, z + sin(a) * d, size * (0.12 + 0.42 * r() ** 2)); } };
   for (const [x, z, size, n] of [[236, 76, 1.7, 9], [241, 80, 0.9, 5], [402, 58, 1.5, 9], [396, 62, 0.8, 5], [288, 5, 1.6, 8], [366, -14, 2.2, 10], [310, -22, 1.4, 7], [452, 66, 1.9, 9], [214, 34, 1.5, 7], [436, 112, 1.2, 7], [330, 62, 0.75, 5], [283, 142, 1.3, 8]]) heap(x, z, size, n);
+  for (const [x, z, size, n] of [[-411, -133, 2.1, 14], [-388, -132, 1.7, 12], [-392, -136, 1.0, 8], [-406, -128, 0.9, 8], [-372, -114, 1.3, 7], [-394, -113, 1.1, 6], [-419, -108, 1.8, 9], [-364, -132, 1.2, 7], [-345, -48, 1.1, 5], [-283, -50, 1.5, 6], [-350, -22, 0.9, 5], [-262, -20, 1.2, 6], [-300, -108, 1.4, 6]]) heap(x, z, size, n, 2.2);
   return out;
 }
 
@@ -118,7 +123,7 @@ export function stones(): Stone[] {
 /** Where the list takes you, left to right. */
 export const STOPS = [{ name: 'Forest', x: -312, z: -52, far: 46 }, { name: 'River bend', x: 6, z: -4, far: 74 }, { name: 'Plain', x: 322, z: 66, far: 96 }, { name: 'Coast', x: 625, z: 48, far: 96 }];
 /** What the camera may do at each x: nearest and furthest z it can look at, closest and widest it can be. Between these it changes smoothly, so panning sideways never sticks. */
-const LIMITS = [[-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [742, -52, 78, 24, 96, 11, 14.5]];
+const LIMITS = [[-388, -96, -30, 20, 62, 14, 21], [-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [742, -52, 78, 24, 96, 11, 14.5]];
 /** `low` and `high`: degrees the camera looks down when close and when wide. Flatter where the land is open, so that sky and horizon show. */
 export function limits(x: number) { const a = LIMITS; x = clamp(x, a[0][0], a[a.length - 1][0]); let i = 1; while (x > a[i][0]) i++; const p = a[i - 1], q = a[i], t = smooth(p[0], q[0], x), [z0, z1, near, far, low, high] = [1, 2, 3, 4, 5, 6].map((k) => lerp(p[k], q[k], t)); return { x, z0, z1, near, far, low, high }; }
 /** 1 in the forest, where trees between the camera and what it looks at give way. */
@@ -140,10 +145,16 @@ export function plants(): Plant[] {
       f(x, z, s, rnd, (kind, size, gap) => { if (!room(x, z, gap) || toAnimals(x, z) < 1 + REACH[kind] * size) return false; for (const [a, b, r] of marks) if (hypot(x - a, z - b) < r) return false; if (hard(x, z, kind === 'fern' ? 0.1 : 0.8) || toNests(x, z) < 0.5) return false; const p = { kind, x, y: height(x, z, s), z, size, turn: rnd() * PI * 2, look: rnd() }; out.push(p); add(p); return true; }); }
   };
   const steep = (x: number, z: number) => abs(height(x + 1, z) - height(x - 1, z)) + abs(height(x, z + 1) - height(x, z - 1));
-  // forest: tall trees close together round the clearing, tree ferns under them, then ferns on the floor
-  place(101, 11000, [-560, -150, -420, 110], (x, z, s, r, put) => { if (s.d < 4) return; const open = min(1, max(smooth(44, 34, abs(x + 306)) * smooth(26, 17, abs(z + 70)), smooth(52, 38, abs(x + 318)) * smooth(15, 7, abs(z + 6)), smooth(20, 14, abs(x + 314)) * smooth(-62, -56, z) * smooth(8, 2, z))); if (r() < open || (z > 30 && r() < 0.6)) return; put('conifer', 0.7 + r() * 0.62, z < -190 ? 6.5 : 5); });
-  place(102, 9000, [-440, -160, -230, 100], (x, z, s, r, put) => { if (s.d < 3 || r() > 0.25 + layered(x * 0.05, z * 0.05)) return; put('treefern', 0.7 + r() * 0.7, 3.2); });
-  place(103, 60000, [-420, -165, -190, 100], (x, z, s, r, put) => { if (s.d < 1.2) return; if (r() < 0.25 + 0.75 * smooth(0.28, 0.5, layered(x * 0.13, z * 0.13))) put('fern', 0.65 + r() * 0.85, 1); });
+  // forest: tall trees close together round the clearing, a few giants, tree ferns under them, saplings, dead wood, then ferns on the floor
+  const glade = (x: number, z: number) => { const w = (noise(x * 0.09, z * 0.09) - 0.5) * 9; return min(1, max(smooth(44, 34, abs(x + 306)) * smooth(26, 17, abs(z + 70)), smooth(52, 38, abs(x + 318)) * smooth(15, 7, abs(z + 6)), smooth(20, 14, abs(x + 314)) * smooth(-62, -56, z) * smooth(8, 2, z), smooth(1.12, 0.92, hypot((x + 388 + w) / 25, (z + 98) / 44)))); };
+  place(105, 1500, [-400, -205, -200, 20], (x, z, s, r, put) => { if (s.d < 5 || behind(x, z) > -3 || r() < glade(x, z) * 1.4) return; put('conifer', 1.45 + r() * 0.6, 10); });
+  place(101, 11000, [-560, -150, -420, 110], (x, z, s, r, put) => { if (s.d < 4 || abs(behind(x, z) - 2) < 4) return; if (r() < glade(x, z) || (z > 30 && r() < 0.6)) return; put('conifer', 0.7 + r() * 0.62, z < -190 ? 6.5 : 5); });
+  place(102, 9000, [-440, -160, -230, 100], (x, z, s, r, put) => { if (s.d < 3 || abs(behind(x, z) - 1) < 3 || r() > (0.25 + layered(x * 0.05, z * 0.05)) * (x < -362 ? 1 - 0.85 * glade(x, z) : 1)) return; put('treefern', 0.7 + r() * 0.7, 3.2); });
+  place(106, 900, [-405, -200, -170, 15], (x, z, s, r, put) => { if (s.d < 1.5 || behind(x, z) > -4) return; if (r() < 0.28) put('log', 0.7 + r() * 0.75, 3.4); else if (r() < 0.10) put('snag', 0.6 + r() * 0.6, 4); else put('conifer', 0.10 + r() * 0.17, 2.4); });
+  place(107, 120, [-355, -210, -36, 14], (x, z, s, r, put) => { if (s.d < 1.6) put(r() < 0.6 ? 'snag' : 'log', 0.55 + r() * 0.5, 5); });
+  const floor_ = (x: number, z: number) => 0.18 + 0.82 * smooth(0.34, 0.5, layered(x * 0.09, z * 0.09) + (noise(x * 0.4, z * 0.4) - 0.5) * 0.1);
+  place(103, 62000, [-410, -212, -138, 14], (x, z, s, r, put) => { if (s.d < 0.7 || abs(behind(x, z)) < 1.5) return; if (r() < floor_(x, z)) put('fern', 0.6 + r() * 0.95, 0.95) || put('fern', 0.35 + r() * 0.3, 0.6); });
+  place(108, 42000, [-460, -165, -200, 100], (x, z, s, r, put) => { if (s.d < 1.2 || abs(behind(x, z) - 2) < 3.5 || (x > -410 && x < -212 && z > -138 && z < 14)) return; if (r() < floor_(x, z)) put('fern', 0.7 + r() * 0.95, 1.25); });
   place(104, 26000, [-385, -205, -60, 25], (x, z, s, r, put) => { if (s.d < -0.8 || s.d > 5) return; if (noise(x * 0.14 + 20, z * 0.14) > 0.36) put('horsetail', 0.7 + r() * 0.7, 0.55); });
   // plain: ferns in wide drifts, cycads here and there, a few far groves. Nothing tall near the long routes
   place(201, 105000, [205, 480, -45, 150], (x, z, s, r, put) => { if (s.d < 2.2 || s.rock > 0.5) return; const thick = drifts(x, z); if (r() < 0.035 + 0.965 * thick) put('fern', 0.5 + r() * 0.6 + thick * 0.4, 0.95) || put('fern', 0.35 + r() * 0.3, 0.6); });

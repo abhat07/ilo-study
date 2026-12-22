@@ -70,8 +70,9 @@ elif NAME == 'litter':
     for i in range(420): strip(lie(R.uniform(.012, .03), .6, 4, .013), .009, (.060, .105, .022), 0, .4) # scraps still green
     for i in range(36): stone(R.uniform(.010, .024), [(.17, .10, .05), (.22, .14, .07)], .3) # cones and seeds
 elif NAME == 'rock': # weathered sandstone: broken plates, pits, stained hollows
-    k, k2 = cracks(N, 13, .05), cracks(N, 60, .035); step = np.round(u(big * .8 + mid * .35) * 5) / 5; H = .075 * step + .030 * big + .016 * mid + .007 * fine + .030 * (k ** .5 - 1) + .008 * (k2 ** .5 - 1) * np.clip(u(mid) * 2 - .6, 0, 1)
-    bed(H, mixc((.215, .180, .140), (.390, .330, .255), u(mid * .55 + step - .5)) * (.55 + .45 * k[..., None]) * (1 + .30 * fine[..., None])); G = [(.30, .26, .20), (.22, .19, .155), (.38, .32, .24)]
+    g = np.arange(N) / N; warp = (.05 * big + .018 * mid); Y = (g[:, None] + warp) % 1; r1 = np.random.default_rng(5); prof = lambda m: np.interp(Y, np.linspace(0, 1, m + 1), (lambda q: np.append(q, q[0]))(r1.uniform(-1, 1, m))); lay = prof(9) * .6 + prof(23) * .4
+    k = cracks(N, 5, .022); k = 1 - (1 - k) * np.clip(u(mid) * 1.9 - .5, 0, 1); H = .055 * lay + .035 * big + .020 * mid + .009 * fine + .035 * (k ** .5 - 1)
+    bed(H, mixc((.225, .188, .145), (.375, .318, .245), u(lay * .55 + mid * .6)) * (.72 + .28 * k[..., None]) * (1 + .34 * fine[..., None])); G = [(.30, .26, .20), (.22, .19, .155), (.38, .32, .24)]
     for _ in range(160): stone(.006 + .018 * R.random() ** 3, G)
 elif NAME == 'sand': # wind and water ripples, a few shells and bits of stone
     g = np.linspace(0, 2 * np.pi, N, endpoint=False); X, Y = np.meshgrid(g, g); w = np.sin(Y * 17 + 2.6 * big + 1.5 * mid + np.sin(X * 2) * .9); H = .0085 * w * np.clip(u(big) * 1.5 - .25, .12, 1) + .010 * big + .004 * mid + .0016 * fine
