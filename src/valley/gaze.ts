@@ -29,7 +29,8 @@ export class Gaze {
     el.addEventListener('pointerup', (e) => { if (down && !down.moved) { const hit = this.pick(e.clientX, e.clientY); if (hit) this.look(hit); } down = undefined; });
     el.addEventListener('pointercancel', () => { down = undefined; });
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -80, 80) * 0.0025)); }, { passive: false });
-    el.addEventListener('keydown', (e) => {
+    el.ownerDocument.addEventListener('keydown', (e) => { // the whole page, so keys still work after a button has been clicked
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.key === 'Enter' && (e.target as Element).tagName === 'BUTTON')) return;
       const step = this.far * 0.08, k = e.key; if (k === 'Escape') this.look(); else if (k === 'ArrowLeft') this.pan(-step, 0); else if (k === 'ArrowRight') this.pan(step, 0); else if (k === 'ArrowUp') this.pan(0, -step); else if (k === 'ArrowDown') this.pan(0, step);
       else if (k === '+' || k === '=') this.zoom(0.88); else if (k === '-') this.zoom(1.14); else if (STOPS[+k - 1]) this.go(+k - 1); else if (k === 'Enter') { const h = this.herd(); const far = (a: Seen) => Math.hypot(a.walker.x - this.x, a.walker.z - this.z); this.look(this.target ? h[(h.indexOf(this.target) + 1) % h.length] : h.reduce((a, b) => (far(b) < far(a) ? b : a))); } else return; e.preventDefault();
     });

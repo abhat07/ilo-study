@@ -5,9 +5,9 @@ import { lerp, smooth } from './motion';
 const V3 = THREE.Vector3, C = (h: string) => new THREE.Color(h);
 /** Haze is mixed in before the colour settings are applied. Three.js does it after, which would leave a seam between the land and the sky.
  * The second part closes the view before 900 m, where drawing stops; nearer than 300 m it is next to nothing.
- * Three.js hands over the haze colour brightened for the screen, so it is paler than the sky. The bend was approved that way; only beyond it does the haze turn into the sky's own colour. */
+ * Three.js hands over the haze colour brightened for the screen, so it is paler than the sky. The bend was approved that way; only far off, and towards the coast where the open horizon would show a line, does the haze take the sky's own colour. */
 THREE.ShaderChunk.tonemapping_fragment = `#ifdef USE_FOG
-  float haze = 1. - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth - pow( vFogDepth / 560., 6. ) ); gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, pow( fogColor, vec3( 2.2 ) ), smoothstep( 260., 620., vFogDepth ) ), haze );
+  float haze = 1. - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth - pow( vFogDepth / 560., 6. ) ); gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, pow( fogColor, vec3( 2.2 ) ), max( smoothstep( 260., 620., vFogDepth ), smoothstep( 220., 520., cameraPosition.x ) ) ), haze );
 #endif
 ${THREE.ShaderChunk.tonemapping_fragment}`;
 THREE.ShaderChunk.fog_fragment = '';

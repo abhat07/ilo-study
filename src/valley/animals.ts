@@ -45,7 +45,9 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   'vec3 CustomToneMapping( vec3 color ) { color = AgXToneMapping( color ); color = pow( max( color, 0. ), vec3( 1.32 ) ) * 1.18; return clamp( mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, 1.12 ), 0., 1. ); }');
 /** A renderer with the settings the animals' colours were approved under. Don't change them for a scene; change its lights. */
 export function painter(label: string) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // Three.js always asks for a see-through canvas, and soft leaf edges then let the page behind shine through as white specks. This one is opaque.
+  const canvas = document.createElement('canvas'), context = canvas.getContext('webgl2', { alpha: false, antialias: true }) ?? undefined;
+  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.3; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.setAttribute('aria-label', label); document.body.prepend(renderer.domElement); return renderer;
 }

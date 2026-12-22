@@ -84,7 +84,9 @@ press(false);
 STOPS.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.name; b.title = `Go there (${i + 1})`; b.onclick = () => gaze.go(i); $('places').append(b); });
 $('back').onclick = () => gaze.look(); gaze.onTarget = (t) => { $('back').hidden = !t; };
 
-const ready = Promise.all(Object.entries(KINDS).map(async ([k, v]) => [k, await load(v)] as const)).then(async (m) => { models = Object.fromEntries(m); for (const k of Object.keys(FAR_FILES)) lights[k] = await farShapes(FAR_FILES[k]); fill(+(ask.get('herd') ?? (BEND ? 10 : 25))); await loaded; renderer.setAnimationLoop(frame); });
+const ready = Promise.all(Object.entries(KINDS).map(async ([k, v]) => [k, await load(v)] as const)).then(async (m) => { models = Object.fromEntries(m); for (const k of Object.keys(FAR_FILES)) lights[k] = await farShapes(FAR_FILES[k]); fill(+(ask.get('herd') ?? (BEND ? 10 : 25))); await loaded;
+  for (const s of STOPS) { gaze.set(s); advance(0); paint(0); } gaze.set({}); // draw each place once now, or the first visit freezes for most of a second while its plants are sent to the graphics chip
+  last = performance.now(); renderer.setAnimationLoop(frame); });
 ready.catch((e: unknown) => { $('stats').textContent = `Could not load the animals: ${String(e)}`; });
 
 // ---- pictures and timing
