@@ -85,8 +85,8 @@ export const PLACES: (Place & { y?: number })[] = [...bend.PLACES.slice(0, 10),
   { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 10, at: 30 }, { kind: 'archelon', route: 11, at: 10 }, { kind: 'archelon', at: [668, 38, 1.3] }, { kind: 'tanystropheus', at: [604, 80, 1.1] },
   { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40 }, { kind: 'pteranodon', at: [543, -34, -1.1], y: height(543, -34) + 0.6 },
 ];
-/** Ground kept clear for landmarks: x, z, radius. The waterfall needs a model; so does the nesting ground. */
-export const LANDMARKS = { waterfall: [-420, -72, 11], 'fern marsh': [-326, -4, 16], 'nesting ground': [410, 128, 13], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;
+/** Ground kept clear for landmarks: x, z, radius. */
+export const LANDMARKS = { waterfall: [-420, -72, 11], 'fern marsh': [-326, -4, 16], 'nesting ground': [420, 90, 14], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;
 const ground = ROUTES.slice(5).filter((r) => r.y === undefined).map((r) => ({ wide: STANDINS[r.kind].wide + 0.4, back: STANDINS[r.kind].back, r: r.r, path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => on(r, i * 1.5)), box: [r.x, r.z, r.l + r.r + 14] }));
 const stood = PLACES.slice(10).filter((p) => typeof p.at !== 'number' && p.y === undefined);
 /** Metres of free ground between a point and anything that can walk or stand there; 99 when well away. A long straight body cuts inside and swings outside its loop, and that is allowed for. */
@@ -95,6 +95,23 @@ export function toAnimals(x: number, z: number) {
   for (const g of ground) if (abs(x - g.box[0]) < g.box[2] + 4 && abs(z - g.box[1]) < g.box[2] + 4) { const swing = hypot(g.r, g.back) - g.r; for (const [a, c] of g.path) b = min(b, hypot(x - a, z - c) - g.wide - swing + 0.8); }
   for (const p of stood) { const [a, c, h] = p.at as [number, number, number], s = STANDINS[p.kind], t = clamp((x - a) * cos(h) - (z - c) * sin(h), -s.back, s.front); b = min(b, hypot(x - a - t * cos(h), z - c + t * sin(h)) - s.wide + 0.8); }
   return b;
+}
+
+// ---- things that don't grow
+/** Nests on the plain: x, z, and how big (1 is 1.9 m from rim to rim). */
+export const NESTS: [number, number, number][] = [[416, 92, 1.15], [421.5, 95.5, 0.95], [411, 97.5, 1], [420, 87, 1.05], [426.5, 90.5, 1.1], [413.5, 85.5, 0.9], [424.5, 83.5, 1], [417, 101, 0.95], [429, 97, 0.9]];
+export const toNests = (x: number, z: number) => { let d = 99; for (const [a, b, r] of NESTS) d = min(d, hypot(x - a, z - b) - r * 1.3); return d; };
+/** How thick the ferns stand on the plain and behind the beach, 0 to 1. The ground under them is darker, so land and plants agree. */
+export const drifts = (x: number, z: number) => smooth(0.43, 0.56, layered(x * 0.045 + 3, z * 0.062) + (noise(x * 0.3, z * 0.3) - 0.5) * 0.09);
+export interface Stone { x: number; y: number; z: number; size: number; turn: number; look: number }
+let rocks: Stone[] | undefined;
+export function stones(): Stone[] {
+  if (rocks) return rocks; const out: Stone[] = (rocks = []), r = random(401);
+  const put = (x: number, z: number, size: number) => { if (leave(x, z) < 0.9 || toAnimals(x, z) < size + 0.6 || toNests(x, z) < size) return; out.push({ x, y: height(x, z) + size * 0.12, z, size, turn: r() * PI * 2, look: r() }); };
+  /** One big block with smaller ones fallen round it. */
+  const heap = (x: number, z: number, size: number, n: number, wide = 2.6) => { put(x, z, size); for (let i = 0; i < n; i++) { const a = r() * PI * 2, d = size * (0.9 + r() ** 1.5 * wide); put(x + cos(a) * d, z + sin(a) * d, size * (0.12 + 0.42 * r() ** 2)); } };
+  for (const [x, z, size, n] of [[236, 76, 1.7, 9], [241, 80, 0.9, 5], [402, 58, 1.5, 9], [396, 62, 0.8, 5], [288, 5, 1.6, 8], [366, -14, 2.2, 10], [310, -22, 1.4, 7], [452, 66, 1.9, 9], [214, 34, 1.5, 7], [436, 112, 1.2, 7], [330, 62, 0.75, 5], [283, 142, 1.3, 8]]) heap(x, z, size, n);
+  return out;
 }
 
 // ---- the camera
@@ -114,11 +131,13 @@ export function plants(): Plant[] {
   const out = bend.plants().filter((p) => leave(p.x, p.z) < 0.5).map((p) => (leave(p.x, p.z) ? { ...p, y: height(p.x, p.z) } : p)).filter((p) => !leave(p.x, p.z) || spot(p.x, p.z).d > (p.kind === 'horsetail' ? -0.6 : 2)), grid = new Map<number, Plant[]>(), G = 6, key = (i: number, j: number) => i * 65536 + j;
   const add = (p: Plant) => { const k = key(floor(p.x / G), floor(p.z / G)); if (!grid.has(k)) grid.set(k, []); grid.get(k)!.push(p); }; out.forEach(add);
   const room = (x: number, z: number, gap: number) => { const i = floor(x / G), j = floor(z / G); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const p of grid.get(key(i + a, j + b)) ?? []) if (hypot(p.x - x, p.z - z) < gap) return false; return true; };
+  const blocks = new Map<number, Stone[]>(); for (const s of stones()) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = key(floor(s.x / G) + a, floor(s.z / G) + b); if (!blocks.has(k)) blocks.set(k, []); blocks.get(k)!.push(s); }
+  const hard = (x: number, z: number, gap: number) => (blocks.get(key(floor(x / G), floor(z / G))) ?? []).some((s) => hypot(s.x - x, s.z - z) < s.size * 0.8 + gap);
   const marks = Object.values(LANDMARKS).filter((_, i) => i !== 1 && i !== 4);
   const place = (seed: number, tries: number, [x0, x1, z0, z1]: number[], f: (x: number, z: number, s: Spot, rnd: () => number, put: (kind: Plant['kind'], size: number, gap: number) => boolean) => void) => {
     const rnd = random(seed);
     for (let i = 0; i < tries; i++) { const x = lerp(x0, x1, rnd()), z = lerp(z0, z1, rnd()); if (leave(x, z) < 0.5) continue; const s = spot(x, z); if (s.d < -1) continue;
-      f(x, z, s, rnd, (kind, size, gap) => { if (!room(x, z, gap) || toAnimals(x, z) < 1 + REACH[kind] * size) return false; for (const [a, b, r] of marks) if (hypot(x - a, z - b) < r) return false; const p = { kind, x, y: height(x, z, s), z, size, turn: rnd() * PI * 2, look: rnd() }; out.push(p); add(p); return true; }); }
+      f(x, z, s, rnd, (kind, size, gap) => { if (!room(x, z, gap) || toAnimals(x, z) < 1 + REACH[kind] * size) return false; for (const [a, b, r] of marks) if (hypot(x - a, z - b) < r) return false; if (hard(x, z, kind === 'fern' ? 0.1 : 0.8) || toNests(x, z) < 0.5) return false; const p = { kind, x, y: height(x, z, s), z, size, turn: rnd() * PI * 2, look: rnd() }; out.push(p); add(p); return true; }); }
   };
   const steep = (x: number, z: number) => abs(height(x + 1, z) - height(x - 1, z)) + abs(height(x, z + 1) - height(x, z - 1));
   // forest: tall trees close together round the clearing, tree ferns under them, then ferns on the floor
@@ -127,10 +146,13 @@ export function plants(): Plant[] {
   place(103, 60000, [-420, -165, -190, 100], (x, z, s, r, put) => { if (s.d < 1.2) return; if (r() < 0.25 + 0.75 * smooth(0.28, 0.5, layered(x * 0.13, z * 0.13))) put('fern', 0.65 + r() * 0.85, 1); });
   place(104, 26000, [-385, -205, -60, 25], (x, z, s, r, put) => { if (s.d < -0.8 || s.d > 5) return; if (noise(x * 0.14 + 20, z * 0.14) > 0.36) put('horsetail', 0.7 + r() * 0.7, 0.55); });
   // plain: ferns in wide drifts, cycads here and there, a few far groves. Nothing tall near the long routes
-  place(201, 78000, [130, 520, -170, 200], (x, z, s, r, put) => { if (s.d < 2.5 || s.rock > 0.5 || z < -60 && r() < 0.55 || z > 150 && r() < 0.6) return; if (r() < 0.05 + 0.95 * smooth(0.40, 0.60, layered(x * 0.045 + 3, z * 0.06))) put('fern', 0.6 + r() * 0.8, 1.15); });
-  place(202, 2600, [130, 540, -190, 180], (x, z, s, r, put) => { if (s.d < 6 || s.rock > 0.6 || noise(x * 0.05 + 3, z * 0.05) < 0.58) return; put('cycad', 0.65 + r() * 0.6, 3.2); });
+  place(201, 105000, [205, 480, -45, 150], (x, z, s, r, put) => { if (s.d < 2.2 || s.rock > 0.5) return; const thick = drifts(x, z); if (r() < 0.035 + 0.965 * thick) put('fern', 0.5 + r() * 0.6 + thick * 0.4, 0.95) || put('fern', 0.35 + r() * 0.3, 0.6); });
+  place(205, 52000, [130, 540, -190, 215], (x, z, s, r, put) => { if (s.d < 2.2 || s.rock > 0.5 || (x > 205 && x < 480 && z > -45 && z < 150)) return; if (r() < 0.03 + 0.97 * drifts(x, z)) put('fern', 0.8 + r() * 0.8, 1.35); });
+  place(202, 3400, [130, 540, -190, 180], (x, z, s, r, put) => { if (s.d < 5 || s.rock > 0.6 || noise(x * 0.05 + 3, z * 0.05) < 0.55) return; put('cycad', 0.6 + r() * 0.75, 2.7); });
   place(203, 5200, [150, 620, -620, 20], (x, z, s, r, put) => { if (s.d < 8 || steep(x, z) > 2.2) return; const far = smooth(-150, -330, z), grove = smooth(0.52, 0.66, noise(x * 0.016 + 8, z * 0.016 + 2)), head = s.rock * 0.25, edge = smooth(275, 215, x) * smooth(-25, -70, z) * 0.8; if (r() < max(edge, far * 0.75, grove * smooth(-60, -120, z), head)) put('conifer', 0.55 + r() * 0.6, 6); });
-  place(204, 9000, [130, 560, -30, 60], (x, z, s, r, put) => { if (s.d < -0.6 || s.d > 3.5) return; if (noise(x * 0.16 + 20, z * 0.16) > 0.55) put('horsetail', 0.7 + r() * 0.6, 0.6); });
+  // small groups by the river and at the edges give the open ground a middle distance
+  for (const [k, [cx, cz, wide]] of [[246, -34, 15], [300, -46, 11], [352, -58, 18], [420, -34, 13], [214, 6, 12], [470, 78, 12]].entries()) { place(210 + k, 170, [cx - wide, cx + wide, cz - wide * 0.6, cz + wide * 0.6], (x, z, s, r, put) => { if (s.d > 4) put('conifer', 0.42 + r() * 0.6, 4); }); place(220 + k, 160, [cx - wide * 1.6, cx + wide * 1.6, cz - wide, cz + wide], (x, z, s, r, put) => { if (s.d > 2.5) put('treefern', 0.55 + r() * 0.6, 2.8); }); }
+  place(204, 14000, [130, 560, -30, 100], (x, z, s, r, put) => { if (s.d < -0.8 || s.d > 3.2 || s.rock > 0.2) return; if (noise(x * 0.10 + 20, z * 0.10) > 0.52) put('horsetail', 0.7 + r() * 0.75, 0.5); });
   // coast: bare sand, thin ferns and cycads behind it, trees at the back of the beach
   place(301, 26000, [520, 900, 66, 215], (x, z, s, r, put) => { const back = smooth(74, 112, z + (noise(x * 0.05, z * 0.05) - 0.5) * 30); if (s.d < 6 || r() > back * smooth(0.36, 0.58, layered(x * 0.07, z * 0.07))) return; put('fern', 0.55 + r() * 0.7, 1.1); });
   place(302, 900, [520, 860, 88, 200], (x, z, s, r, put) => { if (s.d < 8 || noise(x * 0.06, z * 0.06) < 0.5) return; put('cycad', 0.7 + r() * 0.6, 3.4); });

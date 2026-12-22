@@ -1,8 +1,8 @@
 """Ground tiles modelled for real (stones, needles, twigs, bits of frond, cracks) and photographed from above. They repeat without a seam: everything that crosses an edge is also placed on the other side.
-Blender -b -P tiles.py -- OUTDIR mud|litter|gravel [size]     writes NAME-colour.png (hollows darkened) and NAME-normal.png. One tile is 2.6 m."""
+Blender -b -P tiles.py -- OUTDIR mud|litter|gravel|rock|sand [size]     writes NAME-colour.png (hollows darkened) and NAME-normal.png. One tile is 2.6 m."""
 import bpy, sys, math, os, numpy as np
 A = sys.argv[sys.argv.index('--') + 1:]; OUT, NAME, PX = os.path.abspath(A[0]), A[1], int(A[2]) if len(A) > 2 else 1024; S0 = 2.6
-R = np.random.default_rng({'mud': 3, 'litter': 4, 'gravel': 8}[NAME]); V, F, C = [], [], []; n = 0
+R = np.random.default_rng({'mud': 3, 'litter': 4, 'gravel': 8, 'rock': 11, 'sand': 12}[NAME]); V, F, C = [], [], []; n = 0
 def fbm(res, f0, oct=5, gain=.5, seed=0):
     """Tiling noise from random waves, -1 to 1."""
     r = np.random.default_rng(seed); k = np.fft.fftfreq(res, 1 / res); kx, ky = np.meshgrid(k, k); q = np.hypot(kx, ky); amp = np.where(q < f0 * .7, 0, (np.maximum(q, 1) / f0) ** (-1 - gain)) * (q < f0 * 2 ** oct); w = np.fft.ifft2(np.fft.fft2(r.normal(size=(res, res))) * amp).real; return w / (np.abs(w).max() + 1e-9)
@@ -69,6 +69,15 @@ elif NAME == 'litter':
     for i in range(110): strip(lie(R.uniform(.08, .45), .45, 8, .008), R.uniform(.004, .013), (.13, .092, .06), 0, .6)
     for i in range(420): strip(lie(R.uniform(.012, .03), .6, 4, .013), .009, (.060, .105, .022), 0, .4) # scraps still green
     for i in range(36): stone(R.uniform(.010, .024), [(.17, .10, .05), (.22, .14, .07)], .3) # cones and seeds
+elif NAME == 'rock': # weathered sandstone: broken plates, pits, stained hollows
+    k, k2 = cracks(N, 13, .05), cracks(N, 60, .035); step = np.round(u(big * .8 + mid * .35) * 5) / 5; H = .075 * step + .030 * big + .016 * mid + .007 * fine + .030 * (k ** .5 - 1) + .008 * (k2 ** .5 - 1) * np.clip(u(mid) * 2 - .6, 0, 1)
+    bed(H, mixc((.215, .180, .140), (.390, .330, .255), u(mid * .55 + step - .5)) * (.55 + .45 * k[..., None]) * (1 + .30 * fine[..., None])); G = [(.30, .26, .20), (.22, .19, .155), (.38, .32, .24)]
+    for _ in range(160): stone(.006 + .018 * R.random() ** 3, G)
+elif NAME == 'sand': # wind and water ripples, a few shells and bits of stone
+    g = np.linspace(0, 2 * np.pi, N, endpoint=False); X, Y = np.meshgrid(g, g); w = np.sin(Y * 17 + 2.6 * big + 1.5 * mid + np.sin(X * 2) * .9); H = .0085 * w * np.clip(u(big) * 1.5 - .25, .12, 1) + .010 * big + .004 * mid + .0016 * fine
+    bed(H, mixc((.395, .325, .225), (.500, .425, .310), u(w * .25 + mid * .5)) * (1 + .16 * fine[..., None])); G = [(.60, .55, .46), (.33, .28, .22), (.45, .36, .27), (.68, .62, .54)]
+    for _ in range(420): stone(.003 + .009 * R.random() ** 4, G)
+    for _ in range(40): strip(lie(R.uniform(.02, .10), .5, 4, .001), .004, (.23, .17, .11))
 else:
     H = .012 * big + .006 * mid + .003 * fine; bed(H, mixc((.150, .118, .082), (.235, .190, .135), u(mid)) * (1 + .3 * fine[..., None])); G = [(.30, .27, .23), (.20, .185, .165), (.36, .29, .21), (.145, .135, .125), (.27, .19, .135), (.42, .38, .32)]
     for _ in range(5200): stone(.0045 + .010 * R.random() ** 2, G)

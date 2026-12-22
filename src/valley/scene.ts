@@ -12,6 +12,7 @@ import { Contact, ground, groundMaterial, River } from './land';
 import * as bend from './river';
 import { PLACES, plants, STANDINS, STOPS } from './world';
 import { Sky } from './sky';
+import { boulders, nests, rockMaterial } from './stones';
 
 const V3 = THREE.Vector3, ask = new URLSearchParams(location.search), GREY = ask.has('grey');
 const $ = (id: string) => document.getElementById(id)!;
@@ -21,7 +22,7 @@ const pic = (name: string, colour = true) => { const t = new THREE.TextureLoader
 const grey = new THREE.MeshStandardMaterial({ color: '#8f8a80', roughness: 1 }), land = new THREE.Group(), soil = GREY ? grey : groundMaterial(pic); const opened = performance.now();
 for (const g of ground()) { const m = new THREE.Mesh(g, soil); m.receiveShadow = true; m.renderOrder = 1; /* after plants and animals: ground they hide costs nothing */ land.add(m); } scene.add(land);
 const laid = performance.now();
-const river = new River(pic, sky); scene.add(river.mesh);
+const river = new River(pic, sky), rocks = GREY ? grey : rockMaterial(pic); scene.add(river.mesh, boulders(rocks), nests(soil));
 const bark = pic('bark-colour'), grain = pic('bark-normal', false); for (const t of [bark, grain]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
 const leafC = pic('leaf-colour'), leafN = pic('leaf-normal', false);
 const part = (m: THREE.MeshStandardMaterial, tall: boolean) => (tall ? parting(m) : m);

@@ -1,7 +1,7 @@
 import { rot, type Joint, type V } from '../../src/valley/motion';
 import { Glider, Herd, astray } from '../../src/valley/herd';
 import * as bend from '../../src/valley/river';
-import { height, plants, REACH, ROUTES, spot, STANDINS, WATER, type Place } from '../../src/valley/world';
+import { height, NESTS, plants, REACH, ROUTES, spot, STANDINS, stones, WATER, type Place } from '../../src/valley/world';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
@@ -46,7 +46,7 @@ export function walkabout(count: number, seconds: number, places: Place[] = bend
 
 /** The grey stand-ins, each as one stiff body of its full length and width: harder to fit than an animal that bends. Swimmers are checked for depth, flyers for clear air. */
 export function standabout(places: (Place & { y?: number })[], seconds: number) {
-  const herd = new Herd(places.length, () => new Glider(), places), green = plants(), worst = { water: Infinity, plant: Infinity, animal: Infinity, uneven: 0, stray: 0, bed: Infinity, air: Infinity, where: {} as Record<string, string> }, far = herd.members.map(() => 0);
+  const herd = new Herd(places.length, () => new Glider(), places), green = [...plants().map((p) => ({ kind: p.kind as string, x: p.x, z: p.z, r: REACH[p.kind] * p.size })), ...stones().map((p) => ({ kind: 'rock', x: p.x, z: p.z, r: p.size })), ...NESTS.map(([x, z, r]) => ({ kind: 'nest', x, z, r: r * 1.75 }))], worst = { water: Infinity, plant: Infinity, animal: Infinity, uneven: 0, stray: 0, bed: Infinity, air: Infinity, where: {} as Record<string, string> }, far = herd.members.map(() => 0);
   const less = (k: 'water' | 'plant' | 'animal' | 'bed' | 'air', v: number, text: string) => { if (v < worst[k]) { worst[k] = v; worst.where[k] = text; } };
   const body = (m: Herd['members'][number]) => { const s = STANDINS[m.kind], pts: [number, number][] = [], reach = m.kind === 'tanystropheus' ? 0.6 : s.front; /* its neck is meant to be out over the lagoon */ for (let f = -s.back; f <= reach + 0.01; f += (s.front + s.back) / 12) for (const w of [-1, 0, 1]) { const p = m.walker.toWorld([f, 0, w * s.wide * (Math.abs(f) < s.front * 0.5 ? 1 : 0.5)]); pts.push([p[0], p[2]]); } return pts; };
   for (let n = 0; n < seconds * 60; n++) {
@@ -55,7 +55,7 @@ export function standabout(places: (Place & { y?: number })[], seconds: number) 
     seen.forEach((pts, i) => {
       const m = herd.members[i], name = `${m.kind} ${i}`, s = STANDINS[m.kind]; if (m.y <= 0 || ROUTES[m.route]) worst.stray = Math.max(worst.stray, m.kind === 'pteranodon' ? 0 : astray(m));
       const near = m.y ? [] : green.filter((g) => Math.abs(g.x - m.walker.x) < 20 && Math.abs(g.z - m.walker.z) < 20);
-      for (const [x, z] of pts) { const p = spot(x, z), y = height(x, z, p); if (m.y < 0) less('bed', m.y - s.tall / 2 - y, name); else if (m.y > 0) { if (m.route >= 0) less('air', m.y - Math.max(y, WATER), name); } else { less('water', p.d, name); worst.uneven = Math.max(worst.uneven, Math.abs(y)); for (const g of near) less('plant', Math.hypot(g.x - x, g.z - z) - REACH[g.kind] * g.size, `${name} and ${g.kind} at ${g.x.toFixed(0)}, ${g.z.toFixed(0)}`); } }
+      for (const [x, z] of pts) { const p = spot(x, z), y = height(x, z, p); if (m.y < 0) less('bed', m.y - s.tall / 2 - y, name); else if (m.y > 0) { if (m.route >= 0) less('air', m.y - Math.max(y, WATER), name); } else { less('water', p.d, name); worst.uneven = Math.max(worst.uneven, Math.abs(y)); for (const g of near) less('plant', Math.hypot(g.x - x, g.z - z) - g.r, `${name} and ${g.kind} at ${g.x.toFixed(0)}, ${g.z.toFixed(0)}`); } }
       for (let k = i + 1; k < seen.length; k++) if (Math.abs(m.y - herd.members[k].y) < 6 && Math.hypot(m.walker.x - herd.members[k].walker.x, m.walker.z - herd.members[k].walker.z) < 40) for (const a of pts) for (const b of seen[k]) less('animal', Math.hypot(a[0] - b[0], a[1] - b[1]), `${name} and ${herd.members[k].kind} ${k}`);
     });
   }
