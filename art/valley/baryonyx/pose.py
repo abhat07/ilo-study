@@ -72,7 +72,7 @@ def arm_pose(P, side, sw, el, w0):
 
 
 def pose(P, wl, wa, yaw=26, pitch=-5, tail=-24):
-    P = leg_pose(P, 1, .17, wl); P = leg_pose(P, -1, -.13, wl)
+    P = leg_pose(P, 1, -.20, wl); P = leg_pose(P, -1, .26, wl)
     P = arm_pose(P, 1, 7, -8, wa); P = arm_pose(P, -1, -5, 6, wa)
     C = NECK[::-1]; C = C[2:]                                   # from the chest forwards to the back of the skull
     P = bend(P, np.array(C), yaw, pitch, roll=-5, rigid=.10)

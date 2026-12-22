@@ -76,7 +76,7 @@ def skin(V, F, G, c):
     armd = arm * S(1.52, 1.20, z + .05 * n1 + .04 * n2)
     C = mix(C, P['umber'], .70 * arm * S(1.66, 1.34, z + .05 * n1) * S(.1, .4, ht))
     C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], S(-.1, .6, n2) * .5), .88 * armd)
-    C = mix(C, P['umber'], .35 * armd * S(-.1, .5, n1 + .6 * n2))
+    C = mix(C, P['back'], .30 * armd * S(-.1, .5, n1 + .6 * n2))
     fin = S(.03, .0, np.minimum.reduce([G[n] for n in ('fin1', 'fin2', 'fin3')])); C = mix(C, P['band'], .35 * fin)
     # head: slate snout easing into rust behind the eye, pale lips and jaw, dark eye patch, bright crest
     hd = S(1.25, 1.0, d); um = u + 60 * n1 + 26 * n2 + 10 * n3
