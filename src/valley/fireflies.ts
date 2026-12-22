@@ -11,7 +11,7 @@ export class Fireflies {
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `
       attribute vec4 how; uniform float time, night, tall; varying float lit;
       void main(){ float t = time * how.y * .35 + how.x; vec3 p = position + vec3(sin(t) + .5 * sin(t * 2.3 + how.z), .35 * sin(t * 1.7 + how.z), cos(t * .8 + how.z) + .4 * sin(t * 1.9)) * 1.1;
-        float beat = fract(time * .16 * how.y + how.x); lit = night * smoothstep(0., .10, beat) * smoothstep(.62, .22, beat); vec4 e = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * e; float px = .13 * how.w * projectionMatrix[1][1] * tall * .5 / -e.z; lit *= min(1., px / 3.) * smoothstep(1.5, 5., -e.z); gl_PointSize = lit > .002 ? max(px, 5.) : 0.; }`, fragmentShader: `
+        float beat = fract(time * .16 * how.y + how.x); lit = night * smoothstep(0., .10, beat) * smoothstep(.62, .22, beat); vec4 e = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * e; float px = .24 * how.w * projectionMatrix[1][1] * tall * .5 / -e.z; lit *= min(1., .45 + px / 5.) * smoothstep(1.5, 5., -e.z); gl_PointSize = lit > .002 ? max(px, 5.) : 0.; }`, fragmentShader: `
       varying float lit; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; float core = smoothstep(.20, .04, r), halo = pow(1. - r, 2.6); gl_FragColor = vec4(vec3(1., .86, .32) * core * 5. + vec3(.62, .78, .16) * halo * .85, 1.) * lit;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

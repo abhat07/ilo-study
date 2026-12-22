@@ -110,17 +110,19 @@ export function leafy(m: THREE.MeshStandardMaterial, through: number) {
       .replace('#include <alphatest_fragment>', `{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .10; }\n#include <alphatest_fragment>`);
   }; return m;
 }
-const CELL = 26, SWITCH: Record<string, number> = { fern: 40, horsetail: 34, treefern: 52, cycad: 52, monkey: 75, spire: 75, snag: 999, log: 999 };
+const CELL = 26, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 55, spire: 55, snag: 999, log: 999 };
 export class Flora {
   readonly group = new THREE.Group(); private cells: { at: THREE.Vector3; near: THREE.Object3D[]; far: THREE.Object3D[]; swap: number; close: boolean; mirrored: boolean }[] = [];
-  constructor(readonly leaf: THREE.MeshStandardMaterial, readonly wood: THREE.MeshStandardMaterial) {
+  /** `relief` makes both materials; far plants get them without surface relief, which is too small to see there. */
+  constructor(make: (relief: boolean) => { leaf: THREE.MeshStandardMaterial; wood: THREE.MeshStandardMaterial }) {
+    const close = make(true), away = make(false);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), sort = new Map<string, Plant[]>();
     for (const p of plants()) { const name = p.kind === 'conifer' ? (p.look < 0.38 ? 'monkey' : 'spire') : p.kind, kinds = name === 'snag' || name === 'log' ? 1 : 3, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
     const made = new Map<string, { leaf?: THREE.BufferGeometry; wood?: THREE.BufferGeometry }>(), get = (name: string, k: string, far: boolean) => { const id = `${name}${k}${far}`; if (!made.has(id)) { const s = shapes[name](far, 11 + +k * 7); made.set(id, { leaf: s.leaf.idx.length ? s.leaf.build() : undefined, wood: s.wood.idx.length ? s.wood.build() : undefined }); } return made.get(id)!; };
     for (const [key, list] of sort) {
       const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell = { at, near: [] as THREE.Object3D[], far: [] as THREE.Object3D[], swap: SWITCH[name], close: true, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => shore(p.x, p.z).d < 45) };
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
-        const mesh = new THREE.InstancedMesh(g[part], this[part], list.length); mesh.castShadow = mesh.receiveShadow = true;
+        const mesh = new THREE.InstancedMesh(g[part], (far ? away : close)[part], list.length); mesh.castShadow = mesh.receiveShadow = true;
         list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size, p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : C(l, l, l)); });
         mesh.computeBoundingSphere(); (far ? cell.far : cell.near).push(mesh); this.group.add(mesh);
       } }

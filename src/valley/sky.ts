@@ -12,7 +12,7 @@ THREE.ShaderChunk.fog_fragment = '';
 
 interface Mood { to: THREE.Vector3; light: THREE.Color; power: number; fill: number; low: THREE.Color; mid: THREE.Color; high: THREE.Color; earth: THREE.Color; haze: number; cloud: THREE.Color; clouds: number; disc: number; stars: number; water: THREE.Color; shine: number }
 /** `to` points at the light. The day sun matches the test viewer, where the animals' colours were approved. */
-export const DAY: Mood = { to: new V3(-9, 17.2, 11).normalize(), light: C('#fff1dc'), power: 3.4, fill: 0.58, low: C('#a9bcc6'), mid: C('#86abc8'), high: C('#4a7fb5'), earth: C('#6b5f4c'), haze: 0.0019, cloud: C('#f4f1ea'), clouds: 1, disc: 1, stars: 0, water: C('#2f3626'), shine: 1 };
+export const DAY: Mood = { to: new V3(-9, 17.2, 11).normalize(), light: C('#fff1dc'), power: 3.5, fill: 0.85, low: C('#a9bcc6'), mid: C('#86abc8'), high: C('#4a7fb5'), earth: C('#6b5f4c'), haze: 0.0019, cloud: C('#f4f1ea'), clouds: 1, disc: 1, stars: 0, water: C('#2f3626'), shine: 1 };
 export const MOON: Mood = { to: new V3(13, 10, 2).normalize(), light: C('#b4cbf5'), power: 4.2, fill: 3.6, low: C('#283c55'), mid: C('#1d3450'), high: C('#0c1a30'), earth: C('#202b38'), haze: 0.0030, cloud: C('#5f7896'), clouds: 0.75, disc: 1, stars: 1, water: C('#0b1519'), shine: 1.6 };
 
 const SKY = `
@@ -36,7 +36,7 @@ export class Sky {
   private u = { low: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, high: { value: new THREE.Color() }, cloud: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, to: { value: new V3() }, clouds: { value: 1 }, disc: { value: 1 }, stars: { value: 0 }, time: { value: 0 } };
   constructor(renderer: THREE.WebGLRenderer, private scene: THREE.Scene) {
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 20), new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 dir; void main(){ dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }', fragmentShader: SKY }));
-    this.dome.renderOrder = -1; this.dome.frustumCulled = false; const l = this.light; l.castShadow = true; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.03; l.shadow.radius = 2.2; l.shadow.mapSize.set(4096, 4096); scene.add(l, l.target); scene.fog = new THREE.FogExp2(0, 0.004);
+    this.dome.renderOrder = 2; /* last of the solid things, so clouds hidden by trees are never worked out */ this.dome.frustumCulled = false; const l = this.light; l.castShadow = true; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.03; l.shadow.radius = 2.2; l.shadow.mapSize.set(4096, 4096); scene.add(l, l.target); scene.fog = new THREE.FogExp2(0, 0.004);
     const gen = new THREE.PMREMGenerator(renderer); this.envs = [DAY, MOON].map((m) => { // what the sky and the ground around throw onto things
       this.paint(m, m, 0); this.u.disc.value = 0; const s = new THREE.Scene(), below = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12, 0, Math.PI * 2, Math.PI * 0.505, Math.PI / 2), new THREE.MeshBasicMaterial({ color: m.earth, side: THREE.BackSide, fog: false })); s.add(this.dome, below); const t = gen.fromScene(s, 0.02, 0.1, 1000).texture; s.remove(this.dome); return t; }); gen.dispose();
     scene.add(this.dome); this.set(0);

@@ -50,7 +50,7 @@ export function groundMaterial(pic: (name: string, colour?: boolean) => THREE.Te
         float big = s1.x, mid = mix(s2.x, s3.z, .3), fine = mix(s3.x, s4.x, .35), rag = (mid - .5) * .5 + (fine - .5) * .55, pick = smoothstep(.42, .58, s2.y + (fine - .5) * .25), d = vShore.x, inner = vShore.y, tread = vCover.y;
         float stones = inner * smoothstep(.47, .64, s2.z + rag * .5 - max(0., d - 3.) * .055) + (1. - inner) * smoothstep(1.4, .2, d + rag) * .7, leaves = smoothstep(.12, .70, vCover.x + rag * 1.3);
         vec3 c1, c2 = vec3(0.), c3 = vec3(0.), n1, n2 = vec3(0., 0., 1.), n3 = n2; lay(mudC, mudN, p, dx, dy, pick, c1, n1); if (leaves > .01) lay(litterC, litterN, p, dx, dy, pick, c2, n2); if (stones > .01) lay(gravelC, gravelN, p, dx, dy, pick, c3, n3);
-        c1 = mix(c1, vec3(.222, .166, .108) * (.8 + .4 * s4.y), smoothstep(.40, .62, s2.w + rag * .4) * .8) * vec3(1.06, .98, .88); // smooth mud between the cracked patches
+        c1 = mix(c1, vec3(.222, .166, .108) * (.8 + .4 * s4.y), smoothstep(.40, .62, s2.w + rag * .4) * .8) * vec3(1.24, 1.16, 1.04); // smooth mud between the cracked patches
         vec3 col = mix(c1, c3, stones); bump = mix(n1, n3, stones); col = mix(col, c2 * 1.25, leaves); bump = mix(bump, n2, leaves);
         float moss = smoothstep(.30, .80, vCover.w * .75 + rag * 1.2 + (s4.z - .5) * .5) * (1. - stones) * smoothstep(3., 7., d); col = mix(col, vec3(.070, .100, .026) * (.55 + 1.1 * fine) * (.7 + 3. * dot(col, vec3(.33))), moss * .72);
         col *= mix(.80, 1.16, big) * mix(.9, 1.08, mid); col = mix(col, c1 * vec3(.80, .77, .73) * (.8 + .35 * fine), tread * .55 * (1. - leaves)); bump.xy *= 1. + tread * .5;
@@ -63,7 +63,7 @@ export function groundMaterial(pic: (name: string, colour?: boolean) => THREE.Te
 }
 /** The river: its own depth colour near the edges and in the middle, ripples running downstream, and a mirror picture of the trees and sky. */
 export class River {
-  readonly mesh: THREE.Mesh; private mirror = new THREE.WebGLRenderTarget(960, 600, { type: THREE.HalfFloatType, samples: 2 }); private cam = new THREE.PerspectiveCamera(); private to = { value: new THREE.Matrix4() }; private time = { value: 0 }; private plane = new THREE.Plane();
+  readonly mesh: THREE.Mesh; private mirror = new THREE.WebGLRenderTarget(960, 600, { type: THREE.HalfFloatType, samples: 2 }); private cam = new THREE.PerspectiveCamera(); private to = { value: new THREE.Matrix4() }; readonly time = { value: 0 }; private plane = new THREE.Plane();
   constructor(pic: (name: string, colour?: boolean) => THREE.Texture, sky: Sky) {
     const ripple = pic('ripple-normal', false); ripple.wrapS = ripple.wrapT = THREE.RepeatWrapping; const m = new THREE.MeshStandardMaterial({ roughness: 0.13, transparent: true, envMapIntensity: 0 });
     m.onBeforeCompile = (s) => {
@@ -87,8 +87,8 @@ export class River {
     this.mesh = new THREE.Mesh(water(), m); this.mesh.receiveShadow = true;
   }
   /** Take the mirror picture: the scene from below the water, cut off at its surface. */
-  reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, eye: THREE.PerspectiveCamera, dt: number, only: (mirror: boolean) => void) {
-    this.time.value += dt; const c = this.cam, dir = eye.getWorldDirection(new THREE.Vector3()), at = eye.position; c.projectionMatrix.copy(eye.projectionMatrix); c.position.set(at.x, 2 * WATER - at.y, at.z); c.lookAt(at.x + dir.x, 2 * WATER - at.y - dir.y, at.z + dir.z); c.updateMatrixWorld();
+  reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, eye: THREE.PerspectiveCamera, only: (mirror: boolean) => void) {
+    const c = this.cam, dir = eye.getWorldDirection(new THREE.Vector3()), at = eye.position; c.projectionMatrix.copy(eye.projectionMatrix); c.position.set(at.x, 2 * WATER - at.y, at.z); c.lookAt(at.x + dir.x, 2 * WATER - at.y - dir.y, at.z + dir.z); c.updateMatrixWorld();
     this.to.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     const p = this.plane.setComponents(0, 1, 0, -WATER + 0.02).applyMatrix4(c.matrixWorldInverse), clip = new THREE.Vector4(p.normal.x, p.normal.y, p.normal.z, p.constant), e = c.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clip.multiplyScalar(2 / clip.dot(q)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     const auto = renderer.shadowMap.autoUpdate; this.mesh.visible = false; only(true); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(this.mirror); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = auto; this.mesh.visible = true; only(false);
