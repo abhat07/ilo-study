@@ -119,10 +119,10 @@ def shaded(src, P, F, M):
 
 
 def caps(P, F, W, M, drop, nrm, dark):
-    """Leaving out the triangles that join the two halves of the beak opens a rim on each: close each with the smallest surface that fits, coloured like the beak."""
+    """Leaving out the triangles that join the two halves of the beak opens a rim on each: close each with the smallest surface that fits, coloured from the dark skin of the eye socket: light enough to see when open, dark enough to stay the thin dark line of the approved model when shut."""
     _, a, inv = np.unique(np.round(P / 2e-5).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); jaw = W[:, [c[0] for c in joints()].index('jaw')][a] > .5; X = P[a]
     ed = lambda t: {(p, q) for r in inv[t] for p, q in zip(r, np.roll(r, -1)) if p != q}; cut, kept = ed(F[drop]), ed(F[~drop]); rim = [(q, p) for p, q in kept if (q, p) in cut and jaw[p] == jaw[q]]     # runs the way the missing faces did
-    V, N, own, T = [], [], [], []; hue = np.where(M == 1)[0]; hue = hue[np.argmin(np.linalg.norm(P[hue] - [4.13, .075, 1.10], axis=1))]
+    V, N, own, T = [], [], [], []; hue = np.where(M == 1)[0]; hue = hue[np.argmin(np.linalg.norm(P[hue] - [3.676, -.228, 2.11], axis=1))]
     for half in (True, False):
         nxt = {}; [nxt.setdefault(p, []).append(q) for p, q in rim if jaw[p] == half]; runs = []
         heads = set(nxt) - {q for v in nxt.values() for q in v}
