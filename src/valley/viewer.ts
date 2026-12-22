@@ -95,7 +95,7 @@ function frame(now: number) {
   times.push(ms); if (times.length > 120) times.shift();
   if (now - shown > 400) { shown = now; const avg = times.reduce((a, b) => a + b, 0) / times.length; $('stats').textContent = `${Math.round(1000 / avg)} frames a second · average ${avg.toFixed(1)} ms, worst ${Math.max(...times).toFixed(1)} ms · ${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles drawn`; }
 }
-function size() { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function size() { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); const h = innerHeight - $('panel').offsetHeight; renderer.setSize(innerWidth, h); camera.aspect = innerWidth / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 
 function row(id: string, names: string[], on: string, pick: (n: string) => void) {
@@ -108,6 +108,7 @@ const pressCam = row('camera', Object.keys(CAMS), '', (n) => jump(CAMS[n])); orb
 row('time', ['1x', '0.25x', 'Pause'], '1x', (n) => { time = n === '1x' ? 1 : n === 'Pause' ? 0 : 0.25; });
 row('animals', ['1', '25'], '1', (n) => { herd(+n); if (n === '25') { ride = false; pressCam(''); camera.position.sub(orbit.target).setLength(32).setY(9).add(orbit.target); } });
 row('options', ['On', 'Off'], 'On', (n) => { soil.map = n === 'On' ? grid : null; soil.needsUpdate = true; });
+size(); // the controls are in place now, and the picture sits above them
 ready.catch((e: unknown) => { $('stats').textContent = `Could not load the model: ${String(e)}`; });
 
 // ---- repeatable pictures: the same run every time, at exactly 60 steps a second
