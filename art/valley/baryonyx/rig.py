@@ -113,7 +113,8 @@ def weights(P, F, M):
     ax = np.clip(D(ax, np.where(u < .98, .008, .035)), 0, 1)
     # ---- how far each point turns with the thigh bone (0..1)
     limb = np.minimum.reduce([G[k] for k in ('leg', 'toe1', 'toe2', 'toe3', 'toe4')]); foot = z < .9
-    turn = S(2.12, 1.22, z) * S(np.interp(x, [.3, .6], [.22, .34]), .02, limb) * S(-1.0, -.12, x + .15 * (1.5 - z)) * S(.0, .17, ay) * S(1.08, .58, x)
+    hind = S(.22, -.10, x)                                                              # back of the thigh: outer and inner skin must move together, or the outer edge arches off a pocket
+    turn = S(2.12, 1.22, z) * S(np.interp(x, [.3, .6], [.22, .34]), .02, limb) * S(-1.0, -.12 + .34 * hind, x + .15 * (1.5 - z)) * S(-.10 * hind, .17, ay) * S(1.08, .58, x)
     sure = S(1.26, 1.02, z) * S(.05, .01, limb) * S(.07, .14, ay) * (x < .9)          # knee and below: all leg
     turn = np.maximum(turn * (x < 1.0), sure)
     turn = np.clip(D(turn, np.interp(z, [.85, 1.05, 1.35], [.015, .035, .085])), 0, 1); turn = turn + (1 - turn) * S(1.12, .92, z) * (limb < .03) * (x < .9)

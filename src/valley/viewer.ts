@@ -28,10 +28,10 @@ const grid = new THREE.CanvasTexture(lines); grid.wrapS = grid.wrapT = THREE.Rep
 const soil = new THREE.MeshStandardMaterial({ color: '#8f8a80', roughness: 1, map: grid }), ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), soil);
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
-interface Animal { root: THREE.Object3D; bones: THREE.Bone[]; walker: Walker; pace: number; look: { yaw: number; pitch: number; jaw: number; next: number } }
+interface Animal { root: THREE.Object3D; bones: THREE.Bone[]; walker: Walker; look: { yaw: number; pitch: number; jaw: number; next: number } }
 let model: THREE.Object3D, joints: Joint[] = [], animals: Animal[] = [];
 const skins = (o: THREE.Object3D) => { const r: THREE.SkinnedMesh[] = []; o.traverse((m) => { if ((m as THREE.SkinnedMesh).isSkinnedMesh) r.push(m as THREE.SkinnedMesh); }); return r; };
-function make(seed: number): Animal { const root = clone(model); scene.add(root); return { root, bones: skins(root)[0].skeleton.bones, walker: new Walker(joints, seed), pace: 1, look: { yaw: 0, pitch: 0, jaw: 0, next: 3 } }; }
+function make(seed: number): Animal { const root = clone(model); scene.add(root); return { root, bones: skins(root)[0].skeleton.bones, walker: new Walker(joints, seed), look: { yaw: 0, pitch: 0, jaw: 0, next: 3 } }; }
 function pose(a: Animal) {
   const w = a.walker; a.bones.forEach((b, i) => { b.quaternion.fromArray(w.q[i]); b.position.fromArray(w.t[i]); b.scale.fromArray(w.s[i]); });
   a.root.position.set(w.x, 0, w.z); a.root.rotation.y = w.h;
@@ -73,13 +73,13 @@ function command(a: Animal): Command {
   const c = { ...MOVES[move] }, l = a.look, t = a.walker.time, still = c.speed === 0;
   if (t > l.next) { l.yaw = (Math.random() * 2 - 1) * (still ? 0.75 : 0.25); l.pitch = (Math.random() * 2 - 1) * (still ? 0.2 : 0.06); l.jaw = still && Math.random() < 0.35 ? 0.3 : 0; l.next = t + (l.jaw ? 1.3 : 3.5 + Math.random() * 4); }
   if (move === 'Walk' && t > 22 && animals.length === 1) c.turn = 0.1; // a wide circle, so it never leaves
-  c.speed *= a.pace; return { ...c, lookYaw: l.yaw, lookPitch: l.pitch, jaw: l.jaw };
+  return { ...c, lookYaw: l.yaw, lookPitch: l.pitch, jaw: l.jaw };
 }
 function herd(n: number) {
   while (animals.length > n) scene.remove(animals.pop()!.root);
   while (animals.length < n) {
-    const i = animals.length, a = make(i + 1), lead = animals[0]?.walker; a.pace = i ? 0.92 + Math.random() * 0.16 : 1;
-    if (lead) { const s = i + (i > 11 ? 1 : 0) - 1, h = lead.h; const k = s >= 12 ? s - 1 : s, x = ((k % 5) - 2) * 10, z = (Math.floor(k / 5) - 2) * 6; if (x || z) a.walker.place(lead.x + x * Math.cos(h) + z * Math.sin(h), lead.z - x * Math.sin(h) + z * Math.cos(h), h); else a.walker.place(lead.x + 20, lead.z + 12, h); for (let q = Math.random() * 240 + 60; q > 0; q--) a.walker.step(1 / 60, MOVES[move]); }
+    const i = animals.length, a = make(i + 1), lead = animals[0]?.walker, warm = Math.random() * 240 + 60; // out of step with each other
+    if (lead) { const s = i + (i > 11 ? 1 : 0) - 1, h = lead.h; const k = s >= 12 ? s - 1 : s, x = ((k % 5) - 2) * 12 - (warm / 60 - 0.9) * MOVES[move].speed, z = (Math.floor(k / 5) - 2) * 6; a.walker.place(lead.x + x * Math.cos(h) + z * Math.sin(h), lead.z - x * Math.sin(h) + z * Math.cos(h), h); for (let q = warm; q > 0; q--) a.walker.step(1 / 60, MOVES[move]); }
     animals.push(a);
   }
   spread(n > 1 ? 30 : 6.5, n > 1 ? 4096 : 2048);
