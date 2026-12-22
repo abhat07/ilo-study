@@ -7,4 +7,4 @@ it('a click finds the animal under the pointer when the browser is zoomed and of
   g.camera.aspect = 1000 / 600; g.camera.updateProjectionMatrix(); g.set({}); g.step(0);
   const p = g.camera.position.clone().set(12, 1.4, -10).project(g.camera), x = (p.x + 1) * 500, y = (1 - p.y) * 300, e = { clientX: x, clientY: y, offsetX: x / 2, offsetY: y / 2, pointerId: 1 };
   on.pointerdown(e); on.pointerup(e); expect(g.target).toBe(animal);
-});
+}, 30000); // laying out 16,000 plants takes a second, more when every test runs at once

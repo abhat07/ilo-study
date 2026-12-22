@@ -53,8 +53,10 @@ export const PLACES: Place[] = [
   { kind: 'baryonyx', route: 3, at: 10 }, { kind: 'baryonyx', route: 1, at: 112 }, { kind: 'triceratops', at: [22, 20, -1.3] }, { kind: 'baryonyx', at: [3, -8, 3.0] }, { kind: 'baryonyx', at: [-22, 39.5, 0.1] },
   { kind: 'triceratops', at: [-51, 22, -1.6] }, { kind: 'baryonyx', at: [-8, 39.5, 3.1] }, { kind: 'triceratops', route: 4, at: 90 }, { kind: 'triceratops', at: [12, 6, 0.9] }, { kind: 'baryonyx', at: [-40, -21, 0.35] },
 ];
-/** Metres to the nearest place an animal's hips can be. Standing animals count as 3.5 m closer: their length reaches out from the spot. */
+const SPOTS = [...PATHS.flat(), ...PLACES.flatMap((p) => (typeof p.at === 'number' ? [] : [[p.at[0], p.at[1]] as P]))], BOX = [min(...SPOTS.map((p) => p[0])) - 16, max(...SPOTS.map((p) => p[0])) + 16, min(...SPOTS.map((p) => p[1])) - 16, max(...SPOTS.map((p) => p[1])) + 16];
+/** Metres to the nearest place an animal's hips can be; 99 when more than 10 or so. Standing animals count as 3.5 m closer: their length reaches out from the spot. */
 export function toAnimals(x: number, z: number) {
+  if (x < BOX[0] || x > BOX[1] || z < BOX[2] || z > BOX[3]) return 99; // well away from all of them
   let b = Infinity; for (const p of PATHS) for (const [a, c] of p) b = min(b, hypot(x - a, z - c));
   for (const p of PLACES) if (typeof p.at !== 'number') b = min(b, hypot(x - p.at[0] - cos(p.at[2]) * 1.2, z - p.at[1] + sin(p.at[2]) * 1.2) - 3.5);
   return b;
@@ -79,7 +81,7 @@ export function plants(): Plant[] {
   const out: Plant[] = [], rnd = random(7), grid = new Map<string, Plant[]>(), key = (x: number, z: number) => `${floor(x / 6)},${floor(z / 6)}`;
   const room = (x: number, z: number, gap: number) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of grid.get(key(x + i * 6, z + j * 6)) ?? []) if (hypot(p.x - x, p.z - z) < gap) return false; return true; };
   const put = (kind: Plant['kind'], x: number, z: number, size: number, gap: number, lift = 0) => {
-    const clear = toAnimals(x, z); if (clear < 2.9 + REACH[kind] * size || !room(x, z, gap)) return false;
+    if (!room(x, z, gap) || toAnimals(x, z) < 2.9 + REACH[kind] * size) return false; // the quick question first
     const p = { kind, x, y: height(x, z) + lift, z, size, turn: rnd() * PI * 2, look: rnd() }; out.push(p); const k = key(x, z); grid.set(k, [...(grid.get(k) ?? []), p]); return true;
   };
   const scatter = (tries: number, x0: number, x1: number, z0: number, z1: number, f: (x: number, z: number, s: ReturnType<typeof shore>) => void) => { for (let i = 0; i < tries; i++) { const x = lerp(x0, x1, rnd()), z = lerp(z0, z1, rnd()); f(x, z, shore(x, z)); } };
