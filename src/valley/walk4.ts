@@ -11,18 +11,18 @@ const HIND = {
   names: ['hipA', 'hipB', 'thigh', 'kneeH', 'shin', 'ankleH', 'foot', 'toes'], heel: -0.33, tip: 0.33, // heel and hoof tips, measured from the toe hinge
   track: 0.93, mid: -0.09, lift: 0.075,
   peel: [[-0.78, -44], [-0.52, -20], [-0.26, 0]] as Keys, // heel lifting off by how far the foot has fallen behind, toes still down
-  air: [[0, -38], [0.2, -50], [0.5, -27], [0.82, 3], [1, 5]] as Keys, curl: [[0, 38], [0.22, -8], [0.55, -14], [0.85, 0], [1, 0]] as Keys, // foot in the air, by share of the swing
+  air: [[0, -38], [0.2, -50], [0.5, -27], [0.82, 3], [1, 5]] as Keys, curl: [[0, 38], [0.36, -6], [0.6, -12], [0.87, 0], [1, 0]] as Keys, // foot in the air, by share of the swing
 };
 const FORE: typeof HIND = {
   names: ['armA', 'armB', 'arm', 'elbowH', 'fore', 'wristH', 'hand', 'fingers'], heel: -0.24, tip: 0.24,
   track: 0.93, mid: 0.05, lift: 0.085,
   peel: [[-0.70, -42], [-0.46, -20], [-0.20, 0]],
-  air: [[0, -36], [0.2, -60], [0.48, -50], [0.82, 0], [1, 4]], curl: [[0, 36], [0.22, -10], [0.55, -20], [0.85, 0], [1, 0]],
+  air: [[0, -36], [0.2, -60], [0.48, -50], [0.82, 0], [1, 4]], curl: [[0, 36], [0.36, -8], [0.6, -17], [0.87, 0], [1, 0]],
 };
 export const GAIT4 = {
   speed: 1, stride: 1.6, duty: 0.775, reach: 0.48, // reach: share of the planted distance that lies ahead of the foot's resting place
   pivot: 1.0, // turns about a point halfway between hips and shoulders
-  crouch: 0.028, bob: 0.013, sway: [0.050, 0.044], roll: [3.4 * D, 2.6 * D], yaw: [3.2 * D, 2.2 * D], // [hips, chest]
+  crouch: 0.028, bob: 0.013, sway: [0.050, 0.058], roll: [3.4 * D, 2.6 * D], yaw: [3.2 * D, 2.2 * D], // [hips, chest]
   blade: 9.5 * D, nod: 1.5 * D,
   hind: HIND, fore: FORE,
 };
@@ -95,24 +95,25 @@ export class Walker4 extends Mover {
         // where the body will be when the foot comes down
         const px = this.x + g.pivot * cos(this.h) + cos(mh) * v * left - g.pivot * cos(h2), pz = this.z - g.pivot * sin(this.h) - sin(mh) * v * left + g.pivot * sin(h2), tx = hm[0] + (a / k) * ahead, tz = hm[2] + (b / k) * ahead;
         const to: V = [px + tx * cos(h2) + tz * sin(h2), l.B[1], pz - tx * sin(h2) + tz * cos(h2)]; if (f.span === 0) f.span = max(0.05, hypot(to[0] - f.from[0], to[2] - f.from[2]));
-        const u = f.u, big = clamp(f.span / 1.2, 0.3, 1), e = lerp(u, smooth(0, 1, u), 0.75), fade = 1 - smooth(0, 0.45, u), arc = (kk: Keys, now: number, was: number) => lerp(0, keys(kk, u) * D, now) + (was - kk[0][1] * D * now) * fade;
+        const u = f.u, big = clamp(f.span / 1.2, 0.3, 1), e = u * u * (3 - 2 * u) + 0.25 * u * (1 - u) ** 2, fade = 1 - smooth(0, 0.45, u), arc = (kk: Keys, now: number, was: number) => lerp(0, keys(kk, u) * D, now) + (was - kk[0][1] * D * now) * fade;
         f.toe = arc(l.is.air, big, f.toe0); f.tip = f.toe + arc(l.is.curl, big, f.tip0 - f.toe0); f.yaw = lerp(f.yaw0, h2, smooth(0.05, 0.95, u));
         const out = l.side * 0.035 * big * sin(PI * u), lift = l.is.lift * lerp(0.6, 1, big) * sin(PI * u ** 0.85) ** 1.1;
-        f.at = [lerp(f.from[0], to[0], e) + out * sin(this.h), l.B[1] + this.clear(l, f.toe, f.tip) + lift, lerp(f.from[2], to[2], e) + out * cos(this.h)];
+        const back = this.heelRoll(l, f.toe) * smooth(0.6, 1, u);
+        f.at = [lerp(f.from[0], to[0], e) + out * sin(this.h) + back * cos(f.yaw), l.B[1] + this.clear(l, f.toe, f.tip) + lift, lerp(f.from[2], to[2], e) + out * cos(this.h) - back * sin(f.yaw)];
         if (u >= 1) { f.swing = false; f.u = 0; f.ball = to; f.age = 0; f.toe0 = f.toe; }
       }
       if (!f.swing) {
         f.age += dt; const p = this.toRoot(f.ball), set = f.toe0 * (1 - smooth(0, 0.16, f.age)); // the foot rolls flat, then the heel leaves the ground while the toes stay
-        const peel = keys(l.is.peel, p[0] - l.B[0]) * D; f.toe = peel + set; f.tip = set; f.at = [f.ball[0], l.B[1] + this.clear(l, set, set), f.ball[2]];
+        const peel = keys(l.is.peel, p[0] - l.B[0]) * D; f.toe = peel + set; f.tip = set; const back = this.heelRoll(l, set); f.at = [f.ball[0] + back * cos(f.yaw), l.B[1] + this.clear(l, set, set), f.ball[2] - back * sin(f.yaw)];
       }
       f.load = ap(f.load, f.swing ? 0 : 1, f.swing ? 9 : 7);
     });
     // standing, or between steps: lean towards the pair of feet that is carrying more
     for (const e of [0, 1]) this.side[e] = ap(this.side[e], (this.feet[2 + e].load - this.feet[e].load) * (1 - this.walk), 4);
 
-    const c = this.cycle(), base = this.h + c.hips.yaw * 0.6 + this.still * 0.10 * this.drift(3) - this.turn * 0.25; let y = base, p = c.pitch * -1.2 + this.push * -0.05;
+    const c = this.cycle(), base = this.h + c.hips.yaw * 0.6 + this.still * 0.17 * this.drift(3) - this.turn * 0.25; let y = base, p = c.pitch * -1.2 + this.push * -0.05;
     this.tail.forEach((s, i) => { // each piece chases the one before it, a little late
-      const w = lerp(11, 7.5, i / (this.tail.length - 1)), bend = this.still * 0.065 * this.drift(4 + i * 0.14) - this.turn * 0.07 + 0.012 * this.walk * sin(this.phase * TAU - 0.9 - i * 0.25), sag = 0.014 * this.still * this.drift(11 + i * 0.15) + 0.006 * this.walk * cos(2 * this.phase * TAU - 1 - i * 0.3);
+      const w = lerp(11, 7.5, i / (this.tail.length - 1)), bend = this.still * 0.10 * this.drift(4 + i * 0.14) - this.turn * 0.07 + 0.012 * this.walk * sin(this.phase * TAU - 0.9 - i * 0.25), sag = 0.014 * this.still * this.drift(11 + i * 0.15) + 0.006 * this.walk * cos(2 * this.phase * TAU - 1 - i * 0.3);
       s.vy += (w * w * (y + bend - s.y) - 2 * 0.55 * w * s.vy) * dt; s.y += s.vy * dt; s.vp += (w * w * (p + sag - s.p) - 2 * 0.6 * w * s.vp) * dt; s.p += s.vp * dt; y = s.y; p = s.p;
     });
     const b = this.belly, mid = (c.hips.bob + c.chest.bob) / 2, vy = (mid - b.y) / dt, acc = clamp((vy - b.vy) / dt, -4, 4); b.y = mid; b.vy = vy; b.v += (-100 * b.o - 5 * b.v - acc) * dt; b.o = clamp(b.o + b.v * dt, -0.03, 0.03);
@@ -121,6 +122,9 @@ export class Walker4 extends Mover {
 
   /** Lowest the toe hinge may be without heel or hooves going through the ground. */
   private clear(l: Leg, toe: number, tip: number) { const h = l.B[1]; return max(0, -(l.is.heel * sin(toe) - h * cos(toe)) - h, -(l.is.tip * sin(tip) - h * cos(tip)) - h); }
+
+  /** A foot landing toes-up rolls about its heel: how far that puts the toe hinge from where it ends up. */
+  private heelRoll(l: Leg, toe: number) { return toe > 0 ? l.is.heel * (1 - cos(toe)) - l.B[1] * sin(toe) : 0; }
 
   /** Body movement that follows the steps. The left foot of each pair lands at 0, the right half a turn later; the front pair a quarter turn after the back. */
   private cycle() {
@@ -137,14 +141,16 @@ export class Walker4 extends Mover {
   protected pose(cmd: Command) {
     const { names: N, walk: w, still: sl } = this, c = this.cycle(), J = this.joints, breath = sin((this.time * TAU) / lerp(5.6, 3.8, w)), id = (cmd.idle ?? 1) * sl;
     // pelvis on the line between hips and chest, plus its own swing; the spine turns that into the chest's swing
-    const y0 = c.line + c.hips.yaw - c.bend / 2, y1 = c.line + c.chest.yaw + c.bend / 2, share = [0.42, 0.33, 0.25];
+    const y0 = c.line + c.hips.yaw - c.bend / 2, y1 = c.line + c.chest.yaw + c.bend / 2, X = (n: string) => J[N[n]].pos[0];
+    // the middle of the trunk swings the other way, so that turning the hips does not throw the chest sideways
+    const a = X('spine1') - X('pelvis'), b = X('spine3') - X('spine1'), ym = (y0 + y1) / 2 - (c.hips.yaw + c.chest.yaw) / 2 - (c.hips.yaw * a) / b, bends = [ym - y0, (y1 - ym) * 0.55, (y1 - ym) * 0.45], share = [0.42, 0.33, 0.25];
     this.t[N.pelvis] = [0.010 * cos(2 * c.h) * w, J[N.pelvis].pos[1] + c.hips.bob, c.hips.sway]; this.q[N.pelvis] = qmul(RY(y0), qmul(RZ(c.pitch), RX(c.hips.roll)));
-    ['spine1', 'spine2', 'spine3'].forEach((n, i) => this.set(n, qmul(RY((y1 - y0) * share[i]), qmul(RZ(-0.0025 * breath), RX((c.chest.roll - c.hips.roll) * share[i])))));
+    ['spine1', 'spine2', 'spine3'].forEach((n, i) => this.set(n, qmul(RY(bends[i]), qmul(RZ(-0.0025 * breath), RX((c.chest.roll - c.hips.roll) * share[i])))));
     const br = 0.5 + 0.5 * breath, k = lerp(0.020, 0.016, w); this.s[N.ribs] = [1 + k * 0.15 * br, 1 + k * 0.5 * br, 1 + k * 1.7 * br]; this.t[N.belly] = add(sub(J[N.belly].pos, J[J[N.belly].parent].pos), [0, this.belly.o - 0.010 * br, (c.hips.sway + c.chest.sway) * -0.22]);
 
-    // neck and head: the frill stops it looking up far, least of all when turned. Shared aim, most of the chest's swing taken out again, and the nod
-    const ly = this.look.y + this.turn * 0.9 + id * 0.16 * this.drift(5) + 0.02 * w * this.drift(6), top = 0.10 - 0.13 * abs(ly), lp0 = this.look.p + id * 0.045 * this.drift(7), lp = lp0 > top - 0.06 ? top - 0.06 * exp(-(lp0 - top + 0.06) / 0.06) : lp0, sh = [0.13, 0.16, 0.17, 0.17, 0.37];
-    ['neck1', 'neck2', 'neck3', 'neck4', 'head'].forEach((n, i) => this.set(n, qmul(RY(sh[i] * (ly - y1 * 0.75)), qmul(RZ(sh[i] * (lp - c.pitch * 0.7) + (i > 2 ? 0.35 : 0.1) * this.nod.o), RX(-sh[i] * (c.chest.roll * 0.8 + ly * 0.10))))));
+    // neck and head: the frill stops it looking up far, least of all when turned, and it turns mostly from the base of the neck so that the frill clears the shoulders (frill.py). Shared aim, most of the chest's swing taken out again, and the nod
+    const ly = 0.58 * Math.tanh((this.look.y + this.turn * 0.9 + id * 0.24 * Math.tanh(1.8 * this.drift(5)) + 0.02 * w * this.drift(6)) / 0.58), top = 0.10 - 0.13 * abs(ly), lp0 = this.look.p + id * 0.085 * this.drift(7), lp = lp0 > top - 0.06 ? top - 0.06 * exp(-(lp0 - top + 0.06) / 0.06) : lp0, sh = [0.32, 0.28, 0.20, 0.12, 0.08], steady = [0.85, 0.5, 0.1, -0.15, -0.4]; // the base of the neck cancels the chest's swing, so the head travels straight
+    ['neck1', 'neck2', 'neck3', 'neck4', 'head'].forEach((n, i) => this.set(n, qmul(RY(sh[i] * ly - steady[i] * y1), qmul(RZ(sh[i] * (lp - c.pitch * 0.7) + (i > 2 ? 0.35 : 0.1) * this.nod.o), RX(-sh[i] * (c.chest.roll * 0.8 + ly * 0.10))))));
     this.t[N.throat] = add(sub(J[N.throat].pos, J[J[N.throat].parent].pos), [0, -0.008 * max(0, sin((this.time * TAU) / 2.3 + 1)) * lerp(1, 0.5, w), 0]);
     // chewing in bouts while it stands; the jaw is modelled 1.5 degrees open and never shuts further than that
     const chew = id * smooth(0.05, 0.35, this.drift(13)), bite = 0.5 - 0.5 * cos(this.time * TAU * 0.95); this.set('jaw', qmul(RY(0.022 * chew * sin(this.time * TAU * 0.95)), RZ(1.1 * D - max(this.look.j, chew * 0.105 * bite) - 0.4 * D * br)));
