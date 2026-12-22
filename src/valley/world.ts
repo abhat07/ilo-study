@@ -27,6 +27,8 @@ const bins = (chains: Chain[]) => { const near = new Map<number, Seg[]>(), id = 
   /** Metres from the water's edge, up to about 45; the way it flows. */
   return (x: number, z: number) => { let d = 60, flow: P = [1, 0], along = 0; for (const [ax, az, bx, bz, r, q, run] of near.get(id(floor(x / CELL), floor(z / CELL))) ?? []) { const dx = bx - ax, dz = bz - az, n = dx * dx + dz * dz, t = clamp(((x - ax) * dx + (z - az) * dz) / n, 0, 1), e = hypot(x - ax - dx * t, z - az - dz * t) - lerp(r, q, t); if (e < d) { d = e; flow = [dx, dz]; along = run + t * Math.sqrt(n); } } return { d, flow, along }; }; };
 const river = bins([RIVER]), still = bins([LAGOON, ...MARSH]);
+/** Where plants hold the sand at the back of the beach, 0 to 1. */
+export const dune = (x: number, z: number) => (z < 66 ? 0 : smooth(74, 104, z + (noise(x * 0.05, z * 0.05) - 0.5) * 34) * smooth(0.36, 0.52, layered(x * 0.06, z * 0.075) + (noise(x * 0.35, z * 0.35) - 0.5) * 0.12));
 /** Metres from the sea's edge: negative at sea. */
 export function sea(x: number, z: number) {
   if (x < 380) return 200; let best = Infinity, side = 1;
@@ -41,7 +43,7 @@ export function spot(x: number, z: number): Spot {
   if (!w) return { d: old!.d, soft: old!.inner ? 1 : 0, deep: max(0, WATER - bedOf(old!.d, old!.inner)), flow: old!.flow, sea: 0, sand: 0, rock: 0, leave: 0 };
   const wob = (noise(x * 0.11, z * 0.11) - 0.5) * 3 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.7, r = river(x, z), p = still(x, z), s = sea(x, z), dr = r.d - wob, dp = p.d - wob * 1.5, d = min(dr, dp, s);
   const out = max(0, -s), deep = max(min(1.7, max(0, -dr) * 0.16), min(0.7, max(0, -dp) * 0.09), 0.055 * min(out, 26) + 13 * smooth(18, 95, out)); // the sea shelves, then falls away to about 14 m
-  const beach = smooth(545, 575, x) * smooth(150, 40, s) * smooth(-28, 2, z), step = behind(x, z), rock = max(cliff(x, z), smooth(-2, 0, step) * smooth(16, 8, step));
+  const beach = smooth(545, 575, x + (layered(x * 0.05, z * 0.05) - 0.43) * 90) * smooth(150, 40, s) * smooth(-28, 2, z) * (1 - 0.92 * dune(x, z)), step = behind(x, z), rock = max(cliff(x, z), smooth(-2, 0, step) * smooth(16, 8, step));
   const n: Spot = { d, soft: 1, deep, flow: s < 0 ? [1, 0.2] : r.flow, sea: smooth(6, -10, s), sand: clamp(max(beach, smooth(30, -5, s)) * (1 - rock), 0, 1), rock, leave: w };
   if (!old) return n; const soft = lerp(old.inner ? 1 : 0, 1, w);
   return { ...n, d: lerp(old.d, d, w), soft, deep: lerp(max(0, WATER - bedOf(old.d, old.inner)), deep, w), flow: w < 0.5 ? old.flow : n.flow };
@@ -116,6 +118,9 @@ export function stones(): Stone[] {
   const heap = (x: number, z: number, size: number, n: number, wide = 2.6) => { put(x, z, size); for (let i = 0; i < n; i++) { const a = r() * PI * 2, d = size * (0.9 + r() ** 1.5 * wide); put(x + cos(a) * d, z + sin(a) * d, size * (0.12 + 0.42 * r() ** 2)); } };
   for (const [x, z, size, n] of [[236, 76, 1.7, 9], [241, 80, 0.9, 5], [402, 58, 1.5, 9], [396, 62, 0.8, 5], [288, 5, 1.6, 8], [366, -14, 2.2, 10], [310, -22, 1.4, 7], [452, 66, 1.9, 9], [214, 34, 1.5, 7], [436, 112, 1.2, 7], [330, 62, 0.75, 5], [283, 142, 1.3, 8]]) heap(x, z, size, n);
   for (const [x, z, size, n] of [[-411, -133, 2.1, 14], [-388, -132, 1.7, 12], [-392, -136, 1.0, 8], [-406, -128, 0.9, 8], [-372, -114, 1.3, 7], [-394, -113, 1.1, 6], [-419, -108, 1.8, 9], [-364, -132, 1.2, 7], [-345, -48, 1.1, 5], [-283, -50, 1.5, 6], [-350, -22, 0.9, 5], [-262, -20, 1.2, 6], [-300, -108, 1.4, 6]]) heap(x, z, size, n, 2.2);
+  // blocks fallen from the cliff, thickest right under it and some out in the water; then a few rocks on the beach and round the lagoon
+  for (let i = 0; i < 2600; i++) { const x = lerp(430, 625, r()), z = lerp(-330, 12, r()), s = spot(x, z); if (s.d > 3.4 || s.d < -7 || r() > smooth(3.6, 0.5, abs(s.d - 0.6)) + 0.10 || r() > layered(x * 0.05, z * 0.05) * 1.9 || cliff(x, z - 9) + cliff(x - 9, z) < 0.6 || height(x, z) > 1.4) continue; put(x, z, 0.25 + 1.5 * r() ** 2.6); }
+  for (const [x, z, size, n] of [[611, 73, 1.1, 7], [596, 69, 0.7, 6], [566, 66, 1.3, 8], [655, 88, 0.8, 6], [702, 88, 1.1, 6], [742, 40, 1.2, 7], [574, 20, 1.5, 9], [582, 6, 0.9, 6], [640, 100, 0.9, 5], [690, 28, 0.6, 5]]) heap(x, z, size, n);
   return out;
 }
 
@@ -149,12 +154,12 @@ export function plants(): Plant[] {
   const glade = (x: number, z: number) => { const w = (noise(x * 0.09, z * 0.09) - 0.5) * 9; return min(1, max(smooth(44, 34, abs(x + 306)) * smooth(26, 17, abs(z + 70)), smooth(52, 38, abs(x + 318)) * smooth(15, 7, abs(z + 6)), smooth(20, 14, abs(x + 314)) * smooth(-62, -56, z) * smooth(8, 2, z), smooth(1.12, 0.92, hypot((x + 388 + w) / 25, (z + 98) / 44)))); };
   place(105, 1500, [-400, -205, -200, 20], (x, z, s, r, put) => { if (s.d < 5 || behind(x, z) > -3 || r() < glade(x, z) * 1.4) return; put('conifer', 1.45 + r() * 0.6, 10); });
   place(101, 11000, [-560, -150, -420, 110], (x, z, s, r, put) => { if (s.d < 4 || abs(behind(x, z) - 2) < 4) return; if (r() < glade(x, z) || (z > 30 && r() < 0.6)) return; put('conifer', 0.7 + r() * 0.62, z < -190 ? 6.5 : 5); });
-  place(102, 9000, [-440, -160, -230, 100], (x, z, s, r, put) => { if (s.d < 3 || abs(behind(x, z) - 1) < 3 || r() > (0.25 + layered(x * 0.05, z * 0.05)) * (x < -362 ? 1 - 0.85 * glade(x, z) : 1)) return; put('treefern', 0.7 + r() * 0.7, 3.2); });
+  place(102, 9000, [-440, -160, -230, 100], (x, z, s, r, put) => { if (s.d < 3 || abs(behind(x, z) - 1) < 3 || (abs(x + 394) < 9 && z < -50 && z > -140) || r() > (0.25 + layered(x * 0.05, z * 0.05)) * (x < -362 ? 1 - 0.85 * glade(x, z) : 1)) return; put('treefern', 0.7 + r() * 0.7, 3.2); });
   place(106, 900, [-405, -200, -170, 15], (x, z, s, r, put) => { if (s.d < 1.5 || behind(x, z) > -4) return; if (r() < 0.28) put('log', 0.7 + r() * 0.75, 3.4); else if (r() < 0.10) put('snag', 0.6 + r() * 0.6, 4); else put('conifer', 0.10 + r() * 0.17, 2.4); });
   place(107, 120, [-355, -210, -36, 14], (x, z, s, r, put) => { if (s.d < 1.6) put(r() < 0.6 ? 'snag' : 'log', 0.55 + r() * 0.5, 5); });
   const floor_ = (x: number, z: number) => 0.18 + 0.82 * smooth(0.34, 0.5, layered(x * 0.09, z * 0.09) + (noise(x * 0.4, z * 0.4) - 0.5) * 0.1);
   place(103, 62000, [-410, -212, -138, 14], (x, z, s, r, put) => { if (s.d < 0.7 || abs(behind(x, z)) < 1.5) return; if (r() < floor_(x, z)) put('fern', 0.6 + r() * 0.95, 0.95) || put('fern', 0.35 + r() * 0.3, 0.6); });
-  place(108, 42000, [-460, -165, -200, 100], (x, z, s, r, put) => { if (s.d < 1.2 || abs(behind(x, z) - 2) < 3.5 || (x > -410 && x < -212 && z > -138 && z < 14)) return; if (r() < floor_(x, z)) put('fern', 0.7 + r() * 0.95, 1.25); });
+  place(108, 56000, [-460, -95, -200, 100], (x, z, s, r, put) => { if (s.d < 1.2 || abs(behind(x, z) - 2) < 3.5 || (x > -410 && x < -212 && z > -138 && z < 14)) return; if (r() < floor_(x, z)) put('fern', 0.7 + r() * 0.95, 1.25); });
   place(104, 26000, [-385, -205, -60, 25], (x, z, s, r, put) => { if (s.d < -0.8 || s.d > 5) return; if (noise(x * 0.14 + 20, z * 0.14) > 0.36) put('horsetail', 0.7 + r() * 0.7, 0.55); });
   // plain: ferns in wide drifts, cycads here and there, a few far groves. Nothing tall near the long routes
   place(201, 105000, [205, 480, -45, 150], (x, z, s, r, put) => { if (s.d < 2.2 || s.rock > 0.5) return; const thick = drifts(x, z); if (r() < 0.035 + 0.965 * thick) put('fern', 0.5 + r() * 0.6 + thick * 0.4, 0.95) || put('fern', 0.35 + r() * 0.3, 0.6); });
@@ -164,9 +169,12 @@ export function plants(): Plant[] {
   // small groups by the river and at the edges give the open ground a middle distance
   for (const [k, [cx, cz, wide]] of [[246, -34, 15], [300, -46, 11], [352, -58, 18], [420, -34, 13], [214, 6, 12], [470, 78, 12]].entries()) { place(210 + k, 170, [cx - wide, cx + wide, cz - wide * 0.6, cz + wide * 0.6], (x, z, s, r, put) => { if (s.d > 4) put('conifer', 0.42 + r() * 0.6, 4); }); place(220 + k, 160, [cx - wide * 1.6, cx + wide * 1.6, cz - wide, cz + wide], (x, z, s, r, put) => { if (s.d > 2.5) put('treefern', 0.55 + r() * 0.6, 2.8); }); }
   place(204, 14000, [130, 560, -30, 100], (x, z, s, r, put) => { if (s.d < -0.8 || s.d > 3.2 || s.rock > 0.2) return; if (noise(x * 0.10 + 20, z * 0.10) > 0.52) put('horsetail', 0.7 + r() * 0.75, 0.5); });
-  // coast: bare sand, thin ferns and cycads behind it, trees at the back of the beach
-  place(301, 26000, [520, 900, 66, 215], (x, z, s, r, put) => { const back = smooth(74, 112, z + (noise(x * 0.05, z * 0.05) - 0.5) * 30); if (s.d < 6 || r() > back * smooth(0.36, 0.58, layered(x * 0.07, z * 0.07))) return; put('fern', 0.55 + r() * 0.7, 1.1); });
-  place(302, 900, [520, 860, 88, 200], (x, z, s, r, put) => { if (s.d < 8 || noise(x * 0.06, z * 0.06) < 0.5) return; put('cycad', 0.7 + r() * 0.6, 3.4); });
+  // coast: bare sand with driftwood, ferns and cycads holding the dunes behind it, horsetails at the lagoon's edge, trees on the headland
+  place(301, 52000, [505, 900, 66, 215], (x, z, s, r, put) => { if (s.d < 4.5) return; const thick = dune(x, z); if (r() < 0.012 + 0.988 * thick) put('fern', 0.45 + r() * 0.55 + thick * 0.45, 0.95) || put('fern', 0.35 + r() * 0.3, 0.6); });
+  place(302, 1500, [515, 880, 82, 200], (x, z, s, r, put) => { if (s.d < 8 || noise(x * 0.06, z * 0.06) < 0.5) return; put('cycad', 0.6 + r() * 0.8, 3); });
+  place(303, 5000, [530, 700, 46, 96], (x, z, s, r, put) => { if (s.d < -0.7 || s.d > 1.6 || sea(x, z) < 14) return; if (noise(x * 0.09 + 5, z * 0.09) > 0.60) put('horsetail', 0.6 + r() * 0.6, 0.5); });
+  place(304, 90, [575, 800, 24, 100], (x, z, s, r, put) => { if (s.d > 2.5) put('log', 0.35 + r() * 0.65, 14); });
+  place(305, 9000, [430, 620, -330, 10], (x, z, s, r, put) => { if (s.rock < 0.5 || steep(x, z) > 1.3 || s.d < 9) return; if (r() < 0.2 + 0.8 * drifts(x, z)) put('fern', 0.6 + r() * 0.8, 1.5); else if (r() < 0.05) put('conifer', 0.45 + r() * 0.5, 5); });
   return (cache = out);
 }
 export { layered, lengthOf, noise, on, random, REACH, WATER, type P, type Place, type Plant, type Route };

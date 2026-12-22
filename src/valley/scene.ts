@@ -64,7 +64,7 @@ function advance(dt: number) {
   contact.start(); for (const a of animals) if (a.body.root.visible) {
     if (a.y) continue; const w = a.walker, own = STANDINS[a.kind]; if (own) { contact.put(w.x + Math.cos(w.h) * own.front * 0.15, w.z - Math.sin(w.h) * own.front * 0.15, w.h, (own.front + own.back) * 0.4, own.wide * 3, 0.4); continue; } const big = a.kind === 'triceratops', f = big ? 1.15 : 0.35; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, big ? 5.6 : 4.2, big ? 2.9 : 1.9, 0.42);
     for (const t of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet) { const up = t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, big ? 1.05 : 0.95, big ? 0.85 : 0.6, 0.62 * up); }
-  } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, renderer.domElement.height); falls.step(dt, sky.night, renderer.domElement.height); wind.value += dt; sky.step(dt, camera.position); light();
+  } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, renderer.domElement.height); falls.step(dt, sky.night, renderer.domElement.height); wind.value += dt; sky.step(dt, camera.position); river.night.value = sky.night; light();
 }
 /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
 const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) for (const a of animals) for (const f of a.full) if (f.visible) { f.visible = false; a.light[a.full.indexOf(f)].material = f.material; } if (!mirror) dress(); };
