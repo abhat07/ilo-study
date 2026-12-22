@@ -30,7 +30,7 @@ const ORDER = [0, 0.25, 0.5, 0.75]; // left hind, left front, right hind, right 
 const STAND = [-0.13, 0.11, 0.15, -0.12]; // resting feet are not quite level, as in the approved relaxed pose
 
 interface Leg extends Limb { B: V; side: number; front: boolean; nm: string; is: typeof HIND }
-interface Foot { ball: V; at: V; from: V; yaw: number; yaw0: number; swing: boolean; u: number; q: number; age: number; span: number; toe: number; toe0: number; tip: number; tip0: number; load: number; over: number }
+interface Foot { ball: V; at: V; from: V; to: V; yaw: number; yaw0: number; swing: boolean; u: number; q: number; age: number; span: number; toe: number; toe0: number; tip: number; tip0: number; load: number; over: number }
 
 export class Walker4 extends Mover {
   feet: Foot[] = []; readonly gait: typeof GAIT4;
@@ -50,7 +50,7 @@ export class Walker4 extends Mover {
 
   place(x: number, z: number, h: number) {
     this.x = x; this.z = z; this.h = h; this.speed = this.turn = this.walk = 0; this.started = false; this.still = 1;
-    this.feet = this.leg.map((_, i) => { const b = this.toWorld(this.home(i, 0)); return { ball: b, at: b, from: b, yaw: h, yaw0: h, swing: false, u: 0, q: 0, age: 1, span: 0, toe: 0, toe0: 0, tip: 0, tip0: 0, load: 1, over: 0 }; });
+    this.feet = this.leg.map((_, i) => { const b = this.toWorld(this.home(i, 0)); return { ball: b, at: b, from: b, to: b, yaw: h, yaw0: h, swing: false, u: 0, q: 0, age: 1, span: 0, toe: 0, toe0: 0, tip: 0, tip0: 0, load: 1, over: 0 }; });
     this.tail.forEach((s) => { s.y = h; s.p = s.vy = s.vp = 0; });
   }
 
@@ -94,10 +94,11 @@ export class Walker4 extends Mover {
         const left = ((1 - f.u) * dt) / du, h2 = this.h + this.turn * left, mh = this.h + (this.turn * left) / 2, [a, b] = this.flow(hm), k = hypot(a, b) || 1, ahead = moving ? planted * g.reach * smooth(0, 0.12, eff) : 0;
         // where the body will be when the foot comes down
         const px = this.x + g.pivot * cos(this.h) + cos(mh) * v * left - g.pivot * cos(h2), pz = this.z - g.pivot * sin(this.h) - sin(mh) * v * left + g.pivot * sin(h2), tx = hm[0] + (a / k) * ahead, tz = hm[2] + (b / k) * ahead;
-        const to: V = [px + tx * cos(h2) + tz * sin(h2), l.B[1], pz - tx * sin(h2) + tz * cos(h2)]; if (f.span === 0) f.span = max(0.05, hypot(to[0] - f.from[0], to[2] - f.from[2]));
-        const u = f.u, big = clamp(f.span / 1.2, 0.3, 1), e = u * u * (3 - 2 * u) + 0.25 * u * (1 - u) ** 2, fade = 1 - smooth(0, 0.45, u), arc = (kk: Keys, now: number, was: number) => lerp(0, keys(kk, u) * D, now) + (was - kk[0][1] * D * now) * fade;
+        if (f.u < 0.85 || f.span === 0) f.to = [px + tx * cos(h2) + tz * sin(h2), l.B[1], pz - tx * sin(h2) + tz * cos(h2)]; // settled before the foot comes down
+        const to = f.to; if (f.span === 0) f.span = max(0.05, hypot(to[0] - f.from[0], to[2] - f.from[2]));
+        const u = f.u, big = clamp(f.span / 1.2, 0.3, 1), r = min(1, u / 0.95), e = r * r * (3 - 2 * r) + 0.25 * r * (1 - r) ** 2, fade = 1 - smooth(0, 0.45, u), arc = (kk: Keys, now: number, was: number) => lerp(0, keys(kk, u) * D, now) + (was - kk[0][1] * D * now) * fade;
         f.toe = arc(l.is.air, big, f.toe0); f.tip = f.toe + arc(l.is.curl, big, f.tip0 - f.toe0); f.yaw = lerp(f.yaw0, h2, smooth(0.05, 0.95, u));
-        const out = l.side * 0.035 * big * sin(PI * u), lift = l.is.lift * lerp(0.6, 1, big) * sin(PI * u ** 0.85) ** 1.1;
+        const out = l.side * 0.035 * big * sin(PI * u) ** 2, lift = l.is.lift * lerp(0.6, 1, big) * sin(PI * u ** 0.85) ** 1.1;
         const back = this.heelRoll(l, f.toe) * smooth(0.6, 1, u);
         f.at = [lerp(f.from[0], to[0], e) + out * sin(this.h) + back * cos(f.yaw), l.B[1] + this.clear(l, f.toe, f.tip) + lift, lerp(f.from[2], to[2], e) + out * cos(this.h) - back * sin(f.yaw)];
         if (u >= 1) { f.swing = false; f.u = 0; f.ball = to; f.age = 0; f.toe0 = f.toe; }
