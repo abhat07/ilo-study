@@ -49,14 +49,14 @@ const ready = new GLTFLoader().loadAsync(new URL('../../art/valley/baryonyx/bary
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
 type View = [[number, number, number], [number, number, number], number, number];
 const VIEWS: Record<string, View> = {
-  rear: [[0, 1.25, 0], [-1, 0.06, 0], 9, 24], rq: [[-0.3, 1.25, 0], [-1, 0.2, 0.8], 13, 32], side: [[-0.6, 1.25, 0], [0, 0.04, 1], 17, 30], front: [[0.8, 1.3, 0], [1, 0.03, 0], 11, 24],
-  fq: [[0.6, 1.3, 0], [1, 0.12, 0.8], 12, 26], top: [[-0.6, 1, 0], [0, 1, 0.001], 17, 30], head: [[2.95, 2.15, 0], [0.5, 0.05, 1], 4, 22], feet: [[0.1, 0.4, 0], [0.15, 0.12, 1], 6, 22], hips: [[-0.2, 1.2, 0], [-1, 0.04, 0.35], 6.5, 24],
+  rear: [[0, 1.25, 0], [-1, 0.06, 0], 9, 24], rq: [[-0.3, 1.25, 0], [-1, 0.2, 0.8], 13, 32], side: [[-0.65, 1.25, 0], [0, 0.04, 1], 17, 32], front: [[0.8, 1.3, 0], [1, 0.03, 0], 11, 24],
+  fq: [[0.6, 1.3, 0], [1, 0.12, 0.8], 12, 26], top: [[-0.4, 1, 0], [0, 1, 0.001], 17, 33], head: [[2.95, 2.15, 0], [0.5, 0.05, 1], 4, 22], feet: [[0.1, 0.4, 0], [0.15, 0.12, 1], 6, 22], hips: [[-0.2, 1.2, 0], [-1, 0.04, 0.35], 6.5, 24],
 };
 function aim(cam: THREE.PerspectiveCamera, [at, dir, far, fov]: View, w: Walker, target = new V3()) {
   target.fromArray(at).applyAxisAngle(UP, w.h).add(new V3(w.x, 0, w.z)); cam.position.fromArray(dir).normalize().multiplyScalar(far).applyAxisAngle(UP, w.h).add(target); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(target);
 }
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 160), orbit = new OrbitControls(camera, renderer.domElement);
-orbit.enableDamping = true; orbit.minDistance = 2; orbit.maxDistance = 45; orbit.maxPolarAngle = Math.PI * 0.495; orbit.enablePan = false;
+orbit.enableDamping = true; orbit.minDistance = 2; orbit.maxDistance = 80; orbit.maxPolarAngle = Math.PI * 0.495; orbit.enablePan = false;
 let from = { x: 0, z: 0, h: 0 }; // where the animal was when the camera last moved with it
 let ride = false; // a chosen view also turns with the animal
 function jump(v: View) { aim(camera, v, animals[0].walker, orbit.target); from = { ...animals[0].walker }; ride = true; }
@@ -135,7 +135,8 @@ const valley = {
   },
   /** Time whole frames, waiting for the graphics chip to finish each one. */
   async perf(n: number, seconds = 3) {
-    await ready; renderer.setAnimationLoop(null); herd(n); const gl = renderer.getContext(), px = new Uint8Array(4), all: number[] = [], cpu: number[] = [], end = performance.now() + seconds * 1000;
+    await ready; renderer.setAnimationLoop(null); herd(n); if (n > 1) for (let d = 30; d < 80; d += 2) { ride = false; camera.position.sub(orbit.target).setLength(d).setY(d * 0.3).add(orbit.target); camera.lookAt(orbit.target); camera.updateMatrixWorld(); advance(0); if (animals.every((a) => a.root.visible)) break; } // back off until every animal is in view
+    const gl = renderer.getContext(), px = new Uint8Array(4), all: number[] = [], cpu: number[] = [], end = performance.now() + seconds * 1000;
     while (performance.now() < end) { const t = performance.now(); advance(1 / 60); follow(); light(animals[0].walker.x, animals[0].walker.z); renderer.render(scene, camera); cpu.push(performance.now() - t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); all.push(performance.now() - t); if (all.length % 10 === 0) await new Promise((r) => setTimeout(r)); }
     last = performance.now(); renderer.setAnimationLoop(frame); all.splice(0, 5); all.sort((a, b) => a - b); const mean = (a: number[]) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2);
     return { animals: n, seen: animals.filter((a) => a.root.visible).length, avgMs: mean(all), p95Ms: +all[Math.floor(all.length * 0.95)].toFixed(2), cpuMs: mean(cpu), triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, size: `${renderer.domElement.width}x${renderer.domElement.height}` };

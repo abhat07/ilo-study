@@ -69,7 +69,7 @@ export class Walker {
   feet: Foot[] = [];
   private tail: { y: number; p: number; vy: number; vp: number }[] = [];
   private look = { y: 0, p: 0, j: 0 }; private belly = { o: 0, v: 0, y: 0, vy: 0 };
-  private still = 1; private over1 = 0; private blink = 0; private nextBlink = 1.5; private seed: number; private started = false;
+  private still = 1; private push = 0; private over1 = 0; private blink = 0; private nextBlink = 1.5; private seed: number; private started = false;
   private leg: { H: V; K: V; A: V; B: V; T: V; a: number; b: number; u0: V; p0: V; nm: string }[] = [];
   readonly joints: Joint[]; readonly gait: typeof GAIT;
 
@@ -110,10 +110,11 @@ export class Walker {
 
   private move(dt: number, cmd: Command) {
     const g = this.gait, ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt));
-    this.time += dt;
+    this.time += dt; const v0 = this.speed;
     this.speed += clamp((cmd.speed - this.speed) * 2.2, -0.95, 0.75) * dt; if (cmd.speed === 0 && this.speed < 0.015) this.speed = 0;
     this.turn += clamp((cmd.turn - this.turn) * 2.5, -0.5, 0.5) * dt; if (cmd.turn === 0 && abs(this.turn) < 0.004) this.turn = 0;
     const v = this.speed, moving = cmd.speed > 0.02 || v > 0.12 || abs(this.turn) > 0.04;
+    this.push = ap(this.push, clamp((v - v0) / dt, -1, 1), 3.2); // body tips back when setting off, forward when pulling up
     this.h += this.turn * dt; this.x += cos(this.h) * v * dt; this.z -= sin(this.h) * v * dt;
     this.walk = ap(this.walk, clamp(v / (g.speed * 0.8) + (moving ? abs(this.turn) * 1.4 : 0), 0, 1), 5); this.still = ap(this.still, moving ? 0 : 1, 1.6);
     this.look.y = ap(this.look.y, cmd.lookYaw ?? 0, 2.6); this.look.p = ap(this.look.p, cmd.lookPitch ?? 0, 2.6); this.look.j = ap(this.look.j, cmd.jaw ?? 0, 5);
@@ -159,7 +160,7 @@ export class Walker {
     });
 
     // tail: each piece chases the one before it, a little late, so swings travel down it
-    const c = this.cycle(), base = this.h + c.yaw * 0.25 + c.tail + this.still * 0.05 * this.drift(3); let y = base, p = c.pitch * 0.5;
+    const c = this.cycle(), base = this.h + c.yaw * 0.25 + c.tail + this.still * 0.05 * this.drift(3); let y = base, p = c.pitch * -1.8 + c.push * -0.6;
     this.tail.forEach((s, i) => {
       const w = lerp(15, 10.5, i / (this.tail.length - 1)), bend = this.still * (0.055 * this.drift(4 + i * 0.12) - 0.03) + this.turn * -0.05, sag = 0.012 * this.still * this.drift(11 + i * 0.15);
       s.vy += (w * w * (y + bend + c.tail * 0.16 - s.y) - 2 * 0.52 * w * s.vy) * dt; s.y += s.vy * dt; s.vp += (w * w * (p + sag - s.p) - 2 * 0.7 * w * s.vp) * dt; s.p += s.vp * dt; y = s.y; p = s.p;
@@ -179,11 +180,11 @@ export class Walker {
 
   /** Body movement that follows the steps. Left foot lands at 0, right at 0.5. */
   private cycle() {
-    const g = this.gait, w = this.walk, a = this.phase * TAU, m = (g.duty / 2) * TAU, sl = this.still;
+    const g = this.gait, w = this.walk, a = this.phase * TAU, m = (g.duty / 2) * TAU, sl = this.still, lean = sl * Math.tanh(2.4 * this.drift(1)); // rests on one leg, then moves over to the other
     return {
-      bob: g.bob * cos(2 * (a - m)) * w - g.crouch * lerp(0.35, 1, w) - 0.006 * sl * abs(this.drift(1)), sway: -(g.sway * cos(a - m) * w + 0.035 * sl * this.drift(1)) + 0.07 * this.over1,
-      roll: g.roll * cos(a - m + 0.25) * w + 0.022 * sl * this.drift(1), yaw: -g.yaw * cos(a - 0.2) * w + 0.02 * sl * this.drift(2), pitch: 0.9 * D * cos(2 * (a - m) + 1.1) * w,
-      surge: 0.012 * cos(2 * (a - m) - 1.4) * w, tail: -2.6 * D * cos(a - 0.45 * TAU) * w, a, m,
+      bob: g.bob * cos(2 * (a - m)) * w - g.crouch * lerp(0.35, 1, w) - 0.014 * abs(lean) - 0.018 * abs(this.push), sway: -(g.sway * cos(a - m) * w + 0.075 * lean) + 0.07 * this.over1,
+      roll: g.roll * cos(a - m + 0.25) * w + 0.04 * lean, yaw: -g.yaw * cos(a - 0.2) * w + 0.02 * sl * this.drift(2), pitch: 0.9 * D * cos(2 * (a - m) + 1.1) * w,
+      surge: 0.012 * cos(2 * (a - m) - 1.4) * w, push: 3.2 * D * this.push, tail: -2.6 * D * cos(a - 0.45 * TAU) * w, a, m,
     };
   }
 
@@ -192,7 +193,7 @@ export class Walker {
 
   private pose(cmd: Command) {
     const { names: N, leg, walk: w, still: sl } = this, c = this.cycle(), J = this.joints, breath = sin(this.time * TAU / lerp(4.6, 3.1, w)), id = (cmd.idle ?? 1) * sl;
-    this.t[N.pelvis] = [c.surge, J[N.pelvis].pos[1] + c.bob, c.sway]; this.q[N.pelvis] = qmul(RY(c.yaw), qmul(RZ(c.pitch), RX(c.roll)));
+    this.t[N.pelvis] = [c.surge, J[N.pelvis].pos[1] + c.bob, c.sway]; this.q[N.pelvis] = qmul(RY(c.yaw), qmul(RZ(c.pitch + c.push), RX(c.roll)));
     // trunk undoes most of the hip movement by the time it reaches the chest
     const ty = -c.yaw * 1.3, tn = this.turn * 0.05, tr = -c.roll * 0.85 / 3, tp = -c.pitch / 3 - 0.004 * breath;
     ['spine1', 'spine2', 'spine3'].forEach((n, i) => this.set(n, qmul(RY(ty * [0.85, 0.15, 0][i] + tn), qmul(RZ(tp), RX(tr)))));
@@ -228,7 +229,7 @@ export class Walker {
       this.set('toe2a' + nm, qmul(RY(spread), RZ(kn - pe * 0.28))); this.set('toe4a' + nm, qmul(RY(-spread), RZ(kn - pe * 0.28))); this.set('toe3a' + nm, RZ(kn));
       for (const k2 of [2, 3, 4]) this.set(`toe${k2}b` + nm, RZ(f.curl + (k2 === 3 ? 0 : pe * 0.08)));
       // arms hang loose and answer the opposite leg
-      const sw = -f.side * cos(c.a - 0.5) * w, idl = id * this.drift(12 + i); this.set('arm' + nm, qmul(RX(-f.side * (0.02 + 0.02 * idl)), RZ((3 + 5.5 * sw) * D + 0.035 * idl + 0.008 * breath))); const el = (5 * w - 3.5 * f.side * cos(c.a - 1.1) * w) * D + 0.04 * idl; this.set('fore' + nm, RZ(el)); this.set('elbowH' + nm, RZ(el / 2)); this.set('hand' + nm, RZ((-4 * w - 3 * f.side * -cos(c.a - 1.7) * w) * D + 0.05 * id * this.drift(14 + i)));
+      const sw = -f.side * cos(c.a - 0.5) * w, idl = id * this.drift(12 + i); this.set('arm' + nm, qmul(RX(-f.side * (0.02 + 0.02 * idl)), RZ((1 + 8 * sw) * D + 0.035 * idl + 0.008 * breath))); const el = (13 * w - 6 * f.side * cos(c.a - 1.1) * w) * D + 0.04 * idl; this.set('fore' + nm, RZ(el)); this.set('elbowH' + nm, RZ(el / 2)); this.set('hand' + nm, RZ((-4 * w - 3 * f.side * -cos(c.a - 1.7) * w) * D + 0.05 * id * this.drift(14 + i)));
       for (const k2 of [1, 2, 3]) this.set(`fin${k2}` + nm, RZ(-(0.05 * w + 0.07 * id * (0.5 + 0.5 * this.drift(16 + i + k2 * 0.4)))));
     });
     let up = this.wq[N.pelvis]; this.tail.forEach((s, i) => { const want = qmul(RY(s.y - this.h), qmul(RZ(s.p), RX(c.roll * 0.8 * (1 - (i + 1) / this.tail.length)))); this.set(`tail${i + 1}`, qmul(qinv(up), want)); up = want; });
