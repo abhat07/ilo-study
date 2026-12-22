@@ -30,7 +30,7 @@ np.savez(f'{D}/low.npz', V=Vl.reshape(-1, 3), F=Fl.reshape(-1, 3)); say('low', n
 r = subprocess.run([PY, 'game_parts.py', 'labels', D], capture_output=True, text=True); say(r.stdout[-600:], r.stderr[-800:])
 
 # 2. charts and unwrap
-L = np.load(f'{D}/labels.npz'); chart, ishead = L['chart'], L['head']; SHELF = dict(L['shelf'])
+L = np.load(f'{D}/labels.npz'); chart, ishead = L['chart'], L['head']; SHELF = dict(L['shelf']); REACH = L['reach'] if 'reach' in L.files else (.010, .035)
 imgs = {}
 def img(n, px, col): i = bpy.data.images.new(n, px, px, alpha=False, float_buffer=False); i.colorspace_settings.name = 'sRGB' if col else 'Non-Color'; imgs[n] = i; return i
 for nm in ('body', 'head'):
@@ -41,6 +41,23 @@ a, b = o[:-1], o[1:]; same = pe[a] == pe[b]; s[pe[a[same]]] = chart[fe[a[same]]]
 at = me.attributes.get('uv_seam') or me.attributes.new('uv_seam', 'BOOLEAN', 'EDGE'); at.data.foreach_set('value', s)
 only(lo); me.uv_layers.new(name='UV'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.unwrap(method='MINIMUM_STRETCH', iterations=60, margin=.002); say('unwrapped')
+# now and then this method squashes a chart to a point, or throws one corner of it far away: unwrap those again, and as a last resort lay them flat
+def broken():
+    bpy.ops.object.mode_set(mode='OBJECT'); uv = np.empty(n * 6, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2); T = Vl.reshape(-1, 3)[Fl.reshape(-1, 3)]
+    a3 = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2; e, f = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; a2 = np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) / 2; r = np.sqrt(a2 / (a3 + 1e-12)); K = range(chart.max() + 1)
+    med = np.array([np.median(r[chart == c]) for c in K]); fill = np.array([a2[chart == c].sum() / (np.prod(np.ptp(uv[chart == c].reshape(-1, 2), axis=0)) + 1e-12) for c in K])
+    return np.where((med < .2 * np.median(med)) | (fill < .10))[0], uv, T
+for how in ('ANGLE_BASED', 'CONFORMAL', 'FLAT'):
+    bad, uv, T = broken()
+    if not len(bad): break
+    say('unwrapping again', how, bad.tolist())
+    if how == 'FLAT':
+        for c in bad:
+            q = chart == c; X = T[q].reshape(-1, 3); X = X - X.mean(0); uv[q] = (X @ np.linalg.svd(X, full_matrices=False)[2][:2].T).reshape(-1, 3, 2) * .1
+        me.uv_layers[0].data.foreach_set('uv', uv.astype(np.float32).ravel()); break
+    q = np.isin(chart, bad); vs, es = np.zeros(len(me.vertices), bool), np.zeros(len(me.edges), bool); vs[Fl.reshape(-1, 3)[q].ravel()] = True; es[pe.reshape(-1, 3)[q].ravel()] = True
+    me.polygons.foreach_set('select', q); me.edges.foreach_set('select', es); me.vertices.foreach_set('select', vs); C.tool_settings.mesh_select_mode = (False, False, True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.unwrap(method=how, margin=.002)
 # faces left on their own (or stretched out of all proportion) would wreck the packing: park them on one spot
 bpy.ops.object.mode_set(mode='OBJECT'); uv = np.empty(n * 6, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2); V3 = Vl.reshape(-1, 3)[Fl.reshape(-1, 3)]
 A3 = np.linalg.norm(np.cross(V3[:, 1] - V3[:, 0], V3[:, 2] - V3[:, 0]), axis=1) / 2; e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; A2 = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) / 2
@@ -92,7 +109,7 @@ say('high loaded')
 # 4. bake
 S.render.engine = 'CYCLES'; p = C.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices()
 for x in p.devices: x.use = True
-S.cycles.device = 'GPU'; b_ = S.render.bake; b_.use_selected_to_active = True; b_.cage_extrusion = .010; b_.max_ray_distance = .035; b_.margin = 12
+S.cycles.device = 'GPU'; b_ = S.render.bake; b_.use_selected_to_active = True; b_.cage_extrusion = float(REACH[0]); b_.max_ray_distance = float(REACH[1]); b_.margin = 12
 def target(kind):
     for k, nm in enumerate(('body', 'head')):
         nt2 = me.materials[k].node_tree; i = imgs.get(f'{nm}_{kind}') or img(f'{nm}_{kind}', (BPX, HPX)[k], kind == 'col')

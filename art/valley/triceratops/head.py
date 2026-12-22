@@ -252,4 +252,5 @@ def mouth_lining(P, N, gape):
     a = S(.93, .84, w / W_) * S(.15, -.25, vn) * (v < lip + pal + 14) * (v > lip - 14) * (u > 0) * (u < 1010)
     b = S(.98, .90, w / Wl) * S(-.15, .25, vn) * (h_ > top - 75) * (h_ < top + 10) * (s_ > 200) * (s_ < 1140)
     d = (u > 280) * (u < 1010) * (v < lip + pal + 14) * (h_ > top - 75) * (w < 112) * (N[:, 1] < .5)
-    return np.clip(np.maximum(np.maximum(a, b), d), 0, 1)
+    back = (u > 940) * (u < 1200) * (v > -215) * (v < 25) * (w < 155)                 # throat end of the hollow
+    return np.clip(np.maximum.reduce([a, b, d, back]), 0, 1)

@@ -13,6 +13,8 @@ NECK = np.array([[3.35, 1.98], [3.1, 2.08], [2.8, 2.09], [2.5, 2.06], [2.2, 2.0]
 _T, _Q = np.meshgrid(np.linspace(0, 11, 300), np.linspace(0, 1, 120), indexing='ij')
 _FR = cKDTree(frill_pt(_T, _Q).reshape(-1, 3))
 
+_e = frill_pt(np.array([5., 5.1, 5.]), np.array([.7, .7, .71])); SIDE = np.sign(np.cross(_e[1] - _e[0], _e[2] - _e[0]) @ [-1, 0, .3])   # which way the plate's normal faces the show side
+
 
 def fold_y(V, N=None):
     A = V * [1, 0, 1] + np.abs(V) * [0, 1, 0]
@@ -38,7 +40,7 @@ def zones(A, NA, G):
     z['t'], z['q'] = t, q; near = np.minimum(G['frill'], G['bones'])
     z['frill'] = S(.03, .008, near) * S(.12, .30, q) * (d < .16)
     e = 1e-2; du = frill_pt(np.clip(t + e, 0, 11), q) - frill_pt(np.clip(t - e, 0, 11), q); dv = frill_pt(t, np.clip(q + e, 0, 1.05)) - frill_pt(t, np.clip(q - e, 0, 1.05))
-    n = np.cross(du, dv); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12; n *= np.where((n @ [-1, 0, 1.]) < 0, -1, 1)[:, None]  # provisional side, fixed below
+    n = np.cross(du, dv); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12; n *= SIDE
     m = np.stack([NA[:, 0] * SK[0, 0] + NA[:, 2] * SK[0, 1], NA[:, 1], NA[:, 0] * SK[1, 0] + NA[:, 2] * SK[1, 1]], 1)
     z['front'] = S(-.15, .15, (m * n).sum(1))                                           # 1 on the show side
     z['bone'] = S(.012, -.004, G['bones'] - np.maximum(G['frill'], 0) * .6) * S(.90, .97, q) * z['frill']
@@ -145,9 +147,10 @@ def scale_layer(V, N, G, Z, amp=1.0):
     f = scale_seeds(A[pick], np.where(body > .5, .22 + .24 * rng.random(len(pick)) ** 1.5, 9.), 9, cap=.6); f = f[body[f] > .5]
     big = np.zeros(len(size), bool); big[pick[f]] = True; want[big] *= rng.uniform(1.45, 2.3, big.sum())
     sd = pick[scale_seeds(A[pick], want[pick], first=big[pick])]
-    P = np.vstack([A[sd], A[sd] * [1, -1, 1]]); dd, i = cKDTree(P).query(A, k=5, workers=-1); b = np.full(len(A), 9.)
+    C0 = A[sd]; mid = C0[:, 1] < .36 * want[sd]; C0[mid, 1] = 0                       # scales near the midline sit on it, so no seam runs down the back
+    own = np.r_[np.arange(len(sd)), np.where(~mid)[0]]; P = np.vstack([C0, C0[~mid] * [1, -1, 1]]); dd, i = cKDTree(P).query(A, k=5, workers=-1); b = np.full(len(A), 9.)
     for q in range(1, 5): b = np.minimum(b, (dd[:, q] ** 2 - dd[:, 0] ** 2) / (2 * np.linalg.norm(P[i[:, q]] - P[i[:, 0]], axis=1) + 1e-9))
-    cell = i[:, 0] % len(sd); isb = big[sd][cell]; c = np.where(big, want * .98, size * .9)[sd][cell]; rnd = rng.random(len(sd))[cell]
+    cell = own[i[:, 0]]; isb = big[sd][cell]; c = np.where(big, want * .98, size * .9)[sd][cell]; rnd = rng.random(len(sd))[cell]
     dome = 1 - np.exp(-(b / (.13 * c)) ** 1.3)
     h = .062 * c * (dome - .75) * (.75 + .5 * rnd) * np.where(isb, 1.05, 1)
     h += isb * .080 * c * np.clip(1 - (dd[:, 0] / (.56 * c)) ** 1.3, 0, 1) ** 1.2                 # blunt middle of the large scales
