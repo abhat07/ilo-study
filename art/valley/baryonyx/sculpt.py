@@ -104,6 +104,12 @@ def fields(P, N, G):
     # faint wrinkling on the snout sides
     m = near * smoothstep(150, 260, u) * smoothstep(780, 600, u) * smoothstep(-70, -40, v) * smoothstep(20, 40, w)
     h += .0011 * m * fold_lines(A, (u * .55 + v) * 1e-3, .014, 34, warp=.8)
+    # nerve pits scattered along the jaws, as in crocodiles, thickest round the snout tip
+    from head import UP, LO
+    rg = np.random.default_rng(12); pu = 520 * (np.arange(34) + rg.random(34)) / 34 + 14; pv = np.interp(pu, UP[:, 0], UP[:, 2]) + rg.uniform(14, 52, 34) * np.interp(pu, [0, 150, 640], [1.3, 1, .6])
+    k = np.where((near > 0) & (G['skull'] < .01) & (w > 12))[0]
+    dd, i = cKDTree(np.c_[pu, pv]).query(np.c_[u[k], v[k]]); rr = rg.uniform(2.4, 3.8, 34)[i]
+    h[k] -= .0015 * near[k] * np.exp(-(dd / rr) ** 2)
     r = np.hypot((u - EYE[0]) / 1.15, v - EYE[1]) / (ER * 1e3)
     return h * (1 - near * smoothstep(1.12, .95, r) * smoothstep(40, 55, w))
 

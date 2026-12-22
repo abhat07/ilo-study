@@ -117,13 +117,16 @@ def add_head(m, gape=11.0, h=0.0025):
     # cheek ridge under the eye to the jaw corner
     m.tube('skull', W((560, 56, -26, 5, 5), (640, 76, -30, 12, 8), (720, 98, -38, 18, 11), (820, 120, -54, 23, 13), (900, 130, -78, 26, 14), (950, 118, -98, 20, 12)), .035, wide=U)
     # rounded bony shoulder along the snout, above the front hollow
-    m.tube('skull', W((400, 30, 44, 4, 4), (480, 38, 56, 9, 6), (560, 46, 68, 10, 7), (650, 54, 82, 16, 11), (735, 61, 95, 14, 10)), .06, wide=out)
+    m.tube('skull', W((540, 42, 62, 3, 3), (600, 49, 74, 9, 7), (660, 55, 84, 15, 11), (735, 61, 95, 14, 10)), .06, wide=out)
+    # tooth-bearing bone swells the side of the snout, so it is never one flat plane
+    m.tube('skull', W((165, 30, -30, 8, 5), (230, 40, -44, 24, 11), (320, 43, -34, 30, 12), (430, 49, -22, 26, 11), (540, 60, -20, 20, 9), (640, 74, -24, 10, 6)), .05, wide=U)
+    m.tube('skull', W((300, 30, 18, 6, 5), (400, 35, 26, 15, 8), (500, 42, 38, 17, 8), (590, 50, 52, 12, 7), (660, 58, 64, 5, 4)), .05, wide=U)
     # soft pad under the eye
     m.tube('skull', W((752, 80, 30, 6, 4), (785, 92, 22, 17, 10), (815, 97, 18, 18, 11), (845, 100, 22, 17, 10), (876, 98, 34, 6, 5)), .035, wide=U)
     # midline crest: thin triangle just ahead of the eyes
     m.tube('skull', W((610, 0, 84, 5, 6), (680, 0, 104, 14, 7.5), (735, 0, 122, 27, 8), (768, 0, 131, 33, 8), (792, 0, 124, 27, 8), (825, 0, 110, 14, 7)), .018, wide=U)
     # hollows: front-of-eye opening and behind-eye opening read faintly through skin
-    m.tube('skull', W((500, 91, 6, 8, 6), (580, 102, 16, 20, 13), (660, 112, 30, 26, 16), (725, 122, 42, 18, 13)), .05, 1, wide=U)
+    m.tube('skull', W((560, 100, 12, 8, 6), (620, 109, 22, 17, 12), (680, 116, 34, 22, 14), (730, 123, 44, 16, 12)), .05, 1, wide=U)
     # nostril mound
     m.tube('skull', W((190, 34, 2, 10, 7), (225, 37, 13, 15, 10), (275, 36, 22, 8, 6)), .02, wide=U)
     # --- jaw
@@ -148,7 +151,7 @@ def add_head(m, gape=11.0, h=0.0025):
     e = np.array([EYE[0] * mm, yc, EYE[1] * mm])
     m.tube('socket', sk2w([[e[0], yc - .01, e[2], ER * .94, ER * .70], [e[0], yc + .05, e[2], ER * .96, ER * .74]]), 0, wide=F)
     m.group('lids', .006)
-    for up_, tilt in ((1, .66), (-1, .62)):
+    for up_, tilt in ((1, .64), (-1, .50)):
         for k, (r, off) in enumerate(((.0042, 0), (.0075, .55))):   # rim, then two fuller folds outside it
             L = []
             for t in np.linspace(0, np.pi, 11):
@@ -226,7 +229,7 @@ def teeth(gape):
     return join([(V, F), (V * [1, -1, 1], F[:, ::-1])])
 
 
-def tongue(gape):
+def tongue(gape, low=False):
     m = __import__('sdf').Model()
     m.group('t')
     fl = lambda s_: np.interp(s_, LO[::-1, 0], (LO[:, 1] - LO[:, 4])[::-1])
@@ -235,6 +238,13 @@ def tongue(gape):
     m.group('groove', .01, 1)
     m.tube('groove', J(*[(s_, 0, fl(s_) + up_, 3, 3) for s_, up_ in ((250, 42), (330, 38), (460, 36), (570, 34), (660, 34))]), 0)
     b = m.tubes[0][:, :3]
+    if low:                                     # a few plain rings for the game file
+        T = m.tubes[0][np.r_[0, np.linspace(0, len(b) - 1, 11).astype(int), len(b) - 1]]; k, n = len(T), 10; th = np.arange(n) / n * 2 * np.pi
+        r = np.r_[.02, np.ones(k - 2), .02][:, None]; c_ = T[:, :3].copy(); c_[0] -= (c_[2] - c_[1]) * .3; c_[-1] += (c_[-2] - c_[-3]) * .25
+        V = (c_[:, None] + (r * T[:, 3:4] * np.cos(th))[..., None] * T[:, None, 5:8] + (r * T[:, 4:5] * np.sin(th))[..., None] * T[:, None, 8:11]).reshape(-1, 3)
+        i = np.arange((k - 1) * n); j = (i // n) * n + (i + 1) % n; F = np.vstack([np.c_[i, j, i + n], np.c_[j, j + n, i + n]])
+        vol = (V[F[:, 0]] * np.cross(V[F[:, 1]] - V.mean(0), V[F[:, 2]] - V.mean(0))).sum(1).sum() - (V.mean(0) * np.cross(V[F[:, 1]] - V.mean(0), V[F[:, 2]] - V.mean(0))).sum()
+        return V, F if vol > 0 else F[:, ::-1]
     V, F = m.mesh(b.min(0) - .07, b.max(0) + .07, .003)
     return V, F
 

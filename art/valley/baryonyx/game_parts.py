@@ -37,11 +37,8 @@ def parts(D, H):
     i = np.arange((k_ - 1) * n_); j = (i // n_) * n_ + (i + 1) % n_; F = np.vstack([np.c_[i, i + n_, j], np.c_[j, i + n_, j + n_]])[:, ::-1]
     uv = np.c_[.5 + .25 + q[:, 0] * .235, .75 + q[:, 2] * .235]
     out['eye'] = np.vstack([V, V * [1, -1, 1]]), np.vstack([F, F[:, ::-1] + len(V)]), np.vstack([uv, uv])
-    # tongue: simplified by vertex clustering of the high one
-    d = np.load(f'{H}/tongue.npz'); V, F = d['V'].astype(float), d['F']
-    key = np.round(V / [.030, .012, .010]).astype(int); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
-    C = np.stack([np.bincount(inv, V[:, i]) / np.bincount(inv) for i in range(3)], 1); G = inv[F]; G = G[(G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 0] != G[:, 2])]
-    G = np.unique(np.sort(G, 1), axis=0) if False else G[np.unique(np.sort(G, 1), axis=0, return_index=True)[1]]
+    # tongue: plain rings
+    C, G = head.tongue(GAPE, low=True)
     lo, hi = C.min(0), C.max(0); out['tongue'] = C, G, np.c_[(C[:, 0] - lo[0]) / (hi[0] - lo[0]) * .48 + .01, (C[:, 1] - lo[1]) / (hi[1] - lo[1]) * .2 + .01]
     Vs, Fs, Us, o = [], [], [], 0
     for V, F, U in out.values(): Vs.append(V); Fs.append(F + o); Us.append(U); o += len(V)
