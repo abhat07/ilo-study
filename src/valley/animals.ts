@@ -1,0 +1,74 @@
+// What every valley test page shares: the animals, their approved colour settings, loading, copying, posing and picture saving.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import type { Command, Joint, Mover } from './motion';
+import { Walker } from './walk';
+import { Walker4 } from './walk4';
+
+/** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
+export type View = [[number, number, number], [number, number, number], number, number];
+/** Everything the page needs to know about one animal. */
+export interface Kind { title: string; file: string; make: (j: Joint[], seed: number) => Mover; views: Record<string, View>; moves: Record<string, Command>; cases: Record<string, (t: number) => Command>; look: { yaw: number; pitch: number; jaw: number }; circle: number; radius: number; gap: [number, number] }
+export const KINDS: Record<string, Kind> = {
+  baryonyx: {
+    title: 'Baryonyx', file: new URL('../../art/valley/baryonyx/baryonyx-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed), look: { yaw: 0.75, pitch: 0.2, jaw: 0.3 }, circle: 0.1, radius: 5.5, gap: [12, 6],
+    views: {
+  rear: [[0, 1.25, 0], [-1, 0.06, 0], 9, 24], rq: [[-0.3, 1.25, 0], [-1, 0.2, 0.8], 13, 32], side: [[-0.65, 1.25, 0], [0, 0.04, 1], 17, 32], front: [[0.8, 1.3, 0], [1, 0.03, 0], 11, 24],
+  fq: [[0.6, 1.3, 0], [1, 0.12, 0.8], 12, 26], top: [[-0.4, 1, 0], [0, 1, 0.001], 17, 33], head: [[2.95, 2.15, 0], [0.5, 0.05, 1], 4, 22], feet: [[0.1, 0.4, 0], [0.15, 0.12, 1], 6, 22], hips: [[-0.2, 1.2, 0], [-1, 0.04, 0.35], 6.5, 24],
+    },
+    moves: { Walk: { speed: 1.3, turn: 0 }, 'Slow walk': { speed: 0.6, turn: 0 }, 'Turn left': { speed: 1.1, turn: 0.35 }, 'Turn right': { speed: 1.1, turn: -0.35 }, Stop: { speed: 0, turn: 0 } },
+    cases: {
+  walk: () => ({ speed: 1.3, turn: 0 }), slow: () => ({ speed: 0.6, turn: 0 }), turn: (t) => ({ speed: 1.1, turn: t < 6 ? 0.35 : -0.35 }), spot: () => ({ speed: 0, turn: 0.4 }), idle: () => ({ speed: 0, turn: 0 }), bind: () => ({ speed: 0, turn: 0 }),
+  stop: (t) => ({ speed: t < 5 ? 1.3 : t < 9.5 ? 0 : 1.3, turn: 0 }), look: (t) => ({ speed: 0, turn: 0, lookYaw: Math.sin(t) * 0.8, lookPitch: Math.sin(t * 0.7) * 0.2, jaw: t % 4 > 3 ? 0.35 : 0 }),
+    },
+  },
+  triceratops: {
+    title: 'Triceratops', file: new URL('../../art/valley/triceratops/triceratops-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed), look: { yaw: 0.6, pitch: 0.24, jaw: 0.14 }, circle: 0.07, radius: 5.5, gap: [11, 6],
+    views: {
+      rear: [[0.2, 1.5, 0], [-1, 0.08, 0], 11, 24], rq: [[0.7, 1.4, 0], [-1, 0.2, 0.8], 14, 32], side: [[1.1, 1.5, 0], [0, 0.04, 1], 17, 30], front: [[2, 1.6, 0], [1, 0.04, 0], 12, 24],
+      fq: [[1.6, 1.4, 0], [1, 0.12, 0.8], 14, 30], top: [[1.1, 1, 0], [0, 1, 0.001], 17, 33], high: [[1, 1.2, 0], [0.7, 0.75, 1], 18, 27], head: [[3.5, 1.95, 0], [0.6, 0.06, 1], 6, 26], feet: [[1.1, 0.45, 0], [0.15, 0.10, 1], 8, 24], hips: [[0, 1.4, 0], [-1, 0.04, 0.35], 7.5, 26], shoulders: [[1.9, 1.4, 0], [1, 0.03, 0.75], 8, 26],
+      mouth: [[4.15, 1.55, 0], [0.55, 0.02, 1], 2.4, 24], eye: [[3.72, 2.05, 0.2], [0.45, 0.08, 1], 1.5, 22], hand: [[2, 0.4, 0.45], [0.7, 0.12, 1], 4.2, 24], foot: [[0.15, 0.4, 0.42], [0.6, 0.12, 1], 4.2, 24], chest: [[2.1, 1.3, 0], [1, 0.0, 0.12], 7, 26], rump: [[-0.2, 1.4, 0], [-1, 0.06, -0.1], 7, 26],
+    },
+    moves: { Walk: { speed: 1, turn: 0 }, 'Slow walk': { speed: 0.5, turn: 0 }, 'Turn left': { speed: 0.9, turn: 0.18 }, 'Turn right': { speed: 0.9, turn: -0.18 }, Stop: { speed: 0, turn: 0 } },
+    cases: {
+      walk: () => ({ speed: 1, turn: 0 }), slow: () => ({ speed: 0.5, turn: 0 }), turn: (t) => ({ speed: 0.9, turn: t < 8 ? 0.18 : -0.18 }), spot: (t) => ({ speed: 0, turn: t < 9 ? 0.2 : 0 }), idle: () => ({ speed: 0, turn: 0 }), bind: () => ({ speed: 0, turn: 0 }),
+      stop: (t) => ({ speed: t < 5 ? 1 : t < 10.5 ? 0 : 1, turn: 0 }), look: (t) => ({ speed: 0, turn: 0, lookYaw: Math.sin(t) * 0.55, lookPitch: Math.sin(t * 0.7) * 0.25, jaw: t % 4 > 3 ? 0.18 : 0 }),
+    },
+  },
+};
+
+const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
+
+// the approved pictures used Blender's "AgX, medium high contrast"; three.js only has plain AgX, so add the contrast after it
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+  'vec3 CustomToneMapping( vec3 color ) { color = AgXToneMapping( color ); color = pow( max( color, 0. ), vec3( 1.32 ) ) * 1.18; return clamp( mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, 1.12 ), 0., 1. ); }');
+/** A renderer with the settings the animals' colours were approved under. Don't change them for a scene; change its lights. */
+export function painter(label: string) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.3; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.domElement.setAttribute('aria-label', label); document.body.prepend(renderer.domElement); return renderer;
+}
+
+export interface Model { kind: Kind; scene: THREE.Object3D; joints: Joint[] }
+export interface Body { root: THREE.Object3D; bones: THREE.Bone[]; walker: Mover }
+export const skins = (o: THREE.Object3D) => { const r: THREE.SkinnedMesh[] = []; o.traverse((m) => { if ((m as THREE.SkinnedMesh).isSkinnedMesh) r.push(m as THREE.SkinnedMesh); }); return r; };
+export async function load(kind: Kind): Promise<Model> {
+  const scene = (await new GLTFLoader().loadAsync(kind.file)).scene; scene.updateMatrixWorld(true);
+  const parts = skins(scene), bones = parts[0].skeleton.bones;
+  for (const m of parts) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (const t of Object.values(m.material)) if (t instanceof THREE.Texture) t.anisotropy = 8; }
+  return { kind, scene, joints: bones.map((b) => ({ name: b.name, parent: bones.indexOf(b.parent as THREE.Bone), pos: b.getWorldPosition(new V3()).toArray() })) };
+}
+export function copy(model: Model, seed: number): Body {
+  const root = clone(model.scene), parts = skins(root), skeleton = parts[0].skeleton;
+  for (const m of parts) m.skeleton = skeleton; // clone() gives every part its own: three times the work for the same bones
+  return { root, bones: skeleton.bones, walker: model.kind.make(model.joints, seed) };
+}
+export function pose(a: Body) {
+  const w = a.walker; a.bones.forEach((b, i) => { b.quaternion.fromArray(w.q[i]); b.position.fromArray(w.t[i]); b.scale.fromArray(w.s[i]); });
+  a.root.position.set(w.x, 0, w.z); a.root.rotation.y = w.h;
+}
+export function aim(cam: THREE.PerspectiveCamera, [at, dir, far, fov]: View, w: Mover, target = new V3()) {
+  target.fromArray(at).applyAxisAngle(UP, w.h).add(new V3(w.x, 0, w.z)); cam.position.fromArray(dir).normalize().multiplyScalar(far).applyAxisAngle(UP, w.h).add(target); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(target);
+}
+export const save = (c: HTMLCanvasElement, path: string) => new Promise<void>((ok, no) => c.toBlob((b) => fetch(`http://127.0.0.1:5198/${path}`, { method: 'POST', body: b!.slice(0, b!.size, 'text/plain') }).then(() => ok(), no), 'image/jpeg', 0.9));

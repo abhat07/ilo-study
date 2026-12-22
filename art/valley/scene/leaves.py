@@ -1,0 +1,105 @@
+"""One picture sheet of fronds and boughs, modelled leaf by leaf and photographed from straight above.
+/Applications/Blender.app/Contents/MacOS/Blender -b -P leaves.py -- OUTDIR [size]     writes leaf-colour.png (with alpha) and leaf-normal.png"""
+import bpy, sys, math, os, numpy as np
+A = sys.argv[sys.argv.index('--') + 1:]; OUT = os.path.abspath(A[0]); PX = int(A[1]) if len(A) > 1 else 2048
+R = np.random.default_rng(5); V, F, C = [], [], []; n = 0
+def leaf(p, d, up, L, W, col, droop=.0, fold=.35, k=5, point=.6, tip=None):
+    """A blade from p along d: L long, W wide, folded along its middle, bending down by droop."""
+    global n
+    d = d / np.linalg.norm(d); side = np.cross(up, d); side /= np.linalg.norm(side) + 1e-9; up2 = np.cross(d, side); t = np.linspace(0, 1, k)[:, None]
+    mid = p + d * L * t - up2 * droop * L * t ** 2; w = W / 2 * np.sin(np.pi * np.clip(t * .93 + .07, 0, 1) ** point); w[-1] = W * .02
+    v = np.concatenate([mid - side * w + up2 * w * fold, mid, mid + side * w + up2 * w * fold]); V.append(v)
+    c = np.array(col) * (.82 + .36 * R.random()) * (.85 + .3 * t); c = np.repeat(c[None], 3, 0).reshape(-1, 3); c[k:2 * k] *= .8
+    if tip is not None: m = np.tile(np.clip((t - .72) / .28, 0, 1), (3, 1)); c = c * (1 - m) + np.array(tip) * m
+    C.append(c); i = np.arange(k - 1)[:, None]
+    for a, b in ((0, k), (k, 2 * k)): F.append(n + np.concatenate([np.c_[a + i, a + i + 1, b + i + 1], np.c_[a + i, b + i + 1, b + i]]))
+    n += 3 * k
+def stem(pts, r0, r1, col, k=6):
+    global n
+    pts = np.array(pts, float); m = len(pts); T = np.gradient(pts, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; s = np.cross(T, [0, 0, 1.]); s /= np.linalg.norm(s, axis=1)[:, None] + 1e-9; u = np.cross(s, T)
+    r = np.linspace(r0, r1, m)[:, None]; a = np.arange(k) / k * 2 * np.pi
+    v = np.concatenate([pts + r * (np.cos(x) * s + np.sin(x) * u) for x in a]); V.append(v); C.append(np.array(col) * (.8 + .4 * R.random((len(v), 1))))
+    for j in range(k):
+        q = (j + 1) % k; i = np.arange(m - 1)[:, None]; F.append(n + np.concatenate([np.c_[j * m + i, j * m + i + 1, q * m + i + 1], np.c_[j * m + i, q * m + i + 1, q * m + i]]))
+    n += len(v)
+UP = np.array([0, 0, 1.]); v3 = lambda x, y, z=0.: np.array([x, y, z], float)
+def fern(x0, y0, L, H, pairs, green, wide, brown=0):
+    """Twice-divided frond: each side branch is itself a little feather."""
+    stem([v3(x0 + L * t, y0 + .004 * math.sin(t * 5), .004) for t in np.linspace(.004, .985, 24)], .0032, .0008, (.20, .15, .055))
+    for i in range(pairs):
+        t = .1 + .885 * (i / (pairs - 1)) ** .94; prof = (math.sin(math.pi * min(1, (t - .035) ** wide)) ** .75) * (1 - .1 * t); half = H * .485 * max(.03, prof)
+        for s in (-1, 1):
+            a = math.radians(74 - 28 * t + R.normal(0, 2.4)); d = v3(math.cos(a), s * math.sin(a), -.05 + R.normal(0, .05)); l = half / math.sin(a) * R.uniform(.93, 1.02); base = v3(x0 + L * t, y0 + .004 * math.sin(t * 5), .004 + R.uniform(0, .004))
+            m = max(4, int(l / .0052)); g = np.array(green) * R.uniform(.82, 1.15); g = g * (1 - brown * (R.random() < .3)) + np.array([.17, .10, .03]) * brown * (R.random() < .3)
+            stem([base + d * l * q for q in (0, .35, .7, .97)], .0011, .0003, g * .8, 4)
+            for j in range(m):
+                q = (j + .6) / m; w = l * .165 * (1 - q) ** .55 * min(1, .55 + q * 4) + .0012
+                for s2 in (-1, 1):
+                    b = math.radians(62); e = v3(d[0] * math.cos(b) - s2 * d[1] * math.sin(b), d[1] * math.cos(b) + s2 * d[0] * math.sin(b), .10)
+                    leaf(base + d * l * q, e, UP, w, .0056, g * (1 + .25 * q), .25, .3, 3, .5)
+def cycad(x0, y0, L, H, pairs):
+    stem([v3(x0 + L * t, y0, .006) for t in np.linspace(.004, .97, 20)], .0062, .0018, (.27, .25, .075))
+    for i in range(pairs):
+        t = .07 + .91 * i / (pairs - 1); l = H * .53 * min(1, .2 + (t - .03) * 5.5) * (1 - max(0, t - .7) ** 2 * 5.2)
+        for s in (-1, 1):
+            a = math.radians(70 - 34 * t ** 1.5 + R.normal(0, 1.6)); leaf(v3(x0 + L * (t + (.004 if s > 0 else 0)), y0 + s * .003, .008), v3(math.cos(a), s * math.sin(a), .16 + R.normal(0, .05)), UP, l * R.uniform(.92, 1.03), .0128, (.050, .115, .030), .22, .22, 7, .52, tip=(.17, .14, .04))
+def rope(p, d, L, r, col, bend, gap):
+    """A shoot wrapped in overlapping pointed scales, as in monkey puzzle trees."""
+    q = [np.array(p, float)]; d = np.array(d, float); m = int(L / gap)
+    for i in range(m): d = d + np.array(bend) / m; d /= np.linalg.norm(d); q.append(q[-1] + d * gap)
+    q = np.array(q); stem(q[::3] if len(q) > 8 else q, r * .55, r * .3, (.10, .085, .045))
+    for i in range(len(q) - 1):
+        T = q[i + 1] - q[i]; T /= np.linalg.norm(T); s = np.cross(T, UP); s /= np.linalg.norm(s) + 1e-9; u = np.cross(s, T); taper = 1 - .45 * (i / len(q)) ** 3
+        for k in range(5):
+            a = i * 2.4 + k * 2 * math.pi / 5; o = math.cos(a) * s + math.sin(a) * u
+            leaf(q[i] + o * r * .35, T * .95 + o * .62, o, r * 1.55 * taper, r * .72, np.array(col) * (.72 + .5 * max(0, o[2])) * (1 + .5 * (i / len(q)) ** 4), -.25, .25, 4, .42)
+    return q
+def monkey(x0, y0, L, H):
+    q = rope((x0 + .004, y0, 0), (1, .02, 0), L * .90, .0098, (.046, .092, .030), (0, .12, 0), .0062)
+    for i, t in enumerate(np.linspace(.17, .86, 11)):
+        s = 1 if i % 2 else -1; b = q[int(t * (len(q) - 1))]; a = math.radians(R.uniform(42, 58)); l = H * .5 * (1.02 - .62 * t) / math.sin(a) * R.uniform(.82, .98)
+        w = rope(b, (math.cos(a), s * math.sin(a), R.uniform(-.1, .12)), l, .0088, (.050, .100, .032), (.35, -s * .28, 0), .0062)
+        if l > .09: c = w[len(w) // 2]; rope(c, (math.cos(a * .2), s * math.sin(a * .2), .05), l * .42, .0080, (.055, .110, .035), (.1, 0, 0), .0062)
+def spray(x0, y0, L, H):
+    """Flat drooping spray of short needles, as in redwoods."""
+    main = [v3(x0 + L * t, y0 + .010 * math.sin(3 * t), 0) for t in np.linspace(.01, .95, 30)]; stem(main, .0045, .001, (.13, .085, .05))
+    for i, t in enumerate(np.linspace(.07, .97, 27)):
+        s = 1 if i % 2 else -1; b = v3(x0 + L * t * .97, y0 + .010 * math.sin(3 * t), 0); a = math.radians(R.uniform(46, 62) * (1 - .35 * t)); l = max(.03, H * .5 * (1.03 - .75 * t ** 1.6) * min(1, .5 + t * 3) / max(.5, math.sin(a)) * R.uniform(.8, 1.)); d = v3(math.cos(a), s * math.sin(a), R.uniform(-.06, .10))
+        twig(b, d, l, 1)
+def twig(b, d, l, deep):
+    stem([b, b + d * l * .5, b + d * l], .0016, .0005, (.12, .10, .04), 4); m = int(l / .0030); g = np.array((.038, .082, .030)) * R.uniform(.8, 1.25)
+    for j in range(m):
+        q = (j + .5) / m
+        for s in (-1, 1):
+            a = math.radians(R.uniform(48, 64)); e = v3(d[0] * math.cos(a) - s * d[1] * math.sin(a), d[1] * math.cos(a) + s * d[0] * math.sin(a), R.uniform(-.1, .25)); leaf(b + d * l * q, e, UP, .0135 * (1 - .6 * q ** 3), .0027, g * (1 + .5 * q ** 2), .1, .2, 3, .5)
+        if deep and j % 9 == 5 and q < .8:
+            s = 1 if (j // 9) % 2 else -1; a = math.radians(44); twig(b + d * l * q, v3(d[0] * math.cos(a) - s * d[1] * math.sin(a), d[1] * math.cos(a) + s * d[0] * math.sin(a), .03), l * .42 * (1 - q * .6), 0)
+def horsetail(x0, y0, L, H):
+    for y, l in ((y0, 1.), (y0 + H * .27, .72), (y0 - H * .27, .84)):
+        k = 13; stem([v3(x0 + L * l * t, y, 0) for t in np.linspace(.0, 1, 26)], .0036, .0012, (.10, .15, .05))
+        for i in range(1, k):
+            x = x0 + L * l * i / k; stem([v3(x - .0016, y, 0), v3(x + .0016, y, 0)], .0044, .0042, (.045, .04, .025))
+            for s in (-1, 1):
+                for w in range(5): a = math.radians(14 + w * 9 + R.normal(0, 3)); leaf(v3(x, y, .001 * w), v3(math.cos(a), s * math.sin(a), .1 * w), UP, H * .17 * (1.1 - .6 * i / k), .0016, (.075, .15, .042), -.2, .1, 4, .4)
+# the sheet is 1 x 1; keep in step with SHEET in src/valley/flora.ts
+fern(.0, .875, 1, .235, 40, (.062, .135, .026), .62)
+fern(.0, .610, 1, .265, 46, (.050, .118, .026), .80, .12)
+cycad(.0, .3625, 1, .21, 62)
+monkey(.0, .125, .5, .24); spray(.5, .125, .36, .24); horsetail(.88, .125, .115, .2)
+
+bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.engine = 'CYCLES'
+p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices()
+for d in p.devices: d.use = True
+S.cycles.device = 'GPU'; S.cycles.samples = 48; S.cycles.use_denoising = False; S.render.film_transparent = True; S.render.resolution_x = S.render.resolution_y = PX; S.cycles.filter_width = 1.1
+S.view_settings.view_transform = 'Standard'; S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'; S.world = bpy.data.worlds.new('w')
+V = np.concatenate(V).astype(np.float32); F = np.concatenate(F).astype(np.int32); C = np.concatenate(C).astype(np.float32)
+me = bpy.data.meshes.new('leaves'); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.ravel()); me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 3, dtype=np.int32)); me.update(calc_edges=True); me.shade_smooth()
+a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[np.clip(C, 0, 1), np.ones(len(V))].astype(np.float32).ravel())
+ob = bpy.data.objects.new('leaves', me); S.collection.objects.link(ob)
+cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; cam.ortho_scale = 1; co = bpy.data.objects.new('c', cam); co.location = (.5, .5, 2); S.collection.objects.link(co); S.camera = co
+m = bpy.data.materials.new('m'); m.use_nodes = True; me.materials.append(m); T = m.node_tree; T.nodes.clear(); N = lambda t: T.nodes.new(t); out, em = N('ShaderNodeOutputMaterial'), N('ShaderNodeEmission'); T.links.new(em.outputs[0], out.inputs[0])
+col, ao, mul = N('ShaderNodeVertexColor'), N('ShaderNodeAmbientOcclusion'), N('ShaderNodeVectorMath'); col.layer_name = 'Col'; ao.inputs['Distance'].default_value = .012; ao.samples = 8; mul.operation = 'SCALE'
+T.links.new(col.outputs[0], mul.inputs[0]); T.links.new(ao.outputs['AO'], mul.inputs['Scale']); T.links.new(mul.outputs[0], em.inputs[0])
+print('>> triangles', len(F)); S.render.filepath = f'{OUT}/leaf-colour.png'; bpy.ops.render.render(write_still=True)
+geo, half = N('ShaderNodeNewGeometry'), N('ShaderNodeVectorMath'); flip, back = N('ShaderNodeVectorMath'), N('ShaderNodeSeparateXYZ'); half.operation = 'MULTIPLY_ADD'; half.inputs[1].default_value = half.inputs[2].default_value = (.5, .5, .5)
+T.links.new(geo.outputs['Normal'], half.inputs[0]); T.links.new(half.outputs[0], em.inputs[0]); S.view_settings.view_transform = 'Raw'; S.cycles.samples = 24; S.render.filepath = f'{OUT}/leaf-normal.png'; bpy.ops.render.render(write_still=True)

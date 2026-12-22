@@ -1,0 +1,87 @@
+"""Ground tiles modelled for real (stones, needles, twigs, bits of frond, cracks) and photographed from above. They repeat without a seam: everything that crosses an edge is also placed on the other side.
+Blender -b -P tiles.py -- OUTDIR mud|litter|gravel [size]     writes NAME-colour.png (hollows darkened) and NAME-normal.png. One tile is 2.6 m."""
+import bpy, sys, math, os, numpy as np
+A = sys.argv[sys.argv.index('--') + 1:]; OUT, NAME, PX = os.path.abspath(A[0]), A[1], int(A[2]) if len(A) > 2 else 1024; S0 = 2.6
+R = np.random.default_rng({'mud': 3, 'litter': 4, 'gravel': 8}[NAME]); V, F, C = [], [], []; n = 0
+def fbm(res, f0, oct=5, gain=.5, seed=0):
+    """Tiling noise from random waves, -1 to 1."""
+    r = np.random.default_rng(seed); k = np.fft.fftfreq(res, 1 / res); kx, ky = np.meshgrid(k, k); q = np.hypot(kx, ky); amp = np.where(q < f0 * .7, 0, (np.maximum(q, 1) / f0) ** (-1 - gain)) * (q < f0 * 2 ** oct); w = np.fft.ifft2(np.fft.fft2(r.normal(size=(res, res))) * amp).real; return w / (np.abs(w).max() + 1e-9)
+def bed(z, col):
+    global n
+    m = len(z); g = np.linspace(-.1, S0 + .1, int(m * (S0 + .2) / S0)); i = np.round(g / S0 * m).astype(int) % m; X, Y = np.meshgrid(g, g); V.append(np.c_[X.ravel(), Y.ravel(), z[np.ix_(i, i)].ravel()]); C.append(col[np.ix_(i, i)].reshape(-1, 3)); k = len(g); a = (np.arange(k - 1)[:, None] * k + np.arange(k - 1)).ravel(); F.append(n + np.concatenate([np.c_[a, a + 1, a + k + 1], np.c_[a, a + k + 1, a + k]])); n += k * k
+H = None
+def ground(x, y): m = len(H); return H[int(y / S0 * m) % m, int(x / S0 * m) % m]
+def put(v, f, c, reach):
+    """Add a shape, and again across any edge it touches."""
+    global n
+    x, y = v[:, 0].mean(), v[:, 1].mean()
+    for dx in (-S0, 0, S0):
+        for dy in (-S0, 0, S0):
+            if -reach < x + dx < S0 + reach and -reach < y + dy < S0 + reach: V.append(v + [dx, dy, 0]); F.append(f + n); C.append(c); n += len(v)
+def ball():
+    import itertools
+    t = (1 + 5 ** .5) / 2; v = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]; f = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    v = [np.array(p) / np.linalg.norm(p) for p in v]
+    for _ in range(2):
+        mid = {}; g = []
+        def m(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in mid: p = v[a] + v[b]; v.append(p / np.linalg.norm(p)); mid[k] = len(v) - 1
+            return mid[k]
+        for a, b, c in f: x, y, z = m(a, b), m(b, c), m(c, a); g += [(a, x, z), (b, y, x), (c, z, y), (x, y, z)]
+        f = g
+    return np.array(v), np.array(f)
+BV, BF = ball()
+def stone(r, tones, sink=.45):
+    x, y = R.uniform(0, S0, 2); s = r * np.array([1, R.uniform(.62, .95), R.uniform(.38, .62)]); d = R.normal(size=(4, 3)); v = BV * (1 + sum(.055 * np.sin(BV @ (q * 2.2) + R.uniform(0, 6)) for q in d))[:, None] * s; a = R.uniform(0, 6.3); c, z = math.cos(a), math.sin(a); v = np.c_[v[:, 0] * c - v[:, 1] * z, v[:, 0] * z + v[:, 1] * c, v[:, 2]]
+    t = np.array(tones[R.integers(len(tones))]) * R.uniform(.7, 1.3); col = np.tile(t, (len(v), 1)) * (1 + .22 * np.sin(BV @ R.normal(size=3) * 6)[:, None]); put(v + [x, y, ground(x, y) + s[2] * (1 - 2 * sink)], BF, col, r * 1.2)
+def strip(pts, w, col, lift=0, round_=.5, taper=1.):
+    """A twig, needle or leaf piece lying along points."""
+    pts = np.array(pts, float); m = len(pts); d = np.gradient(pts, axis=0); d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9; s = np.c_[-d[:, 1], d[:, 0], np.zeros(m)]; t = np.linspace(0, 1, m)[:, None]; k = w / 2 * (1 - taper * t ** 2); z = np.array([0, 0, 1.])
+    v = np.concatenate([pts - s * k, pts + z * k * 2 * round_ + z * lift, pts + s * k]); i = np.arange(m - 1)[:, None]; f = np.concatenate([np.c_[a + i, a + i + 1, b + i + 1].tolist() + np.c_[a + i, b + i + 1, b + i].tolist() for a, b in ((m, 0), (2 * m, m))]); put(v, f, np.tile(np.array(col), (3 * m, 1)) * R.uniform(.75, 1.25), .25)
+def lie(L, bend=.3, k=5, up=.0):
+    x, y = R.uniform(0, S0, 2); a = R.uniform(0, 6.3); b = R.normal(0, bend); t = np.linspace(0, 1, k); X = x + np.cumsum(np.cos(a + b * t)) * L / k; Y = y + np.cumsum(np.sin(a + b * t)) * L / k; return [(p, q, ground(p, q) + up) for p, q in zip(X, Y)]
+def dead_frond(L, col, up):
+    p = np.array(lie(L, .5, 12, up)); strip(p, .006, np.array(col) * .7, .002)
+    for i in range(2, 12):
+        d = p[i] - p[i - 1]; d /= np.linalg.norm(d[:2]) + 1e-9
+        for s in (-1, 1):
+            if R.random() < .25: continue
+            l = L * .24 * math.sin(math.pi * min(1, i / 11 * .9 + .12)); e = np.array([d[0] * .45 - s * d[1] * .9, d[1] * .45 + s * d[0] * .9, 0]); strip([p[i] + e * l * t + [0, 0, .004 * t + R.uniform(0, .006)] for t in (0, .3, .65, 1)], l * .30, np.array(col) * R.uniform(.7, 1.3), .001, .22)
+def cracks(res, cells, width):
+    p = R.uniform(0, 1, (cells, 2)); g = (np.arange(res) + .5) / res; X, Y = np.meshgrid(g, g); w = fbm(res, 5, 4, .6, 21) * .035; X, Y = X + w, Y + np.roll(w, res // 3, 0); d1 = np.full((res, res), 9.); d2 = d1.copy()
+    for a, b in p:
+        dx = np.abs(X - a) % 1; dy = np.abs(Y - b) % 1; d = np.hypot(np.minimum(dx, 1 - dx), np.minimum(dy, 1 - dy)); near = d < d1; d2 = np.where(near, d1, np.minimum(d2, d)); d1 = np.where(near, d, d1)
+    return np.clip((d2 - d1) / width, 0, 1)
+N = 560; big, mid, fine = fbm(N, 2, 4, .7, 1), fbm(N, 7, 5, .4, 2), fbm(N, 40, 4, .1, 3); mixc = lambda a, b, t: np.array(a) * (1 - t[..., None]) + np.array(b) * t[..., None]; u = lambda q: np.clip(q * .9 + .5, 0, 1)
+if NAME == 'mud':
+    k = cracks(N, 95, .017); open_ = np.clip(u(big) * 1.8 - .55, 0, 1); edge = 1 - (1 - k) * open_; H = .016 * big + .010 * mid + .0035 * fine + .013 * (edge ** .5 - 1) + .003 * edge * np.clip(1 - k, 0, 1)
+    bed(H, mixc((.150, .108, .070), (.265, .205, .140), u(mid * .7 + big * .5)) * (.42 + .58 * edge[..., None]) * (1 + .22 * fine[..., None])); G = [(.24, .21, .17), (.17, .15, .13), (.30, .25, .19), (.20, .13, .09)]
+    for _ in range(520): stone(.004 + .016 * R.random() ** 4, G)
+    for _ in range(9): stone(R.uniform(.02, .04), G, .55)
+    for _ in range(330): strip(lie(R.uniform(.02, .06), .2, 3, .001), .0026, (.20, .12, .055))
+    for _ in range(26): strip(lie(R.uniform(.08, .32), .5, 7, .001), R.uniform(.004, .010), (.15, .105, .065))
+    for _ in range(5): dead_frond(R.uniform(.25, .42), (.20, .115, .045), .002)
+elif NAME == 'litter':
+    H = .030 * big + .012 * mid + .004 * fine; bed(H, mixc((.045, .030, .018), (.105, .070, .040), u(mid)) * (1 + .3 * fine[..., None])); B = [(.21, .105, .040), (.15, .075, .030), (.27, .155, .065), (.11, .062, .030), (.19, .125, .06)]
+    for i in range(15000): strip(lie(R.uniform(.025, .07), .25, 3, .012 * R.random() ** 1.5), .0030, B[R.integers(5)], 0, .5)
+    for i in range(46): dead_frond(R.uniform(.25, .65), B[R.integers(5)], R.uniform(.004, .014))
+    for i in range(110): strip(lie(R.uniform(.08, .45), .45, 8, .008), R.uniform(.004, .013), (.13, .092, .06), 0, .6)
+    for i in range(420): strip(lie(R.uniform(.012, .03), .6, 4, .013), .009, (.060, .105, .022), 0, .4) # scraps still green
+    for i in range(36): stone(R.uniform(.010, .024), [(.17, .10, .05), (.22, .14, .07)], .3) # cones and seeds
+else:
+    H = .012 * big + .006 * mid + .003 * fine; bed(H, mixc((.150, .118, .082), (.235, .190, .135), u(mid)) * (1 + .3 * fine[..., None])); G = [(.30, .27, .23), (.20, .185, .165), (.36, .29, .21), (.145, .135, .125), (.27, .19, .135), (.42, .38, .32)]
+    for _ in range(5200): stone(.0045 + .010 * R.random() ** 2, G)
+    for _ in range(620): stone(.013 + .022 * R.random() ** 2, G)
+    for _ in range(46): stone(R.uniform(.035, .065), G, .5)
+    for _ in range(14): strip(lie(R.uniform(.1, .35), .5, 7, .012), R.uniform(.005, .012), (.16, .115, .075))
+bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.engine = 'CYCLES'; p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices()
+for d in p.devices: d.use = True
+S.cycles.device = 'GPU'; S.cycles.samples = 40; S.cycles.use_denoising = False; S.render.resolution_x = S.render.resolution_y = PX; S.view_settings.view_transform = 'Standard'; S.world = bpy.data.worlds.new('w'); S.render.image_settings.file_format = 'PNG'
+V = np.concatenate(V).astype(np.float32); F = np.concatenate(F).astype(np.int32); C = np.concatenate(C).astype(np.float32); me = bpy.data.meshes.new('t'); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.ravel()); me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 3, dtype=np.int32)); me.update(calc_edges=True); me.shade_smooth()
+a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[np.clip(C, 0, 1), np.ones(len(V))].astype(np.float32).ravel()); ob = bpy.data.objects.new('t', me); S.collection.objects.link(ob)
+cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; cam.ortho_scale = S0; co = bpy.data.objects.new('c', cam); co.location = (S0 / 2, S0 / 2, 3); S.collection.objects.link(co); S.camera = co
+m = bpy.data.materials.new('m'); m.use_nodes = True; me.materials.append(m); T = m.node_tree; T.nodes.clear(); Q = lambda t: T.nodes.new(t); out, em, col, ao, pw, mul = Q('ShaderNodeOutputMaterial'), Q('ShaderNodeEmission'), Q('ShaderNodeVertexColor'), Q('ShaderNodeAmbientOcclusion'), Q('ShaderNodeMath'), Q('ShaderNodeVectorMath')
+T.links.new(em.outputs[0], out.inputs[0]); col.layer_name = 'Col'; ao.inputs['Distance'].default_value = .05; ao.samples = 12; pw.operation = 'POWER'; pw.inputs[1].default_value = 1.25; mul.operation = 'SCALE'; T.links.new(ao.outputs['AO'], pw.inputs[0]); T.links.new(col.outputs[0], mul.inputs[0]); T.links.new(pw.outputs[0], mul.inputs['Scale']); T.links.new(mul.outputs[0], em.inputs[0])
+print('>> triangles', len(F)); S.render.filepath = f'{OUT}/{NAME}-colour.png'; bpy.ops.render.render(write_still=True)
+geo, half = Q('ShaderNodeNewGeometry'), Q('ShaderNodeVectorMath'); half.operation = 'MULTIPLY_ADD'; half.inputs[1].default_value = half.inputs[2].default_value = (.5, .5, .5); T.links.new(geo.outputs['Normal'], half.inputs[0]); T.links.new(half.outputs[0], em.inputs[0]); S.view_settings.view_transform = 'Raw'; S.cycles.samples = 24; S.render.filepath = f'{OUT}/{NAME}-normal.png'; bpy.ops.render.render(write_still=True)
