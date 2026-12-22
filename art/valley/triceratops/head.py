@@ -162,7 +162,7 @@ def add_head(m, gape=3.0, h=.0035):
     m.vol('frill', frill_grid(), rot=SK)
     # low ridge with a few bumps down the middle, and the fold line where the side bone meets the middle bone
     q = np.linspace(.12, .93, 26); P = frill_pt(np.zeros(26), q)
-    m.tube('frill', sk2w(np.c_[P + np.c_[0 * q, 0 * q, .018 + 0 * q], .050 - .012 * q, .030 + .010 * np.abs(np.sin(q * 15))]), .05, wide=out)
+    m.tube('frill', sk2w(np.c_[P + np.c_[0 * q, 0 * q, -.012 + 0 * q], .170 - .030 * q, .046 + .006 * np.abs(np.sin(q * 15))]), .05, wide=out)
     q = np.linspace(.18, .80, 20); P = frill_pt(3.1 + .5 * q, q)
     m.tube('frill', sk2w(np.c_[P + np.c_[0 * q, .002 + 0 * q, .001 - .085 * np.clip((q - .45) / .35, 0, 1) ** 1.6], .085 + 0 * q, .022 - .030 * q ** 3]), .10, wide=out)
     m.group('bones', .022)
@@ -207,7 +207,7 @@ def add_head(m, gape=3.0, h=.0035):
             a_, b_ = ru * np.cos(q), rv * np.sin(q); uu, vv = u + a_ * np.cos(turn) - b_ * np.sin(turn), v + a_ * np.sin(turn) + b_ * np.cos(turn)
             P.append((uu, surf_y(m, uu, vv) / mm + lift - drop * max(0, -np.sin(q)) ** .7, vv, w, r_))
         return P
-    R1, R2 = ring(EYE[0], EYE[1], 106, 84, .1, 32, 24, -12, 9), ring(NOS[0], NOS[1], 62, 38, NOS[2], 18, 15, -9, 6)
+    R1, R2 = ring(EYE[0], EYE[1], 106, 84, .1, 32, 24, -12, 9), ring(NOS[0], NOS[1], 72, 54, NOS[2], 21, 18, -8, 6)
     m.tube('cheek', W(*R1), .07, wide=F, n=160); m.tube('cheek', W(*R2), .045, wide=F, n=120)
     # --- mouth hollow behind the beak
     m.group('mouth', .015, 1)
@@ -231,7 +231,7 @@ def add_head(m, gape=3.0, h=.0035):
             m.tube('lids', sk2w(L), .007, n=30)
     m.group('nostril', .014, 1)
     y = lambda u, v: surf_y(m, u, v) / mm
-    m.tube('nostril', W(*[(NOS[0] + q * np.cos(NOS[2]), y(NOS[0] + q * np.cos(NOS[2]), NOS[1] + q * np.sin(NOS[2])) - d_, NOS[1] + q * np.sin(NOS[2]), a_, 24) for q, d_, a_ in ((-46, 4, 8), (-22, 16, 18), (6, 20, 24), (30, 14, 20), (48, 2, 9))]), 0, wide=U)
+    m.tube('nostril', W(*[(NOS[0] + q * np.cos(NOS[2]), y(NOS[0] + q * np.cos(NOS[2]), NOS[1] + q * np.sin(NOS[2])) - d_, NOS[1] + q * np.sin(NOS[2]), a_, 24) for q, d_, a_ in ((-46, 4, 14), (-22, 16, 32), (6, 20, 40), (30, 14, 32), (48, 2, 14))]), 0, wide=U)
 
 
 def tongue(gape):

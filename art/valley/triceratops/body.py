@@ -86,7 +86,7 @@ def add_toes(m, T):
             P.append((*(o + d * L * t)[:2], z, r * (1.02 - .10 * t) * (1 + .05 * np.cos(t * 4 * np.pi)), r * (.98 - .14 * t)))
         m.tube(nm, P, 0, wide=(-d[1], d[0], 0), n=130)
         if hoof:
-            e = np.array(P[-1][:3]); m.claws.append((e - d * .012 + [0, 0, .004], d + [0, 0, -.16], d + [0, 0, -.42], hoof * .84, r * .66, r * .98, 'hoof'))
+            e = np.array(P[-1][:3]); m.claws.append((e - d * .040 + [0, 0, .004], d + [0, 0, -.16], d + [0, 0, -.42], hoof * .84 + .028, r * .93, r * 1.12, 'hoof'))
 
 
 def add_hind(m):

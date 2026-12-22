@@ -10,7 +10,7 @@ from head import EYE, ER, NOS, skull_uv
 lin = lambda *c: (np.array(c, float) / 255) ** 2.2
 PAL = dict(cream=lin(226, 210, 172), sand=lin(196, 168, 122), stone=lin(160, 134, 94), olive=lin(112, 104, 70), umber=lin(76, 70, 50), dark=lin(44, 42, 36),
            char=lin(58, 56, 54), char2=lin(104, 101, 94), pale=lin(178, 170, 150), ochre=lin(176, 146, 88), brick=lin(106, 48, 40), mark=lin(48, 34, 32),
-           horn=lin(214, 196, 158), hornbase=lin(136, 112, 82), horntip=lin(52, 45, 40), beak=lin(88, 80, 70), beak2=lin(148, 134, 110), hoof=lin(66, 60, 54), hoof2=lin(140, 126, 104),
+           horn=lin(214, 196, 158), hornbase=lin(136, 112, 82), horntip=lin(52, 45, 40), beak=lin(88, 80, 70), beak2=lin(148, 134, 110), hoof=lin(104, 90, 72), hoof2=lin(186, 170, 138),
            mouth=lin(164, 82, 76), throat=lin(88, 30, 32), tongue=lin(184, 96, 90))
 
 

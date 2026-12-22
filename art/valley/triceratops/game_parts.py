@@ -8,6 +8,7 @@ from head import *
 from build import model, GAPE
 from skin import smoothstep as S
 from charts import cone_uv, tidy
+from sdf import normals
 
 
 def parts(D, H):
@@ -53,11 +54,39 @@ def labels(D):
     fc = np.minimum.reduce([G[k] for k in ('skull', 'jaw', 'cheek', 'nose', 'horn')]); hd = (fc < .02) & (u < 1330) & (x > 2.9); ln = mouth_lining(A, NA, GAPE) > .5; jaw = G['jaw'] < G['skull']
     L[hd] = np.where(jaw[hd] & (u[hd] < 900), 9, 8)
     f = (Z['frill'] > .5) & ((Z['q'] > .2) | (Z['front'] < .5)); L[f] = np.where(Z['front'][f] > .5, 16, 17); L[(L == 0) & (G['frill'] < .04) & (Z['front'] > .5) & (v > 60) & (x > 2.7)] = 16
-    h = Z['horn'] > .5; L[h] = np.where(NA[h, 1] * .75 + (NA[h, 0] * SK[1, 0] + NA[h, 2] * SK[1, 1]) * .65 > 0, 18, 19)   # seam runs under and inside the horn
+    h = Z['horn'] > .5; L[h] = np.where(NA[h, 1] * .15 + (NA[h, 0] * SK[1, 0] + NA[h, 2] * SK[1, 1]) * .98 > -.20, 18, 19)   # both seams run underneath the horn
     L[ln & hd] = np.where(jaw[ln & hd], 11, 12)
     lab, cc, nc = tidy(V, F, L * 2 + sg)
-    np.savez(f'{D}/labels.npz', lab=lab, chart=cc, reach=(.015, .050), head=np.isin(lab // 2, (8, 9, 11, 12, 16, 17, 18, 19)), shelf=[(8, 1.35), (9, 1.05), (16, .80), (17, .40), (18, .75), (19, .50), (11, .35), (12, .35)])   # texture size of each head chart
+    for l in (32, 33):                                                         # the frill front can come in two pieces: the smaller gets its own name, so each is packed by itself
+        c = np.unique(cc[lab == l]); big = max(c, key=lambda i: (cc == i).sum()); lab[(lab == l) & (cc != big)] = l + 8
+    np.savez(f'{D}/labels.npz', lab=lab, chart=cc, reach=(.015, .050), head=np.isin(lab // 2, (8, 9, 11, 12, 16, 17, 18, 19, 20)), shelf=[(8, 1.35), (9, 1.05), (16, .80), (20, .80), (17, .40), (18, .75), (19, .75), (11, .35), (12, .35)])   # texture size of each head chart
     print('charts', nc, [(int(l) // 2, int(l) % 2, int((lab == l).sum())) for l in np.unique(lab)])
+
+
+def unfold(D):
+    """Making the mesh light can fold a triangle over. Where one faces the wrong way, swap the edge it shares with a neighbour if both then sit better."""
+    from scipy.spatial import cKDTree
+    d = np.load(f'{D}/low.npz'); V, F = d['V'].astype(float), d['F'].copy(); s = np.load(f'{D}/src/skin.npz'); N = normals(s['V'].astype(float), s['F']); K = cKDTree(s['V'])
+    def fit(f):
+        T = V[f]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-15; return (n * N[K.query(T.mean(1), k=6)[1]].mean(1)).sum(1)
+    E = {}
+    for i, f in enumerate(F):
+        for k in range(3): E.setdefault(frozenset((f[k], f[(k + 1) % 3])), []).append(i)
+    f0 = fit(F); done = set(); fixed = 0
+    for i in np.where(f0 < .35)[0]:
+        best = None
+        for k in range(3):
+            a, b, c = F[i][k], F[i][(k + 1) % 3], F[i][(k + 2) % 3]; o = [j for j in E[frozenset((a, b))] if j != i]
+            if len(o) != 1 or i in done or o[0] in done: continue
+            j = o[0]; e = [x for x in F[j] if x not in (a, b)][0]
+            if frozenset((c, e)) in E: continue                                # that edge exists already
+            new = np.array([[a, e, c], [e, b, c]]); g = fit(new).min()
+            if g > max(.5, min(f0[i], f0[j]) + .3) and (best is None or g > best[0]): best = (g, j, new)
+        if best:
+            near = {i, best[1]}; done |= near; F[i], F[best[1]] = best[2]; fixed += 1; E[frozenset((best[2][0][1], best[2][0][2]))] = [i, best[1]]
+            for q in near:                                                      # neighbours of a changed triangle wait for the next export
+                for k in range(3): done |= set(E.get(frozenset((F[q][k], F[q][(k + 1) % 3])), []))
+    np.savez(f'{D}/low.npz', V=V.astype('f4'), F=F); print('unfolded', fixed, 'of', int((f0 < .35).sum()))
 
 
 def pose_pts(a, b):
@@ -68,4 +97,4 @@ def pose_pts(a, b):
 
 
 if __name__ == '__main__':
-    {'parts': parts, 'labels': labels, 'pose': pose_pts}[sys.argv[1]](*sys.argv[2:])
+    {'parts': parts, 'labels': labels, 'unfold': unfold, 'pose': pose_pts}[sys.argv[1]](*sys.argv[2:])

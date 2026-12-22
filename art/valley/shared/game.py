@@ -27,6 +27,9 @@ bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); 
 bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 me = lo.data; n = len(me.polygons); Vl = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', Vl); Fl = np.empty(n * 3, np.int32); me.loops.foreach_get('vertex_index', Fl)
 np.savez(f'{D}/low.npz', V=Vl.reshape(-1, 3), F=Fl.reshape(-1, 3)); say('low', n)
+if 'def unfold' in open('game_parts.py').read():                                 # an animal can ask for folded triangles to be repaired
+    r = subprocess.run([PY, 'game_parts.py', 'unfold', D], capture_output=True, text=True); say(r.stdout[-300:], r.stderr[-800:]); q = np.load(f'{D}/low.npz'); nm_ = lo.name; bpy.data.objects.remove(lo); lo = mesh(nm_, q['V'], q['F']); lo.name = nm_
+    me = lo.data; n = len(me.polygons); Vl = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', Vl); Fl = np.empty(n * 3, np.int32); me.loops.foreach_get('vertex_index', Fl); only(lo)
 r = subprocess.run([PY, 'game_parts.py', 'labels', D], capture_output=True, text=True); say(r.stdout[-600:], r.stderr[-800:])
 
 # 2. charts and unwrap
@@ -65,7 +68,7 @@ link = pe[a] == pe[b]; fa, fb = fe[a[link]], fe[b[link]]; ok_ = ~s[pe[a[link]]];
 for _ in range(400):
     m_ = np.minimum(comp[fa[ok_]], comp[fb[ok_]]); c0 = comp.copy(); np.minimum.at(comp, fa[ok_], m_); np.minimum.at(comp, fb[ok_], m_); comp = comp[comp]
     if (c0 == comp).all(): break
-sz = np.bincount(comp, minlength=n); q_ = A2 / (A3 + 1e-12); stray = (sz[comp] < 12) | (q_ > 25 * np.median(q_)); w_ = np.where(stray)[0][:12]; say('stretched', [(int(i), round(float(q_[i] / np.median(q_))), float(A3[i]), V3[i].mean(0).round(2).tolist()) for i in w_]); say('islands', int((sz > 0).sum()), 'parked faces', int(stray.sum()))
+sz = np.bincount(comp, minlength=n); q_ = A2 / (A3 + 1e-12); big_ = q_ > 25 * np.median(q_); big_ &= (np.bincount(chart, big_) / np.bincount(chart))[chart] < .5; stray = (sz[comp] < 12) | big_; w_ = np.where(stray)[0][:12]; say('stretched', [(int(i), round(float(q_[i] / np.median(q_))), float(A3[i]), V3[i].mean(0).round(2).tolist()) for i in w_]); say('islands', int((sz > 0).sum()), 'parked faces', int(stray.sum()))
 uv[stray] = uv[np.where(~stray)[0][0], 0]; me.uv_layers[0].data.foreach_set('uv', uv.ravel())
 for k in (0, 1):
     bpy.ops.object.mode_set(mode='OBJECT'); q = (ishead == bool(k)) & ~stray
