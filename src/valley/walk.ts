@@ -1,49 +1,10 @@
-// Two-legged walking, no drawing code. Root frame: x forward, y up, z to the animal's right. Metres, seconds, radians.
+// Two-legged walking: the Baryonyx. Frame and shared maths are in motion.ts.
 // Feet are fixed to the ground in world space while they carry weight; everything above is solved to fit them.
 
-export type V = [number, number, number];
-export type Q = [number, number, number, number];
-export interface Joint { name: string; parent: number; pos: V } // rest position in model space; no rest rotation
-export interface Command { speed: number; turn: number; lookYaw?: number; lookPitch?: number; jaw?: number; idle?: number }
+import { D, Mover, RX, RY, RZ, TAU, add, clamp, keys, lerp, limb, part, qinv, qmul, rot, smooth, solve, sub, type Command, type Joint, type Limb, type Q, type V } from './motion.ts';
+export type { Command, Joint } from './motion.ts';
 
-const { sin, cos, sqrt, abs, min, max, PI, exp, atan2, hypot } = Math;
-const TAU = PI * 2, D = PI / 180;
-const clamp = (v: number, a: number, b: number) => min(b, max(a, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const mul = (a: V, k: number): V => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const norm = (a: V): V => mul(a, 1 / (hypot(...a) || 1));
-const qmul = (a: Q, b: Q): Q => [
-  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
-const qinv = (q: Q): Q => [-q[0], -q[1], -q[2], q[3]];
-const rot = (q: Q, v: V): V => { const u: V = [q[0], q[1], q[2]], t = mul(cross(u, v), 2); return add(add(v, mul(t, q[3])), cross(u, t)); };
-const RX = (a: number): Q => [sin(a / 2), 0, 0, cos(a / 2)];
-const RY = (a: number): Q => [0, sin(a / 2), 0, cos(a / 2)]; // + turns the nose left
-const RZ = (a: number): Q => [0, 0, sin(a / 2), cos(a / 2)]; // + lifts the nose
-/** Part of a rotation, taking the short way round. */
-const part = (q: Q, f: number): Q => { const s = q[3] < 0 ? -1 : 1, w = clamp(q[3] * s, -1, 1), a = Math.acos(w), k = a < 1e-5 ? f : sin(a * f) / sin(a); return [q[0] * s * k, q[1] * s * k, q[2] * s * k, cos(a * f)]; };
-/** Rotation whose axes are x and z (y follows). */
-function basis(x: V, z: V): Q {
-  const y = cross(z, x), m = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]], t = m[0] + m[4] + m[8];
-  if (t > 0) { const s = sqrt(t + 1) * 2; return [(m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s, s / 4]; }
-  if (m[0] > m[4] && m[0] > m[8]) { const s = sqrt(1 + m[0] - m[4] - m[8]) * 2; return [s / 4, (m[1] + m[3]) / s, (m[2] + m[6]) / s, (m[7] - m[5]) / s]; }
-  if (m[4] > m[8]) { const s = sqrt(1 + m[4] - m[0] - m[8]) * 2; return [(m[1] + m[3]) / s, s / 4, (m[5] + m[7]) / s, (m[2] - m[6]) / s]; }
-  const s = sqrt(1 + m[8] - m[0] - m[4]) * 2; return [(m[2] + m[6]) / s, (m[5] + m[7]) / s, s / 4, (m[3] - m[1]) / s];
-}
-/** Smooth curve through [x, y] keys. */
-function keys(k: [number, number][], x: number) {
-  if (x <= k[0][0]) return k[0][1];
-  const n = k.length - 1; if (x >= k[n][0]) return k[n][1];
-  let i = 0; while (x > k[i + 1][0]) i++;
-  const sl = (j: number) => (j <= 0 || j >= n ? 0 : (k[j + 1][1] - k[j - 1][1]) / (k[j + 1][0] - k[j - 1][0]));
-  const h = k[i + 1][0] - k[i][0], t = (x - k[i][0]) / h, t2 = t * t, t3 = t2 * t;
-  return (2 * t3 - 3 * t2 + 1) * k[i][1] + (t3 - 2 * t2 + t) * h * sl(i) + (3 * t2 - 2 * t3) * k[i + 1][1] + (t3 - t2) * h * sl(i + 1);
-}
+const { sin, cos, abs, min, max, PI, exp, atan2, hypot } = Math;
 
 /** Everything that would change for another two-legged animal. */
 export const GAIT = {
@@ -60,28 +21,19 @@ export const GAIT = {
 
 interface Foot { side: number; ball: V; yaw: number; swing: boolean; u: number; q: number; age: number; from: V; lean0: number; toe0: number; curl0: number; yaw0: number; span: number; lean: number; toe: number; curl: number; at: V; load: number }
 
-export class Walker {
-  readonly names: Record<string, number> = {};
-  readonly q: Q[]; readonly t: V[]; readonly s: V[]; // local pose for each joint
-  readonly wq: Q[]; readonly wp: V[]; // the same in the root frame
-  x = 0; z = 0; h = 0; speed = 0; turn = 0; phase = 0; time = 0; walk = 0;
-  over = 0; // worst leg over-reach this step, for tests
+export class Walker extends Mover {
   feet: Foot[] = [];
   private tail: { y: number; p: number; vy: number; vp: number }[] = [];
   private look = { y: 0, p: 0, j: 0 }; private belly = { o: 0, v: 0, y: 0, vy: 0 };
-  private still = 1; private push = 0; private over1 = 0; private blink = 0; private nextBlink = 1.5; private seed: number; private started = false;
-  private leg: { H: V; K: V; A: V; B: V; T: V; a: number; b: number; u0: V; p0: V; nm: string }[] = [];
-  readonly joints: Joint[]; readonly gait: typeof GAIT;
+  private still = 1; private push = 0; private over1 = 0; private blink = 0; private nextBlink = 1.5; private started = false;
+  private leg: (Limb & { B: V; T: V; nm: string })[] = [];
+  readonly gait: typeof GAIT;
 
   constructor(joints: Joint[], seed = 1, gait = GAIT) {
-    this.joints = joints; this.gait = gait; this.seed = seed;
-    joints.forEach((j, i) => { this.names[j.name] = i; });
-    this.q = joints.map(() => [0, 0, 0, 1]); this.t = joints.map((j) => (j.parent < 0 ? [...j.pos] : sub(j.pos, joints[j.parent].pos)) as V); this.s = joints.map(() => [1, 1, 1]);
-    this.wq = joints.map(() => [0, 0, 0, 1]); this.wp = joints.map((j) => [...j.pos] as V);
+    super(joints, seed); this.gait = gait;
     for (const nm of ['L', 'R']) {
-      const P = (n: string) => joints[this.names[n + nm]].pos, H = P('thigh'), K = P('shin'), A = P('foot'), B = P('toes');
-      const u0 = norm(sub(A, H)), f = sub(K, H), p0 = norm(sub(f, mul(u0, dot(f, u0))));
-      this.leg.push({ H, K, A, B, T: P('toe3b'), a: hypot(...f), b: hypot(...sub(A, K)), u0, p0, nm });
+      const P = (n: string) => joints[this.names[n + nm]].pos;
+      this.leg.push({ ...limb(P('thigh'), P('shin'), P('foot')), B: P('toes'), T: P('toe3b'), nm });
     }
     for (let i = 0; this.names[`tail${i + 1}`] !== undefined; i++) this.tail.push({ y: 0, p: 0, vy: 0, vp: 0 });
     this.place(0, 0, 0);
@@ -97,18 +49,10 @@ export class Walker {
 
   private rest(l: { A: V; B: V }) { return atan2(l.B[0] - l.A[0], l.A[1] - l.B[1]); }
   private home(i: number): V { return [i ? 0.32 : 0.0, this.leg[i].B[1], (i ? 1 : -1) * this.gait.stand]; }
-  toWorld(p: V): V { const c = cos(this.h), s = sin(this.h); return [this.x + p[0] * c + p[2] * s, p[1], this.z - p[0] * s + p[2] * c]; }
-  private toRoot(p: V): V { const c = cos(this.h), s = sin(this.h), a = p[0] - this.x, b = p[2] - this.z; return [a * c - b * s, p[1], a * s + b * c]; }
-  private drift(k: number) { const t = this.time, s = this.seed * 7.31 + k * 2.17; return (sin(t * 0.37 + s) + 0.6 * sin(t * 0.83 + s * 1.7) + 0.35 * sin(t * 1.71 + s * 2.9)) / 1.6; }
-
-  step(dt: number, cmd: Command) {
-    dt = min(dt, 0.1); const n = max(1, Math.ceil(dt * 125)); for (let i = 0; i < n; i++) this.move(dt / n, cmd); // small fixed-size steps keep the springs steady at any frame rate
-    this.pose(cmd);
-  }
 
   private strideAt(v: number) { return max(0.75, this.gait.stride * (max(v, 0.05) / this.gait.speed) ** 0.55); }
 
-  private move(dt: number, cmd: Command) {
+  protected move(dt: number, cmd: Command) {
     const g = this.gait, ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt));
     this.time += dt; const v0 = this.speed;
     this.speed += clamp((cmd.speed - this.speed) * 2.2, -0.95, 0.75) * dt; if (cmd.speed === 0 && this.speed < 0.015) this.speed = 0;
@@ -168,7 +112,6 @@ export class Walker {
     const b = this.belly, vy = (c.bob - b.y) / dt, acc = clamp((vy - b.vy) / dt, -6, 6); b.y = c.bob; b.vy = vy; b.v += (-13 * 13 * b.o - 2 * 0.35 * 13 * b.v - acc) * dt; b.o = clamp(b.o + b.v * dt, -0.025, 0.025);
   }
 
-  private wrap(q: number) { return q - Math.floor(q); }
   private heel(toe: number) { return toe > 0 ? 0.05 * sin(toe) + 0.085 * (cos(toe) - 1) : 0; }
   /** Lowest the ball of the foot may be without the toes going through the ground. */
   private clear(toe: number, curl: number) {
@@ -188,10 +131,8 @@ export class Walker {
     };
   }
 
-  private set(n: string, q: Q) { this.q[this.names[n]] = q; }
-  private fk(from = 0) { for (let i = from; i < this.joints.length; i++) { const p = this.joints[i].parent; if (p < 0) { this.wq[i] = this.q[i]; this.wp[i] = this.t[i]; } else { this.wq[i] = qmul(this.wq[p], this.q[i]); this.wp[i] = add(this.wp[p], rot(this.wq[p], this.t[i])); } } }
 
-  private pose(cmd: Command) {
+  protected pose(cmd: Command) {
     const { names: N, leg, walk: w, still: sl } = this, c = this.cycle(), J = this.joints, breath = sin(this.time * TAU / lerp(4.6, 3.1, w)), id = (cmd.idle ?? 1) * sl;
     this.t[N.pelvis] = [c.surge, J[N.pelvis].pos[1] + c.bob, c.sway]; this.q[N.pelvis] = qmul(RY(c.yaw), qmul(RZ(c.pitch + c.push), RX(c.roll)));
     // trunk undoes most of the hip movement by the time it reaches the chest
@@ -219,10 +160,7 @@ export class Walker {
     this.feet.forEach((f, i) => {
       const l = leg[i], nm = l.nm, at = this.toRoot(f.at), yaw = f.yaw - this.h, pw = this.wq[N.pelvis], H = add(this.wp[N.pelvis], rot(pw, sub(l.H, J[N.pelvis].pos)));
       const tilt = atan2(H[2] - at[2], H[1] - at[1]) * 0.75, met = qmul(RY(yaw), qmul(RX(tilt), RZ(f.lean - this.rest(l)))), A = add(at, rot(met, sub(l.A, l.B)));
-      let d = sub(A, H), L = hypot(...d); const top = (l.a + l.b) * 0.992; if (L > top) { this.over = max(this.over, L - top); L = top; } const u = norm(d); d = mul(u, L);
-      const px = (l.a * l.a - l.b * l.b + L * L) / (2 * L), ph = sqrt(max(0, l.a * l.a - px * px)); let po = rot(qmul(pw, RY((yaw - c.yaw) * 0.5)), l.p0); po = norm(sub(po, mul(u, dot(po, u))));
-      const K = add(H, add(mul(u, px), mul(po, ph))), n0 = norm(cross(l.u0, l.p0)), n1 = norm(cross(u, po)), turnTo = (a: V, b: V) => qmul(basis(norm(b), n1), qinv(basis(norm(a), n0)));
-      const th = turnTo(sub(l.K, l.H), sub(K, H)), shn = turnTo(sub(l.A, l.K), sub(add(H, d), K)), toe = qmul(RY(yaw), RZ(f.toe));
+      const [th, shn, over] = solve(l, H, A, rot(qmul(pw, RY((yaw - c.yaw) * 0.5)), l.p0)), toe = qmul(RY(yaw), RZ(f.toe)); this.over = max(this.over, over);
       const lt = qmul(qinv(pw), th), ls = qmul(qinv(th), shn), lf = qmul(qinv(shn), met);
       this.set('thigh' + nm, lt); this.set('hipA' + nm, part(lt, 1 / 3)); this.set('hipB' + nm, part(lt, 2 / 3)); this.set('shin' + nm, ls); this.set('kneeH' + nm, part(ls, 0.5)); this.set('foot' + nm, lf); this.set('ankleH' + nm, part(lf, 0.5)); this.set('toes' + nm, qmul(qinv(met), toe));
       const air = f.swing ? sin(PI * clamp(f.u, 0, 1)) : 0, spread = (2 * f.load - 9 * air) * D * f.side, kn = this.knuckle(f.curl), pe = max(0, f.curl); // pe: the part of the curl that lifts the toe

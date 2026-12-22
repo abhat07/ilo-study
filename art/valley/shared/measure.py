@@ -1,6 +1,6 @@
 """Skin the game file with poses from dump.mjs and measure it: foot slide, sinking, worst squeezed skin.   python measure.py rigged.glb poses.json ..."""
 import sys, json, numpy as np
-from rig import read, acc
+from rigging import read, acc
 
 
 def qmat(q): x, y, z, w = np.moveaxis(np.asarray(q, float), -1, 0); return np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], -1).reshape(*x.shape, 3, 3)
@@ -23,20 +23,25 @@ def world(fr, V): c, s = np.cos(fr['h']), np.sin(fr['h']); return np.c_[fr['x'] 
 
 
 if __name__ == '__main__':
-    k = Skin(sys.argv[1]); foot = [np.where((k.P[:, 1] < .012) & (k.P[:, 0] < .9) & (k.P[:, 2] * g > 0))[0] for g in (-1, 1)]; low = np.where((k.P[:, 1] < .6) & (k.P[:, 0] < .9))[0]
-    F = k.F[(k.F < k.body).all(1)]; hip = F[((k.P[F][:, :, 0] > -1.2) & (k.P[F][:, :, 0] < .9) & (k.P[F][:, :, 1] > .9)).all(1)]; ar = lambda V, f: np.linalg.norm(np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]), axis=1); a0 = ar(k.P, hip); ok = a0 > 2e-5
+    from checks import FEET, SKIN
+    k = Skin(sys.argv[1]); near = [f(k.P) & (k.P[:, 1] < .6) for f in FEET]; foot = [np.where(f(k.P) & (k.P[:, 1] < .012))[0] for f in FEET]; low = np.where(np.any(near, 0))[0]; nf = len(foot)
+    F = k.F[(k.F < k.body).all(1)]; ar = lambda V, f: np.linalg.norm(np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]), axis=1); zone = {}
+    for n, t in SKIN.items(): z = F[t(k.P[F]).all(1)]; a0 = ar(k.P, z); ok = a0 > 2e-5; zone[n] = z[ok], a0[ok]
     for path in sys.argv[2:]:
-        fr = json.load(open(path))['frames']; tot = [[], []]; sink = 0; last = [None, None]; run = [0, 0]; worst = 0
+        fr = json.load(open(path))['frames']; tot = [[] for _ in foot]; sink = 0; last = [None] * nf; run = [0] * nf
         for f in fr:
             V = world(f, k.pose(f, low)); sink = min(sink, V[:, 1].min())
-            for i in (0, 1):
+            for i in range(nf):
                 Q = world(f, k.pose(f, foot[i])); on = Q[:, 1] < .012                    # sole points touching the ground now and in the last frame should not have moved
                 if last[i] is not None and f['plant'][i]:
                     b = on & last[i][1]
                     if b.sum() > 3: run[i] += np.median(np.linalg.norm((Q - last[i][0])[b][:, [0, 2]], axis=1))
                 if not f['plant'][i] and run[i]: tot[i].append(run[i]); run[i] = 0
                 last[i] = (Q, on)
-            for i in (0, 1): worst = max(worst, run[i])
-        s = tot[0] + tot[1] + [r for r in run if r]; r_ = [];
-        for f in fr[len(fr) // 3::max(1, len(fr) // 40)]: r_.append(ar(k.pose(f), hip)[ok] / a0[ok])
-        r_ = np.array(r_); print(path.split('/')[-1], f"slide per planted step: mean {np.mean(s)*1000:.1f} mm, worst {max(s)*1000:.1f} mm over {len(s)} | deepest sink {sink*1000:.0f} mm | over-reach {max(f['over'] for f in fr)*1000:.0f} mm | hip skin area x{np.percentile(r_, .1):.2f}..x{np.percentile(r_, 99.9):.2f} worst x{r_.min():.2f} | speed end {fr[-1]['v']:.2f}")
+        for i in range(nf): tot[i] += [run[i]] if run[i] else []
+        s = sum(tot, []); r_ = {n: [] for n in zone}; up = max(nf - sum(f['plant']) for f in fr)
+        for f in fr[len(fr) // 3::max(1, len(fr) // 40)]:
+            V = k.pose(f)
+            for n, (z, a0) in zone.items(): r_[n].append(ar(V, z) / a0)
+        skin = ' | '.join(f"{n} skin area x{np.percentile(r, .1):.2f}..x{np.percentile(r, 99.9):.2f} worst x{np.min(r):.2f}" for n, r in r_.items())
+        print(path.split('/')[-1], f"slide per planted step: mean {np.mean(s)*1000:.1f} mm, worst {max(s)*1000:.1f} mm over {len(s)} (by foot {[float(round(max(t, default=0)*1000, 1)) for t in tot]}) | most feet up at once {up} | deepest sink {sink*1000:.0f} mm | over-reach {max(f['over'] for f in fr)*1000:.0f} mm | {skin} | speed end {fr[-1]['v']:.2f}")
