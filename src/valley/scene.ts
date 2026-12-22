@@ -1,14 +1,16 @@
-// Stage 3C test page: one bend of a river with both animals (art/valley/scene/index.html). Not part of the app: nothing in src/ imports it.
+// Test page: the whole valley, with both animals and grey stand-ins for the rest (art/valley/scene/index.html). Not part of the app: nothing in src/ imports it.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { V } from './motion';
+import { standin } from './standins';
 import { copy, KINDS, load, painter, pose, save, skins, type Body, type Model } from './animals';
 import { Fireflies } from './fireflies';
 import { Gaze } from './gaze';
-import { Herd, type Member } from './herd';
-import { Flora, leafy, wind } from './flora';
+import { Glider, Herd, type Member } from './herd';
+import { Flora, leafy, parting, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
-import { plants } from './river';
+import * as bend from './river';
+import { PLACES, plants, STANDINS, STOPS } from './world';
 import { Sky } from './sky';
 
 const V3 = THREE.Vector3, ask = new URLSearchParams(location.search), GREY = ask.has('grey');
@@ -16,15 +18,18 @@ const $ = (id: string) => document.getElementById(id)!;
 const renderer = painter('River bend'), scene = new THREE.Scene(), sky = new Sky(renderer, scene), sun = sky.light;
 const loaded = new Promise<void>((done) => { THREE.DefaultLoadingManager.onLoad = done; });
 const pic = (name: string, colour = true) => { const t = new THREE.TextureLoader().load(new URL(`../../art/valley/scene/${name}.webp`, import.meta.url).href); t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
-const grey = new THREE.MeshStandardMaterial({ color: '#8f8a80', roughness: 1 }), land = new THREE.Mesh(ground(), GREY ? grey : groundMaterial(pic)); land.receiveShadow = true; land.renderOrder = 1; /* after plants and animals: ground they hide costs nothing */ scene.add(land);
+const grey = new THREE.MeshStandardMaterial({ color: '#8f8a80', roughness: 1 }), land = new THREE.Group(), soil = GREY ? grey : groundMaterial(pic); const opened = performance.now();
+for (const g of ground()) { const m = new THREE.Mesh(g, soil); m.receiveShadow = true; m.renderOrder = 1; /* after plants and animals: ground they hide costs nothing */ land.add(m); } scene.add(land);
+const laid = performance.now();
 const river = new River(pic, sky); scene.add(river.mesh);
 const bark = pic('bark-colour'), grain = pic('bark-normal', false); for (const t of [bark, grain]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
 const leafC = pic('leaf-colour'), leafN = pic('leaf-normal', false);
-const flora = new Flora((relief) => ({
-  leaf: leafy(new THREE.MeshStandardMaterial({ color: new THREE.Color(1.3, 1.42, 1.0), map: leafC, normalMap: relief ? leafN : null, vertexColors: true, roughness: 0.72, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), 0.5),
-  wood: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: relief ? grain : null, normalScale: new THREE.Vector2(1.3, 1.3), vertexColors: true, roughness: 0.92 }),
+const part = (m: THREE.MeshStandardMaterial, tall: boolean) => (tall ? parting(m) : m);
+const flora = new Flora((relief, tall) => ({
+  leaf: part(leafy(new THREE.MeshStandardMaterial({ color: new THREE.Color(1.3, 1.42, 1.0), map: leafC, normalMap: relief ? leafN : null, vertexColors: true, roughness: 0.72, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), 0.5), tall),
+  wood: part(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: relief ? grain : null, normalScale: new THREE.Vector2(1.3, 1.3), vertexColors: true, roughness: 0.92 }), tall),
 }));
-const flies = new Fireflies(), contact = new Contact(400);
+const planted = performance.now(), flies = new Fireflies(), contact = new Contact(400);
 scene.add(flora.group, flies.points, contact.mesh);
 
 type Animal = Member & { body: Body; full: THREE.SkinnedMesh[]; light: THREE.SkinnedMesh[] };
@@ -33,9 +38,10 @@ const SWAP = 34; // metres from the camera where an animal changes to its light 
 let lights: Record<string, THREE.BufferGeometry[]> = {};
 const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow
 let models: Record<string, Model>, herd: Herd, animals: Animal[] = [];
+const BEND = ask.has('bend'); // ?bend: only the approved animals, for the approved pictures and speed readings
 function fill(count: number) {
   for (const a of animals) scene.remove(a.body.root); const made: Body[] = [];
-  herd = new Herd(count, (kind, seed) => { const b = copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }); animals = herd.members.map((m, i) => {
+  herd = new Herd(count, (kind, seed) => { const b: Body = STANDINS[kind] ? { root: standin(kind), bones: [], walker: new Glider() } : copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }, BEND ? bend.PLACES : PLACES); animals = herd.members.map((m, i) => {
     const full = skins(made[i].root), light = full.map((f, k) => { const l = new THREE.SkinnedMesh(lights[m.kind][k], f.material); l.bind(f.skeleton, f.bindMatrix); l.frustumCulled = false; l.receiveShadow = l.castShadow = true; f.castShadow = false; f.parent!.add(l); return l; }); // the light copy also casts the full one's shadow
     return Object.assign(m, { body: made[i], full, light });
   });
@@ -52,20 +58,20 @@ function light() { // the shadow picture covers what the camera sees near the gr
 const ball = new THREE.Sphere(new V3(), 9), cone = new THREE.Frustum(); // 9 m: a shadow falls into the picture before its animal does
 function advance(dt: number) {
   if (dt > 0) herd.step(dt); gaze.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  for (const a of animals) { ball.center.set(a.walker.x, 1.2, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body);}
+  for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y; }
   contact.start(); for (const a of animals) if (a.body.root.visible) {
-    const w = a.walker, big = a.kind === 'triceratops', f = big ? 1.15 : 0.35; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, big ? 5.6 : 4.2, big ? 2.9 : 1.9, 0.42);
+    if (a.y) continue; const w = a.walker, own = STANDINS[a.kind]; if (own) { contact.put(w.x + Math.cos(w.h) * own.front * 0.15, w.z - Math.sin(w.h) * own.front * 0.15, w.h, (own.front + own.back) * 0.4, own.wide * 3, 0.4); continue; } const big = a.kind === 'triceratops', f = big ? 1.15 : 0.35; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, big ? 5.6 : 4.2, big ? 2.9 : 1.9, 0.42);
     for (const t of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet) { const up = t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, big ? 1.05 : 0.95, big ? 0.85 : 0.6, 0.62 * up); }
-  } contact.done(); flora.update(camera.position); flies.step(dt, sky.night, renderer.domElement.height); wind.value += dt; sky.step(dt, camera.position); light();
+  } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, renderer.domElement.height); wind.value += dt; sky.step(dt, camera.position); light();
 }
 /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
 const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) for (const a of animals) for (const f of a.full) if (f.visible) { f.visible = false; a.light[a.full.indexOf(f)].material = f.material; } if (!mirror) dress(); };
 function dress() { for (const a of animals) { const near = camera.position.distanceTo(ball.center.set(a.walker.x, 1.2, a.walker.z)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
 renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
-function paint(dt: number) { mirrorsTurn = !mirrorsTurn; river.time.value += dt; if (mirrorsTurn || !dt) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
+function paint(dt: number) { mirrorsTurn = !mirrorsTurn; river.time.value += dt; if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
 let last = 0, shown = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];
 function frame(now: number) {
-  const ms = Math.min(100, now - last); last = now; advance(ms / 1000); paint(ms / 1000); times.push(ms); if (times.length > 120) times.shift();
+  const was = last, ms = Math.min(100, now - last); last = now; advance(ms / 1000); paint(ms / 1000); if (now - was < 400) times.push(ms); /* longer means the page was hidden, not that the Mac is slow */ if (times.length > 120) times.shift();
   // a Mac without a fan slows down when hot: if more than 10 frames in 120 are late, draw a little less finely, down to 1.5 pixels a point, until the page is opened again
   if (times.length === 120 && sharp > 1.5 && times.filter((t) => t > 25).length > 10) { sharp -= 0.25; times.length = 0; size(); }
   if (now - shown > 500) { shown = now; $('stats').textContent = `${Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0))} frames a second`; }
@@ -75,15 +81,16 @@ addEventListener('resize', () => size()); size();
 const press = (night: boolean) => { sky.go(night ? 1 : 0); for (const b of $('light').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.textContent === 'Moonlight') === night)); };
 for (const n of ['Day', 'Moonlight']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => press(n === 'Moonlight'); $('light').append(b); }
 press(false);
+STOPS.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.name; b.title = `Go there (${i + 1})`; b.onclick = () => gaze.go(i); $('places').append(b); });
 $('back').onclick = () => gaze.look(); gaze.onTarget = (t) => { $('back').hidden = !t; };
 
-const ready = Promise.all(Object.entries(KINDS).map(async ([k, v]) => [k, await load(v)] as const)).then(async (m) => { models = Object.fromEntries(m); for (const k of Object.keys(FAR_FILES)) lights[k] = await farShapes(FAR_FILES[k]); fill(+(ask.get('herd') ?? 10)); await loaded; renderer.setAnimationLoop(frame); });
+const ready = Promise.all(Object.entries(KINDS).map(async ([k, v]) => [k, await load(v)] as const)).then(async (m) => { models = Object.fromEntries(m); for (const k of Object.keys(FAR_FILES)) lights[k] = await farShapes(FAR_FILES[k]); fill(+(ask.get('herd') ?? (BEND ? 10 : 25))); await loaded; renderer.setAnimationLoop(frame); });
 ready.catch((e: unknown) => { $('stats').textContent = `Could not load the animals: ${String(e)}`; });
 
 // ---- pictures and timing
 interface Shot { x?: number; z?: number; far?: number; animal?: number; turn?: number; close?: number; w?: number; h?: number; t?: number; night?: boolean; ratio?: number }
 const valley = {
-  ready, save, plants, get sharp() { return sharp; }, get animals() { return animals; }, gaze, renderer, scene, land, river, flora, contact, sky,
+  ready, save, plants, opening: { ground: laid - opened, plants: planted - laid },  get sharp() { return sharp; }, get animals() { return animals; }, gaze, renderer, scene, land, river, flora, contact, sky,
   /** The herd restarts and runs `t` seconds first, so the same call always gives the same picture. */
   async shot(o: Shot) {
     await ready; renderer.setAnimationLoop(null); fill(animals.length); for (let i = 0; i < (o.t ?? 4) * 60; i++) herd.step(1 / 60);

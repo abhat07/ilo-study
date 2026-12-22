@@ -3,17 +3,19 @@ import * as THREE from 'three';
 import { lerp, smooth } from './motion';
 
 const V3 = THREE.Vector3, C = (h: string) => new THREE.Color(h);
-/** Haze is mixed in before the colour settings are applied. Three.js does it after, which would leave a seam between the land and the sky. */
+/** Haze is mixed in before the colour settings are applied. Three.js does it after, which would leave a seam between the land and the sky.
+ * The second part closes the view before 900 m, where drawing stops; nearer than 300 m it is next to nothing.
+ * Three.js hands over the haze colour brightened for the screen, so it is paler than the sky. The bend was approved that way; only beyond it does the haze turn into the sky's own colour. */
 THREE.ShaderChunk.tonemapping_fragment = `#ifdef USE_FOG
-  float haze = 1. - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ); gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, haze );
+  float haze = 1. - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth - pow( vFogDepth / 560., 6. ) ); gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, pow( fogColor, vec3( 2.2 ) ), smoothstep( 260., 620., vFogDepth ) ), haze );
 #endif
 ${THREE.ShaderChunk.tonemapping_fragment}`;
 THREE.ShaderChunk.fog_fragment = '';
 
-interface Mood { to: THREE.Vector3; light: THREE.Color; power: number; fill: number; low: THREE.Color; mid: THREE.Color; high: THREE.Color; earth: THREE.Color; haze: number; cloud: THREE.Color; clouds: number; disc: number; stars: number; water: THREE.Color; shine: number }
+interface Mood { to: THREE.Vector3; light: THREE.Color; power: number; fill: number; low: THREE.Color; mid: THREE.Color; high: THREE.Color; earth: THREE.Color; haze: number; cloud: THREE.Color; clouds: number; disc: number; stars: number; water: THREE.Color; brine: THREE.Color; shine: number }
 /** `to` points at the light. The day sun matches the test viewer, where the animals' colours were approved. */
-export const DAY: Mood = { to: new V3(-9, 17.2, 11).normalize(), light: C('#fff1dc'), power: 3.5, fill: 0.85, low: C('#a9bcc6'), mid: C('#86abc8'), high: C('#4a7fb5'), earth: C('#6b5f4c'), haze: 0.0019, cloud: C('#f4f1ea'), clouds: 1, disc: 1, stars: 0, water: C('#2f3626'), shine: 1 };
-export const MOON: Mood = { to: new V3(13, 10, 2).normalize(), light: C('#b4cbf5'), power: 4.2, fill: 3.6, low: C('#283c55'), mid: C('#1d3450'), high: C('#0c1a30'), earth: C('#202b38'), haze: 0.0030, cloud: C('#5f7896'), clouds: 0.75, disc: 1, stars: 1, water: C('#0b1519'), shine: 1.6 };
+export const DAY: Mood = { to: new V3(-9, 17.2, 11).normalize(), light: C('#fff1dc'), power: 3.5, fill: 0.85, low: C('#a9bcc6'), mid: C('#86abc8'), high: C('#4a7fb5'), earth: C('#6b5f4c'), haze: 0.0019, cloud: C('#f4f1ea'), clouds: 1, disc: 1, stars: 0, water: C('#2f3626'), brine: C('#1d5360'), shine: 1 };
+export const MOON: Mood = { to: new V3(13, 10, 2).normalize(), light: C('#b4cbf5'), power: 4.2, fill: 3.6, low: C('#283c55'), mid: C('#1d3450'), high: C('#0c1a30'), earth: C('#202b38'), haze: 0.0030, cloud: C('#5f7896'), clouds: 0.75, disc: 1, stars: 1, water: C('#0b1519'), brine: C('#0b2433'), shine: 1.6 };
 
 const SKY = `
   uniform vec3 low, mid, high, cloud, to, glow; uniform float clouds, disc, stars, time; varying vec3 dir;
@@ -32,7 +34,7 @@ const SKY = `
     #include <colorspace_fragment>
   }`;
 export class Sky {
-  readonly light = new THREE.DirectionalLight(0xffffff, 1); readonly dome: THREE.Mesh; readonly water = { value: new THREE.Color() }; readonly shine = { value: 1 }; night = 0; private want = 0; private envs: THREE.Texture[];
+  readonly light = new THREE.DirectionalLight(0xffffff, 1); readonly dome: THREE.Mesh; readonly water = { value: new THREE.Color() }; readonly brine = { value: new THREE.Color() }; readonly shine = { value: 1 }; night = 0; private want = 0; private envs: THREE.Texture[];
   private u = { low: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, high: { value: new THREE.Color() }, cloud: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, to: { value: new V3() }, clouds: { value: 1 }, disc: { value: 1 }, stars: { value: 0 }, time: { value: 0 } };
   constructor(renderer: THREE.WebGLRenderer, private scene: THREE.Scene) {
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 20), new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 dir; void main(){ dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }', fragmentShader: SKY }));
@@ -45,7 +47,7 @@ export class Sky {
   /** 0 is day, 1 is moonlight. Halfway, the sun has faded out and the moon has not yet come up. */
   set(night: number) {
     this.night = this.want = night; const m = night < 0.5 ? DAY : MOON, up = smooth(0, 0.42, Math.abs(night - 0.5)); this.paint(DAY, MOON, smooth(0, 1, night)); this.u.disc.value = up; this.u.glow.value.multiplyScalar(up);
-    this.light.color.copy(m.light); this.light.intensity = m.power * up; this.scene.environment = this.envs[night < 0.5 ? 0 : 1]; this.scene.environmentIntensity = m.fill * lerp(0.75, 1, up); const f = this.scene.fog as THREE.FogExp2; f.color.copy(this.u.low.value); f.density = lerp(DAY.haze, MOON.haze, night); this.water.value.copy(DAY.water).lerp(MOON.water, night); this.shine.value = m.shine * up;
+    this.light.color.copy(m.light); this.light.intensity = m.power * up; this.scene.environment = this.envs[night < 0.5 ? 0 : 1]; this.scene.environmentIntensity = m.fill * lerp(0.75, 1, up); const f = this.scene.fog as THREE.FogExp2; f.color.copy(this.u.low.value); f.density = lerp(DAY.haze, MOON.haze, night); this.water.value.copy(DAY.water).lerp(MOON.water, night); this.brine.value.copy(DAY.brine).lerp(MOON.brine, night); this.shine.value = m.shine * up;
   }
   go(night: number) { this.want = night; }
   get towards() { return this.night < 0.5 ? DAY.to : MOON.to; }

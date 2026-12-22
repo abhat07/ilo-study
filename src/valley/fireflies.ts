@@ -1,12 +1,13 @@
 // Fireflies: one set of soft glowing points that wander and blink over the ferns and the water's edge. No lamps, so they cost almost nothing.
 import * as THREE from 'three';
-import { plants, random } from './river';
+import { plants as bend, random } from './river';
+import { plants } from './world';
 
 export class Fireflies {
   readonly points: THREE.Points; private u = { time: { value: 0 }, night: { value: 0 }, tall: { value: 900 } };
-  constructor(count = 260) {
-    const r = random(77), homes = plants().filter((p) => (p.kind === 'fern' || p.kind === 'horsetail' || p.kind === 'cycad') && Math.abs(p.x) < 75 && p.z > -62 && p.z < 50), at = new Float32Array(count * 3), how = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) { const p = homes[Math.floor(r() * homes.length)]; at.set([p.x + (r() - 0.5) * 5, p.y + 0.35 + r() ** 1.6 * 2.6, p.z + (r() - 0.5) * 5], i * 3); how.set([r() * 6.28, 0.5 + r() * 0.9, r() * 6.28, 0.6 + r() * 0.7], i * 4); }
+  constructor(count = 260, more = 420) {
+    const r = random(77), homes = bend().filter((p) => (p.kind === 'fern' || p.kind === 'horsetail' || p.kind === 'cycad') && Math.abs(p.x) < 75 && p.z > -62 && p.z < 50), rest = plants().filter((p) => (p.kind === 'fern' || p.kind === 'horsetail') && ((p.x < -200 && p.x > -400 && p.z > -140 && p.z < 30) || (p.x > 200 && p.x < 480 && p.z > -20 && p.z < 130))), at = new Float32Array((count + more) * 3), how = new Float32Array((count + more) * 4);
+    for (let i = 0; i < count + more; i++) { const from = i < count ? homes : rest, p = from[Math.floor(r() * from.length)]; at.set([p.x + (r() - 0.5) * 5, p.y + 0.35 + r() ** 1.6 * 2.6, p.z + (r() - 0.5) * 5], i * 3); how.set([r() * 6.28, 0.5 + r() * 0.9, r() * 6.28, 0.6 + r() * 0.7], i * 4); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('how', new THREE.BufferAttribute(how, 4));
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `
       attribute vec4 how; uniform float time, night, tall; varying float lit;

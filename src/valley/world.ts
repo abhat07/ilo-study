@@ -1,0 +1,139 @@
+// The whole valley as plain numbers: forest, river bend, plain and coast, left to right. No drawing code, so tests can check it.
+// The bend in river.ts is approved and frozen. Everything here gives the bend's own numbers where its camera can see, and blends to the new land outside that.
+import { clamp, lerp, smooth } from './motion';
+import * as bend from './river';
+import { lengthOf, layered, noise, on, random, REACH, WATER, type P, type Place, type Plant, type Route } from './river';
+
+const { abs, cos, exp, floor, hypot, max, min, PI, sin } = Math;
+
+/** 0 where the bend's camera can see (measured from its limits, on a wide screen), 1 on the new land. */
+export function leave(x: number, z: number) {
+  const back = max(0, -60 - z) * 0.12, left = 150 - 0.55 * z - 45 * exp(-(((z + 150) / 50) ** 2)), right = 134 - 0.55 * z; // nearer on the left where the old river stopped short
+  return max(smooth(left, left + 34 + back, -x), smooth(right, right + 34 + back, x), smooth(95, 125, z));
+}
+
+// ---- water: chains of circles (x, z, radius) for the river, lagoon and marsh, and one line for the sea's edge
+type Chain = [number, number, number][];
+const curve = (p: Chain, steps = 14): Chain => { const out: Chain = []; for (let i = 1; i < p.length - 2; i++) for (let k = 0; k < steps; k++) { const t = k / steps, q = [0, 1, 2].map((n) => { const [a, b, c, d] = [p[i - 1][n], p[i][n], p[i + 1][n], p[i + 2][n]]; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }); out.push(q as [number, number, number]); } out.push(p[p.length - 2]); return out; };
+/** Downstream: from the pool under the waterfall, round the back of the forest, past the bend, across the plain and into the sea. */
+export const RIVER = curve([[-425, -40, 8], [-409, -72, 9], [-404, -112, 8], [-372, -146, 8.5], [-300, -168, 9.5], [-215, -150, 9.5], [-135, -108, 9.5], [-80, -66, 9.5], [-38, -39, 9.5], [-4, -33, 9.5], [26, -29, 9.5], [44, -13, 9.5], [48, 10, 9.5], [52, 32, 9.5], [70, 58, 9.5], [110, 84, 9.5], [168, 92, 9.5], [222, 64, 10], [270, 26, 10.5], [330, 8, 11], [395, 10, 11], [455, 22, 12], [512, 20, 14], [560, 4, 19], [612, -22, 26]]);
+export const LAGOON = curve([[540, 12, 6], [566, 32, 5], [588, 52, 9], [622, 64, 16], [652, 66, 13], [676, 62, 5], [688, 60, 2]]);
+export const MARSH: Chain[] = [curve([[-372, -8, 4], [-352, -14, 7], [-326, -4, 10], [-300, -12, 7], [-280, -2, 4], [-270, 6, 3]]), curve([[-268, -44, 3], [-256, -34, 6], [-240, -26, 8], [-226, -30, 4], [-215, -36, 3]])];
+/** The sea lies to the left of this line, walking along it: down past the headland, over the river mouth, then along the beach. */
+export const COAST: P[] = [[640, -1500], [610, -700], [585, -420], [606, -300], [570, -215], [592, -150], [578, -92], [556, -56], [548, -20], [566, 16], [596, 28], [650, 30], [710, 22], [770, 30], [850, 66], [980, 150], [1250, 330], [2200, 700]];
+
+const CELL = 24; type Seg = [number, number, number, number, number, number, number]; // ends, two radii, metres downstream
+const bins = (chains: Chain[]) => { const near = new Map<number, Seg[]>(), id = (i: number, j: number) => i * 4096 + j; for (const c of chains) { let run = 0; for (let i = 0; i < c.length - 1; i++) { const s: Seg = [c[i][0], c[i][1], c[i + 1][0], c[i + 1][1], c[i][2], c[i + 1][2], run]; run += hypot(s[2] - s[0], s[3] - s[1]); for (let a = floor((min(s[0], s[2]) - 60) / CELL); a <= (max(s[0], s[2]) + 60) / CELL; a++) for (let b = floor((min(s[1], s[3]) - 60) / CELL); b <= (max(s[1], s[3]) + 60) / CELL; b++) { const k = id(a, b); if (!near.has(k)) near.set(k, []); near.get(k)!.push(s); } } }
+  /** Metres from the water's edge, up to about 45; the way it flows. */
+  return (x: number, z: number) => { let d = 60, flow: P = [1, 0], along = 0; for (const [ax, az, bx, bz, r, q, run] of near.get(id(floor(x / CELL), floor(z / CELL))) ?? []) { const dx = bx - ax, dz = bz - az, n = dx * dx + dz * dz, t = clamp(((x - ax) * dx + (z - az) * dz) / n, 0, 1), e = hypot(x - ax - dx * t, z - az - dz * t) - lerp(r, q, t); if (e < d) { d = e; flow = [dx, dz]; along = run + t * Math.sqrt(n); } } return { d, flow, along }; }; };
+const river = bins([RIVER]), still = bins([LAGOON, ...MARSH]);
+/** Metres from the sea's edge: negative at sea. */
+export function sea(x: number, z: number) {
+  if (x < 380) return 200; let best = Infinity, side = 1;
+  for (let i = 0; i < COAST.length - 1; i++) { const [ax, az] = COAST[i], dx = COAST[i + 1][0] - ax, dz = COAST[i + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = hypot(x - ax - dx * t, z - az - dz * t); if (d < best) { best = d; side = dx * (z - az) - dz * (x - ax); } }
+  return (side > 0 ? best : -best) - (noise(x * 0.045, z * 0.045) - 0.5) * 7 - (noise(x * 0.2, z * 0.2) - 0.5) * 1.6;
+}
+
+/** What a point is. `d`: metres from the nearest water's edge, negative in it. `soft`: 1 where the bank slopes gently, 0 where it is cut. `deep`: metres of water. The rest are 0 to 1. */
+export interface Spot { d: number; soft: number; deep: number; flow: P; sea: number; sand: number; rock: number; leave: number }
+export function spot(x: number, z: number): Spot {
+  const w = leave(x, z), old = w < 1 ? bend.shore(x, z) : undefined;
+  if (!w) return { d: old!.d, soft: old!.inner ? 1 : 0, deep: max(0, WATER - bedOf(old!.d, old!.inner)), flow: old!.flow, sea: 0, sand: 0, rock: 0, leave: 0 };
+  const wob = (noise(x * 0.11, z * 0.11) - 0.5) * 3 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.7, r = river(x, z), p = still(x, z), s = sea(x, z), dr = r.d - wob, dp = p.d - wob * 1.5, d = min(dr, dp, s);
+  const out = max(0, -s), deep = max(min(1.7, max(0, -dr) * 0.16), min(0.7, max(0, -dp) * 0.09), 0.055 * min(out, 26) + 13 * smooth(18, 95, out)); // the sea shelves, then falls away to about 14 m
+  const beach = smooth(545, 575, x) * smooth(150, 40, s) * smooth(-28, 2, z), rock = cliff(x, z);
+  const n: Spot = { d, soft: 1, deep, flow: s < 0 ? [1, 0.2] : r.flow, sea: smooth(6, -10, s), sand: clamp(max(beach, smooth(30, -5, s)) * (1 - rock), 0, 1), rock, leave: w };
+  if (!old) return n; const soft = lerp(old.inner ? 1 : 0, 1, w);
+  return { ...n, d: lerp(old.d, d, w), soft, deep: lerp(max(0, WATER - bedOf(old.d, old.inner)), deep, w), flow: w < 0.5 ? old.flow : n.flow };
+}
+const bedOf = (d: number, inner: boolean) => (d < 0 ? WATER - min(1.7, -d * (inner ? 0.1 : 0.34)) : WATER);
+/** The headland on the north side of the river mouth: how much of a point is in it. */
+const cliff = (x: number, z: number) => smooth(395, 505, x + (noise(x * 0.03, z * 0.03) - 0.5) * 34) * smooth(-335, -215, z) * smooth(22, 8, z); // rises slowly from the plain, ends in a face above the river and the sea
+/** The step the waterfall comes over, at the left end of the forest. */
+const scarp = (x: number, z: number) => { const e = -x - 419 - (noise(z * 0.05, 3) - 0.5) * 14 - smooth(-40, 60, z) * 16; return smooth(0, 9, e) * 13 + smooth(5, 170, e) * 26 * (0.5 + 0.5 * noise(x * 0.012, z * 0.012)); };
+
+/** Level ground, exactly y = 0, where animals walk: [x, z, half-width, half-depth]. */
+export const LEVEL: [number, number, number, number][] = [[-306, -72, 62, 42], [330, 84, 92, 66], [650, 62, 96, 30]];
+const uneven = (x: number, z: number) => { let e = 60; for (const [a, b, w, h] of LEVEL) e = min(e, hypot(max(0, abs(x - a) - w), max(0, abs(z - b) - h))); return smooth(2, 26, e + (noise(x * 0.06, z * 0.06) - 0.5) * 4 * smooth(3, 10, e)); };
+export function height(x: number, z: number, s = spot(x, z)): number {
+  const old = s.leave < 1 ? bend.height(x, z) : 0; if (!s.leave) return old;
+  let y: number;
+  if (s.deep > 0 && s.d < 0) y = WATER - s.deep;
+  else {
+    const d = s.d, dry = smooth(5, 16, d), up = WATER * max(0, 1 - d / 5.5) ** 2, ridge = smooth(-215, -470, z) * smooth(20, 130, sea(x, z)) * (8 + 34 * layered(x * 0.009, z * 0.009)); // far hills that close the view
+    y = up + dry * (uneven(x, z) * (0.35 + 1.7 * layered(x * 0.03, z * 0.03)) + ridge) + smooth(3, 12, d) * scarp(x, z);
+    if (s.rock > 0) y += s.rock * smooth(1.5, 7.5, d + (noise(x * 0.16, z * 0.16) - 0.5) * 3.4) * (15 + 9 * noise(x * 0.025, z * 0.025)) * lerp(1, 0.62, smooth(20, 90, d)); // the face stands back from a strip of shore
+  }
+  return lerp(old, y, s.leave);
+}
+
+// ---- who walks where. The first five routes are the bend's. Kinds without a model yet are grey stand-ins of about the right length.
+/** Length in front of and behind the hips, half-width and height (metres), and pace, for animals still to be modelled. */
+export const STANDINS: Record<string, { front: number; back: number; wide: number; tall: number; walk: number; turn: number; gap: number }> = {
+  diplodocus: { front: 11, back: 14, wide: 1.4, tall: 4, walk: 1.1, turn: 0.06, gap: 60 }, stegosaurus: { front: 3.5, back: 3.5, wide: 0.9, tall: 2.8, walk: 0.9, turn: 0.15, gap: 14 }, parasaurolophus: { front: 4.5, back: 5, wide: 0.8, tall: 2.8, walk: 1.2, turn: 0.18, gap: 15 },
+  therizinosaurus: { front: 4.5, back: 5, wide: 0.9, tall: 3.5, walk: 0.8, turn: 0.15, gap: 16 }, velociraptor: { front: 0.9, back: 1.2, wide: 0.2, tall: 0.6, walk: 1.2, turn: 0.45, gap: 5 }, tanystropheus: { front: 4, back: 2, wide: 0.3, tall: 0.9, walk: 0.5, turn: 0.2, gap: 9 },
+  elasmosaurus: { front: 7, back: 4, wide: 1.8, tall: 1.4, walk: 1.2, turn: 0.12, gap: 20 }, mosasaurus: { front: 5, back: 7, wide: 0.9, tall: 1.4, walk: 1.6, turn: 0.14, gap: 22 }, archelon: { front: 2.3, back: 2.3, wide: 2, tall: 1, walk: 0.35, turn: 0.1, gap: 9 }, pteranodon: { front: 1.2, back: 0.8, wide: 3, tall: 0.5, walk: 7, turn: 0.4, gap: 40 },
+};
+export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
+  { x: 330, z: 88, l: 32, r: 26, a: 0, kind: 'diplodocus' }, { x: 338, z: 88, l: 14, r: 7, a: 0, kind: 'velociraptor' }, { x: 262, z: 118, l: 9, r: 9, a: PI / 2, kind: 'stegosaurus' }, { x: 322, z: 41, l: 22, r: 7, a: 0, kind: 'parasaurolophus' },
+  { x: -322, z: -72, l: 12, r: 10, a: 0, kind: 'therizinosaurus' }, { x: -268, z: -76, l: 7, r: 9, a: PI / 2, kind: 'parasaurolophus' },
+  { x: 724, z: 62, l: 13, r: 7, a: 0, kind: 'archelon' }, { x: 672, z: -58, l: 26, r: 15, a: 0, kind: 'elasmosaurus', y: -1.9 }, { x: 706, z: -112, l: 34, r: 18, a: 0, kind: 'mosasaurus', y: -2.1 }, { x: 640, z: -30, l: 52, r: 26, a: 0.2, kind: 'pteranodon', y: 15 },
+];
+/** The usual herd: ten in the bend as approved, then the stand-ins, 25 in all. `y` lifts or sinks one that doesn't stand on the ground. */
+export const PLACES: (Place & { y?: number })[] = [...bend.PLACES.slice(0, 10),
+  { kind: 'diplodocus', route: 5, at: 20 }, { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 7, at: 10 }, { kind: 'parasaurolophus', route: 8, at: 8 }, { kind: 'parasaurolophus', route: 8, at: 60 },
+  { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 10, at: 30 }, { kind: 'archelon', route: 11, at: 10 }, { kind: 'archelon', at: [668, 38, 1.3] }, { kind: 'tanystropheus', at: [604, 80, 1.1] },
+  { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40 }, { kind: 'pteranodon', at: [543, -34, -1.1], y: height(543, -34) + 0.6 },
+];
+/** Ground kept clear for landmarks: x, z, radius. The waterfall needs a model; so does the nesting ground. */
+export const LANDMARKS = { waterfall: [-420, -72, 11], 'fern marsh': [-326, -4, 16], 'nesting ground': [410, 128, 13], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;
+const ground = ROUTES.slice(5).filter((r) => r.y === undefined).map((r) => ({ wide: STANDINS[r.kind].wide + 0.4, back: STANDINS[r.kind].back, r: r.r, path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => on(r, i * 1.5)), box: [r.x, r.z, r.l + r.r + 14] }));
+const stood = PLACES.slice(10).filter((p) => typeof p.at !== 'number' && p.y === undefined);
+/** Metres of free ground between a point and anything that can walk or stand there; 99 when well away. A long straight body cuts inside and swings outside its loop, and that is allowed for. */
+export function toAnimals(x: number, z: number) {
+  let b = leave(x, z) < 1 ? bend.toAnimals(x, z) : 99;
+  for (const g of ground) if (abs(x - g.box[0]) < g.box[2] + 4 && abs(z - g.box[1]) < g.box[2] + 4) { const swing = hypot(g.r, g.back) - g.r; for (const [a, c] of g.path) b = min(b, hypot(x - a, z - c) - g.wide - swing + 0.8); }
+  for (const p of stood) { const [a, c, h] = p.at as [number, number, number], s = STANDINS[p.kind], t = clamp((x - a) * cos(h) - (z - c) * sin(h), -s.back, s.front); b = min(b, hypot(x - a - t * cos(h), z - c + t * sin(h)) - s.wide + 0.8); }
+  return b;
+}
+
+// ---- the camera
+/** Where the list takes you, left to right. */
+export const STOPS = [{ name: 'Forest', x: -312, z: -52, far: 46 }, { name: 'River bend', x: 6, z: -4, far: 74 }, { name: 'Plain', x: 322, z: 66, far: 96 }, { name: 'Coast', x: 625, z: 48, far: 96 }];
+/** What the camera may do at each x: nearest and furthest z it can look at, closest and widest it can be. Between these it changes smoothly, so panning sideways never sticks. */
+const LIMITS = [[-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [742, -52, 78, 24, 96, 11, 14.5]];
+/** `low` and `high`: degrees the camera looks down when close and when wide. Flatter where the land is open, so that sky and horizon show. */
+export function limits(x: number) { const a = LIMITS; x = clamp(x, a[0][0], a[a.length - 1][0]); let i = 1; while (x > a[i][0]) i++; const p = a[i - 1], q = a[i], t = smooth(p[0], q[0], x), [z0, z1, near, far, low, high] = [1, 2, 3, 4, 5, 6].map((k) => lerp(p[k], q[k], t)); return { x, z0, z1, near, far, low, high }; }
+/** 1 in the forest, where trees between the camera and what it looks at give way. */
+export const thinning = (x: number) => smooth(-130, -215, x);
+
+// ---- plants: the bend's own list, unchanged, where its camera can see, then each new place from its own random numbers so that one never moves another
+let cache: Plant[] | undefined;
+export function plants(): Plant[] {
+  if (cache) return cache;
+  const out = bend.plants().filter((p) => leave(p.x, p.z) < 0.5).map((p) => (leave(p.x, p.z) ? { ...p, y: height(p.x, p.z) } : p)).filter((p) => !leave(p.x, p.z) || spot(p.x, p.z).d > (p.kind === 'horsetail' ? -0.6 : 2)), grid = new Map<number, Plant[]>(), G = 6, key = (i: number, j: number) => i * 65536 + j;
+  const add = (p: Plant) => { const k = key(floor(p.x / G), floor(p.z / G)); if (!grid.has(k)) grid.set(k, []); grid.get(k)!.push(p); }; out.forEach(add);
+  const room = (x: number, z: number, gap: number) => { const i = floor(x / G), j = floor(z / G); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const p of grid.get(key(i + a, j + b)) ?? []) if (hypot(p.x - x, p.z - z) < gap) return false; return true; };
+  const marks = Object.values(LANDMARKS).filter((_, i) => i !== 1 && i !== 4);
+  const place = (seed: number, tries: number, [x0, x1, z0, z1]: number[], f: (x: number, z: number, s: Spot, rnd: () => number, put: (kind: Plant['kind'], size: number, gap: number) => boolean) => void) => {
+    const rnd = random(seed);
+    for (let i = 0; i < tries; i++) { const x = lerp(x0, x1, rnd()), z = lerp(z0, z1, rnd()); if (leave(x, z) < 0.5) continue; const s = spot(x, z); if (s.d < -1) continue;
+      f(x, z, s, rnd, (kind, size, gap) => { if (!room(x, z, gap) || toAnimals(x, z) < 1 + REACH[kind] * size) return false; for (const [a, b, r] of marks) if (hypot(x - a, z - b) < r) return false; const p = { kind, x, y: height(x, z, s), z, size, turn: rnd() * PI * 2, look: rnd() }; out.push(p); add(p); return true; }); }
+  };
+  const steep = (x: number, z: number) => abs(height(x + 1, z) - height(x - 1, z)) + abs(height(x, z + 1) - height(x, z - 1));
+  // forest: tall trees close together round the clearing, tree ferns under them, then ferns on the floor
+  place(101, 11000, [-560, -150, -420, 110], (x, z, s, r, put) => { if (s.d < 4) return; const open = min(1, max(smooth(44, 34, abs(x + 306)) * smooth(26, 17, abs(z + 70)), smooth(52, 38, abs(x + 318)) * smooth(15, 7, abs(z + 6)), smooth(20, 14, abs(x + 314)) * smooth(-62, -56, z) * smooth(8, 2, z))); if (r() < open || (z > 30 && r() < 0.6)) return; put('conifer', 0.7 + r() * 0.62, z < -190 ? 6.5 : 5); });
+  place(102, 9000, [-440, -160, -230, 100], (x, z, s, r, put) => { if (s.d < 3 || r() > 0.25 + layered(x * 0.05, z * 0.05)) return; put('treefern', 0.7 + r() * 0.7, 3.2); });
+  place(103, 60000, [-420, -165, -190, 100], (x, z, s, r, put) => { if (s.d < 1.2) return; if (r() < 0.25 + 0.75 * smooth(0.28, 0.5, layered(x * 0.13, z * 0.13))) put('fern', 0.65 + r() * 0.85, 1); });
+  place(104, 26000, [-385, -205, -60, 25], (x, z, s, r, put) => { if (s.d < -0.8 || s.d > 5) return; if (noise(x * 0.14 + 20, z * 0.14) > 0.36) put('horsetail', 0.7 + r() * 0.7, 0.55); });
+  // plain: ferns in wide drifts, cycads here and there, a few far groves. Nothing tall near the long routes
+  place(201, 78000, [130, 520, -170, 200], (x, z, s, r, put) => { if (s.d < 2.5 || s.rock > 0.5 || z < -60 && r() < 0.55 || z > 150 && r() < 0.6) return; if (r() < 0.05 + 0.95 * smooth(0.40, 0.60, layered(x * 0.045 + 3, z * 0.06))) put('fern', 0.6 + r() * 0.8, 1.15); });
+  place(202, 2600, [130, 540, -190, 180], (x, z, s, r, put) => { if (s.d < 6 || s.rock > 0.6 || noise(x * 0.05 + 3, z * 0.05) < 0.58) return; put('cycad', 0.65 + r() * 0.6, 3.2); });
+  place(203, 5200, [150, 620, -620, 20], (x, z, s, r, put) => { if (s.d < 8 || steep(x, z) > 2.2) return; const far = smooth(-150, -330, z), grove = smooth(0.52, 0.66, noise(x * 0.016 + 8, z * 0.016 + 2)), head = s.rock * 0.25, edge = smooth(275, 215, x) * smooth(-25, -70, z) * 0.8; if (r() < max(edge, far * 0.75, grove * smooth(-60, -120, z), head)) put('conifer', 0.55 + r() * 0.6, 6); });
+  place(204, 9000, [130, 560, -30, 60], (x, z, s, r, put) => { if (s.d < -0.6 || s.d > 3.5) return; if (noise(x * 0.16 + 20, z * 0.16) > 0.55) put('horsetail', 0.7 + r() * 0.6, 0.6); });
+  // coast: bare sand, thin ferns and cycads behind it, trees at the back of the beach
+  place(301, 26000, [520, 900, 66, 215], (x, z, s, r, put) => { const back = smooth(74, 112, z + (noise(x * 0.05, z * 0.05) - 0.5) * 30); if (s.d < 6 || r() > back * smooth(0.36, 0.58, layered(x * 0.07, z * 0.07))) return; put('fern', 0.55 + r() * 0.7, 1.1); });
+  place(302, 900, [520, 860, 88, 200], (x, z, s, r, put) => { if (s.d < 8 || noise(x * 0.06, z * 0.06) < 0.5) return; put('cycad', 0.7 + r() * 0.6, 3.4); });
+  return (cache = out);
+}
+export { layered, lengthOf, noise, on, random, REACH, WATER, type P, type Place, type Plant, type Route };
