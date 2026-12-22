@@ -1,0 +1,124 @@
+"""Colour by body region, computed from the shape, so it re-applies itself after any shape change.
+python paint.py BUILDDIR  -> writes colour + roughness ('C') into every piece in that folder."""
+import sys, numpy as np
+from skin import noise, smoothstep as S
+from sdf import normals, adjacency
+from body import SP, HIP
+from sculpt import skull_uv, GAPE
+from head import EYE, ER, mouth_lining
+
+lin = lambda *c: (np.array(c, float) / 255) ** 2.2
+PAL = dict(rust=lin(186, 92, 40), amber=lin(212, 130, 62), brick=lin(128, 58, 34), back=lin(78, 45, 32), band=lin(38, 28, 27), cream=lin(226, 205, 166), peach=lin(214, 158, 108),
+           slate=lin(78, 84, 90), slate2=lin(118, 122, 122), pale=lin(168, 164, 150), crest=lin(232, 128, 30), crest2=lin(196, 52, 26), mouth=lin(168, 78, 72), gum=lin(112, 58, 60), throat=lin(96, 28, 30),
+           horn=lin(40, 35, 32), horntip=lin(134, 116, 92), tooth=lin(232, 220, 190), root=lin(158, 122, 78), tongue=lin(186, 92, 86))
+
+
+def mix(a, b, t):
+    return a * (1 - t)[:, None] + b * t[:, None]
+
+
+def cavity(V, F, N, reach=(10, 60)):
+    """Signed relief at two scales: + on ridges, - in creases (metres)."""
+    A = adjacency(len(V), F); d = np.asarray(A.sum(1)).ravel()[:, None]
+    P, out, k = V.copy(), [], 0
+    for r in reach:
+        while k < r: P = P + .9 * ((A @ P) / d - P); k += 1
+        out.append(((V - P) * N).sum(1))
+    return out
+
+
+def skin(V, F, G, c):
+    base, N = c['base'].astype(float), c['N'].astype(float)
+    A = base * [1, 0, 1] + np.abs(base) * [0, 1, 0]; NA = N * np.where(base[:, 1:2] < 0, [1, -1, 1], [1, 1, 1])
+    x, y, z = A.T; d = HIP - x; u, v = skull_uv(A); P = PAL; one = np.ones(len(A))
+    # the pattern differs slightly on each side; the shape does not
+    W = base + [0, 0, 0]
+    n1, n2, n3 = noise(W, .55, 61, 3), noise(W, .16, 62, 3), noise(W, .045, 63, 2)
+    top = np.interp(d, SP[:, 0], SP[:, 1]); bot = np.interp(d, SP[:, 0], SP[:, 2]); t = (z - bot) / (top - bot)
+    leg = S(.05, -.02, G['leg']); arm = S(.04, -.015, G['arm'])
+    # height used for shading runs past the trunk onto the limbs, so there is no line where they join
+    ht = np.where(d < 4.3, S(1.05, 2.25, z + .10 * np.clip(1.5 - d, 0, 1) - np.interp(d, [.8, 1.3, 1.9, 2.4], [.62, .60, .22, 0])), np.clip(t, 0, 1) * .62 + .33)
+    ht = ht + .10 * n1 + .07 * n2 + .05 * n3
+    C = mix(mix(P['cream'] * one[:, None], P['peach'], S(.16, .30, ht)), P['rust'], S(.24, .42, ht))
+    C = mix(C, P['amber'], .75 * S(.05, .55, n1 + .4 * n2) * S(.2, .4, ht) * S(.85, .6, ht))
+    C = mix(C, P['brick'], .8 * S(.0, .6, -n1 + .5 * n2) * S(.35, .55, ht))
+    C = mix(C, P['back'], .88 * S(.72, .98, ht + .06 * n2))
+    # broken bands: faint blotches on the flank, firm rings down the tail
+    ph = d / np.interp(d, [1, 3, 5, 7, 8.7], [.30, .34, .33, .24, .17]) + .20 * np.sin(z * 5) + .55 * noise(W, .7, 64, 2) + .12 * n2 - .45 * (1 - np.clip(t, 0, 1)) * (d < 4.6)
+    b = S(.02, .52, np.sin(2 * np.pi * ph) + .55 * n2 + .22 * n3)
+    low = np.interp(d, [1, 2, 3.4, 4.6, 5.6, 8.7], [.62, .56, .52, .36, .14, -.2])
+    k = np.interp(d, [.9, 1.3, 2.2, 3.4, 4.6, 5.8, 8.7], [0, .62, .60, .66, .84, .95, .97])
+    broken = S(-.55, -.05, noise(W, .24, 65, 2) + np.interp(d, [2, 5.5], [.05, .55]))
+    b = b * k * broken * S(low - .10, low + .14, np.clip(t, 0, 1.2) + .16 * n2 + .05 * n3) * (1 - .55 * leg * S(1.9, 1.5, z)) * (1 - .8 * arm)
+    C = mix(C, P['band'], b)
+    # small dark flecks scattered through the rust
+    fl = S(.34, .52, noise(W, .036, 66)) * S(.0, .4, noise(W, .4, 67)) * S(.3, .45, ht)
+    C = mix(C, P['back'], .55 * fl * (d > 1.0))
+    # thigh bars, then slate shins, feet, forearms and hands
+    bar = S(.15, .6, np.sin(2 * np.pi * (z / .20 + .35 * x + .4 * n1)) + .5 * n2) * leg * S(1.0, 1.15, z) * S(1.75, 1.5, z) * S(-.1, .3, NA[:, 1])
+    C = mix(C, P['back'], .55 * bar)
+    zl = z + .10 * n1 + .05 * n2
+    ink = S(1.12, .72, zl) * (d > 2.6)
+    C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], S(-.2, .6, n2 + .4 * n3) * .6), .94 * ink)
+    C = mix(C, P['band'], .45 * ink * S(.40, .06, z) + .25 * ink * S(.2, .6, n1 + n2))
+    armd = arm * S(1.52, 1.20, z + .05 * n1 + .04 * n2)
+    C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], S(-.1, .6, n2) * .5), .90 * armd)
+    fin = S(.03, .0, np.minimum.reduce([G[n] for n in ('fin1', 'fin2', 'fin3')])); C = mix(C, P['band'], .35 * fin)
+    # head: slate snout easing into rust behind the eye, pale lips and jaw, dark eye patch, bright crest
+    hd = S(1.25, 1.0, d); um = u + 60 * n1 + 26 * n2 + 10 * n3
+    J = S(.012, -.004, G['jaw'] - np.minimum(G['skull'], 1)) * hd
+    face = hd * S(930, 700, um + .55 * (v < 0) * -v)
+    C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], .55 * S(-.2, .5, n2 + .5 * n3)), .95 * face)
+    C = mix(C, P['band'], .62 * hd * S(35, 100, v + 14 * n2) * S(900, 760, um) * S(.2, .8, NA[:, 2]))
+    C = mix(C, P['band'], .45 * hd * S(150, 30, u + 25 * n2) * S(-60, 20, v))
+    streak = np.exp(-((v - (-22 + .05 * (u - 600)) - 8 * n2) / 17) ** 2) * S(420, 600, um) * S(960, 840, um) * hd * (1 - J)
+    C = mix(C, P['pale'], .72 * streak)
+    lip = hd * (1 - J) * S(26, 8, v - np.interp(u, [0, 100, 140, 230, 370, 560, 780, 900], [-46, -34, -44, -95, -77, -64, -92, -116]) + 5 * n2) * S(20, 140, u)
+    C = mix(C, P['pale'], .55 * lip)
+    C = mix(C, P['pale'], .82 * J * S(1000, 700, u + 40 * n2)); C = mix(C, P['cream'], .75 * J * S(-.1, -.7, NA[:, 2])); C = mix(C, P['slate'], .55 * J * S(-.3, .5, n2 + .7 * n3) * S(-.75, -.1, NA[:, 2]))
+    r = np.hypot((u - EYE[0] - 6) / 1.45, v - EYE[1] + 3)
+    C = mix(C, P['band'], .85 * hd * S(56, 27, r + 9 * n2) * (y > .04))
+    cr = hd * S(14, 5, y * 1e3) * S(630, 700, u) * S(860, 815, u) * S(np.interp(u, [600, 640, 720, 780, 840], [92, 100, 118, 122, 121]) - 2, np.interp(u, [600, 640, 720, 780, 840], [92, 100, 118, 122, 121]) + 9, v)
+    C = mix(C, mix(P['crest'] * one[:, None], P['crest2'], S(140, 162, v)), cr)
+    spot = hd * np.exp(-(((u - 752) / 24) ** 2 + ((v - 92) / 11) ** 2)) * (y > .05); C = mix(C, P['crest'], .8 * spot)
+    # figurine finish: dark wash in grooves and folds, dry-brushed high points, scale-to-scale variation
+    line = c['line']; sm, big = cavity(V, F, normals(V, F))
+    rnd, bd = c['rnd'], c['bd']
+    C = C * (1 + (.30 * (rnd - .5)) * (1 - line))[:, None]
+    wash = np.clip(.52 * (1 - bd) ** 1.3 * (1 - line) + .55 * S(0, -.0030, big) + .25 * S(0, -.0012, sm), 0, .82)
+    C = mix(C, C * np.array([.30, .25, .25]), wash)
+    dry = .34 * S(.0004, .0026, big) + .20 * S(.45, 1, bd) * S(.0, .0008, sm)
+    C = mix(C, np.clip(C * 1.55 + .018, 0, 1), dry * (1 - line))
+    # mouth
+    M = mix(mix(P['gum'] * one[:, None], P['mouth'], S(.3, .8, np.abs(N[:, 2]))), P['throat'], S(560, 860, u))
+    C = mix(C, M * (1 + .25 * n3)[:, None], line)
+    ho = S(.0, -.004, G['nostril'] - .0) * 0
+    rough = .60 - .10 * face + .06 * n2 - .10 * S(.5, 1, bd) + .12 * wash
+    rough = rough * (1 - line) + .24 * line
+    return np.c_[np.clip(C, 0, 1), np.clip(rough, .2, .95)]
+
+
+def by_t(n, ring, k, extra=0):
+    """Position 0..1 along each cone of k rings of `ring` points."""
+    i = np.arange(n) % (ring * k)
+    return (i // ring) / (k - 1)
+
+
+if __name__ == '__main__':
+    D = sys.argv[1]
+    def put(n, C):
+        d = dict(np.load(f'{D}/{n}.npz')); d['C'] = C.astype('f4'); np.savez(f'{D}/{n}.npz', **d)
+    s, g, c = np.load(f'{D}/skin.npz'), np.load(f'{D}/groups.npz'), np.load(f'{D}/cells.npz')
+    put('skin', skin(s['V'].astype(float), s['F'], dict(zip(g['names'], g['G'].T)), c))
+    V = np.load(f'{D}/teeth.npz')['V']; t = by_t(len(V), 12, 9); m = noise(V, .02, 5)
+    put('teeth', np.c_[mix(PAL['root'] * np.ones((len(V), 1)), PAL['tooth'], S(.18, .55, t + .1 * m)), .28 + 0 * t])
+    V = np.load(f'{D}/claw.npz')['V']; t = by_t(len(V), 20, 26); m = noise(V * [1, 1, .25], .012, 5, 2)
+    put('claw', np.c_[mix(PAL['horn'] * np.ones((len(V), 1)), PAL['horntip'], np.clip(.95 * S(.62, 1, t) + .22 * S(.1, .5, m), 0, 1)), .38 + .1 * m])
+    V = np.load(f'{D}/tongue.npz')['V']; put('tongue', np.c_[PAL['tongue'] * (1 + .3 * noise(V, .03, 9, 2))[:, None], np.full(len(V), .26)])
+    V = np.load(f'{D}/eye.npz')['V'].astype(float); V = np.abs(V) * [0, 1, 0] + V * [1, 0, 1]; o = (V.min(0) + V.max(0)) / 2; o[1] = V[:, 1].min() + ER
+    q = (V - o) / ER; f = np.array([.30, .93, .06]); f /= np.linalg.norm(f); fx = np.array([.95, -.30, 0]); fx = fx - f * (fx @ f); fx /= np.linalg.norm(fx); fz = np.cross(f, fx)
+    a, b = q @ fx, q @ fz; b = np.abs(b) * np.sign(b); r = np.hypot(a, b); front = (q @ f) > 0
+    slit = np.hypot(a / .125, b / .46); th = np.arctan2(b, a)
+    iris = lin(224, 150, 34) * np.ones((len(V), 1)); iris = mix(iris, lin(150, 62, 18), S(.40, .62, r)); iris = mix(iris, lin(246, 204, 92), .6 * S(.30, .16, r)); iris = iris * (1 + .22 * np.sin(th * 23 + 3 * np.sin(th * 7)))[:, None]
+    C = mix(iris, lin(26, 16, 12), S(.60, .68, r)); C = mix(C, lin(4, 3, 3), S(1.12, .92, slit)); C[~front] = lin(26, 16, 12)
+    put('eye', np.c_[C, np.full(len(V), .10)])
