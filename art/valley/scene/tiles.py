@@ -42,12 +42,12 @@ def strip(pts, w, col, lift=0, round_=.5, taper=1.):
 def lie(L, bend=.3, k=5, up=.0):
     x, y = R.uniform(0, S0, 2); a = R.uniform(0, 6.3); b = R.normal(0, bend); t = np.linspace(0, 1, k); X = x + np.cumsum(np.cos(a + b * t)) * L / k; Y = y + np.cumsum(np.sin(a + b * t)) * L / k; return [(p, q, ground(p, q) + up) for p, q in zip(X, Y)]
 def dead_frond(L, col, up):
-    p = np.array(lie(L, .5, 12, up)); strip(p, .006, np.array(col) * .7, .002)
-    for i in range(2, 12):
+    K = max(16, int(L * 62)); p = np.array(lie(L, .5, K, up)); strip(p, .005, np.array(col) * .7, .002)
+    for i in range(2, K):
         d = p[i] - p[i - 1]; d /= np.linalg.norm(d[:2]) + 1e-9
         for s in (-1, 1):
-            if R.random() < .25: continue
-            l = L * .24 * math.sin(math.pi * min(1, i / 11 * .9 + .12)); e = np.array([d[0] * .45 - s * d[1] * .9, d[1] * .45 + s * d[0] * .9, 0]); strip([p[i] + e * l * t + [0, 0, .004 * t + R.uniform(0, .006)] for t in (0, .3, .65, 1)], l * .30, np.array(col) * R.uniform(.7, 1.3), .001, .22)
+            if R.random() < .3: continue
+            l = L * .21 * math.sin(math.pi * min(1, i / K * .9 + .12)); e = np.array([d[0] * .45 - s * d[1] * .9, d[1] * .45 + s * d[0] * .9, 0]); strip([p[i] + e * l * t + [0, 0, .004 * t + R.uniform(0, .006)] for t in (0, .3, .65, 1)], min(.014, l * .16), np.array(col) * R.uniform(.7, 1.3), .001, .22)
 def cracks(res, cells, width):
     p = R.uniform(0, 1, (cells, 2)); g = (np.arange(res) + .5) / res; X, Y = np.meshgrid(g, g); w = fbm(res, 5, 4, .6, 21) * .035; X, Y = X + w, Y + np.roll(w, res // 3, 0); d1 = np.full((res, res), 9.); d2 = d1.copy()
     for a, b in p:
@@ -64,8 +64,8 @@ if NAME == 'mud':
     for _ in range(5): dead_frond(R.uniform(.25, .42), (.20, .115, .045), .002)
 elif NAME == 'litter':
     H = .030 * big + .012 * mid + .004 * fine; bed(H, mixc((.045, .030, .018), (.105, .070, .040), u(mid)) * (1 + .3 * fine[..., None])); B = [(.21, .105, .040), (.15, .075, .030), (.27, .155, .065), (.11, .062, .030), (.19, .125, .06)]
-    for i in range(15000): strip(lie(R.uniform(.025, .07), .25, 3, .012 * R.random() ** 1.5), .0030, B[R.integers(5)], 0, .5)
-    for i in range(46): dead_frond(R.uniform(.25, .65), B[R.integers(5)], R.uniform(.004, .014))
+    for i in range(24000): strip(lie(R.uniform(.03, .085), .25, 3, .004 + .016 * R.random()), .0036, B[R.integers(5)], 0, .5)
+    for i in range(26): dead_frond(R.uniform(.25, .6), B[R.integers(5)], R.uniform(.004, .014))
     for i in range(110): strip(lie(R.uniform(.08, .45), .45, 8, .008), R.uniform(.004, .013), (.13, .092, .06), 0, .6)
     for i in range(420): strip(lie(R.uniform(.012, .03), .6, 4, .013), .009, (.060, .105, .022), 0, .4) # scraps still green
     for i in range(36): stone(R.uniform(.010, .024), [(.17, .10, .05), (.22, .14, .07)], .3) # cones and seeds

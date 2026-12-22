@@ -1,7 +1,7 @@
 // The plants: shapes built here from one sheet of leaf pictures (art/valley/scene/leaves.py), drawn many at a time, with lighter shapes further away.
 import * as THREE from 'three';
 import { lerp } from './motion';
-import { plants, random, type Plant } from './river';
+import { plants, random, shore, type Plant } from './river';
 
 const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math;
 /** Where each picture sits on the sheet: left, bottom, width, height. Its stalk is on the left. Same numbers as leaves.py. */
@@ -73,8 +73,8 @@ const shapes: Record<string, (far: boolean, seed: number) => Look> = {
     return { leaf, wood };
   },
   horsetail(far, seed) {
-    const leaf = new Shape(), r = random(seed), n = far ? 3 : 7;
-    for (let i = 0; i < n; i++) { const a = r() * PI * 2, d = r() ** 0.5 * 0.28, pic = (['tail1', 'tail2', 'tail3'] as const)[i % 3], yaw = r() * PI, l = 0.6 + r() * 0.45; for (let k = 0; k < 2; k++) leaf.frond(pic, v(cos(a) * d, -0.05, sin(a) * d), yaw, PI / 2 - 0.06, (r() - 0.3) * 0.2, l, { segs: far ? 1 : 2, wide: far ? 1.4 : 1, roll: k * PI / 2, shade: [0.5, 1.05], heart: v(0, -0.6, 0), soft: 0.6 }); }
+    const leaf = new Shape(), r = random(seed), n = far ? 10 : 26;
+    for (let i = 0; i < n; i++) { const a = r() * PI * 2, d = r() ** 0.5 * 0.5, pic = (['tail1', 'tail2', 'tail3'] as const)[i % 3], yaw = r() * PI, l = 0.75 + r() * 0.75; for (let k = 0; k < (far ? 1 : 2); k++) leaf.frond(pic, v(cos(a) * d, -0.05, sin(a) * d), yaw, PI / 2 - 0.05 - r() * 0.12, (r() - 0.35) * 0.35, l, { segs: far ? 1 : 3, wide: far ? 0.42 : 0.27, roll: k * PI / 2, shade: [0.4, 1.1], heart: v(0, -0.6, 0), soft: 0.6 }); }
     return { leaf, wood: new Shape() };
   },
   snag(_far, seed) { // a dead conifer standing on its roots, as in the user's wetland painting
@@ -86,8 +86,8 @@ const shapes: Record<string, (far: boolean, seed: number) => Look> = {
   },
   log(_far, seed) {
     const wood = new Shape(), r = random(seed), g = () => 0.85; wood.stem([v(-2.9, 0.3, 0.1), v(-2.2, 0.22, 0.05), v(0, 0.16, -0.08), v(1.8, 0.12, 0.08), v(2.9, 0.1, 0.02)], [0.3, 0.34, 0.31, 0.25, 0.16], 11, { rough: 0.35, tint: g, seed, cap: true });
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2, l = 0.5 + r() * 0.6; wood.stem([v(-2.7, 0.28, 0.1), v(-3, 0.28 + sin(a) * l * 0.5, 0.1 + cos(a) * l * 0.5), v(-3.1 - r() * 0.3, 0.28 + sin(a) * l, 0.1 + cos(a) * l * 1.1)], [0.2, 0.12, 0.03], 6, { rough: 0.4, tint: g, seed: seed + i }); }
-    for (const [x, a, l] of [[-0.6, 0.9, 1.2], [0.9, 2.1, 0.8], [1.9, 0.5, 0.9]]) wood.stem([v(x, 0.2, 0), v(x + l * 0.4, 0.2 + sin(a) * l * 0.6, cos(a) * l * 0.5), v(x + l * 0.8, 0.2 + sin(a) * l, cos(a) * l)], [0.11, 0.06, 0.02], 5, { tint: g, seed: seed + 9 });
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2, l = 0.28 + r() * r() * 0.6; wood.stem([v(-2.7, 0.28, 0.1), v(-3, 0.28 + sin(a) * l * 0.5, 0.1 + cos(a) * l * 0.5), v(-3.1 - r() * 0.3, 0.28 + sin(a) * l, 0.1 + cos(a) * l * 1.1)], [0.2, 0.15, 0.07], 6, { rough: 0.4, tint: g, seed: seed + i }); }
+    for (const [x, a, l] of [[-0.6, 0.9, 0.5], [0.9, 2.1, 0.35], [1.9, 0.5, 0.7]]) wood.stem([v(x, 0.2, 0), v(x + l * 0.4, 0.2 + sin(a) * l * 0.6, cos(a) * l * 0.5), v(x + l * 0.8, 0.2 + sin(a) * l, cos(a) * l)], [0.11, 0.06, 0.02], 5, { tint: g, seed: seed + 9 });
     return { leaf: new Shape(), wood };
   },
 };
@@ -107,18 +107,18 @@ export function leafy(m: THREE.MeshStandardMaterial, through: number) {
         transformed.xz += bend * .022 * gust * vec2(sin(wind * 1.7 + stand.x * 1.3 + position.y * 1.1 + position.x), cos(wind * 1.35 + stand.z * 1.7 + position.z)); transformed.y += bend * .012 * gust * sin(wind * 2.1 + position.x * 3. + stand.x);
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', SHINE(through))
-      .replace('#include <alphatest_fragment>', `{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .28; }\n#include <alphatest_fragment>`);
+      .replace('#include <alphatest_fragment>', `{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .10; }\n#include <alphatest_fragment>`);
   }; return m;
 }
 const CELL = 26, SWITCH: Record<string, number> = { fern: 40, horsetail: 34, treefern: 52, cycad: 52, monkey: 75, spire: 75, snag: 999, log: 999 };
 export class Flora {
-  readonly group = new THREE.Group(); private cells: { at: THREE.Vector3; near: THREE.Object3D[]; far: THREE.Object3D[]; swap: number }[] = [];
+  readonly group = new THREE.Group(); private cells: { at: THREE.Vector3; near: THREE.Object3D[]; far: THREE.Object3D[]; swap: number; close: boolean; mirrored: boolean }[] = [];
   constructor(readonly leaf: THREE.MeshStandardMaterial, readonly wood: THREE.MeshStandardMaterial) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), sort = new Map<string, Plant[]>();
     for (const p of plants()) { const name = p.kind === 'conifer' ? (p.look < 0.38 ? 'monkey' : 'spire') : p.kind, kinds = name === 'snag' || name === 'log' ? 1 : 3, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
     const made = new Map<string, { leaf?: THREE.BufferGeometry; wood?: THREE.BufferGeometry }>(), get = (name: string, k: string, far: boolean) => { const id = `${name}${k}${far}`; if (!made.has(id)) { const s = shapes[name](far, 11 + +k * 7); made.set(id, { leaf: s.leaf.idx.length ? s.leaf.build() : undefined, wood: s.wood.idx.length ? s.wood.build() : undefined }); } return made.get(id)!; };
     for (const [key, list] of sort) {
-      const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell = { at, near: [] as THREE.Object3D[], far: [] as THREE.Object3D[], swap: SWITCH[name] };
+      const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell = { at, near: [] as THREE.Object3D[], far: [] as THREE.Object3D[], swap: SWITCH[name], close: true, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => shore(p.x, p.z).d < 45) };
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
         const mesh = new THREE.InstancedMesh(g[part], this[part], list.length); mesh.castShadow = mesh.receiveShadow = true;
         list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size, p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : C(l, l, l)); });
@@ -128,5 +128,7 @@ export class Flora {
     }
   }
   /** Pick the detailed or the light shape for each patch. */
-  update(eye: THREE.Vector3) { for (const c of this.cells) { const near = c.swap > 900 || c.at.distanceTo(eye) < c.swap; for (const o of c.near) o.visible = near; for (const o of c.far) o.visible = !near; } }
+  update(eye: THREE.Vector3) { for (const c of this.cells) c.close = c.swap > 900 || c.at.distanceTo(eye) < c.swap; this.show(false); }
+  /** The mirror in the river needs only what stands near it, in light shapes. */
+  show(mirror: boolean) { for (const c of this.cells) { const near = c.swap > 900 || (c.close && !mirror), on = !mirror || c.mirrored; for (const o of c.near) o.visible = near && on; for (const o of c.far) o.visible = !near && on; } }
 }

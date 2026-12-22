@@ -20,13 +20,13 @@ for (let i = 1; i < COURSE.length - 2; i++) for (let k = 0; k < 24; k++) {
 }
 /** How far from the water's edge: negative in the river. `inner` is the terrace side. `along` is metres downstream. */
 export function shore(x: number, z: number) {
-  let best = Infinity, side = 1, at = 0;
+  let best = Infinity, side = 1, at = 0, flow: P = [1, 0];
   for (let i = 0; i < LINE.length - 1; i++) {
     const [ax, az] = LINE[i], dx = LINE[i + 1][0] - ax, dz = LINE[i + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = hypot(x - ax - dx * t, z - az - dz * t);
-    if (d < best) { best = d; side = dx * (z - az) - dz * (x - ax); at = i + t; }
+    if (d < best) { best = d; side = dx * (z - az) - dz * (x - ax); at = i + t; flow = [dx, dz]; }
   }
   const inner = side > 0, wobble = (noise(x * 0.11, z * 0.11) - 0.5) * 3 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.7;
-  return { d: best - 9.5 - wobble, inner, along: at };
+  return { d: best - 9.5 - wobble, inner, along: at, flow };
 }
 
 /** A walking route: a rounded loop, half-length `l`, corner radius `r`, turned by `a`. */
@@ -67,7 +67,7 @@ export function height(x: number, z: number, s = shore(x, z)) {
   const far = hypot(x, z), hills = smooth(110, 290, far) * (10 + 26 * layered(x * 0.011, z * 0.011)); // ridges that close the view
   if (inner) { const up = WATER * max(0, 1 - d / 5.5) ** 2, o = outside(x, z); return up + smooth(5, 14, d) * o * (0.9 * layered(x * 0.07, z * 0.07) + 1.8 * smooth(0.3, 1, o)) + hills * smooth(8, 60, d); }
   const top = 1.5 + 1.1 * noise(x * 0.05, z * 0.05), cut = 1.6 + 2.2 * noise(x * 0.17 + 9, z * 0.17); // worn into bays and noses
-  return WATER + (top - WATER) * (1 - max(0, 1 - d / cut) ** 2) + smooth(2, 45, d) * 2.4 * layered(x * 0.035, z * 0.035) + (noise(x * 0.6, z * 0.6) - 0.5) * 0.3 * smooth(0.4, 3, d) + hills;
+  return WATER + (top - WATER) * (1 - max(0, 1 - d / cut) ** 2) + smooth(2, 45, d) * 2.4 * layered(x * 0.035, z * 0.035) + (noise(x * 0.6, z * 0.6) - 0.5) * 0.3 * smooth(0.4, 3, d) + hills * smooth(4, 60, d);
 }
 
 /** Plants. `size` multiplies the model; `tall` ones are kept off the camera's side of the terrace. */
@@ -90,12 +90,12 @@ export function plants(): Plant[] {
     if (s.d > 7 && rnd() < (wood - 0.28) * 2.2) put('conifer', x, z, 0.6 + rnd() * 0.6, 4.6);
     else if (s.d < 70 && rnd() < 0.5) put('treefern', x, z, 0.7 + rnd() * 0.6, 2.8);
   });
-  scatter(2600, -150, -62, -70, 70, (x, z, s) => { if (!s.inner || s.d < 9 || outside(x, z) < 0.5) return; if (rnd() < 0.55) { if (z < 34) put('conifer', x, z, 0.55 + rnd() * 0.55, 5); } else put('treefern', x, z, 0.7 + rnd() * 0.5, 3); });
+  scatter(8000, -260, -62, -190, 70, (x, z, s) => { if (!s.inner || s.d < 9 || outside(x, z) < 0.5) return; if (rnd() < 0.55) { if (z < 34) put('conifer', x, z, 0.55 + rnd() * 0.55, 5); } else put('treefern', x, z, 0.7 + rnd() * 0.5, 3); });
   scatter(700, 62, 190, -30, 60, (x, z, s) => { if (s.inner || s.d < 6) return; if (rnd() < 0.5 && z < 25) put('conifer', x, z, 0.6 + rnd() * 0.5, 6); else put('treefern', x, z, 0.7 + rnd() * 0.5, 3.4); });
-  scatter(2600, -80, 50, -40, 66, (x, z, s) => { if (!s.inner || s.d < 6) return; const patch = noise(x * 0.09 + 3, z * 0.09); if (patch > 0.5) put('cycad', x, z, 0.65 + rnd() * 0.5, 2.6); });
+  scatter(2600, -80, 50, -40, 66, (x, z, s) => { if (!s.inner || s.d < 6) return; const patch = noise(x * 0.09 + 3, z * 0.09); if (patch > 0.42) put('cycad', x, z, 0.65 + rnd() * 0.5, 2.6); });
   scatter(46000, -95, 95, -75, 70, (x, z, s) => { // low ferns in drifts, never even
-    if (s.d < (s.inner ? 4.5 : 1.6)) return; const drift = layered(x * 0.13, z * 0.13); if (rnd() < smooth(0.40, 0.60, drift)) put('fern', x, z, 0.4 + rnd() * rnd() * 0.85, 0.5);
+    if (s.d < (s.inner ? 4.5 : 1.6)) return; const drift = layered(x * 0.13, z * 0.13); if (rnd() < 0.16 + 0.84 * smooth(0.30, 0.54, drift)) put('fern', x, z, 0.6 + rnd() * 0.75, 0.8) || put('fern', x, z, 0.3 + rnd() * 0.3, 0.5);
   });
-  scatter(9000, -90, 80, -62, 66, (x, z, s) => { if (s.d < -0.6 || s.d > (s.inner ? 4 : 1.2)) return; if (noise(x * 0.16 + 20, z * 0.16) > 0.6) put('horsetail', x, z, 0.6 + rnd() * 0.6, 0.35); });
+  scatter(16000, -90, 80, -72, 66, (x, z, s) => { if (s.d < -0.6 || s.d > (s.inner ? 4 : 1.2)) return; if (noise(x * 0.16 + 20, z * 0.16) > 0.55) put('horsetail', x, z, 0.7 + rnd() * 0.6, 0.5); });
   return (cache = out);
 }
