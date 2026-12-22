@@ -17,7 +17,7 @@ const FORE: typeof HIND = {
   names: ['armA', 'armB', 'arm', 'elbowH', 'fore', 'wristH', 'hand', 'fingers'], heel: -0.24, tip: 0.24,
   track: 0.93, mid: 0.05, lift: 0.085,
   peel: [[-0.70, -42], [-0.46, -20], [-0.20, 0]],
-  air: [[0, -36], [0.2, -60], [0.48, -50], [0.82, 0], [1, 4]], curl: [[0, 36], [0.36, -8], [0.6, -17], [0.87, 0], [1, 0]],
+  air: [[0, -36], [0.2, -52], [0.48, -40], [0.82, 0], [1, 4]], curl: [[0, 36], [0.36, -8], [0.6, -17], [0.87, 0], [1, 0]],
 };
 export const GAIT4 = {
   speed: 1, stride: 1.6, duty: 0.775, reach: 0.48, // reach: share of the planted distance that lies ahead of the foot's resting place
@@ -70,7 +70,7 @@ export class Walker4 extends Mover {
     const c0 = cos(this.h), s0 = sin(this.h); this.h += this.turn * dt; const c1 = cos(this.h), s1 = sin(this.h);
     this.x += g.pivot * (c0 - c1) + c1 * v * dt; this.z += -g.pivot * (s0 - s1) - s1 * v * dt;
     const go = smooth(0.03, 0.6, eff / g.speed); this.walk = ap(this.walk, moving ? max(0.25, min(1, eff / (g.speed * 0.85))) : 0, 3.5); this.still = ap(this.still, moving ? 0 : 1, 1.4);
-    this.look.y = ap(this.look.y, cmd.lookYaw ?? 0, 1.7); this.look.p = ap(this.look.p, cmd.lookPitch ?? 0, 1.7); this.look.j = ap(this.look.j, cmd.jaw ?? 0, 5);
+    this.look.y = ap(this.look.y, cmd.lookYaw ?? 0, 1.7); this.look.p = ap(this.look.p, cmd.lookPitch ?? 0, 1.7); this.look.j = ap(this.look.j, min(cmd.jaw ?? 0, 0.1), 5);
     this.blink = max(0, this.blink - dt); this.nextBlink -= dt; if (this.nextBlink <= 0) { this.blink = 0.3; this.nextBlink = 3 + 2.4 * (1 + this.drift(9)); }
 
     const stride = this.pace(eff), duty = lerp(0.85, g.duty, smooth(0.3, 0.95, eff)), planted = stride * duty;
@@ -153,8 +153,8 @@ export class Walker4 extends Mover {
     ['neck1', 'neck2', 'neck3', 'neck4', 'head'].forEach((n, i) => this.set(n, qmul(RY(sh[i] * ly - steady[i] * y1), qmul(RZ(sh[i] * (lp - c.pitch * 0.7) + (i > 2 ? 0.35 : 0.1) * this.nod.o), RX(-sh[i] * (c.chest.roll * 0.8 + ly * 0.10))))));
     this.t[N.throat] = add(sub(J[N.throat].pos, J[J[N.throat].parent].pos), [0, -0.008 * max(0, sin((this.time * TAU) / 2.3 + 1)) * lerp(1, 0.5, w), 0]);
     // chewing in bouts while it stands; the jaw is modelled 1.5 degrees open and never shuts further than that
-    const chew = id * smooth(0.05, 0.35, this.drift(13)), bite = 0.5 - 0.5 * cos(this.time * TAU * 0.95); this.set('jaw', qmul(RY(0.022 * chew * sin(this.time * TAU * 0.95)), RZ(1.1 * D - max(this.look.j, chew * 0.105 * bite) - 0.4 * D * br)));
-    const tuck = (this.blink > 0 ? sin(PI * clamp(this.blink / 0.3, 0, 1)) : 0) * 80 * D; (['L', 'R'] as const).forEach((e, i) => { const s = sin((tuck * (i ? 1 : -1)) / 2); this.set('lid' + e, [0.866 * s, -0.5 * s, 0, cos(tuck / 2)]); }); // swings down round the skull's long axis
+    const chew = id * smooth(0.05, 0.35, this.drift(13)), bite = 0.5 - 0.5 * cos(this.time * TAU * 0.95); this.set('jaw', qmul(RY(0.022 * chew * sin(this.time * TAU * 0.95)), RZ(1.1 * D - max(this.look.j, chew * 0.055 * bite) - 0.4 * D * br)));
+    const tuck = (this.blink > 0 ? sin(PI * clamp(this.blink / 0.3, 0, 1)) : 0) * 92 * D; (['L', 'R'] as const).forEach((e, i) => { const s = sin((tuck * (i ? 1 : -1)) / 2); this.set('lid' + e, [0.866 * s, -0.5 * s, 0, cos(tuck / 2)]); }); // swings down round the skull's long axis
     const gz = clamp((cmd.lookYaw ?? 0) - this.look.y, -0.2, 0.2); for (const e of ['L', 'R']) this.set('eye' + e, qmul(RY(gz), RZ(0.05 * id * this.drift(8))));
 
     // the shoulder blade swings with the arm, which is most of what lets so short a leg take a long step

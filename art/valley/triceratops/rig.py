@@ -1,11 +1,12 @@
 """Add a skeleton and skin weights to the finished game file. Shape, normals, texture layout and pictures are copied through byte for byte.
 python rig.py IN.glb OUT.glb        Joints have no rest rotation. Tables are in model space: x forward, y left, z up."""
-import sys, numpy as np
+import io, sys, numpy as np
+from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.interpolate import CubicSpline
 from skin import smoothstep as S
-from rigging import Diffuse, chain, hat, load, top4, write
+from rigging import Diffuse, acc, chain, hat, load, read, top4, write
 from head import ER, HINGE, PITCH, SK, jaw_rot, sk2w
 from build import GAPE, model
 from pose import HEAD, HIND, FORE
@@ -109,5 +110,48 @@ def weights(P, F, M):
     print('pieces', cnt, '| weights add up to', W.sum(1).min().round(4), '..', W.sum(1).max().round(4)); return J, W, drop
 
 
+def shaded(src, P, F, M):
+    """Faces just inside the beak. The soft shadow was baked with the mouth shut, so they are pitch black when it opens; further back that is right."""
+    j, B = read(src); pr = j['meshes'][0]['primitives']; uv = np.vstack([acc(j, B, p['attributes']['TEXCOORD_0']) for p in pr]); t = j['textures'][j['materials'][pr[1]['material']]['occlusionTexture']['index']]
+    v = j['bufferViews'][j['images'][t['source'] if 'source' in t else t['extensions']['EXT_texture_webp']['source']]['bufferView']]; A = np.asarray(Image.open(io.BytesIO(B[v.get('byteOffset', 0):][:v['byteLength']])).convert('RGB'))[..., 0]
+    px = lambda u: A[np.clip((u[:, 1] * len(A)).astype(int), 0, len(A) - 1), np.clip((u[:, 0] * len(A)).astype(int), 0, len(A) - 1)].astype(int); c = P[F].mean(1); lit = np.max([px((uv[F] * np.array(w)[None, :, None]).sum(1)) for w in ((1/3, 1/3, 1/3), (2/3, 1/6, 1/6), (1/6, 2/3, 1/6), (1/6, 1/6, 2/3))], axis=0)
+    return (M[F] == 1).all(1) & (c[:, 0] > 3.70) & (c[:, 2] < 1.55) & (np.abs(c[:, 1]) < .13) & (lit < 40)
+
+
+def caps(P, F, W, M, drop, nrm, dark):
+    """Leaving out the triangles that join the two halves of the beak opens a rim on each: close each with the smallest surface that fits, coloured like the beak."""
+    _, a, inv = np.unique(np.round(P / 2e-5).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); jaw = W[:, [c[0] for c in joints()].index('jaw')][a] > .5; X = P[a]
+    ed = lambda t: {(p, q) for r in inv[t] for p, q in zip(r, np.roll(r, -1)) if p != q}; cut, kept = ed(F[drop]), ed(F[~drop]); rim = [(q, p) for p, q in kept if (q, p) in cut and jaw[p] == jaw[q]]     # runs the way the missing faces did
+    V, N, own, T = [], [], [], []; hue = np.where(M == 1)[0]; hue = hue[np.argmin(np.linalg.norm(P[hue] - [4.13, .075, 1.10], axis=1))]
+    for half in (True, False):
+        nxt = {}; [nxt.setdefault(p, []).append(q) for p, q in rim if jaw[p] == half]; runs = []
+        heads = set(nxt) - {q for v in nxt.values() for q in v}
+        while nxt:                                                                 # follow the rim into runs, then join the runs' ends into one loop
+            p = next((h for h in heads if h in nxt), next(iter(nxt))); r = [p]
+            while r[-1] in nxt:
+                v = nxt[r[-1]]; q = v.pop()
+                if not v: del nxt[r[-1]]
+                r.append(q)
+            runs.append(r)
+        opened = [r for r in runs if r[0] != r[-1]]; loops = [r[:-1] for r in runs if r[0] == r[-1]]
+        while opened:
+            r = opened.pop(0)
+            while opened: k = min(range(len(opened)), key=lambda k: np.linalg.norm(X[opened[k][0]] - X[r[-1]])); r += opened.pop(k)
+            loops.append(r)
+        print('rim', 'jaw' if half else 'skull', 'loops', [len(r) for r in loops])
+        for r in loops:
+            m = len(r); Y = X[r]; best = np.zeros((m, m)); how = np.zeros((m, m), int); area = lambda i, j, k: np.linalg.norm(np.cross(Y[j] - Y[i], Y[k] - Y[i]))
+            for w in range(2, m):
+                for i in range(m - w): c = [best[i, k] + best[k, i + w] + area(i, k, i + w) for k in range(i + 1, i + w)]; best[i, i + w] = min(c); how[i, i + w] = i + 1 + int(np.argmin(c))
+            todo = [(0, m - 1)]
+            while todo:
+                i, j = todo.pop()
+                if j - i < 2: continue
+                k = how[i, j]; todo += [(i, k), (k, j)]; t = Y[[i, k, j]]; nn = np.cross(t[1] - t[0], t[2] - t[0]); L = np.linalg.norm(nn)
+                if L > 1e-9: T.append(np.arange(3) + 3 * len(T)); V.append(t); N.append(np.tile(nn / L, (3, 1))); own += [a[r[i]], a[r[k]], a[r[j]]]
+    k = F[dark].ravel(); T = np.vstack([np.array(T), np.arange(len(k)).reshape(-1, 3) + 3 * len(T)]); own = np.r_[own, k].astype(int)
+    return np.vstack(V + [P[k]]), np.vstack(N + [nrm[k]]), own, np.full(len(own), hue), T
+
+
 if __name__ == '__main__':
-    P, N, F, M = load(sys.argv[1]); J, W, drop = weights(P, F, M); O, Q = top4(W); write(sys.argv[1], sys.argv[2], J, O, Q, M, 'Triceratops', ER, np.degrees(PITCH), drop)
+    P, N, F, M = load(sys.argv[1]); J, W, drop = weights(P, F, M); O, Q = top4(W); dark = shaded(sys.argv[1], P, F, M) & ~drop; print('mouth faces recoloured', int(dark.sum())); write(sys.argv[1], sys.argv[2], J, O, Q, M, 'Triceratops', ER, np.degrees(PITCH), drop | dark, caps(P, F, W, M, drop, N, dark))

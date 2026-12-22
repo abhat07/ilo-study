@@ -69,8 +69,8 @@ def eyelids(P, M, UV, J, ER, tilt):
     m = np.array([1, -1, 1]); V = eye + n * R; return np.vstack([V, V * m]), np.vstack([n, n * m]), np.vstack([uv, uv]), np.vstack([F, F[:, ::-1] + len(V)]), len(V)
 
 
-def write(src, dst, J, O, Q, M, animal, ER, tilt, drop=None):
-    """drop: optional mask of triangles to leave out of the walking copy."""
+def write(src, dst, J, O, Q, M, animal, ER, tilt, drop=None, caps=None):
+    """drop: optional mask of triangles to leave out of the walking copy. caps: triangles that close the holes this leaves, as (points, normals, model point each one moves with, model point it takes its colour from, faces)."""
     j, B = read(src); pr = j['meshes'][0]['primitives']; out = bytearray(); views, accs = [], []; ix = {c[0]: i for i, c in enumerate(J)}
     def view(b, **k):
         while len(out) % 4: out.append(0)
@@ -83,6 +83,7 @@ def write(src, dst, J, O, Q, M, animal, ER, tilt, drop=None):
         if k == 1:
             n = len(a[0]); a = [np.vstack([a[0], fl(lV)]), np.vstack([a[1], fl(lN)]), np.vstack([a[2], lU.astype('<f4')])]; f = np.r_[f, (lF + n).ravel()].astype('<u2')
             lj = np.zeros((len(lV), 4), 'u1'); lj[:half, 0], lj[half:, 0] = ix['lidL'], ix['lidR']; lw = np.zeros_like(lj); lw[:, 0] = 255; o, q = np.vstack([o, lj]), np.vstack([q, lw])
+            if caps: cV, cN, cw, cc, cF = caps; n = len(a[0]); a = [np.vstack([a[0], fl(cV)]), np.vstack([a[1], fl(cN)]), np.vstack([a[2], uv[cc].astype('<f4')])]; f = np.r_[f, (cF + n).ravel()].astype('<u2'); o, q = np.vstack([o, O[cw]]), np.vstack([q, Q[cw]])
         p['attributes'] = dict(POSITION=add(a[0], 5126, 'VEC3', min=a[0].min(0).tolist(), max=a[0].max(0).tolist()), NORMAL=add(a[1], 5126, 'VEC3'), TEXCOORD_0=add(a[2], 5126, 'VEC2'), JOINTS_0=add(o, 5121, 'VEC4'), WEIGHTS_0=add(q, 5121, 'VEC4', normalized=True)); p['indices'] = add(f, 5123, 'SCALAR', 34963)
     pics = []
     for im in j['images']: v = j['bufferViews'][im['bufferView']]; b = B[v['byteOffset']:v['byteOffset'] + v['byteLength']]; pics.append(b); im['bufferView'] = view(b)
