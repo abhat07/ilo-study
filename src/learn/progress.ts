@@ -44,10 +44,18 @@ export interface SectionState {
   total: number;
 }
 
-/** How many steps of a section have been read (older sections only recorded "read it all"). */
+/** The steps a lesson shows, with their stored positions: all but those an earlier step already teaches (learn/repeats.ts). */
+export const shownSteps = (section: LearnSection) => section.points.map((p, k) => ({ p, k })).filter(({ p }) => !p.repeatOf);
+
+/**
+ * How many steps of a section have been read (older sections only recorded "read it all"). Once you've started,
+ * hidden repeats straight after the last step you read count as passed.
+ */
 export function readToOf(section: LearnSection): number {
   const n = section.points.length;
-  return Math.min(n, Math.max(section.readTo ?? 0, section.seenAt ? n : 0));
+  let r = Math.min(n, Math.max(section.readTo ?? 0, section.seenAt ? n : 0));
+  while (r > 0 && r < n && section.points[r].repeatOf) r++;
+  return r;
 }
 
 export function sectionState(section: LearnSection, items: Map<string, Item>, latest: Latest): SectionState {
@@ -113,7 +121,7 @@ export function nextLessonStep(opts: {
   const n = section.points.length;
   const readTo = readToOf(section);
   if (n === 0) return section.seenAt ? null : { kind: 'read', index: 0 };
-  if (readTo === 0) return { kind: 'read', index: 0 };
+  if (readTo === 0) return { kind: 'read', index: shownSteps(section)[0]?.k ?? 0 };
   const live = liveItems(section, items);
   const last = askedThisSitting[askedThisSitting.length - 1];
   const unanswered = live.filter((i) => !latest.has(i.id));
@@ -186,7 +194,7 @@ const pointSecs = (text: string) => 8 + (text.split(/\s+/).length / READ_WPM) * 
 
 /** Seconds a whole written section takes at your pace: its steps plus its questions (with the usual allowance for repeats). */
 const sectionSecs = (s: LearnSection, items: Map<string, Item>, pace: Pace) =>
-  s.points.reduce((t, p) => t + pointSecs(p.text), 0) + liveItems(s, items).reduce((t, it) => t + (pace[it.type] ?? 40) * 1.15, 0);
+  shownSteps(s).reduce((t, { p }) => t + pointSecs(p.text), 0) + liveItems(s, items).reduce((t, it) => t + (pace[it.type] ?? 40) * 1.15, 0);
 
 /**
  * Estimated minutes for a lecture's lesson: in total, and what is left (unread steps, unanswered or wrong questions).
@@ -198,7 +206,7 @@ export function lectureMinutes(lecture: Lecture, sections: LearnSection[], items
   const now = new Date();
   for (const s of mine) {
     const readTo = readToOf(s);
-    s.points.forEach((p, k) => {
+    shownSteps(s).forEach(({ p, k }) => {
       const t = pointSecs(p.text);
       total += t;
       if (k >= readTo) left += t;

@@ -23,6 +23,8 @@ import { replayCard } from '../engine/scheduler';
 import { NOT_POOL } from '../engine/generate';
 import { historyOf, isSyncedGameKey, RESET_KEY } from './reset';
 import { capPoints, sharePointCards } from '../learn/points';
+import { REPEAT_REASON } from '../learn/repeats';
+import { readToOf } from '../learn/progress';
 import { examsFrom } from '../plan/store';
 
 export type SyncFile = Omit<SourceFile, 'blob'>;
@@ -141,7 +143,23 @@ export function mergeSection(x: LearnSection, y: LearnSection): LearnSection {
   const same = (x.v ?? 1) === (y.v ?? 1);
   const itemIds = same ? [...base.itemIds, ...other.itemIds.filter((id) => !base.itemIds.includes(id))] : base.itemIds;
   const context = same ? Math.max(x.context ?? 0, y.context ?? 0) : base.context ?? 0;
-  return { ...base, itemIds, seenAt: x.seenAt ?? y.seenAt, ...(readTo ? { readTo } : {}), ...(context ? { context } : {}) };
+  return { ...base, ...mergeRepeats(x, y, base), itemIds, seenAt: x.seenAt ?? y.seenAt, ...(readTo ? { readTo } : {}), ...(context ? { context } : {}) };
+}
+
+/**
+ * Hidden repeats (learn/repeats.ts) come from the side checked last, whichever side is newer otherwise. A step the other
+ * side has read stays shown, and when both have the same check a step is hidden only if both hide it.
+ */
+function mergeRepeats(x: LearnSection, y: LearnSection, base: LearnSection): Partial<LearnSection> {
+  if ((!x.repeats && !y.repeats) || x.points.length !== y.points.length || x.points.some((p, k) => p.text !== y.points[k].text)) return {};
+  const [last, other] = (y.repeats?.at ?? 0) > (x.repeats?.at ?? 0) ? [y, x] : [x, y];
+  const tie = last.repeats!.at === other.repeats?.at;
+  const read = readToOf(other);
+  const hidden = (k: number) => last.points[k].repeatOf && (other.points[k].repeatOf || (!tie && k >= read));
+  return {
+    repeats: last.repeats,
+    points: base.points.map(({ repeatOf: _, ...p }, k) => (hidden(k) ? { ...p, repeatOf: last.points[k].repeatOf } : p)),
+  };
 }
 
 type KvRow = { key: string; value: unknown };
@@ -253,6 +271,9 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
       ? { ...it, status: 'active' as const, flagReason: undefined, editedAt: Date.now() }
       : it,
   );
+  // a question you answered on one device while the computer was hiding it as a repeat stays in your reviews
+  items = items.map((it) => (it.status === 'retired' && it.flagReason === REPEAT_REASON && it.seenCount > 0
+    ? { ...it, status: 'active' as const, flagReason: undefined, editedAt: Date.now() } : it));
 
   return {
     app: 'ilo-study', v: 1, at: Math.max(a.at, b.at),

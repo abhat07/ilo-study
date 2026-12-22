@@ -286,6 +286,7 @@ export interface LearnPoint {
   label?: string; // 1-4 word step heading, e.g. "Denaturation"
   visualItem?: number; // which item of the section's diagram this step is (-1/undefined: none)
   stressed?: boolean; // the lecturer stressed this (e.g. "this comes up in the exam")
+  repeatOf?: string; // the key of an earlier step in this lecture that already teaches all of it: skipped in the lesson (learn/repeats.ts)
 }
 
 export interface Visual {
@@ -315,6 +316,8 @@ export interface LearnSection {
   aims?: string[]; // module-wide ILOs (e.g. AMB-M2) this section feeds into
   /** when its exam-style context questions were written (sections written before they existed get them later) */
   context?: number;
+  /** when the computer checked this lecture for repeated steps, and which version of the lecture it saw */
+  repeats?: { at: number; sig: string };
   updatedAt: number;
 }
 

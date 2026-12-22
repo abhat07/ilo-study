@@ -256,6 +256,17 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
 6. At **100%** the lecture switches to **recap**: an FSRS-scheduled session using only that lecture's questions
    (`#/m/<module>/l/<lecture>/recap`).
 
+**No repeated teaching** (`src/learn/repeats.ts`). Each section is written from the whole lecture, so neighbouring ILOs
+could teach the same idea twice. The write-ahead computer checks one lecture per module per run, earliest first (Sonnet
+on your subscription, not the API). A step is hidden only if a first check says one or two earlier steps teach all of it, a second,
+separate check finds nothing missing from them, and every number, name and abbreviation in it appears in an earlier
+step that stays. Questions go through the same checks on their marking points, against one earlier question in the same
+format, so a question that brings together ideas tested separately always stays. Never hidden: anything you've read or answered, end-of-section, data, new-scenario and
+calculation questions, a step the lecturer stressed (unless the one that stays is stressed too), a section's only step,
+or a step's only question. Nothing is deleted or reworded, and a lecture is checked again if its lesson changes. New
+lessons are checked the same way after they are written (telling the writer not to repeat itself made it drop facts).
+Repeats between lectures are left alone: they are useful review.
+
 **Time estimates.** Each lecture shows roughly how long it takes and how much is left (lecture list, home button,
 lesson header): reading time per step plus a time per question type (fill-the-gap 30 s, multiple choice 35 s,
 put-in-order 50 s, short answer 100 s, with an allowance for repeats). After 5 answers of a type, your own median
