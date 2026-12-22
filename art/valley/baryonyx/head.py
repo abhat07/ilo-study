@@ -40,16 +40,16 @@ def jw2w(p, gape):
 mm = 1e-3
 # u:      top, lip, half-width, palate height above lip
 UP = np.array([
- [0,      -4, -26,   9,   4], [4,    12, -40,  25,   8], [15,   32, -48,  42,  16], [45,  50, -48,  57,  24],
- [80,     57, -38,  59,  26], [112,  57, -31,  51,  24], [138,  56, -44,  45,  28], [175, 55, -78,  47,  40],
- [225,    55, -95,  53,  48], [290,  57, -92,  56,  50], [370,  63, -77,  58,  46], [460, 72, -66,  66,  42],
+ [0,      -4, -26,   9,   4], [4,    12, -40,  25,   8], [15,   29, -48,  41,  16], [45,  46, -48,  56,  24],
+ [80,     51, -39,  58,  26], [112,  52, -32,  54,  24], [138,  53, -44,  49,  28], [175, 54, -76,  47,  40],
+ [225,    55, -93,  50,  48], [290,  57, -91,  54,  50], [370,  63, -77,  58,  46], [460, 72, -66,  66,  42],
  [560,    88, -64,  82,  42], [650, 104, -70,  99,  44], [720, 117, -80, 113,  48], [780,122, -92, 125,  52],
  [840,   123, -104, 134,  56], [900, 119, -116, 138, 60], [950, 108, -122, 132, 62]])
 # cross-section landmark fractions (width fraction, height fraction) at a few stations, four points top -> lip
 SHAPE = {
  0:   [(.55, .90), (.90, .66), (1.0, .36), (.97, .12)],
- 80:  [(.52, .94), (.86, .72), (1.0, .40), (.98, .13)],
- 140: [(.50, .94), (.84, .72), (.97, .42), (1.0, .14)],
+ 80:  [(.58, .955), (.90, .76), (1.0, .44), (.98, .14)],
+ 140: [(.56, .95), (.88, .74), (.98, .44), (1.0, .14)],
  230: [(.42, .95), (.76, .76), (.92, .46), (1.0, .15)],
  370: [(.34, .96), (.66, .77), (.88, .46), (1.0, .14)],
  560: [(.33, .97), (.60, .80), (.80, .50), (1.0, .17)],
@@ -113,18 +113,20 @@ def add_head(m, gape=11.0, h=0.0025):
     m.group('skull', .13)
     m.vol('skull', upper(h), rot=SK)
     # brow: low bump before the eye, running back over it
-    m.tube('skull', W((700, 50, 92, 3, 3), (738, 66, 97, 11, 9), (765, 77, 97, 17, 13), (795, 86, 88, 15, 11), (835, 92, 82, 14, 11), (880, 84, 74, 12, 9), (920, 66, 62, 5, 5)), .02, wide=out)
+    m.tube('skull', W((700, 50, 92, 3, 3), (738, 66, 97, 11, 9), (765, 77, 97, 17, 13), (795, 93, 85, 17, 12), (835, 98, 78, 15, 11), (880, 88, 70, 12, 9), (920, 66, 62, 5, 5)), .02, wide=out)
     # cheek ridge under the eye to the jaw corner
     m.tube('skull', W((560, 56, -26, 5, 5), (640, 76, -30, 12, 8), (720, 98, -38, 18, 11), (820, 120, -54, 23, 13), (900, 130, -78, 26, 14), (950, 118, -98, 20, 12)), .035, wide=U)
     # rounded bony shoulder along the snout, above the front hollow
-    m.tube('skull', W((300, 22, 36, 4, 4), (400, 31, 48, 9, 7), (520, 38, 64, 13, 9), (640, 47, 82, 15, 10), (735, 58, 97, 12, 9)), .03, wide=out)
+    m.tube('skull', W((330, 24, 38, 4, 4), (430, 31, 50, 8, 6), (540, 39, 66, 11, 8), (650, 50, 83, 15, 10), (735, 60, 96, 13, 10)), .045, wide=out)
+    # soft pad under the eye
+    m.tube('skull', W((765, 82, 30, 6, 4), (795, 90, 20, 15, 9), (835, 96, 20, 15, 9), (868, 98, 32, 6, 5)), .03, wide=U)
     # midline crest: thin triangle just ahead of the eyes
     m.tube('skull', W((610, 0, 84, 5, 6), (680, 0, 104, 14, 7.5), (735, 0, 122, 27, 8), (768, 0, 131, 33, 8), (792, 0, 124, 27, 8), (825, 0, 110, 14, 7)), .018, wide=U)
     # hollows: front-of-eye opening and behind-eye opening read faintly through skin
-    m.tube('skull', W((440, 82, 0, 8, 6), (560, 98, 14, 20, 14), (650, 110, 30, 27, 17), (725, 122, 44, 18, 13)), .035, 1, wide=U)
+    m.tube('skull', W((500, 91, 6, 8, 6), (580, 102, 16, 20, 13), (660, 112, 30, 26, 16), (725, 122, 42, 18, 13)), .05, 1, wide=U)
     m.tube('skull', W((872, 146, 52, 14, 12), (886, 152, 14, 24, 14), (893, 158, -26, 14, 10)), .03, 1, wide=F)
     # nostril mound
-    m.tube('skull', W((180, 36, 2, 12, 9), (225, 38, 14, 16, 10), (275, 36, 22, 8, 6)), .02, wide=U)
+    m.tube('skull', W((190, 34, 2, 10, 7), (225, 37, 13, 15, 10), (275, 36, 22, 8, 6)), .02, wide=U)
     # --- jaw
     m.group('jaw', .0)
     m.vol('jaw', lower(h), rot=jaw_rot(gape) @ np.vstack([SK, [0, 0, 1]]))
@@ -136,28 +138,26 @@ def add_head(m, gape=11.0, h=0.0025):
     a = W((905, 0, 20, 80, 90)); d = J((60, 0, -50, 80, 90))
     m.tube('cheek', np.vstack([a, d]), .05, wide=F)
     m.tube('cheek', np.vstack([W((930, 78, 20, 60, 34)), W((985, 74, -20, 85, 44)), W((1060, 60, -30, 80, 44))]), .06, wide=U)
-    a2 = W((850, 104, -84, 30, 7)); b2 = J((145, 94, 30, 32, 9))
-    m.tube('cheek', np.vstack([a2, (a2 + b2) / 2 * [1, .95, 1, .8, .9], b2]), .025, wide=F)
     # --- mouth hollow behind the tooth rows
     m.group('mouth', .012, 1)
     A = lambda u, sj, r1, r2: np.r_[((sk2w([u * mm, 0, np.interp(u, UP[:, 0], UP[:, 2] + UP[:, 4] * .8) * mm])[0] + jw2w([sj * mm, 0, 0], gape)[0]) / 2)[:3], r1 * mm, r2 * mm]
     m.tube('mouth', [A(660, 315, 50, 30), A(720, 255, 66, 36), A(790, 190, 74, 36), A(860, 115, 64, 28), A(910, 70, 36, 18), A(940, 45, 16, 9)], .0, wide=out)
     # --- eye: socket carved, then lids wrapped round the ball
-    yc = surf_y(m, *EYE) - .52 * ER
+    yc = surf_y(m, *EYE) - .70 * ER
     m.eye = sk2w([EYE[0] * mm, yc, EYE[1] * mm])[0]
     m.group('socket', .008, 1)
     e = np.array([EYE[0] * mm, yc, EYE[1] * mm])
     m.tube('socket', sk2w([[e[0], yc - .01, e[2], ER * .94, ER * .70], [e[0], yc + .05, e[2], ER * .96, ER * .74]]), 0, wide=F)
     m.group('lids', .006)
     for up_, tilt in ((1, .66), (-1, .62)):
-        for k, (r, off) in enumerate(((.0050, 0), (.0100, .55), (.0115, 1.05))):   # rim, then two fuller folds outside it
+        for k, (r, off) in enumerate(((.0042, 0), (.0070, .55), (.0080, 1.05))):   # rim, then two fuller folds outside it
             L = []
             for t in np.linspace(0, np.pi, 11):
                 a, q = np.cos(t) * (1.02 + .16 * k), np.sin(t) * (tilt + (.26 if up_ > 0 else .30) * k) * up_
                 q += -.10 * np.cos(t) * (1 if up_ > 0 else 1)          # inner corner sits a little lower
                 R = 1.10 - .06 * k
-                o = max(np.sqrt(max(R ** 2 - min(a * a + q * q, R ** 2 * .93), .0)), (0, .56, .44)[k])
-                L.append([e[0] - a * ER, yc + o * ER - .002 * k - .003 * (abs(np.cos(t)) > .95), e[2] + q * ER, r * (.65 + .35 * np.sin(t))])
+                o = max(np.sqrt(max(R ** 2 - min(a * a + q * q, R ** 2 * .93), .0)), ((0, .62, .54) if up_ > 0 else (0, .78, .72))[k])
+                L.append([e[0] - a * ER, yc + o * ER - (.002 if up_ > 0 else .001) * k - .003 * (abs(np.cos(t)) > .95), e[2] + q * ER, r * (.65 + .35 * np.sin(t))])
             m.tube('lids', sk2w(L), .006, n=30)
     m.group('nostril', .006, 1)
     ys = [surf_y(m, 205, 8) / mm, surf_y(m, 228, 15) / mm, surf_y(m, 252, 20) / mm]
@@ -203,7 +203,7 @@ def teeth(gape):
         L = np.interp(u, [150, 185, 225, 270, 330, 420, 560, 740], [14, 27, 40, 38, 29, 21, 14, 7])
         up.append((u, L, 2.6 + L * .088)); u += 13 + L * .30
     for i, (u, L, r) in enumerate(up):
-        L *= rng.choice([1, 1, 1, .55]) * rng.uniform(.82, 1.12); w = f(UP, u, 3) * .84
+        L *= (rng.choice([1, 1, 1, .55]) if i > 6 else 1) * rng.uniform(.84, 1.10); w = f(UP, u, 3) * .84
         if u < 40: w = np.interp(u, [0, 12, 27, 40], [4, 24, 42, 49])
         v = f(UP, u, 2); ou = .16 if u < 130 else .10
         fw = np.interp(u, [0, 60, 130, 300], [.22, .05, -.05, -.10])
@@ -216,7 +216,7 @@ def teeth(gape):
     while s_ > 250:
         L = np.interp(s_, [250, 420, 600, 760, 872], [6, 11, 15, 18, 20]); lo.append((s_, L, 2.2 + L * .09)); s_ -= 11 + L * .30
     for s_, L, r in lo:
-        L *= rng.choice([1, 1, 1, .55]) * rng.uniform(.80, 1.15); w = np.interp(s_, LO[::-1, 0], LO[::-1, 3]) * .84; t = np.interp(s_, LO[::-1, 0], LO[::-1, 1])
+        L *= (rng.choice([1, 1, 1, .55]) if s_ < 880 else 1) * rng.uniform(.82, 1.12); w = np.interp(s_, LO[::-1, 0], LO[::-1, 3]) * .84; t = np.interp(s_, LO[::-1, 0], LO[::-1, 1])
         if s_ > 900: w = np.interp(s_, [900, 922, 936, 948], [40, 31, 18, 4])
         fw = np.interp(s_, [600, 880, 940], [-.08, .1, .42])
         a = np.array([s_, w, t - 10]) * mm; b = np.array([s_ + fw * L, w + .10 * L, t + L]) * mm

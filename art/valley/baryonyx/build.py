@@ -47,7 +47,7 @@ if __name__ == '__main__':
         def want(P):
             g = dict(zip(m.gn, m.groups_at(P).T))
             hd = np.minimum(np.minimum(g['skull'], g['jaw']), g['cheek'])
-            t = np.full(len(P), fine * 2.4)
+            t = np.full(len(P), fine * 2.1)
             t = np.where((hd < .03) & (P[:, 0] > HIP - 1.05), fine, t)
             ex = np.minimum.reduce([g[k] for k in m.gn if k[:3] in ('toe', 'fin')])
             return np.where(ex < .04, np.minimum(t, fine * 1.5), t)

@@ -88,7 +88,7 @@ if __name__ == '__main__':
         d = dict(np.load(f'{src}/{n}.npz')); V = d['V'].astype(float)
         if n == 'skin':
             limb = np.minimum.reduce([G[k] for k in ('leg', 'toe1', 'toe2', 'toe3', 'toe4')])
-            wl = np.maximum(smoothstep(.09, -.01, limb) * smoothstep(-.85, -.30, V[:, 0]), smoothstep(1.0, .95, V[:, 2])) * (V[:, 0] < .9)
+            wl = smoothstep(.09, .01, limb) * smoothstep(-.85, -.30, V[:, 0]) * (V[:, 0] < .9)
             arm = np.minimum.reduce([G[k] for k in ('arm', 'fin1', 'fin2', 'fin3')])
             wa = smoothstep(.05, -.01, arm)
         elif n == 'claw': wl, wa = (V[:, 0] < .9) * 1., (V[:, 0] > .9) * 1.

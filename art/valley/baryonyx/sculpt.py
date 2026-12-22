@@ -44,10 +44,11 @@ def fields(P, N, G):
     h = np.zeros(len(P))
     hd_ = np.minimum(G['skull'], G['jaw'])
     trunk = smoothstep(.0, .05, np.minimum(G['leg'], G['arm']) + .02)
-    offhead = smoothstep(.015, .10, np.minimum(np.minimum(G['skull'], G['jaw']), G['cheek']))
+    offhead = smoothstep(-.015, .05, np.minimum(np.minimum(G['skull'], G['jaw']), G['cheek']))
+    offhead = np.maximum(offhead, smoothstep(950, 1040, skull_uv(A)[0]))
     # neck rings: strongest on the throat side, softer on the flank of the neck, none on the nape
     s, up = axis_s(A, NECK)
-    m = smoothstep(.80, 1.0, d) * smoothstep(2.15, 1.70, d) * offhead * trunk
+    m = smoothstep(.76, .92, d) * smoothstep(2.15, 1.70, d) * offhead * trunk
     h += .0085 * m * smoothstep(.13, -.10, up) * np.interp(d, [1.0, 1.35, 1.6], [.45, .7, 1]) * fold_lines(A, s + .35 * up, .062, 21, warp=.8, rough=.7)
     h += .0040 * m * smoothstep(.24, .02, up) * fold_lines(A, s - .2 * up, .034, 22, warp=.9, rough=.8)
     # flank between ribcage and thigh, hanging a little forward
@@ -94,7 +95,7 @@ def fields(P, N, G):
     a, q = (u - EYE[0]) / (ER * 1e3), (v - EYE[1]) / (ER * 1e3)
     r = np.hypot(a / 1.18, q / 1.0)
     m = near * smoothstep(1.02, 1.30, r) * smoothstep(3.0, 1.5, r) * smoothstep(45, 60, w)
-    h += .0019 * m * fold_lines(A, r * ER + .004 * noise(A, .03, 33), .0098, 31, warp=.22, rough=.75)
+    h += .0016 * m * fold_lines(A, r * ER + .004 * noise(A, .03, 33), .0098, 31, warp=.22, rough=.75)
     # creases fanning back from the corner of the mouth across the jaw muscle
     a, q = u - 800, v + 98
     r = np.hypot(a, q) + 1e-6; ang = np.arctan2(q, a)
@@ -103,7 +104,8 @@ def fields(P, N, G):
     # faint wrinkling on the snout sides
     m = near * smoothstep(150, 260, u) * smoothstep(780, 600, u) * smoothstep(-70, -40, v) * smoothstep(20, 40, w)
     h += .0011 * m * fold_lines(A, (u * .55 + v) * 1e-3, .014, 34, warp=.8)
-    return h
+    r = np.hypot((u - EYE[0]) / 1.15, v - EYE[1]) / (ER * 1e3)
+    return h * (1 - near * smoothstep(1.12, .95, r) * smoothstep(40, 55, w))
 
 
 def folds(b, R):
@@ -121,7 +123,7 @@ def folds(b, R):
     S([(.27, 1.02), (.205, .86), (.10, .68), (.01, .56)], .018, .006, .4, (.3, .3))
     S([(.40, 1.00), (.32, .84), (.185, .66), (.06, .54)], .016, .005, .4, (.3, .3))
     # shoulder: blade edge, arm-chest crease, armpit folds
-    S([(1.40, 1.98), (1.47, 1.80), (1.45, 1.60), (1.37, 1.44)], .026, .008, .5, (.45, .2))
+    S([(1.40, 1.98), (1.47, 1.80), (1.45, 1.60), (1.37, 1.44)], .030, .005, .4, (.45, .2))
     S([(1.62, 1.98), (1.70, 1.80), (1.73, 1.62), (1.69, 1.48)], .026, .007, .5, (.5, .3))
     # upper arm: front and back muscle split, elbow folds
     # neck: long muscle divisions, then slack rings that follow the bend
@@ -140,13 +142,11 @@ def face(b, gape):
     S(W2((150, -30), (190, -58), (240, -70), (330, -58), (460, -42), (600, -40), (720, -58), (800, -74)), .0075, .0020, .5, (.1, .2))
     S(J((840, -34), (700, -20), (560, -6), (420, 10), (300, 26), (220, 32)), .0075, .0018, .5, (.1, .2))
     S(J((900, -72), (760, -72), (620, -58), (480, -52), (360, -58)), .012, .0022, .3, (.2, .4))
-    S(W2((470, 34), (560, 42), (650, 60), (730, 74)), .013, .0035, .5, (.3, .3))
-    S(W2((480, -8), (580, -4), (680, 6), (750, 26)), .013, .0030, .5, (.3, .3))
+    S(W2((470, 34), (560, 42), (650, 60), (730, 74)), .015, .0012, .4, (.3, .3))
+    S(W2((480, -8), (580, -4), (680, 6), (750, 26)), .015, .0014, .4, (.3, .3))
     # throat pouch lines along the jaw
     for i in range(4):
         S(J((420 - i * 10, -92 + i * 1), (280, -108 + i * 12), (150, -112 + i * 18), (40, -100 + i * 24)), .008, .003, .7, (.4, .3))
-    # snout tip: pinch crease behind the spoon
-    S(W2((128, 46), (136, 14), (142, -18), (146, -44)), .010, .0025, .5, (.4, .1))
 
 
 def wrinkle_field(P, dirs, wave, warp, seed):
@@ -181,7 +181,7 @@ def scale_size(A, N, G, k=1.0):
     fin = smoothstep(.015, -.005, np.minimum.reduce([G[n] for n in ('fin1', 'fin2', 'fin3')]))
     s = s * (1 - fin) + fin * (.0075 + .003 * smoothstep(.1, .8, N[:, 0]))
     hd = np.minimum(np.minimum(G['skull'], G['jaw']), G['cheek'])
-    head = smoothstep(.05, .0, hd) * smoothstep(1.15, .95, d)
+    head = smoothstep(.05, .0, hd) * smoothstep(1.15, .95, d) * smoothstep(1080, 950, u)
     f = .0072 + .0030 * smoothstep(60, 110, v) + .0022 * smoothstep(400, 100, u) + .0022 * smoothstep(780, 900, u)
     r = np.hypot(u - EYE[0], v - EYE[1])
     f = f * np.interp(r, [20, 60, 110], [.62, .75, 1])
@@ -197,14 +197,18 @@ def scale_layer(V, N, G, amp=1.0, k=1.0):
     from body import SP
     A = V * [1, 0, 1] + np.abs(V) * [0, 1, 0]
     NA = N * np.where(V[:, 1:2] < 0, [1, -1, 1], [1, 1, 1])
-    size = scale_size(A, NA, G, k)
+    size = scale_size(A, NA, G, k * .82)
     d = HIP - A[:, 0]
     offhead = smoothstep(.0, .08, np.minimum(np.minimum(G['skull'], G['jaw']), G['cheek']))
     half = np.where(V[:, 1] >= 0)[0]
     rng = np.random.default_rng(4)
     want = size * rng.uniform(.82, 1.22, len(size))
     pick = half if len(half) < 1.2e6 else rng.choice(half, 1200000, replace=False)
-    sd = pick[scale_seeds(A[pick], want[pick])]
+    # scattered feature scales, laid down first so the small ones pack round them
+    body = offhead[pick] * smoothstep(1.0, 1.4, A[pick, 2])
+    f = scale_seeds(A[pick], np.where(body > .5, .075 + .05 * rng.random(len(pick)), 9.), 9); f = f[body[f] > .5]
+    big = np.zeros(len(size), bool); big[pick[f]] = True; want[big] *= 2.5
+    sd = pick[scale_seeds(A[pick], want[pick], first=big[pick])]
     # mirrored neighbours close the pattern over the midline
     P = np.vstack([A[sd], A[sd] * [1, -1, 1]])
     dd, i = cKDTree(P).query(A, k=4, workers=-1)
@@ -213,10 +217,10 @@ def scale_layer(V, N, G, amp=1.0, k=1.0):
         s = (dd[:, q] ** 2 - dd[:, 0] ** 2) / (2 * np.linalg.norm(P[i[:, q]] - P[i[:, 0]], axis=1) + 1e-9)
         b = np.minimum(b, s)
     cell = i[:, 0] % len(sd)
-    c = size[sd][cell]
+    c = (size * np.where(big, 1.7, 1))[sd][cell]
     rnd = rng.random(len(sd))[cell]
     dome = 1 - np.exp(-(b / (.17 * c)) ** 1.25)
-    h = .088 * c * (dome - .75) * (.75 + .5 * rnd)
+    h = .076 * c * (dome - .75) * (.75 + .5 * rnd) * np.where(big[sd][cell], 1.5, 1)
     # raised, keeled midline scutes: small, blunt, evenly spaced
     x = A[:, 0]
     top = np.interp(d, SP[:, 0], SP[:, 1])
@@ -232,4 +236,7 @@ def scale_layer(V, N, G, amp=1.0, k=1.0):
     u, _ = skull_uv(A)
     h = h * inner + line * .0011 * np.sin(u / 2.6 + 1.2 * np.abs(A[:, 1]) / .03) * smoothstep(-.2, -.8, N[:, 2]); inner = 1
     fine = .0009 * fold_lines(A, A[:, 0] * .8 + A[:, 2] * .3, .021, 41, warp=.7) * offhead * smoothstep(.5, 1.0, A[:, 2])
+    from head import EYE, ER
+    uu, vv = skull_uv(A); r = np.hypot((uu - EYE[0]) / 1.15, vv - EYE[1]) / (ER * 1e3)
+    h *= 1 - .8 * smoothstep(1.15, .95, r) * smoothstep(1.2, 1.0, d) * (A[:, 1] > .04)
     return amp * h * inner + fine, cell, np.clip(b / (.35 * c), 0, 1), rnd, line
