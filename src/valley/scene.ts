@@ -90,6 +90,12 @@ const valley = {
   },
   /** Several shots on one sheet, two across. */
   async sheet(shots: Shot[], path: string) { const w = 960, h = 600, c = document.createElement('canvas'); c.width = w * 2; c.height = h * Math.ceil(shots.length / 2); for (const [i, o] of shots.entries()) c.getContext('2d')!.drawImage(await valley.shot({ w, h, ...o }), (i % 2) * w, Math.floor(i / 2) * h); await save(c, path); },
+  /** Pictures for a clip, 12 a second, 25 to a sheet. `cue(second)` is called before each one and may move the camera or change the light. */
+  async film(seconds: number, cue: (at: number) => void, path: string) {
+    await ready; renderer.setAnimationLoop(null); fill(animals.length); for (let i = 0; i < 240; i++) herd.step(1 / 60); const w = 720, h = 450, c = document.createElement('canvas'), g = c.getContext('2d')!; size(w, h, 2, false); gaze.set({}); sky.set(0);
+    for (let n = 0; n < seconds * 12; n++) { const k = n % 25; if (!k) { c.width = w * 5; c.height = h * 5; } cue(n / 12); for (let i = 0; i < 5; i++) advance(1 / 60); paint(0); g.drawImage(renderer.domElement, (k % 5) * w, Math.floor(k / 5) * h, w, h); if (k === 24 || n + 1 >= seconds * 12) await save(c, `${path}-${String(Math.floor(n / 25)).padStart(2, '0')}.jpg`); }
+    size(); last = performance.now(); renderer.setAnimationLoop(frame);
+  },
   /** At 2880 x 1800. `cost`: milliseconds a frame when the graphics chip is kept busy (waiting after every frame lets it slow its clock, and the numbers wander). `gap`: real time between frames on screen, what the eye sees. */
   async perf(count: number, o: Shot = {}, seconds = 6) {
     await ready; renderer.setAnimationLoop(null); if (animals.length !== count) fill(count); size(1440, 900, 2, false); gaze.set(o.animal !== undefined ? { target: animals[o.animal], close: o.close } : o); sky.set(o.night ? 1 : 0);
