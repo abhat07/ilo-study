@@ -63,12 +63,14 @@ const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !
 function dress() { for (const a of animals) { const near = camera.position.distanceTo(ball.center.set(a.walker.x, 1.2, a.walker.z)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
 renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
 function paint(dt: number) { mirrorsTurn = !mirrorsTurn; river.time.value += dt; if (mirrorsTurn || !dt) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
-let last = 0, shown = 0; const times: number[] = [];
+let last = 0, shown = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];
 function frame(now: number) {
   const ms = Math.min(100, now - last); last = now; advance(ms / 1000); paint(ms / 1000); times.push(ms); if (times.length > 120) times.shift();
+  // a Mac without a fan slows down when hot: if more than 10 frames in 120 are late, draw a little less finely, down to 1.5 pixels a point, until the page is opened again
+  if (times.length === 120 && sharp > 1.5 && times.filter((t) => t > 25).length > 10) { sharp -= 0.25; times.length = 0; size(); }
   if (now - shown > 500) { shown = now; $('stats').textContent = `${Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0))} frames a second`; }
 }
-function size(w = innerWidth, h = innerHeight, ratio = Math.min(2, devicePixelRatio), style = true) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, style); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function size(w = innerWidth, h = innerHeight, ratio = sharp, style = true) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, style); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => size()); size();
 const press = (night: boolean) => { sky.go(night ? 1 : 0); for (const b of $('light').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.textContent === 'Moonlight') === night)); };
 for (const n of ['Day', 'Moonlight']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => press(n === 'Moonlight'); $('light').append(b); }
@@ -79,9 +81,9 @@ const ready = Promise.all(Object.entries(KINDS).map(async ([k, v]) => [k, await 
 ready.catch((e: unknown) => { $('stats').textContent = `Could not load the animals: ${String(e)}`; });
 
 // ---- pictures and timing
-interface Shot { x?: number; z?: number; far?: number; animal?: number; turn?: number; close?: number; w?: number; h?: number; t?: number; night?: boolean }
+interface Shot { x?: number; z?: number; far?: number; animal?: number; turn?: number; close?: number; w?: number; h?: number; t?: number; night?: boolean; ratio?: number }
 const valley = {
-  ready, save, plants, get animals() { return animals; }, gaze, renderer, scene, land, river, flora, contact, sky,
+  ready, save, plants, get sharp() { return sharp; }, get animals() { return animals; }, gaze, renderer, scene, land, river, flora, contact, sky,
   /** The herd restarts and runs `t` seconds first, so the same call always gives the same picture. */
   async shot(o: Shot) {
     await ready; renderer.setAnimationLoop(null); fill(animals.length); for (let i = 0; i < (o.t ?? 4) * 60; i++) herd.step(1 / 60);
@@ -93,12 +95,12 @@ const valley = {
   /** Pictures for a clip, 12 a second, 25 to a sheet. `cue(second)` is called before each one and may move the camera or change the light. */
   async film(seconds: number, cue: (at: number) => void, path: string) {
     await ready; renderer.setAnimationLoop(null); fill(animals.length); for (let i = 0; i < 240; i++) herd.step(1 / 60); const w = 720, h = 450, c = document.createElement('canvas'), g = c.getContext('2d')!; size(w, h, 2, false); gaze.set({}); sky.set(0);
-    for (let n = 0; n < seconds * 12; n++) { const k = n % 25; if (!k) { c.width = w * 5; c.height = h * 5; } cue(n / 12); for (let i = 0; i < 5; i++) advance(1 / 60); paint(0); g.drawImage(renderer.domElement, (k % 5) * w, Math.floor(k / 5) * h, w, h); if (k === 24 || n + 1 >= seconds * 12) await save(c, `${path}-${String(Math.floor(n / 25)).padStart(2, '0')}.jpg`); }
+    for (let n = 0; n < seconds * 12; n++) { const k = n % 25; if (!k) { c.width = w * 5; c.height = h * 5; } cue(n / 12); for (let i = 0; i < 5; i++) advance(1 / 60); river.time.value += 5 / 60; paint(0); g.drawImage(renderer.domElement, (k % 5) * w, Math.floor(k / 5) * h, w, h); if (k === 24 || n + 1 >= seconds * 12) await save(c, `${path}-${String(Math.floor(n / 25)).padStart(2, '0')}.jpg`); }
     size(); last = performance.now(); renderer.setAnimationLoop(frame);
   },
   /** At 2880 x 1800. `cost`: milliseconds a frame when the graphics chip is kept busy (waiting after every frame lets it slow its clock, and the numbers wander). `gap`: real time between frames on screen, what the eye sees. */
   async perf(count: number, o: Shot = {}, seconds = 6) {
-    await ready; renderer.setAnimationLoop(null); if (animals.length !== count) fill(count); size(1440, 900, 2, false); gaze.set(o.animal !== undefined ? { target: animals[o.animal], close: o.close } : o); sky.set(o.night ? 1 : 0);
+    await ready; renderer.setAnimationLoop(null); if (animals.length !== count) fill(count); size(1440, 900, o.ratio ?? 2, false); gaze.set(o.animal !== undefined ? { target: animals[o.animal], close: o.close } : o); sky.set(o.night ? 1 : 0);
     const gl = renderer.getContext(), px = new Uint8Array(4), cost: number[] = [], cpu: number[] = [], gaps: number[] = [], draw = () => { const t = performance.now(); advance(1 / 60); paint(1 / 60); cpu.push(performance.now() - t); }, wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), end = performance.now() + seconds * 500;
     for (let i = 0; i < 10; i++) draw(); wait(); while (performance.now() < end) { const t = performance.now(); for (let i = 0; i < 12; i++) draw(); wait(); cost.push((performance.now() - t) / 12); await new Promise((r) => setTimeout(r)); }
     await new Promise<void>((done) => { setTimeout(done, seconds * 500 + 1500); let was = 0, n = 0; const stop = performance.now() + seconds * 500; renderer.setAnimationLoop((now) => { draw(); if (n++ > 10) gaps.push(now - was); was = now; if (performance.now() > stop) done(); }); }); renderer.setAnimationLoop(null);

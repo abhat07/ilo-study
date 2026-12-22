@@ -50,7 +50,7 @@ const shapes: Record<string, (far: boolean, seed: number) => Look> = {
     const leaf = new Shape(), wood = new Shape(), r = random(seed), tall = 2.5, lean = v((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5), pts = [0, 0.3, 0.7, 1].map((t) => v(lean.x * t * t, tall * t - 0.15, lean.z * t * t)), top = pts[3].clone(), n = far ? 11 : 21;
     wood.stem(pts, [0.24, 0.17, 0.15, 0.17], far ? 5 : 9, { rough: 0.3, tint: (t) => 0.62 - 0.25 * t, seed });
     for (let i = 0; i < n; i++) { const q = i / n; leaf.frond('treefern', top, i * GOLD + r() * 0.3, lerp(0.35, 1.15, q) + (r() - 0.5) * 0.12, lerp(1.0, 1.35, r()), 1.75 + r() * 0.45, { segs: far ? 2 : 6, fold: far ? 0 : 0.12, wide: far ? 1.3 : 1.1, shade: [0.3, 1.05], heart: top.clone().add(v(0, -0.9, 0)), soft: 0.35, roll: (r() - 0.5) * 0.25 }); }
-    for (let i = 0; i < (far ? 4 : 9); i++) leaf.frond('treefern', top.clone().add(v(0, -0.08, 0)), i * GOLD + 1 + r(), -0.55 - r() * 0.3, 0.75, 1.15 + r() * 0.5, { segs: far ? 1 : 3, wide: 0.7, tint: DEAD, shade: [0.3, 0.75] });
+    for (let i = 0; i < (far ? 6 : 9); i++) leaf.frond('treefern', top.clone().add(v(0, -0.08, 0)), i * GOLD + 1 + r(), -0.55 - r() * 0.3, 0.75, 1.15 + r() * 0.5, { segs: far ? 1 : 3, wide: far ? 0.95 : 0.7, tint: DEAD, shade: [0.3, 0.75] });
     return { leaf, wood };
   },
   cycad(far, seed) {
