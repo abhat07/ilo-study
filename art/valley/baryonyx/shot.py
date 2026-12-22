@@ -36,7 +36,10 @@ if __name__ == '__main__':
         vs.append(dict(out=f'{t}/{n}.png', at=at, dir=d, scale=sc, res=[int(w * a.px), int(h * a.px)], **(ex[0] if ex else {})))
     ms = [dict(npz=os.path.abspath(m.split(':')[0]), mat=(m.split(':') + ['clay'])[1]) for m in a.mesh]
     json.dump(dict(meshes=ms, views=vs, samples=a.samples, color=a.color, studio=a.studio), open(t + '/j.json', 'w'))
-    r = subprocess.run([BL, '-b', '-P', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'render.py'), '--', t + '/j.json'], capture_output=True, text=True)
+    here = os.path.dirname(os.path.abspath(__file__)); glb = a.mesh[0].endswith('.glb') or a.mesh[0].endswith('.glb+pose')
+    r = subprocess.run([BL, '-b', '-P', os.path.join(here, 'glbshot.py'), '--', os.path.abspath(a.mesh[0].replace('+pose', '')), t + '/j.json', '1' if a.mesh[0].endswith('+pose') else '0', t] if glb
+                       else [BL, '-b', '-P', os.path.join(here, 'render.py'), '--', t + '/j.json'], capture_output=True, text=True)
+    print(*[l for l in r.stdout.split('\n') if l.startswith('>>')])
     if 'Error' in r.stdout + r.stderr: print((r.stdout + r.stderr)[-1500:])
     ims = [Image.open(v['out']).convert('RGB') for v in vs]
     W = a.px * 6; rows, x, cur = [], 0, []

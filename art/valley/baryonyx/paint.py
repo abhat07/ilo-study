@@ -8,8 +8,8 @@ from sculpt import skull_uv, GAPE
 from head import EYE, ER, mouth_lining
 
 lin = lambda *c: (np.array(c, float) / 255) ** 2.2
-PAL = dict(rust=lin(186, 92, 40), amber=lin(212, 130, 62), brick=lin(128, 58, 34), back=lin(78, 45, 32), band=lin(38, 28, 27), cream=lin(226, 205, 166), peach=lin(214, 158, 108),
-           slate=lin(78, 84, 90), slate2=lin(118, 122, 122), pale=lin(168, 164, 150), crest=lin(232, 128, 30), crest2=lin(196, 52, 26), mouth=lin(168, 78, 72), gum=lin(112, 58, 60), throat=lin(96, 28, 30),
+PAL = dict(rust=lin(170, 98, 58), amber=lin(200, 138, 84), brick=lin(122, 66, 44), back=lin(74, 50, 40), band=lin(40, 32, 32), cream=lin(218, 202, 170), peach=lin(202, 156, 114),
+           slate=lin(84, 88, 92), slate2=lin(134, 134, 128), pale=lin(168, 164, 150), crest=lin(232, 128, 30), crest2=lin(196, 52, 26), mouth=lin(168, 78, 72), gum=lin(112, 58, 60), throat=lin(96, 28, 30),
            horn=lin(40, 35, 32), horntip=lin(134, 116, 92), tooth=lin(232, 220, 190), root=lin(158, 122, 78), tongue=lin(186, 92, 86))
 
 
@@ -35,20 +35,25 @@ def skin(V, F, G, c):
     W = base + [0, 0, 0]
     n1, n2, n3 = noise(W, .55, 61, 3), noise(W, .16, 62, 3), noise(W, .045, 63, 2)
     top = np.interp(d, SP[:, 0], SP[:, 1]); bot = np.interp(d, SP[:, 0], SP[:, 2]); t = (z - bot) / (top - bot)
-    leg = S(.05, -.02, G['leg']); arm = S(.04, -.015, G['arm'])
+    leg = S(.05, -.02, G['leg']); arm = S(.04, -.015, np.minimum.reduce([G[n] for n in ('arm', 'fin1', 'fin2', 'fin3')]))
     # height used for shading runs past the trunk onto the limbs, so there is no line where they join
     ht = np.where(d < 4.3, S(1.05, 2.25, z + .10 * np.clip(1.5 - d, 0, 1) - np.interp(d, [.8, 1.3, 1.9, 2.4], [.62, .60, .22, 0])), np.clip(t, 0, 1) * .62 + .33)
+    outer = S(-.25, .45, NA[:, 1])
+    ht = np.maximum(ht, leg * (.18 + .50 * outer) * S(.55, 1.0, z)); ht = np.maximum(ht, S(.03, -.02, G['arm']) * (.14 + .48 * outer))
     ht = ht + .10 * n1 + .07 * n2 + .05 * n3
     C = mix(mix(P['cream'] * one[:, None], P['peach'], S(.16, .30, ht)), P['rust'], S(.24, .42, ht))
     C = mix(C, P['amber'], .75 * S(.05, .55, n1 + .4 * n2) * S(.2, .4, ht) * S(.85, .6, ht))
     C = mix(C, P['brick'], .8 * S(.0, .6, -n1 + .5 * n2) * S(.35, .55, ht))
     C = mix(C, P['back'], .88 * S(.72, .98, ht + .06 * n2))
+    C = mix(C, P['peach'], .7 * S(.30, .05, t + .12 * n2) * S(4.4, 5.0, d) * S(8.4, 7, d))
     # broken bands: faint blotches on the flank, firm rings down the tail
-    ph = d / np.interp(d, [1, 3, 5, 7, 8.7], [.30, .34, .33, .24, .17]) + .20 * np.sin(z * 5) + .55 * noise(W, .7, 64, 2) + .12 * n2 - .45 * (1 - np.clip(t, 0, 1)) * (d < 4.6)
-    b = S(.02, .52, np.sin(2 * np.pi * ph) + .55 * n2 + .22 * n3)
-    low = np.interp(d, [1, 2, 3.4, 4.6, 5.6, 8.7], [.62, .56, .52, .36, .14, -.2])
-    k = np.interp(d, [.9, 1.3, 2.2, 3.4, 4.6, 5.8, 8.7], [0, .62, .60, .66, .84, .95, .97])
-    broken = S(-.55, -.05, noise(W, .24, 65, 2) + np.interp(d, [2, 5.5], [.05, .55]))
+    lat = np.clip(1 - np.clip(t, 0, 1), 0, 1)
+    ph = d / np.interp(d, [1, 3, 5, 7, 8.7], [.36, .40, .37, .29, .20]) + .85 * noise(W, .8, 64, 2) + .16 * n2 - .45 * lat * (d < 4.6) + .28 * lat * noise(W * [1, 1, .2], .22, 68)
+    wid = .10 + .62 * noise(np.c_[np.round(ph) * 3.7, 0 * d, 0 * d], 3.3, 69) + .35 * lat * S(5, 6, d)      # each band has its own width
+    b = S(wid - .10, wid + .42, np.sin(2 * np.pi * ph) + .50 * n2 + .30 * n3)
+    low = np.interp(d, [1, 2, 3.4, 4.6, 5.6, 8.7], [.60, .56, .54, .40, .26, -.1])
+    k = np.interp(d, [.9, 1.3, 2.2, 3.4, 4.6, 5.8, 8.7], [0, .50, .52, .60, .74, .84, .90])
+    broken = S(-.42, .10, noise(W, .24, 65, 2) + np.interp(d, [2, 5.5, 8], [.02, .26, .5]))
     b = b * k * broken * S(low - .10, low + .14, np.clip(t, 0, 1.2) + .16 * n2 + .05 * n3) * (1 - .55 * leg * S(1.9, 1.5, z)) * (1 - .8 * arm)
     C = mix(C, P['band'], b)
     # small dark flecks scattered through the rust
@@ -57,8 +62,8 @@ def skin(V, F, G, c):
     # thigh bars, then slate shins, feet, forearms and hands
     bar = S(.15, .6, np.sin(2 * np.pi * (z / .20 + .35 * x + .4 * n1)) + .5 * n2) * leg * S(1.0, 1.15, z) * S(1.75, 1.5, z) * S(-.1, .3, NA[:, 1])
     C = mix(C, P['back'], .55 * bar)
-    zl = z + .10 * n1 + .05 * n2
-    ink = S(1.12, .72, zl) * (d > 2.6)
+    zl = z + .12 * n1 + .07 * n2 + .04 * n3
+    ink = S(1.22, .62, zl) * (d > 2.6)
     C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], S(-.2, .6, n2 + .4 * n3) * .6), .94 * ink)
     C = mix(C, P['band'], .45 * ink * S(.40, .06, z) + .25 * ink * S(.2, .6, n1 + n2))
     armd = arm * S(1.52, 1.20, z + .05 * n1 + .04 * n2)
@@ -69,8 +74,9 @@ def skin(V, F, G, c):
     J = S(.012, -.004, G['jaw'] - np.minimum(G['skull'], 1)) * hd
     face = hd * S(930, 700, um + .55 * (v < 0) * -v)
     C = mix(C, mix(P['slate'] * one[:, None], P['slate2'], .55 * S(-.2, .5, n2 + .5 * n3)), .95 * face)
-    C = mix(C, P['band'], .62 * hd * S(35, 100, v + 14 * n2) * S(900, 760, um) * S(.2, .8, NA[:, 2]))
-    C = mix(C, P['band'], .45 * hd * S(150, 30, u + 25 * n2) * S(-60, 20, v))
+    C = mix(C, P['band'], .42 * hd * S(35, 100, v + 14 * n2) * S(900, 760, um) * S(.2, .8, NA[:, 2]))
+    C = mix(C, P['band'], .28 * hd * S(150, 30, u + 25 * n2) * S(-60, 20, v))
+    mot = S(.10, .40, noise(W, .030, 71, 2)) ; C = mix(C, P['slate2'] * 1.15, .45 * mot * face); C = mix(C, P['back'], .40 * S(.12, .42, noise(W, .042, 72, 2)) * face)
     streak = np.exp(-((v - (-22 + .05 * (u - 600)) - 8 * n2) / 17) ** 2) * S(420, 600, um) * S(960, 840, um) * hd * (1 - J)
     C = mix(C, P['pale'], .72 * streak)
     lip = hd * (1 - J) * S(26, 8, v - np.interp(u, [0, 100, 140, 230, 370, 560, 780, 900], [-46, -34, -44, -95, -77, -64, -92, -116]) + 5 * n2) * S(20, 140, u)
@@ -85,7 +91,7 @@ def skin(V, F, G, c):
     line = c['line']; sm, big = cavity(V, F, normals(V, F))
     rnd, bd = c['rnd'], c['bd']
     C = C * (1 + (.30 * (rnd - .5)) * (1 - line))[:, None]
-    wash = np.clip(.52 * (1 - bd) ** 1.3 * (1 - line) + .55 * S(0, -.0030, big) + .25 * S(0, -.0012, sm), 0, .82)
+    wash = np.clip(.38 * (1 - bd) ** 1.3 * (1 - line) + .55 * S(0, -.0030, big) + .25 * S(0, -.0012, sm), 0, .82)
     C = mix(C, C * np.array([.30, .25, .25]), wash)
     dry = .34 * S(.0004, .0026, big) + .20 * S(.45, 1, bd) * S(.0, .0008, sm)
     C = mix(C, np.clip(C * 1.55 + .018, 0, 1), dry * (1 - line))
