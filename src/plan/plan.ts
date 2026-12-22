@@ -32,7 +32,7 @@ export interface PlanModuleIn {
   short: string;
   exam: string; // YYYY-MM-DD or ''
   lectures: PlanLecture[];
-  due: number; // recap questions due now
+  due: number; // reviews due today
   /** taught ILOs and their mastery (0..1) */
   weak: { id: string; text: string; mastery: number }[];
 }

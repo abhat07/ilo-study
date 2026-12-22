@@ -436,7 +436,7 @@ leaves the target on its exam day.
   answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
 * **Forecast.** The Plan page charts reviews newly due over the next 7 days, split by module. It counts questions
-  already on the device.
+  already on the device. The reviews due today on that page are the same count as Home's.
 * **The first exam first** (`deadline.ts`). While lessons are left, the module with the earlier exam leads each day and
   takes 60% of the day's lectures (more if it has more left), so it finishes some days before the other; the other then
   gets the whole day. The day itself is no longer than an even split. After the learn-by date the first exam's module does
