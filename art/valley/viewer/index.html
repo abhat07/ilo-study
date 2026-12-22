@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Baryonyx walking</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #a9a59d; font: 12px system-ui, sans-serif; color: #292824; }
+      canvas { display: block; }
+      #panel { position: fixed; left: 14px; bottom: 14px; max-width: min(690px, calc(100vw - 28px)); padding: 10px 12px; background: rgba(244,242,236,.94); border: 1px solid rgba(45,43,39,.22); border-radius: 5px; box-shadow: 0 2px 10px #302c2520; }
+      .row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 3px 0; }
+      .label { min-width: 50px; color: #656159; }
+      button { color: #302e29; background: #e9e6df; border: 1px solid #c9c5bc; border-radius: 3px; padding: 4px 8px; font: inherit; cursor: pointer; }
+      button:hover { background: #dedad1; }
+      button[aria-pressed="true"] { background: #34332f; border-color: #34332f; color: #f5f3ed; }
+      button:focus-visible { outline: 2px solid #187e79; outline-offset: 2px; }
+      #stats { color: #5f5b53; padding-top: 4px; }
+    </style>
+  </head>
+  <body>
+    <div id="panel" aria-label="Viewer controls">
+      <div class="row" id="move"><span class="label">Move</span></div>
+      <div class="row" id="camera"><span class="label">Camera</span></div>
+      <div class="row" id="time"><span class="label">Time</span></div>
+      <div class="row" id="animals"><span class="label">Animals</span></div>
+      <div class="row" id="options"><span class="label">1 m grid</span></div>
+      <div id="stats">Loading model…</div>
+    </div>
+    <script type="module" src="/src/valley/viewer.ts"></script>
+  </body>
+</html>
