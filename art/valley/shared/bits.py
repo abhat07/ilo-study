@@ -53,7 +53,8 @@ def claw(root, d0, d1, L, rh, rw, kind, n=20, k=26):
     P = root + np.vstack([[0, 0, 0], np.cumsum((T[1:] + T[:-1]) / 2, axis=0) * L / (k - 1)])
     side = np.cross(d0, d1); side /= np.linalg.norm(side); up = np.cross(T, side)
     e = 1.5 if kind == 'toe' else 1.12
-    rr = np.maximum(1 - t ** e, 0) ** (.62 if kind == 'toe' else .86); rr = rr * (1 + .06 * np.sin(np.clip(t * 6, 0, np.pi))); rr = rr * np.interp(t, [0, .10], [.72, 1]); rr[-1] = .02
+    if kind == 'hoof': e = 3.2
+    rr = np.maximum(1 - t ** e, 0) ** ({'toe': .62, 'hoof': .55}.get(kind, .86)); rr = rr * (1 + .06 * np.sin(np.clip(t * 6, 0, np.pi))); rr = rr * np.interp(t, [0, .10], [.72, 1]); rr[-1] = .02
     th = np.arange(n) / n * 2 * np.pi
     a, b = np.cos(th), np.sin(th)
     sec = np.stack([a * (1 - .18 * (b > 0) * b), b * (1.0 + .06 * (b < 0))], 1)

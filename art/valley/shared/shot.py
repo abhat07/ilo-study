@@ -6,7 +6,7 @@ if __name__ == '__main__':
     from views import SETS
     a = argparse.ArgumentParser(); a.add_argument('out'); a.add_argument('mesh', nargs='+'); a.add_argument('--set', default='body'); a.add_argument('--px', type=int, default=300)
     a.add_argument('--only', default=''); a.add_argument('--samples', type=int, default=20); a.add_argument('--color', action='store_true'); a.add_argument('--keep', default=''); a.add_argument('--studio', action='store_true')
-    a = a.parse_args(); t = tempfile.mkdtemp(); vs = []
+    a = a.parse_args(); a.mesh = [m for m in a.mesh if not m.split(':')[0].endswith('.npz') or os.path.exists(m.split(':')[0])]; t = tempfile.mkdtemp(); vs = []
     for n, at, d, sc, (w, h), *ex in SETS[a.set]:
         if a.only and n not in a.only.split(','): continue
         vs.append(dict(out=f'{t}/{n}.png', at=at, dir=d, scale=sc, res=[int(w * a.px), int(h * a.px)], **(ex[0] if ex else {})))
