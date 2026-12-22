@@ -77,6 +77,9 @@ bpy.ops.object.mode_set(mode='OBJECT')
 uv = np.empty(n * 6, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2)
 # the head has a few long charts that Blender packs badly: lay them on shelves, outer skin larger than mouth lining
 lab = L['lab']; isl = []
+for l in np.unique(lab[ishead]):                                                  # a few faces parked or torn off far away would stretch the chart's box: keep them inside it
+    f_ = np.where(lab == l)[0]; P2 = uv[f_].mean(1); r_ = np.linalg.norm(P2 - np.median(P2, 0), axis=1); far = stray[f_] | (r_ > 6 * np.median(r_))
+    if far.any() and far.mean() < .05: say('kept inside chart', int(l), int(far.sum())); uv[f_[far]] = uv[f_[~far]][0, 0]
 for l in np.unique(lab[ishead]):
     f_ = np.where(lab == l)[0]; P2 = uv[f_].reshape(-1, 2); c_ = P2.mean(0); best = None
     for t in np.radians(np.arange(0, 180, 3)):
@@ -92,6 +95,7 @@ def shelves(sc):
         if x + w[0] + g_ > 1: return None
         at_.append((x, y)); x += w[0] + g_; h_ = max(h_, w[1])
     return at_ if y + h_ + g_ <= 1 else None
+while shelves(12): isl = [[f_, Q * 2, w * 2] for f_, Q, w in isl]                    # charts that arrive tiny: start from a bigger size
 sc = max(x for x in np.linspace(.5, 12, 1200) if shelves(x)); 
 for (f_, Q, w), p_ in zip(isl, shelves(sc)): uv[f_] = (Q * sc + p_).reshape(-1, 3, 2)
 me.uv_layers[0].data.foreach_set('uv', uv.astype(np.float32).ravel()); ar = np.abs(np.cross(uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0])) / 2 if False else np.abs((uv[:, 1, 0] - uv[:, 0, 0]) * (uv[:, 2, 1] - uv[:, 0, 1]) - (uv[:, 1, 1] - uv[:, 0, 1]) * (uv[:, 2, 0] - uv[:, 0, 0])) / 2

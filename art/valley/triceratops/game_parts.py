@@ -56,7 +56,7 @@ def labels(D):
     h = Z['horn'] > .5; L[h] = np.where(NA[h, 1] * .75 + (NA[h, 0] * SK[1, 0] + NA[h, 2] * SK[1, 1]) * .65 > 0, 18, 19)   # seam runs under and inside the horn
     L[ln & hd] = np.where(jaw[ln & hd], 11, 12)
     lab, cc, nc = tidy(V, F, L * 2 + sg)
-    np.savez(f'{D}/labels.npz', lab=lab, chart=cc, reach=(.022, .065), head=np.isin(lab // 2, (8, 9, 11, 12, 16, 17, 18, 19)), shelf=[(8, 1.35), (9, 1.05), (16, .80), (17, .40), (18, .75), (19, .50), (11, .35), (12, .35)])   # texture size of each head chart
+    np.savez(f'{D}/labels.npz', lab=lab, chart=cc, reach=(.015, .050), head=np.isin(lab // 2, (8, 9, 11, 12, 16, 17, 18, 19)), shelf=[(8, 1.35), (9, 1.05), (16, .80), (17, .40), (18, .75), (19, .50), (11, .35), (12, .35)])   # texture size of each head chart
     print('charts', nc, [(int(l) // 2, int(l) % 2, int((lab == l).sum())) for l in np.unique(lab)])
 
 
