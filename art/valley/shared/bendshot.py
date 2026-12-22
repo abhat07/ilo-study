@@ -11,7 +11,7 @@ if 'bpy' not in sys.modules and not any(a.endswith('bendshot.py') and sys.argv[i
         if g == 'rest': Vs.append(b(k.P)); Ns.append(b(k.N)); lab.append('rest'); continue
         f, i = g.rsplit(':', 1); fr = json.load(open(f))['frames']
         for q in i.split(','): V, N = k.pose(fr[int(q)], normals=True); Vs.append(b(V)); Ns.append(b(N)); lab.append(os.path.basename(f)[:-5] + ' ' + q)
-    t = tempfile.mkdtemp(); vw = [VIEWS[v] for v in a.views.split(',')]; np.savez(t + '/p.npz', V=np.array(Vs, 'f4'), N=np.array(Ns, 'f4'), rest=b(k.P).astype('f4')); json.dump(dict(glb=os.path.abspath(a.glb), views=vw, clay=a.clay, px=a.px, samples=a.samples), open(t + '/j.json', 'w'))
+    t = tempfile.mkdtemp(); vw = [VIEWS[v] for v in a.views.split(',')]; u = np.unique(k.F); np.savez(t + '/p.npz', V=np.array(Vs, 'f4')[:, u], N=np.array(Ns, 'f4')[:, u], rest=b(k.P).astype('f4')[u]); json.dump(dict(glb=os.path.abspath(a.glb), views=vw, clay=a.clay, px=a.px, samples=a.samples), open(t + '/j.json', 'w'))      # Blender leaves out points no triangle uses
     r = subprocess.run(['/Applications/Blender.app/Contents/MacOS/Blender', '-b', '-P', os.path.abspath(__file__), '--', t], capture_output=True, text=True)
     if not os.path.exists(f'{t}/{len(Vs)-1}_{len(vw)-1}.png'): print(r.stdout[-2500:], r.stderr[-1500:]); sys.exit(1)
     P = a.px; sh = Image.new('RGB', (P * len(Vs), P * len(vw)))

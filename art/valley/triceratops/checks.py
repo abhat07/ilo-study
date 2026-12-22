@@ -1,0 +1,9 @@
+"""What the shared measuring scripts (measure.py, feel.py, bendshot.py) need to know about the Triceratops. Points P are x forward, y up, z right."""
+_f = lambda g, front, top=9: lambda P: (P[:, 1] < top) & ((P[:, 0] > 1.25) == front) & (P[:, 0] < 2.6) & (P[:, 0] > -.6) & (P[:, 2] * g > 0)
+FEET = [_f(g, front) for g in (-1, 1) for front in (False, True)]                  # left hind, left front, right hind, right front: the walker's order
+LEGS = [_f(g, front, .92) for g in (-1, 1) for front in (False, True)]
+SKIN = dict(hip=lambda P: (P[..., 0] > -1.2) & (P[..., 0] < 1.1) & (P[..., 1] > .8) & (P[..., 1] < 2.5), shoulder=lambda P: (P[..., 0] > 1.3) & (P[..., 0] < 2.6) & (P[..., 1] > .8) & (P[..., 1] < 2.5), neck=lambda P: (P[..., 0] > 2.3) & (P[..., 0] < 3.3) & (P[..., 1] > 1.3) & (P[..., 1] < 2.6))
+TRAVEL = dict(hips='pelvis', chest='spine3', head='head', **{'tail tip': 'tail8'})
+VIEWS = dict(side=((1.2, 0, 1.55), (0, 1, .04), 22, 85), rear=((0, 0, 1.45), (-1, 0, .06), 9.5, 85), front=((1.8, 0, 1.6), (1, 0, .04), 12, 85), rq=((.2, 0, 1.4), (-1, .75, .14), 10, 85), rq2=((.2, 0, 1.4), (-1, -.75, .14), 10, 85), fq=((1.6, 0, 1.5), (1, .8, .12), 12, 85), top=((1.2, 0, 1.6), (0, .001, 1), 22, 85),
+             low=((.8, 0, 1.2), (.7, 1, -.35), 10, 85), hips=((-.1, 0, 1.4), (-1, .35, .05), 7, 85), groin=((.1, 0, 1.0), (-1, .45, -.12), 5.5, 85), flank=((.4, 0, 1.4), (.35, 1, .02), 6.5, 85), shoulder=((2.0, 0, 1.5), (.45, 1, .05), 6.5, 85), shoulderf=((2.0, 0, 1.4), (1, .35, .0), 7.5, 85), shoulderr=((1.9, 0, 1.4), (-.7, 1, .05), 6.5, 85),
+             frill=((2.6, 0, 2.2), (-1, .9, .5), 7, 85), frillr=((2.6, 0, 2.2), (-1, -.9, .5), 7, 85), neck=((2.7, 0, 1.8), (-.2, 1, -.1), 6, 85), head=((3.6, 0, 1.9), (.6, 1, .05), 6, 85), eye=((3.7, .25, 2.09), (.35, 1, .1), 2, 85), feet=((1.1, 0, .4), (.3, 1, .15), 8.5, 85), ffoot=((2.0, .47, .3), (.9, 1, .2), 3.2, 85), hfoot=((.2, .42, .35), (.9, 1, .2), 3.4, 85))

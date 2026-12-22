@@ -69,15 +69,17 @@ def eyelids(P, M, UV, J, ER, tilt):
     m = np.array([1, -1, 1]); V = eye + n * R; return np.vstack([V, V * m]), np.vstack([n, n * m]), np.vstack([uv, uv]), np.vstack([F, F[:, ::-1] + len(V)]), len(V)
 
 
-def write(src, dst, J, O, Q, M, animal, ER, tilt):
+def write(src, dst, J, O, Q, M, animal, ER, tilt, drop=None):
+    """drop: optional mask of triangles to leave out of the walking copy."""
     j, B = read(src); pr = j['meshes'][0]['primitives']; out = bytearray(); views, accs = [], []; ix = {c[0]: i for i, c in enumerate(J)}
     def view(b, **k):
         while len(out) % 4: out.append(0)
         views.append(dict(buffer=0, byteOffset=len(out), byteLength=len(b), **k)); out.extend(b); return len(views) - 1
     def add(a, ct, ty, t=34962, **k): accs.append(dict(bufferView=view(a.tobytes(), **({'target': t} if t else {})), componentType=ct, count=len(a), type=ty, **k)); return len(accs) - 1
     P, _, _, _ = load(src); uv = np.vstack([acc(j, B, p['attributes']['TEXCOORD_0']) for p in pr]); lV, lN, lU, lF, half = eyelids(P, M, uv, J, ER, tilt); fl = lambda v: (v[:, [0, 2, 1]] * [1, 1, -1]).astype('<f4')
+    ends = np.cumsum([j['accessors'][p['indices']]['count'] // 3 for p in pr]); keep = [np.ones(e, bool) if drop is None else ~q for e, q in zip(np.diff(ends, prepend=0), np.split(drop if drop is not None else np.zeros(ends[-1], bool), ends[:-1]))]
     for k, p in enumerate(pr):
-        a = [acc(j, B, p['attributes'][n]) for n in ('POSITION', 'NORMAL', 'TEXCOORD_0')]; f = acc(j, B, p['indices']); o, q = O[M == k], Q[M == k]
+        a = [acc(j, B, p['attributes'][n]) for n in ('POSITION', 'NORMAL', 'TEXCOORD_0')]; f = acc(j, B, p['indices']).reshape(-1, 3)[keep[k]].ravel(); o, q = O[M == k], Q[M == k]
         if k == 1:
             n = len(a[0]); a = [np.vstack([a[0], fl(lV)]), np.vstack([a[1], fl(lN)]), np.vstack([a[2], lU.astype('<f4')])]; f = np.r_[f, (lF + n).ravel()].astype('<u2')
             lj = np.zeros((len(lV), 4), 'u1'); lj[:half, 0], lj[half:, 0] = ix['lidL'], ix['lidR']; lw = np.zeros_like(lj); lw[:, 0] = 255; o, q = np.vstack([o, lj]), np.vstack([q, lw])
@@ -96,8 +98,9 @@ def write(src, dst, J, O, Q, M, animal, ER, tilt):
     open(dst, 'wb').write(b'glTF' + struct.pack('<II', 2, 28 + len(t) + len(out)) + struct.pack('<I', len(t)) + b'JSON' + t + struct.pack('<I', len(out)) + b'BIN\0' + bytes(out))
     # nothing approved may change: same points, normals, texture layout, faces and picture bytes as the source
     j0, B0 = read(src); j2, B2 = read(dst)
-    for p0, p2 in zip(j0['meshes'][0]['primitives'], j2['meshes'][0]['primitives']):
-        for q0, q2 in [(p0['attributes'][n], p2['attributes'][n]) for n in p0['attributes']] + [(p0['indices'], p2['indices'])]: x, y = acc(j0, B0, q0), acc(j2, B2, q2); assert (x == y[:len(x)]).all(), 'model changed'
+    for p0, p2, kp in zip(j0['meshes'][0]['primitives'], j2['meshes'][0]['primitives'], keep):
+        for q0, q2 in [(p0['attributes'][n], p2['attributes'][n]) for n in p0['attributes']]: x, y = acc(j0, B0, q0), acc(j2, B2, q2); assert (x == y[:len(x)]).all(), 'model changed'
+        x = acc(j0, B0, p0['indices']).reshape(-1, 3)[kp]; assert (x.ravel() == acc(j2, B2, p2['indices'])[:x.size]).all(), 'model changed'
     for im, b in zip(j2['images'], pics): v = j2['bufferViews'][im['bufferView']]; assert B2[v['byteOffset']:v['byteOffset'] + v['byteLength']] == b, 'picture changed'
     json.dump([dict(name=n, parent=ix[p] if p else -1, pos=gl(q)) for n, p, q in J], open(dst[:-4] + '-joints.json', 'w'))     # for the walk test
-    print('joints', len(J), 'size', round((28 + len(t) + len(out)) / 1e6, 2), 'MB; shape and pictures identical, plus', len(lF), 'eyelid triangles')
+    print('joints', len(J), 'size', round((28 + len(t) + len(out)) / 1e6, 2), 'MB; shape and pictures identical, plus', len(lF), 'eyelid triangles', *([] if drop is None else ['and without', int(drop.sum())]))
