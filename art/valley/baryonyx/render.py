@@ -52,7 +52,7 @@ if J.get('studio'):
     me.materials.append(mat('paper', tuple(J.get('paper', (.50, .50, .50))), .95)); sweep = bpy.data.objects.new('sweep', me); S.collection.objects.link(sweep)
     boxes = []
     for nm, e, sz in (('key', 1250, 2.6), ('fillbox', 90, 7.0), ('rimbox', 420, 3.0)):
-        l = bpy.data.lights.new(nm, 'AREA'); l.energy = e * J.get('light', 1); l.size = sz; b_ = bpy.data.objects.new(nm, l); S.collection.objects.link(b_); boxes.append(b_)
+        l = bpy.data.lights.new(nm, 'AREA'); l.energy = e * J.get('light', 1); l.size = sz; b_ = bpy.data.objects.new(nm, l); S.collection.objects.link(b_); b_['e'] = l.energy; boxes.append(b_)
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera = cam
 sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); S.collection.objects.link(sun); sun.data.angle = .25
 rim = bpy.data.objects.new('rim', bpy.data.lights.new('rim', 'SUN')); S.collection.objects.link(rim); rim.data.angle = .4
@@ -78,7 +78,7 @@ for v in J['views']:
         f = Vector((d.x, d.y, 0)).normalized(); sweep.rotation_euler = (0, 0, math.atan2(-f.y, -f.x)); sweep.location = (t.x, t.y, 0)
         k = v.get('key', -1); r2 = Vector((right.x, right.y, 0)).normalized()
         for b_, p_ in zip(boxes, (t + r2 * k * 5.5 + f * 4 + Vector((0, 0, 6)), t - r2 * k * 7 + f * 5 + Vector((0, 0, 2.5)), t - r2 * k * 4 - f * 5 + Vector((0, 0, 5)))):
-            b_.location = p_; b_.rotation_euler = (t - p_).to_track_quat('-Z', 'Y').to_euler()
+            b_.data.energy = b_['e'] * v.get('light', 1); b_.location = p_; b_.rotation_euler = (t - p_).to_track_quat('-Z', 'Y').to_euler()
     elif J.get('studio'):          # straight down: no paper, sun light
         sweep.hide_render = True
         for b_ in boxes: b_.location = (0, 0, -90)

@@ -37,7 +37,8 @@ def skin(V, F, G, c):
     top = np.interp(d, SP[:, 0], SP[:, 1]); bot = np.interp(d, SP[:, 0], SP[:, 2]); t = (z - bot) / (top - bot)
     leg = S(.13, -.05, G['leg']); arm = S(.04, -.015, np.minimum.reduce([G[n] for n in ('arm', 'fin1', 'fin2', 'fin3')]))
     # height used for shading runs past the trunk onto the limbs, so there is no line where they join
-    ht = np.where(d < 4.3, S(1.05, 2.25, z + .10 * np.clip(1.5 - d, 0, 1) - np.interp(d, [.8, 1.3, 1.9, 2.4], [.62, .60, .22, 0])), np.clip(t, 0, 1) * .62 + .33)
+    hb = S(1.05, 2.25, z + .10 * np.clip(1.5 - d, 0, 1) - np.interp(d, [.8, 1.3, 1.9, 2.4], [.62, .60, .22, 0])); q = S(3.7, 5.0, d)
+    ht = hb * (1 - q) + (np.clip(t, 0, 1) * .62 + .33) * q
     outer = S(-.25, .45, NA[:, 1])
     ht = np.maximum(ht, leg * (.18 + .50 * outer) * S(.55, 1.0, z)); ht = np.maximum(ht, S(.03, -.02, G['arm']) * (.14 + .48 * outer))
     ht = ht + .10 * n1 + .07 * n2 + .05 * n3
@@ -107,6 +108,7 @@ def skin(V, F, G, c):
     C = mix(C, np.clip(C * 1.55 + .018, 0, 1), dry * (1 - line))
     # mouth
     M = mix(mix(P['gum'] * one[:, None], P['mouth'], S(.3, .8, np.abs(N[:, 2]))), P['throat'], S(560, 860, u))
+    M = mix(M, P['gum'] * .45, S(330, 170, u) * (1 - J))      # front of the palate stays dark, so the notch does not read as a wound
     C = mix(C, M * (1 + .25 * n3)[:, None], line)
     ho = S(.0, -.004, G['nostril'] - .0) * 0
     rough = .60 - .10 * face + .06 * n2 - .10 * S(.5, 1, bd) + .12 * wash

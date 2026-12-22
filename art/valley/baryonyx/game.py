@@ -120,7 +120,7 @@ def finish(mt, col, orm, nor):
         t = nt.nodes.new('ShaderNodeTexImage'); t.image = nor; nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t.outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
 for k, nm in enumerate(('body', 'head')):
     a_, r_ = px(imgs[f'{nm}_ao']), px(imgs[f'{nm}_rough']); o_ = np.ones_like(a_); o_[..., 0] = np.clip(a_[..., 0] * 1.05, 0, 1); o_[..., 1] = r_[..., 0]; o_[..., 2] = 0
-    i = img(f'{nm}_orm', a_.shape[0], False); i.pixels.foreach_set(o_.ravel()); i.filepath_raw = f'{D}/{nm}_orm.png'; i.file_format = 'PNG'; i.save()
+    i = img(f'{nm}_orm', a_.shape[0], False); i.pixels.foreach_set(o_.ravel()); i.scale(a_.shape[0] // 2, a_.shape[0] // 2); i.filepath_raw = f'{D}/{nm}_orm.png'; i.file_format = 'PNG'; i.save()
     finish(me.materials[k], imgs[f'{nm}_col'], i, imgs[f'{nm}_nor'])
 bpy.data.objects.remove(hi)
 d = np.load(f'{D}/parts.npz'); pt = mesh('Parts', d['V'], d['F']); U = pt.data.uv_layers.new(name='UV'); U.data.foreach_set('uv', d['U'][d['F'].ravel()].astype(np.float32).ravel())

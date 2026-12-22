@@ -6,4 +6,4 @@ $P shot.py $O/.n.png $(m $N) --set 1a_n --px 360 --studio --samples 32 --keep $O
 $P shot.py $O/.p.png $(m $Q) --set 1a_p --px 360 --studio --samples 32 --keep $O/$X "$@"
 rm -f $O/.n.png $O/.p.png
 S="${X}front.png::Front,,${X}rear.png::Rear"; [ -f $O/${X}overlay.png ] && S="$S,,${X}overlay.png::"
-cd $O; $P "$OLDPWD/compose.py" ${X}sheet.png "$T" 2000 "${X}q.png::Relaxed pose" "${X}head.png::Head,,${X}rq.png::Rear three-quarter" "${X}side.png::Neutral side view, for measuring" "$S" "${X}top.png::Top"
+cd $O; $P "$OLDPWD/compose.py" ${X}sheet.png "$T" 2000 "${X}q.png::Relaxed pose" "${X}head.png::Head,,${X}rq.png::Rear three-quarter" "${X}hips.png::Hips from behind,,${X}hipq.png::Hips, other side" "${X}side.png::Neutral side view, for measuring" "$S" "${X}top.png::Top"

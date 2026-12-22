@@ -107,7 +107,7 @@ def pose_pts(a, b):
     P = np.load(a).astype(float); m = model(head=True); G = dict(zip(m.gn, m.groups_at(P).T))
     limb = np.minimum.reduce([G[k] for k in ('leg', 'toe1', 'toe2', 'toe3', 'toe4')]); arm = np.minimum.reduce([G[k] for k in ('arm', 'fin1', 'fin2', 'fin3')])
     far = P[:, 0] > .9                                                      # claws stick out past the flesh, so take them by position
-    wl = np.maximum(S(.09, .01, limb) * S(-.85, -.30, P[:, 0]), (P[:, 2] < .3) * 1.) * ~far
+    wl = np.maximum(S(.24, -.02, limb) * S(-.85, -.30, P[:, 0]), (P[:, 2] < .3) * 1.) * ~far
     wa = np.maximum(S(.05, -.01, arm), (P[:, 2] < 1.0) * 1.) * far
     np.save(b, pose(P, wl, wa).astype('f4'))
 

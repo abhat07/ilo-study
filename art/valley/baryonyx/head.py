@@ -51,8 +51,8 @@ SHAPE = {
  80:  [(.58, .955), (.90, .76), (1.0, .44), (.98, .14)],
  140: [(.56, .95), (.88, .74), (.98, .44), (1.0, .14)],
  230: [(.42, .95), (.76, .76), (.92, .46), (1.0, .15)],
- 370: [(.34, .96), (.66, .77), (.88, .46), (1.0, .14)],
- 560: [(.33, .97), (.60, .80), (.80, .50), (1.0, .17)],
+ 370: [(.42, .935), (.74, .745), (.92, .45), (1.0, .14)],
+ 560: [(.40, .945), (.70, .775), (.86, .48), (1.0, .17)],
  700: [(.38, .985), (.62, .86), (.74, .56), (1.0, .19)],
  790: [(.44, .985), (.72, .88), (.78, .60), (1.0, .22)],
  860: [(.44, .97), (.72, .84), (.88, .58), (1.0, .24)],
@@ -117,14 +117,13 @@ def add_head(m, gape=11.0, h=0.0025):
     # cheek ridge under the eye to the jaw corner
     m.tube('skull', W((560, 56, -26, 5, 5), (640, 76, -30, 12, 8), (720, 98, -38, 18, 11), (820, 120, -54, 23, 13), (900, 130, -78, 26, 14), (950, 118, -98, 20, 12)), .035, wide=U)
     # rounded bony shoulder along the snout, above the front hollow
-    m.tube('skull', W((330, 24, 38, 4, 4), (430, 31, 50, 8, 6), (540, 39, 66, 11, 8), (650, 50, 83, 15, 10), (735, 60, 96, 13, 10)), .045, wide=out)
+    m.tube('skull', W((400, 30, 44, 4, 4), (480, 38, 56, 9, 6), (560, 46, 68, 10, 7), (650, 54, 82, 16, 11), (735, 61, 95, 14, 10)), .06, wide=out)
     # soft pad under the eye
-    m.tube('skull', W((765, 82, 30, 6, 4), (795, 90, 20, 15, 9), (835, 96, 20, 15, 9), (868, 98, 32, 6, 5)), .03, wide=U)
+    m.tube('skull', W((752, 80, 30, 6, 4), (785, 92, 22, 17, 10), (815, 97, 18, 18, 11), (845, 100, 22, 17, 10), (876, 98, 34, 6, 5)), .035, wide=U)
     # midline crest: thin triangle just ahead of the eyes
     m.tube('skull', W((610, 0, 84, 5, 6), (680, 0, 104, 14, 7.5), (735, 0, 122, 27, 8), (768, 0, 131, 33, 8), (792, 0, 124, 27, 8), (825, 0, 110, 14, 7)), .018, wide=U)
     # hollows: front-of-eye opening and behind-eye opening read faintly through skin
     m.tube('skull', W((500, 91, 6, 8, 6), (580, 102, 16, 20, 13), (660, 112, 30, 26, 16), (725, 122, 42, 18, 13)), .05, 1, wide=U)
-    m.tube('skull', W((872, 146, 52, 14, 12), (886, 152, 14, 24, 14), (893, 158, -26, 14, 10)), .03, 1, wide=F)
     # nostril mound
     m.tube('skull', W((190, 34, 2, 10, 7), (225, 37, 13, 15, 10), (275, 36, 22, 8, 6)), .02, wide=U)
     # --- jaw
@@ -150,14 +149,14 @@ def add_head(m, gape=11.0, h=0.0025):
     m.tube('socket', sk2w([[e[0], yc - .01, e[2], ER * .94, ER * .70], [e[0], yc + .05, e[2], ER * .96, ER * .74]]), 0, wide=F)
     m.group('lids', .006)
     for up_, tilt in ((1, .66), (-1, .62)):
-        for k, (r, off) in enumerate(((.0042, 0), (.0070, .55), (.0080, 1.05))):   # rim, then two fuller folds outside it
+        for k, (r, off) in enumerate(((.0042, 0), (.0075, .55))):   # rim, then two fuller folds outside it
             L = []
             for t in np.linspace(0, np.pi, 11):
                 a, q = np.cos(t) * (1.02 + .16 * k), np.sin(t) * (tilt + (.26 if up_ > 0 else .30) * k) * up_
                 q += -.10 * np.cos(t) * (1 if up_ > 0 else 1)          # inner corner sits a little lower
                 R = 1.10 - .06 * k
-                o = max(np.sqrt(max(R ** 2 - min(a * a + q * q, R ** 2 * .93), .0)), ((0, .62, .54) if up_ > 0 else (0, .78, .72))[k])
-                L.append([e[0] - a * ER, yc + o * ER - (.002 if up_ > 0 else .001) * k - .003 * (abs(np.cos(t)) > .95), e[2] + q * ER, r * (.65 + .35 * np.sin(t))])
+                o = max(np.sqrt(max(R ** 2 - min(a * a + q * q, R ** 2 * .93), .0)), ((0, .57) if up_ > 0 else (0, .50))[k])
+                L.append([e[0] - a * ER, yc + o * ER - (.002 if up_ > 0 else .001) * k - .003 * (abs(np.cos(t)) > .95), e[2] + q * ER, r * ((.65 + .35 * np.sin(t)) if k == 0 else (.12 + .88 * np.sin(t)))])
             m.tube('lids', sk2w(L), .006, n=30)
     m.group('nostril', .006, 1)
     ys = [surf_y(m, 205, 8) / mm, surf_y(m, 228, 15) / mm, surf_y(m, 252, 20) / mm]
@@ -201,9 +200,9 @@ def teeth(gape):
     u = 152.0
     while u < 740:
         L = np.interp(u, [150, 185, 225, 270, 330, 420, 560, 740], [14, 27, 40, 38, 29, 21, 14, 7])
-        up.append((u, L, 2.6 + L * .088)); u += 13 + L * .30
+        up.append((u, L, 2.6 + L * .088)); u += 15 + L * .40
     for i, (u, L, r) in enumerate(up):
-        L *= (rng.choice([1, 1, 1, .55]) if i > 6 else 1) * rng.uniform(.84, 1.10); w = f(UP, u, 3) * (.84 if u < 130 else .90)
+        L *= (rng.choice([1, 1, 1, .55]) if i > 6 else 1) * rng.uniform(.84, 1.10); w = f(UP, u, 3) * (.84 if u < 130 else .85)
         if u < 40: w = np.interp(u, [0, 12, 27, 40], [4, 24, 42, 49])
         v = f(UP, u, 2); ou = .16 if u < 130 else .10
         fw = np.interp(u, [0, 60, 130, 300], [.22, .05, -.05, -.10])
@@ -214,7 +213,7 @@ def teeth(gape):
     lo = [(936, 22, 4.2), (922, 34, 5.4), (906, 36, 5.4), (888, 28, 4.8)]
     s_ = 872.0
     while s_ > 250:
-        L = np.interp(s_, [250, 420, 600, 760, 872], [6, 11, 15, 18, 20]); lo.append((s_, L, 2.2 + L * .09)); s_ -= 11 + L * .30
+        L = np.interp(s_, [250, 420, 600, 760, 872], [6, 11, 15, 18, 20]); lo.append((s_, L, 2.2 + L * .09)); s_ -= 17.5 + L * .34
     for s_, L, r in lo:
         L *= (rng.choice([1, 1, 1, .55]) if s_ < 880 else 1) * rng.uniform(.82, 1.12); w = np.interp(s_, LO[::-1, 0], LO[::-1, 3]) * .84; t = np.interp(s_, LO[::-1, 0], LO[::-1, 1])
         if s_ > 900: w = np.interp(s_, [900, 922, 936, 948], [40, 31, 18, 4])
@@ -263,7 +262,7 @@ def mouth_lining(P, N, gape):
     lip, W = np.interp(u, UP[:, 0], UP[:, 2]), np.interp(u, UP[:, 0], UP[:, 3])
     top, Wl = np.interp(s_, LO[::-1, 0], LO[::-1, 1]), np.interp(s_, LO[::-1, 0], LO[::-1, 3])
     pal = np.interp(u, UP[:, 0], UP[:, 4])
-    a = S(.98, .90, w / W) * S(.25, -.15, vn + .25 * N[:, 1]) * (v < lip + pal + 14) * (v > lip - 12) * (u > 6) * (u < 950)
+    a = S(np.interp(u, [160, 320], [.88, .98]), np.interp(u, [160, 320], [.76, .90]), w / W) * S(.25, -.15, vn + .25 * N[:, 1]) * (v < lip + pal + 14) * (v > lip - 12) * (u > 6) * (u < 950)
     b = S(.98, .90, w / Wl) * S(-.25, .15, hn - .25 * N[:, 1]) * (h_ > top - 70) * (h_ < top + 10) * (s_ > 30) * (s_ < 945)
     # deep in the throat everything between the jaws is lining
     c_ = (u > 640) * (u < 955) * (v < lip + pal + 14) * (h_ > top - 70) * S(.90, .80, w / np.minimum(W, 130))
