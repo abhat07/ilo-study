@@ -1,7 +1,8 @@
-"""Blender: high sculpt -> light mesh with baked maps -> .glb.  blender -b -P game.py -- DIR HIGHDIR OUT.glb TRIS BODYPX HEADPX"""
+"""Run from the animal's own folder, which holds game_parts.py.
+Blender: high sculpt -> light mesh with baked maps -> .glb.  blender -b -P game.py -- DIR HIGHDIR OUT.glb TRIS BODYPX HEADPX"""
 import bpy, sys, os, subprocess, time, numpy as np
 D, H, OUT, TRIS, BPX, HPX = sys.argv[sys.argv.index('--') + 1:]
-TRIS, BPX, HPX = int(TRIS), int(BPX), int(HPX); here = os.path.dirname(os.path.abspath(__file__)); PY = '/opt/anaconda3/bin/python3'
+TRIS, BPX, HPX = int(TRIS), int(BPX), int(HPX); PY = '/opt/anaconda3/bin/python3'
 T0 = time.time(); say = lambda *a: print('>>', *a, round(time.time() - T0, 1), 's', flush=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; C = bpy.context
 
@@ -18,21 +19,18 @@ def only(*obs):
     C.view_layer.objects.active = obs[-1]
 
 
-# 1. light mesh, keeping more triangles in the head, hands and feet
-d = np.load(f'{D}/src/skin.npz'); V, F = d['V'], d['F']; lo = mesh('Baryonyx', V, F)
-g = np.load(f'{D}/src/groups.npz'); G = dict(zip(g['names'], g['G'].T))
-hd = np.minimum(np.minimum(G['skull'], G['jaw']), G['cheek']); ex = np.minimum.reduce([G[k] for k in G if k[:3] in ('toe', 'fin')])
-keep = np.clip(1 - hd / .06, 0, 1) * (V[:, 0] > 2.65); keep = np.maximum(keep, .75 * np.clip(1 - ex / .05, 0, 1)); keep = np.maximum(keep, .10)
+# 1. light mesh
+d = np.load(f'{D}/src/skin.npz'); V, F = d['V'], d['F']; lo = mesh(os.path.basename(os.getcwd()).capitalize(), V, F)
 m = lo.modifiers.new('d', 'DECIMATE'); m.ratio = TRIS / len(F); m.use_collapse_triangulate = True
 only(lo); bpy.ops.object.modifier_apply(modifier='d'); lo.vertex_groups.clear()
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=2e-4); bpy.ops.mesh.dissolve_degenerate(threshold=3e-4)
 bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 me = lo.data; n = len(me.polygons); Vl = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', Vl); Fl = np.empty(n * 3, np.int32); me.loops.foreach_get('vertex_index', Fl)
 np.savez(f'{D}/low.npz', V=Vl.reshape(-1, 3), F=Fl.reshape(-1, 3)); say('low', n)
-r = subprocess.run([PY, f'{here}/game_parts.py', 'labels', D], capture_output=True, text=True, cwd=here); say(r.stdout[-600:], r.stderr[-800:])
+r = subprocess.run([PY, 'game_parts.py', 'labels', D], capture_output=True, text=True); say(r.stdout[-600:], r.stderr[-800:])
 
 # 2. charts and unwrap
-L = np.load(f'{D}/labels.npz'); chart, ishead = L['chart'], L['head']
+L = np.load(f'{D}/labels.npz'); chart, ishead = L['chart'], L['head']; SHELF = dict(L['shelf'])
 imgs = {}
 def img(n, px, col): i = bpy.data.images.new(n, px, px, alpha=False, float_buffer=False); i.colorspace_settings.name = 'sRGB' if col else 'Non-Color'; imgs[n] = i; return i
 for nm in ('body', 'head'):
@@ -67,7 +65,7 @@ for l in np.unique(lab[ishead]):
     for t in np.radians(np.arange(0, 180, 3)):
         R = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]); Q = (P2 - c_) @ R.T; w = Q.max(0) - Q.min(0)
         if w[0] >= w[1] and (best is None or w[0] * w[1] < best[0]): best = (w[0] * w[1], Q - Q.min(0), w)
-    k_ = {8: 1.25, 9: 1.0}.get(int(l) // 2, .62); isl.append([f_, best[1] * k_, best[2] * k_])
+    k_ = SHELF.get(int(l) // 2, .62); isl.append([f_, best[1] * k_, best[2] * k_])
 isl.sort(key=lambda i: -i[2][1]); g_ = .006
 def shelves(sc):
     x = y = g_; h_ = 0; at_ = []

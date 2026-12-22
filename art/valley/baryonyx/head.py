@@ -2,6 +2,7 @@
 Skull frame: u = distance back from the snout tip, v = up, y = out to the side. Jaw frame: s = forward from the hinge, h = up."""
 import numpy as np
 from sdf import loft
+from bits import _interp, cone, join, eyeball as _eyeball
 
 HIP = 3.727          # snout tip to hip joint, measured along the ground
 TIP_Z = 2.132        # height of the snout tip
@@ -63,12 +64,6 @@ LO = np.array([
  [835, -14, -125, 46, 18], [765, -9, -120, 38, 20], [680, 1, -108, 38, 24], [580, 12, -99, 43, 28],
  [460, 26, -102, 56, 34], [330, 44, -118, 79, 44], [220, 50, -128, 104, 52], [120, 40, -122, 122, 50],
  [40, 12, -100, 126, 30], [-20, -4, -70, 112, 20]])
-
-
-def _interp(tab, x):
-    from scipy.interpolate import PchipInterpolator
-    k = sorted(tab)
-    return PchipInterpolator(k, np.array([tab[i] for i in k], float))(np.clip(x, k[0], k[-1]))
 
 
 def upper(h):
@@ -169,27 +164,6 @@ def add_head(m, gape=11.0, h=0.0025):
     m.tube('ear', W((957, y + 3, 30, 5, 4), (962, y + 2, 17, 7, 5)), 0, wide=F)
 
 
-def cone(root, tip, bend, r, n=12, k=9):
-    """Slim curved cone tooth: root/tip world points, bend offset at mid length."""
-    t = np.linspace(0, 1, k)[:, None]
-    P = root * (1 - t) ** 2 + 2 * (root * .5 + tip * .5 + bend) * t * (1 - t) + tip * t ** 2
-    T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
-    a = np.cross(T, [0.13, 1, .21]); a /= np.linalg.norm(a, axis=1)[:, None]; b = np.cross(T, a)
-    rr = r * np.sqrt(np.clip(1 - t[:, 0] ** 1.7, 0.004, 1))
-    th = np.arange(n) / n * 2 * np.pi
-    V = (P[:, None] + rr[:, None, None] * (np.cos(th)[None, :, None] * a[:, None] + np.sin(th)[None, :, None] * b[:, None])).reshape(-1, 3)
-    i = np.arange((k - 1) * n); j = (i // n) * n + (i + 1) % n
-    F = np.vstack([np.c_[i, j, i + n], np.c_[j, j + n, i + n]])
-    return V, F
-
-
-def join(parts):
-    V, F, o = [], [], 0
-    for v, f in parts:
-        V.append(v); F.append(f + o); o += len(v)
-    return np.vstack(V), np.vstack(F)
-
-
 GUMS = []  # where each tooth leaves the gum, filled by teeth()
 
 
@@ -250,15 +224,7 @@ def tongue(gape, low=False):
 
 
 def eyeball(ctr, r=ER):
-    k, n = 90, 120
-    ph = np.linspace(.001, np.pi - .001, k); th = np.arange(n) / n * 2 * np.pi
-    V = np.stack([(np.sin(ph)[:, None] * np.cos(th)), np.repeat(np.cos(ph)[:, None], n, 1), np.sin(ph)[:, None] * np.sin(th)], -1).reshape(-1, 3)
-    i = np.arange((k - 1) * n); j = (i // n) * n + (i + 1) % n
-    F = np.vstack([np.c_[i, i + n, j], np.c_[j, i + n, j + n]])
-    # gentle corneal bulge
-    b = np.clip((V[:, 1] - .80) / .20, 0, 1); V = V * (1 + .05 * b[:, None])
-    A = V * r + ctr
-    return join([(A, F[:, ::-1]), (A * [1, -1, 1], F)])
+    return _eyeball(ctr, r)
 
 
 def mouth_lining(P, N, gape):

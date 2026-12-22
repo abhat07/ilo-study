@@ -2,37 +2,11 @@
 python pose.py INDIR OUTDIR"""
 import sys, os, numpy as np
 from skin import smoothstep
+from bits import rot, bend
 from sculpt import NECK
 from body import HIP
 from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
-
-
-def rot(axis, deg):
-    a = np.radians(np.atleast_1d(deg)); x, y, z = axis
-    K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]], float)
-    return np.eye(3) + np.sin(a)[:, None, None] * K + (1 - np.cos(a))[:, None, None] * (K @ K)
-
-
-def bend(P, C, yaw, pitch, roll=0, rigid=.0, n=400):
-    """Carry points along a side-view centre line C ((x, z) from the fixed end outwards) as it curves. yaw/pitch: total degrees, spread smoothly."""
-    s = np.r_[0, np.cumsum(np.hypot(*np.diff(C, axis=0).T))]; t = np.linspace(0, s[-1], n)
-    Q = CubicSpline(s, C)(t); Q = np.c_[Q[:, 0], np.zeros(n), Q[:, 1]]
-    L = s[-1] - rigid
-    e = np.clip(t / L, 0, 1); e = e * e * (3 - 2 * e)
-    R = rot((0, 0, 1), yaw * e) @ rot((0, 1, 0), pitch * e) @ rot((1, 0, 0), roll * e ** 3)
-    d = np.diff(Q, axis=0); N = np.vstack([Q[0], Q[0] + np.cumsum(np.einsum('nij,nj->ni', R[:-1], d), 0)])
-    T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
-    out = P.copy()
-    # soft choice of frame: average the few nearest samples so skin inside a bend stays smooth
-    m = ((P - Q[0]) @ T[0] > -.25)
-    p = P[m]; dd, i = cKDTree(Q[:, [0, 2]]).query(p[:, [0, 2]], k=48, workers=-1)
-    w = np.exp(-((dd - dd[:, :1]) / .012)); w /= w.sum(1)[:, None]
-    acc = np.zeros_like(p)
-    for k in range(48):
-        j = i[:, k]; acc += w[:, k:k + 1] * (np.einsum('nij,nj->ni', R[j], p - Q[j]) + N[j])
-    out[m] = acc
-    return out
 
 
 JL = dict(hip=(0, 1.78), knee=(.46, 1.10), ankle=(-.03, .52), ball=(.10, .10))

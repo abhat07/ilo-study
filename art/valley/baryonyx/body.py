@@ -1,6 +1,7 @@
 """Neck, trunk and tail as one loft measured from Hartman's skeletal; limbs as muscle tubes along the bones."""
 import numpy as np
 from sdf import loft
+from bits import claw
 from head import HIP
 
 # distance back from snout, top z, bottom z, half-width
@@ -162,26 +163,6 @@ def add_arm(m):
         tube(nm, P, 0, wide=tuple(fw))
         t = np.array(tuck(P)[-1][:3]); d = np.array(d0) / np.linalg.norm(d0)
         m.claws.append((t - d * .022, d0, d1, L, rh, rw, 'hand'))
-
-
-def claw(root, d0, d1, L, rh, rw, kind, n=20, k=26):
-    """Horn sheath swept along a circular arc; tall oval section with a keel, blunt for toes."""
-    d0, d1 = (np.array(d, float) / np.linalg.norm(d) for d in (d0, d1))
-    w = np.arccos(np.clip(d0 @ d1, -1, 1)); t = np.linspace(0, 1, k)
-    T = (np.sin((1 - t) * w)[:, None] * d0 + np.sin(t * w)[:, None] * d1) / np.sin(w)
-    P = root + np.vstack([[0, 0, 0], np.cumsum((T[1:] + T[:-1]) / 2, axis=0) * L / (k - 1)])
-    side = np.cross(d0, d1); side /= np.linalg.norm(side); up = np.cross(T, side)
-    e = 1.5 if kind == 'toe' else 1.12
-    rr = np.maximum(1 - t ** e, 0) ** (.62 if kind == 'toe' else .86); rr = rr * (1 + .06 * np.sin(np.clip(t * 6, 0, np.pi))); rr = rr * np.interp(t, [0, .10], [.72, 1]); rr[-1] = .02
-    th = np.arange(n) / n * 2 * np.pi
-    a, b = np.cos(th), np.sin(th)
-    sec = np.stack([a * (1 - .18 * (b > 0) * b), b * (1.0 + .06 * (b < 0))], 1)
-    V = (P[:, None] + rr[:, None, None] * (sec[None, :, :1] * side * rw + sec[None, :, 1:] * up[:, None] * rh)).reshape(-1, 3)
-    i = np.arange((k - 1) * n); j = (i // n) * n + (i + 1) % n
-    F = np.vstack([np.c_[i, j, i + n], np.c_[j, j + n, i + n]])
-    if np.cross(side, up[0]) @ T[0] < 0: F = F[:, ::-1]
-    F = np.vstack([F, [[0, q + 1, q] for q in range(1, n - 1)]])
-    return V, F
 
 
 def claws(m):

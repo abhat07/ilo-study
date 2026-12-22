@@ -94,7 +94,7 @@ def labels(D):
         t = small[a] & ~small[b]; t2 = small[b] & ~small[a]
         if not (t.any() or t2.any()): break
         lab[a[t]] = lab[b[t]]; lab[b[t2]] = lab[a[t2]]
-    np.savez(f'{D}/labels.npz', lab=lab, chart=cc, head=np.isin(lab // 2, (8, 9, 11, 12)))
+    np.savez(f'{D}/labels.npz', lab=lab, chart=cc, head=np.isin(lab // 2, (8, 9, 11, 12)), shelf=[(8, 1.25), (9, 1.0)])   # shelf: texture size of each head chart
     print('charts', nc, [(int(l) // 2, int(l) % 2, int((lab == l).sum())) for l in np.unique(lab)])
     print('raw', np.bincount(L))
 

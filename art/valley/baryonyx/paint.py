@@ -2,6 +2,7 @@
 python paint.py BUILDDIR  -> writes colour + roughness ('C') into every piece in that folder."""
 import sys, numpy as np
 from skin import noise, smoothstep as S
+from bits import mix, cavity, by_t
 from sdf import normals, adjacency
 from body import SP, HIP
 from sculpt import skull_uv, GAPE
@@ -11,20 +12,6 @@ lin = lambda *c: (np.array(c, float) / 255) ** 2.2
 PAL = dict(tan=lin(176, 134, 92), umber=lin(84, 64, 54), rust=lin(164, 92, 54), amber=lin(204, 146, 84), brick=lin(122, 66, 44), back=lin(74, 50, 40), band=lin(40, 32, 32), cream=lin(230, 206, 160), peach=lin(202, 156, 114),
            slate=lin(84, 88, 92), slate2=lin(134, 134, 128), pale=lin(168, 164, 150), crest=lin(232, 128, 30), crest2=lin(196, 52, 26), mouth=lin(168, 78, 72), gum=lin(112, 58, 60), throat=lin(96, 28, 30),
            horn=lin(40, 35, 32), horntip=lin(134, 116, 92), tooth=lin(232, 220, 190), root=lin(158, 122, 78), tongue=lin(186, 92, 86))
-
-
-def mix(a, b, t):
-    return a * (1 - t)[:, None] + b * t[:, None]
-
-
-def cavity(V, F, N, reach=(10, 60)):
-    """Signed relief at two scales: + on ridges, - in creases (metres)."""
-    A = adjacency(len(V), F); d = np.asarray(A.sum(1)).ravel()[:, None]
-    P, out, k = V.copy(), [], 0
-    for r in reach:
-        while k < r: P = P + .9 * ((A @ P) / d - P); k += 1
-        out.append(((V - P) * N).sum(1))
-    return out
 
 
 def skin(V, F, G, c):
@@ -114,12 +101,6 @@ def skin(V, F, G, c):
     rough = .60 - .10 * face + .06 * n2 - .10 * S(.5, 1, bd) + .12 * wash
     rough = rough * (1 - line) + .24 * line
     return np.c_[np.clip(C, 0, 1), np.clip(rough, .2, .95)]
-
-
-def by_t(n, ring, k, extra=0):
-    """Position 0..1 along each cone of k rings of `ring` points."""
-    i = np.arange(n) % (ring * k)
-    return (i // ring) / (k - 1)
 
 
 if __name__ == '__main__':

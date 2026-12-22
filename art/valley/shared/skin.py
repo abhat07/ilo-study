@@ -133,14 +133,14 @@ def _poisson(P, R, order, cell, dims, lo, head, nxt):
     return keep
 
 
-def scale_seeds(P, R, seed=1, first=None):
+def scale_seeds(P, R, seed=1, first=None, cap=.2):
     rng = np.random.default_rng(seed)
     cell = max(float(np.percentile(R, 5)), .006); lo = P.min(0) - cell
     dims = np.ceil((P.max(0) - lo) / cell).astype(np.int64) + 2
     head = np.full(int(dims.prod()), -1, np.int64); nxt = np.full(len(P), -1, np.int64)
     o = rng.permutation(len(P))
     if first is not None: o = np.r_[o[first[o]], o[~first[o]]]
-    k = _poisson(P.astype(float), np.minimum(R, .2).astype(float), o, cell, dims, lo, head, nxt)
+    k = _poisson(P.astype(float), np.minimum(R, cap).astype(float), o, cell, dims, lo, head, nxt)
     return np.where(k)[0]
 
 

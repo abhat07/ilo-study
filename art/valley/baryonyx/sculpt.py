@@ -1,6 +1,7 @@
 """Folds, muscle edges and wrinkles for Baryonyx (secondary forms). Coordinates are world x, z seen from the side unless three numbers are given."""
 import numpy as np
 from skin import *
+from bits import fold_lines, axis_s
 from head import sk2w, jw2w, HIP, SK
 from body import X
 
@@ -13,27 +14,7 @@ def ribs(b):
         b.stroke([(X(d), top), (X(d + .09), top - L * .45), (X(d + .15), top - L * .8), (X(d + .15), top - L)], .045, -.0042 * r.uniform(.5, 1.15), taper=(.45, .5), shape='ridge')
 
 
-def fold_lines(P, s, wave, seed, warp=.55, sharp=.55, rough=.45):
-    """Rounded skin rolls with narrow valleys, running along lines of constant s. Spacing wanders, lines merge and die out."""
-    w = noise(P, wave * 4.5, seed, 2) * warp * 2.2 + noise(P, wave * 1.6, seed + 5) * warp * .35
-    f = np.abs(np.sin(np.pi * (s / wave + w))) ** sharp - .72
-    live = smoothstep(-.35, .30, noise(P * [1, 1, 1], wave * 3.2, seed + 9, 2))
-    return f * (1 - rough + rough * live) * live
-
-
 NECK = np.array([[X(d), z] for d, z in ((.70, 2.30), (.88, 2.36), (1.05, 2.41), (1.20, 2.42), (1.35, 2.36), (1.50, 2.24), (1.66, 2.09), (1.82, 1.95), (2.00, 1.82), (2.3, 1.72), (2.8, 1.66))])
-
-
-def axis_s(P, C):
-    """Distance along a side-view centre line."""
-    from scipy.interpolate import CubicSpline
-    t = np.r_[0, np.cumsum(np.hypot(*np.diff(C, axis=0).T))]
-    tt = np.linspace(0, t[-1], 600); Q = CubicSpline(t, C)(tt)
-    T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
-    # smooth projection: weights fall off quickly so there is no jump on the inside of the bend
-    d, k = cKDTree(Q).query(P[:, [0, 2]], k=1)
-    q = P[:, [0, 2]] - Q[k]
-    return tt[k], (q * np.stack([-T[k][:, 1], T[k][:, 0]], 1)).sum(1) * -1   # arc length, height above the axis (up is +)
 
 
 def fields(P, N, G):

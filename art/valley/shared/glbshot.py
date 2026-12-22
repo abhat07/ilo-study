@@ -9,7 +9,7 @@ o.parent = None if o.parent is None else o.parent; M = np.array(o.matrix_world);
 P = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
 print('>> triangles', len(me.polygons), 'bounds', P.min(0).round(2), P.max(0).round(2))
 if A[2] == '1':
-    np.save(A[3] + '/p.npy', P); r = subprocess.run(['/opt/anaconda3/bin/python3', f'{here}/game_parts.py', 'pose', A[3] + '/p.npy', A[3] + '/q.npy'], capture_output=True, text=True, cwd=here); print(r.stderr[-500:]); P = np.load(A[3] + '/q.npy')
+    np.save(A[3] + '/p.npy', P); r = subprocess.run(['/opt/anaconda3/bin/python3', 'game_parts.py', 'pose', A[3] + '/p.npy', A[3] + '/q.npy'], capture_output=True, text=True); print(r.stderr[-500:]); P = np.load(A[3] + '/q.npy')
 o.matrix_world = __import__('mathutils').Matrix.Identity(4); me.vertices.foreach_set('co', P.astype(np.float32).ravel()); 
 if me.attributes.get('custom_normal'): me.attributes.remove(me.attributes['custom_normal'])
 me.shade_smooth(); me.update()
