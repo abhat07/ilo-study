@@ -7,7 +7,8 @@ import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
 import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
 import { Walker4 } from './walk4';
-import { FINISHED } from './world';
+import { Stander } from './stand';
+import { FINISHED, height } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
 export type View = [[number, number, number], [number, number, number], number, number];
@@ -84,6 +85,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[3.6, 4.55, 0], [0.6, 0.06, 1], 4, 26], feet: [[0.4, 0.4, 0], [0.15, 0.1, 1], 7, 26], hips: [[-0.1, 2, 0], [-1, 0.04, 0.35], 9, 26], shoulders: [[1.4, 2.4, 0], [1, 0.03, 0.75], 9, 26], claws: [[1.7, 1.3, 0], [0.5, 0.06, 1], 6, 26], tail: [[-2.8, 1.7, 0], [-0.5, 0.3, 1], 9, 30],
     },
     moves: moves(0.8, 0.15), cases: cases(0.8, 0.15),
+  },
+  tanystropheus: { // only stands, on the lagoon's sloping bank
+    title: 'Tanystropheus', file: new URL('../../art/valley/pack/tanystropheus-walk.glb', import.meta.url).href, make: (j, seed) => new Stander(j, seed, height), look: FINISHED.tanystropheus, circle: 0, radius: 3, gap: [7, 3], shade: [0.42, 2.1, 0.75, 0.32, 0.24],
+    views: {
+      rear: [[0, 0.3, 0], [-1, 0.12, 0], 5, 26], rq: [[0.4, 0.35, 0], [-1, 0.3, 0.8], 8, 30], side: [[0.7, 0.4, 0], [0, 0.06, 1], 11, 30], front: [[0.8, 0.4, 0], [1, 0.1, 0], 7, 26], fq: [[0.7, 0.4, 0], [1, 0.2, 0.8], 9, 30], top: [[0.7, 0.2, 0], [0, 1, 0.001], 11, 30], high: [[0.6, 0.3, 0], [0.7, 0.75, 1], 10, 30],
+      head: [[3.05, 0.84, 0], [0.6, 0.06, 1], 1.6, 26], feet: [[0.5, 0.12, 0], [0.15, 0.25, 1], 3, 26], hips: [[0, 0.3, 0], [-1, 0.2, 0.35], 3, 26], neck: [[2, 0.55, 0], [0.1, 0.15, 1], 4.5, 28], tail: [[-0.9, 0.25, 0], [-0.5, 0.3, 1], 4, 30],
+    },
+    moves: { Stop: { speed: 0, turn: 0 } }, cases: { ...cases(0, 0) },
   },
 };
 

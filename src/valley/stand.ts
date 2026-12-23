@@ -27,6 +27,9 @@ export class Stander extends Mover {
     const s = (mean(y[1], y[3]) - mean(y[0], y[2])) / (B[1][0] - B[0][0]), side = (mean(y[2], y[3]) - mean(y[0], y[1])) / (B[2][2] - B[0][2]); this.body = { y: mean(y[0], y[2]) - s * B[0][0], pitch: atan(s), q: tilt(s, side) };
   }
 
+  /** The ground's height and tilt under the body, `f` metres ahead of the hips, or under one foot. */
+  lie(f: number, ball?: V) { const b = this.body; return { y: ball ? this.ground(ball[0], ball[2]) : b.y + Math.tan(b.pitch) * f, q: b.q }; }
+
   protected move(dt: number, cmd: Command) {
     const ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt)); this.time += dt;
     this.look.y = ap(this.look.y, clamp(cmd.lookYaw ?? 0, -0.6, 0.6), 0.8); this.look.p = ap(this.look.p, clamp(cmd.lookPitch ?? 0, -0.14, 0.2), 0.8); this.look.j = ap(this.look.j, min(cmd.jaw ?? 0, 0.25), 4); // slow: a long light neck has a lot of leverage

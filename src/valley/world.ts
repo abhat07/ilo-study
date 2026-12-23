@@ -77,11 +77,11 @@ export function height(x: number, z: number, s = spot(x, z)): number {
 /** Length in front of and behind the hips, half-width and height (metres), and pace, for every animal beyond the bend's two. The map leaves room by these numbers. */
 export const STANDINS: Record<string, { front: number; back: number; wide: number; tall: number; walk: number; turn: number; gap: number }> = {
   diplodocus: { front: 8.9, back: 15.6, wide: 0.9, tall: 4.4, walk: 1.1, turn: 0.06, gap: 60 }, stegosaurus: { front: 3.3, back: 3.7, wide: 0.9, tall: 2.9, walk: 0.9, turn: 0.15, gap: 14 }, parasaurolophus: { front: 3.8, back: 4.9, wide: 0.8, tall: 3, walk: 1.2, turn: 0.18, gap: 15 },
-  therizinosaurus: { front: 4.13, back: 4.23, wide: 1.1, tall: 4.8, walk: 0.8, turn: 0.15, gap: 16 }, velociraptor: { front: 0.75, back: 1.24, wide: 0.13, tall: 0.66, walk: 1.2, turn: 0.45, gap: 5 }, tanystropheus: { front: 4, back: 2, wide: 0.3, tall: 0.9, walk: 0.5, turn: 0.2, gap: 9 },
+  therizinosaurus: { front: 4.13, back: 4.23, wide: 1.1, tall: 4.8, walk: 0.8, turn: 0.15, gap: 16 }, velociraptor: { front: 0.75, back: 1.24, wide: 0.13, tall: 0.66, walk: 1.2, turn: 0.45, gap: 5 }, tanystropheus: { front: 3.32, back: 1.95, wide: 0.55, tall: 0.89, walk: 0, turn: 0, gap: 9 },
   elasmosaurus: { front: 7, back: 4, wide: 1.8, tall: 1.4, walk: 1.2, turn: 0.12, gap: 20 }, mosasaurus: { front: 5, back: 7, wide: 0.9, tall: 1.4, walk: 1.6, turn: 0.14, gap: 22 }, archelon: { front: 2.3, back: 2.3, wide: 2, tall: 1, walk: 0.35, turn: 0.1, gap: 9 }, pteranodon: { front: 1.2, back: 0.8, wide: 3, tall: 0.5, walk: 7, turn: 0.4, gap: 40 },
 };
 /** Which of those have a real model, and how far each may look round (radians). The rest are still grey stand-ins. */
-export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 }, parasaurolophus: { yaw: 0.75, pitch: 0.2, jaw: 0.12 }, velociraptor: { yaw: 0.9, pitch: 0.25, jaw: 0.2 }, therizinosaurus: { yaw: 0.9, pitch: 0.25, jaw: 0.14 } };
+export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 }, parasaurolophus: { yaw: 0.75, pitch: 0.2, jaw: 0.12 }, velociraptor: { yaw: 0.9, pitch: 0.25, jaw: 0.2 }, therizinosaurus: { yaw: 0.9, pitch: 0.25, jaw: 0.14 }, tanystropheus: { yaw: 0.55, pitch: 0.14, jaw: 0.2 } };
 export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 330, z: 88, l: 32, r: 26, a: 0, kind: 'diplodocus' }, { x: 338, z: 88, l: 14, r: 7, a: 0, kind: 'velociraptor' }, { x: 262, z: 118, l: 9, r: 9, a: PI / 2, kind: 'stegosaurus' }, { x: 322, z: 41, l: 22, r: 7, a: 0, kind: 'parasaurolophus' },
   { x: -322, z: -72, l: 12, r: 10, a: 0, kind: 'therizinosaurus' }, { x: -268, z: -76, l: 7, r: 9, a: PI / 2, kind: 'parasaurolophus' },
@@ -90,7 +90,7 @@ export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
 /** The usual herd: ten in the bend as approved, then the stand-ins, 25 in all. `y` lifts or sinks one that doesn't stand on the ground. */
 export const PLACES: (Place & { y?: number })[] = [...bend.PLACES.slice(0, 10),
   { kind: 'diplodocus', route: 5, at: 20 }, { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 7, at: 10 }, { kind: 'parasaurolophus', route: 8, at: 8 }, { kind: 'parasaurolophus', route: 8, at: 60 },
-  { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 10, at: 30 }, { kind: 'archelon', route: 11, at: 10 }, { kind: 'archelon', at: [668, 38, 1.3] }, { kind: 'tanystropheus', at: [604, 80, 1.1] },
+  { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 10, at: 30 }, { kind: 'archelon', route: 11, at: 10 }, { kind: 'archelon', at: [668, 38, 1.3] }, { kind: 'tanystropheus', at: [606, 76, 0.5] },
   { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40 }, { kind: 'pteranodon', at: [543, -34, -1.1], y: height(543, -34) + 0.6 },
 ];
 /** Ground kept clear for landmarks: x, z, radius. */

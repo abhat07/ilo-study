@@ -132,12 +132,12 @@ export class River {
 
 /** Soft dark patches where feet and bellies are near the ground. Real shade there comes from everything around, which one sun's shadow can't show. */
 export class Contact {
-  readonly mesh: THREE.InstancedMesh; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0);
+  readonly mesh: THREE.InstancedMesh; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private tip = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0);
   constructor(max: number) {
     const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }); this.mesh = new THREE.InstancedMesh(g, mat, max); this.mesh.frustumCulled = false; this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     mat.onBeforeCompile = (s) => { s.vertexShader = `varying vec2 vP; varying float vK;\n${s.vertexShader}`.replace('#include <color_vertex>', 'vP = position.xz * 2.; vK = instanceColor.r;'); s.fragmentShader = `varying vec2 vP; varying float vK;\n${s.fragmentShader}`.replace('#include <color_fragment>', 'float r = min(1., length(vP)); diffuseColor = vec4(0., 0., 0., vK * pow(1. - r * r, 2.));'); };
   }
   start() { this.n = 0; }
-  put(x: number, z: number, turn: number, long: number, wide: number, dark: number) { this.mesh.setMatrixAt(this.n, this.m.compose(new THREE.Vector3(x, 0.012, z), this.q.setFromAxisAngle(this.up, turn), new THREE.Vector3(long, 1, wide))); this.mesh.instanceColor!.setX(this.n++, dark); }
+  put(x: number, z: number, turn: number, long: number, wide: number, dark: number, lie?: { y: number; q: [number, number, number, number] }) { this.q.setFromAxisAngle(this.up, turn); if (lie) this.q.multiply(this.tip.fromArray(lie.q)); this.mesh.setMatrixAt(this.n, this.m.compose(new THREE.Vector3(x, 0.012 + (lie?.y ?? 0), z), this.q, new THREE.Vector3(long, 1, wide))); this.mesh.instanceColor!.setX(this.n++, dark); }
   done() { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true; }
 }
