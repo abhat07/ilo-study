@@ -30,11 +30,11 @@ def add_toes(m, T, k=.040):
     for nm, x, y, ang, L, r, z0, hoof in T:
         m.group(nm, k); a = np.radians(ang); d = np.array([np.cos(a), np.sin(a), 0]); o = np.array([x, y, 0]); P = []
         for t in np.linspace(0, 1, 11):
-            z = z0 * (1 - t) ** 1.6 + (r * .80 if hoof else z0 * .55 + .02) * (1 - (1 - t) ** 1.6)
-            P.append((*(o + d * L * t)[:2], z, r * (1.02 - .10 * t) * (1 + .05 * np.cos(t * 4 * np.pi)), r * (.98 - .14 * t)))
+            z = z0 * (1 - t) ** 1.6 + (r * .66 if hoof else z0 * .42 + .012) * (1 - (1 - t) ** 1.6)
+            P.append((*(o + d * L * t)[:2], z, r * (1.06 - .06 * t), r * (.92 - .20 * t)))
         m.tube(nm, P, 0, wide=(-d[1], d[0], 0), n=130)
         if hoof:
-            e = np.array(P[-1][:3]); m.claws.append((e - d * r * .5 + [0, 0, .004], d + [0, 0, -.16], d + [0, 0, -.42], hoof * .84 + r * .35, r * .80, r * 1.10, 'hoof'))
+            e = np.array(P[-1][:3]); m.claws.append((e - d * r * .75 + [0, 0, .003], d + [0, 0, -.10], d + [0, 0, -.30], hoof * .78 + r * .5, r * .80, r * 1.18, 'hoof'))
 
 
 def claws(m):
@@ -173,3 +173,125 @@ def pose_files(pose, weights, split):
         d = dict(np.load(f'{src}/{n}.npz')); V = d['V'].astype(float); o = np.ones(len(V))
         w = weights(V, G) if n == 'skin' else ((V[:, 0] < split) * o, (V[:, 0] > split) * o, 0 * o) if n == 'claw' else (0 * o, 0 * o, o)
         d['V'] = pose(V, w, **kw).astype('f4'); np.savez(f'{dst}/{n}.npz', **d)
+
+
+# ---------- skin
+def fold_y(V, N=None):
+    A = V * [1, 0, 1] + np.abs(V) * [0, 1, 0]
+    return A if N is None else (A, N * np.where(V[:, 1:2] < 0, [1, -1, 1], [1, 1, 1]))
+
+
+def joint_folds(A, c, axis, bend_, reach, wave, amp, seed, part):
+    """Creases across the bend of a joint at c (x, z)."""
+    from bits import fold_lines
+    c, axis, bend_ = (np.array(q, float) for q in (c, axis, bend_)); axis /= np.linalg.norm(axis); bend_ /= np.linalg.norm(bend_)
+    q = A[:, [0, 2]] - c; s = q @ axis; b = q @ bend_; f = reach / .17
+    return amp * np.exp(-(s / reach) ** 2) * (.35 + .65 * S(-.06 * f, .10 * f, b)) * S(.02, .0, part) * fold_lines(A, s + .55 * b * np.sign(s) * S(0, reach, np.abs(s)), wave, seed, warp=.4)
+
+
+def pack_scales(V, A, size, body, big=(.22, .24), grow=(1.45, 2.3), amp=1., seed=4, most=1400000):
+    """Packed many-sided scales. size: wanted width per point; body: 0..1 where scattered larger scales may sit, big: their spacing (least, extra).
+    Returns height, cell id, edge distance 0..1 and a random number per cell."""
+    from scipy.spatial import cKDTree
+    from skin import scale_seeds
+    rng = np.random.default_rng(seed); want = size * .86 * rng.uniform(.84, 1.18, len(size)); half = np.where(V[:, 1] >= 0)[0]; pick = half if len(half) < most else rng.choice(half, most, replace=False)
+    f = scale_seeds(A[pick], np.where(body[pick] > .5, big[0] + big[1] * rng.random(len(pick)) ** 1.5, 9.), 9, cap=.6); f = f[body[pick][f] > .5]
+    bg = np.zeros(len(size), bool); bg[pick[f]] = True; want[bg] *= rng.uniform(*grow, bg.sum()); sd = pick[scale_seeds(A[pick], want[pick], first=bg[pick])]
+    C0 = A[sd]; mid = C0[:, 1] < .36 * want[sd]; C0[mid, 1] = 0                       # scales near the midline sit on it, so no seam runs down the back
+    own = np.r_[np.arange(len(sd)), np.where(~mid)[0]]; P = np.vstack([C0, C0[~mid] * [1, -1, 1]]); dd, i = cKDTree(P).query(A, k=5, workers=-1); b = np.full(len(A), 9.)
+    for q in range(1, 5): b = np.minimum(b, (dd[:, q] ** 2 - dd[:, 0] ** 2) / (2 * np.linalg.norm(P[i[:, q]] - P[i[:, 0]], axis=1) + 1e-9))
+    cell = own[i[:, 0]]; isb = bg[sd][cell]; c = np.where(bg, want * .98, size * .9)[sd][cell]; rnd = rng.random(len(sd))[cell]
+    h = .062 * c * (1 - np.exp(-(b / (.13 * c)) ** 1.3) - .75) * (.75 + .5 * rnd) * np.where(isb, 1.05, 1) + isb * .080 * c * np.clip(1 - (dd[:, 0] / (.56 * c)) ** 1.3, 0, 1) ** 1.2
+    return amp * h, cell, np.clip(b / (.30 * c), 0, 1), rnd
+
+
+def finish(V, F, C, c, hard, show=0., scale=1.):
+    """Figurine finish: dark wash in grooves and folds, dry-brushed high points, scale-to-scale variation. Returns colour and the wash."""
+    from bits import cavity, mix
+    line, rnd, bd = c['line'], c['rnd'], c['bd']; sm, big = cavity(V, F, normals(V, F), (6, 34)); C = C * (1 + .26 * (rnd - .5) * (1 - line) * (1 - hard))[:, None]
+    wash = np.clip((.26 - .06 * show) * (1 - bd) ** 1.3 * (1 - line) + .52 * S(0, -.0045 * scale, big) + .22 * S(0, -.0018 * scale, sm), 0, .82); C = mix(C, C * np.array([.28, .25, .23]), wash)
+    return mix(C, np.clip(C * 1.5 + .016, 0, 1), (.32 * S(.0006 * scale, .0040 * scale, big) + .18 * S(.45, 1, bd) * S(0, .0012 * scale, sm)) * (1 - line)), wash
+
+
+lin = lambda *c: (np.array(c, float) / 255) ** 2.2
+
+
+def paint_parts(D, PAL, er, iris=((232, 158, 40), (146, 66, 20), (250, 212, 104)), look=(.16, .97, -.20), pupil=(.26, .19)):
+    """Hooves, tongue and eye. pupil: half-width along and across the eye."""
+    from skin import noise
+    from bits import mix, by_t
+    def put(n, C): d = dict(np.load(f'{D}/{n}.npz')); d['C'] = C.astype('f4'); np.savez(f'{D}/{n}.npz', **d)
+    V = np.load(f'{D}/claw.npz')['V']; t = by_t(len(V), 20, 26); m = noise(V * [1, 1, .3], .03, 5, 2)
+    put('claw', np.c_[mix(PAL['hoof'] * np.ones((len(V), 1)), PAL['hoof2'], np.clip(.75 * S(.5, 1, t) + .35 * S(0, .5, m), 0, 1)), .45 + .1 * m])
+    V = np.load(f'{D}/tongue.npz')['V']; put('tongue', np.c_[PAL['tongue'] * (1 + .3 * noise(V, .05, 9, 2))[:, None], np.full(len(V), .28)])
+    V = np.load(f'{D}/eye.npz')['V'].astype(float); V = np.abs(V) * [0, 1, 0] + V * [1, 0, 1]; o = (V.min(0) + V.max(0)) / 2; o[1] = V[:, 1].min() + er
+    q = (V - o) / er; f = np.array(look); f /= np.linalg.norm(f); fx = np.array([f[1], -f[0], 0]); fx = fx - f * (fx @ f); fx /= np.linalg.norm(fx); fz = np.cross(f, fx)
+    a, b = q @ fx, q @ fz; r = np.hypot(a, b); th = np.arctan2(b, a)
+    I = mix(lin(*iris[0]) * np.ones((len(V), 1)), lin(*iris[1]), S(.62, .94, r)); I = mix(I, lin(*iris[2]), .6 * S(.34, .18, r)) * (1 + .2 * np.sin(th * 23 + 3 * np.sin(th * 7)))[:, None]
+    C = mix(I, lin(24, 16, 12), S(.94, 1.02, r)); C = mix(C, lin(4, 3, 3), S(1.1, .92, np.hypot(a / pupil[0], b / pupil[1]))); C[(q @ f) < 0] = lin(24, 16, 12); put('eye', np.c_[C, np.full(len(V), .10)])
+
+
+# ---------- the light game version
+def parts(D, H, m, er, tongue):
+    """Light hooves, eyes and tongue with shared texture strips."""
+    from PIL import Image
+    from scipy.spatial import cKDTree
+    from charts import cone_uv
+    from bits import mix
+    import paint
+    out = {}; P = [claw(*c, n=8, k=7) for c in m.claws]; V, F = join(P); V[:, 2] = np.maximum(V[:, 2] - .008, .001)
+    uv = np.tile(cone_uv(8, 7, (.25, .5, .5, 1)), (len(P), 1)); out['claw'] = np.vstack([V, V * [1, -1, 1]]), np.vstack([F, F[:, ::-1] + len(V)]), np.vstack([uv, uv])
+    Vh = np.load(f'{H}/eye.npz')['V'].astype(float); n = len(Vh) // 2; k_, n_ = 9, 16; ph = np.linspace(.0, np.pi * .62, k_); th = np.arange(n_) / n_ * 2 * np.pi
+    q = np.stack([np.sin(ph)[:, None] * np.cos(th), np.repeat(np.cos(ph)[:, None], n_, 1), np.sin(ph)[:, None] * np.sin(th)], -1).reshape(-1, 3)
+    b = np.clip((q[:, 1] - .80) / .20, 0, 1); V = q * (1 + .05 * b[:, None]) * er + m.eye; i = np.arange((k_ - 1) * n_); j = (i // n_) * n_ + (i + 1) % n_; F = np.vstack([np.c_[i, i + n_, j], np.c_[j, i + n_, j + n_]])[:, ::-1]
+    uv = np.c_[.75 + q[:, 0] * .235, .75 + q[:, 2] * .235]; out['eye'] = np.vstack([V, V * [1, -1, 1]]), np.vstack([F, F[:, ::-1] + len(V)]), np.vstack([uv, uv])
+    C, G = tongue(); lo, hi = C.min(0), C.max(0); out['tongue'] = C, G, np.c_[(C[:, 0] - lo[0]) / (hi[0] - lo[0]) * .48 + .01, (C[:, 1] - lo[1]) / (hi[1] - lo[1]) * .2 + .01]
+    Vs, Fs, Us, o = [], [], [], 0
+    for V, F, U in out.values(): Vs.append(V); Fs.append(F + o); Us.append(U); o += len(V)
+    np.savez(f'{D}/parts.npz', V=np.vstack(Vs).astype('f4'), F=np.vstack(Fs).astype('i4'), U=np.vstack(Us).astype('f4'))
+    Z = 512; yy, xx = np.mgrid[0:Z, 0:Z]; U = (xx + .5) / Z; Vv = 1 - (yy + .5) / Z; img = np.zeros((Z, Z, 3)); rough = np.full((Z, Z), .4); PAL = paint.PAL
+    nz = paint.noise(np.stack([U * .5, Vv * .5, 0 * U], -1).reshape(-1, 3), .02, 5, 2)
+    def fill(mask, C, r): img[mask] = C[mask.ravel()]; rough[mask] = r
+    t = np.clip((Vv - .5) / .5, 0, 1).ravel(); fill((U < .5) & (Vv > .5), mix(PAL['hoof'] * np.ones((Z * Z, 1)), PAL['hoof2'], np.clip(.75 * S(.5, 1, t) + .35 * S(0, .5, nz), 0, 1)), .45)
+    q = np.stack([(U - .75) / .235, 0 * U, (Vv - .75) / .235], -1).reshape(-1, 3); q[:, 1] = np.sqrt(np.clip(1 - q[:, 0] ** 2 - q[:, 2] ** 2, 0, 1)); half = slice(n, None) if Vh[n:, 1].mean() > 0 else slice(0, n)
+    r = Vh[half] - m.eye; r /= np.linalg.norm(r, axis=1)[:, None]; Ce = np.load(f'{H}/eye.npz')['C'][half]; dd, i = cKDTree(r).query(q, k=3); w = 1 / (dd + 1e-4)
+    fill((U >= .5) & (Vv > .5), (Ce[i][..., :3] * w[..., None]).sum(1) / w.sum(1)[:, None], .10); fill(Vv <= .5, PAL['tongue'] * (1 + .3 * nz)[:, None], .28)
+    Image.fromarray((np.clip(img, 0, 1) ** (1 / 2.2) * 255).astype('u1')).save(f'{D}/parts_col.png')
+    o = np.zeros((Z, Z, 3)); o[..., 0] = 1; o[..., 1] = rough; Image.fromarray((o * 255).astype('u1')).save(f'{D}/parts_orm.png')
+
+
+def unfold(D):
+    """Making the mesh light can fold a triangle over. Where one faces the wrong way, swap the edge it shares with a neighbour if both then sit better."""
+    from scipy.spatial import cKDTree
+    d = np.load(f'{D}/low.npz'); V, F = d['V'].astype(float), d['F'].copy(); s = np.load(f'{D}/src/skin.npz'); N = normals(s['V'].astype(float), s['F']); K = cKDTree(s['V'])
+    def fit(f):
+        T = V[f]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-15; return (n * N[K.query(T.mean(1), k=6)[1]].mean(1)).sum(1)
+    E = {}
+    for i, f in enumerate(F):
+        for k in range(3): E.setdefault(frozenset((f[k], f[(k + 1) % 3])), []).append(i)
+    f0 = fit(F); done = set(); fixed = 0
+    for i in np.where(f0 < .35)[0]:
+        best = None
+        for k in range(3):
+            a, b, c = F[i][k], F[i][(k + 1) % 3], F[i][(k + 2) % 3]; o = [j for j in E[frozenset((a, b))] if j != i]
+            if len(o) != 1 or i in done or o[0] in done: continue
+            j = o[0]; e = [x for x in F[j] if x not in (a, b)][0]
+            if frozenset((c, e)) in E: continue
+            new = np.array([[a, e, c], [e, b, c]]); g = fit(new).min()
+            if g > max(.5, min(f0[i], f0[j]) + .3) and (best is None or g > best[0]): best = (g, j, new)
+        if best:
+            near = {i, best[1]}; done |= near; F[i], F[best[1]] = best[2]; fixed += 1; E[frozenset((best[2][0][1], best[2][0][2]))] = [i, best[1]]
+            for q in near:
+                for k in range(3): done |= set(E.get(frozenset((F[q][k], F[q][(k + 1) % 3])), []))
+    np.savez(f'{D}/low.npz', V=V.astype('f4'), F=F); print('unfolded', fixed, 'of', int((f0 < .35).sum()))
+
+
+def faces(D):
+    """Middle, outward direction and side of every face of the light mesh: P, N as they are and folded to +y."""
+    d = np.load(f'{D}/low.npz'); V, F = d['V'].astype(float), d['F']; P = V[F].mean(1); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-20
+    return V, F, P, n, *fold_y(P, n)
+
+
+def leg_labels(L, A, NA, low, cut, fr, zc, yc, first, sole, sz=.07, fat=.03):
+    """Outer half, inner half and sole of one pair of legs."""
+    x, y, z = A.T; k = (low < fat) & (z < cut) & fr; L[k] = np.where(y[k] > np.interp(z[k], zc, yc), first, first + 1); L[k & (z < sz) & (NA[:, 2] < -.45)] = sole

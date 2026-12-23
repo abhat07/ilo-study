@@ -33,7 +33,7 @@ if 'def unfold' in open('game_parts.py').read():                                
 r = subprocess.run([PY, 'game_parts.py', 'labels', D], capture_output=True, text=True); say(r.stdout[-600:], r.stderr[-800:])
 
 # 2. charts and unwrap
-L = np.load(f'{D}/labels.npz'); chart, ishead = L['chart'], L['head']; SHELF = dict(L['shelf']); REACH = L['reach'] if 'reach' in L.files else (.010, .035)
+L = np.load(f'{D}/labels.npz'); chart, ishead = L['chart'], L['head']; SHELF = dict(L['shelf']); REACH = L['reach'] if 'reach' in L.files else (.010, .035); LEAST = int(L['least']) if 'least' in L.files else 12
 imgs = {}
 def img(n, px, col): i = bpy.data.images.new(n, px, px, alpha=False, float_buffer=False); i.colorspace_settings.name = 'sRGB' if col else 'Non-Color'; imgs[n] = i; return i
 for nm in ('body', 'head'):
@@ -68,7 +68,7 @@ link = pe[a] == pe[b]; fa, fb = fe[a[link]], fe[b[link]]; ok_ = ~s[pe[a[link]]];
 for _ in range(400):
     m_ = np.minimum(comp[fa[ok_]], comp[fb[ok_]]); c0 = comp.copy(); np.minimum.at(comp, fa[ok_], m_); np.minimum.at(comp, fb[ok_], m_); comp = comp[comp]
     if (c0 == comp).all(): break
-sz = np.bincount(comp, minlength=n); q_ = A2 / (A3 + 1e-12); big_ = q_ > 25 * np.median(q_); big_ &= (np.bincount(chart, big_) / np.bincount(chart))[chart] < .5; stray = (sz[comp] < 12) | big_; w_ = np.where(stray)[0][:12]; say('stretched', [(int(i), round(float(q_[i] / np.median(q_))), float(A3[i]), V3[i].mean(0).round(2).tolist()) for i in w_]); say('islands', int((sz > 0).sum()), 'parked faces', int(stray.sum()))
+sz = np.bincount(comp, minlength=n); q_ = A2 / (A3 + 1e-12); big_ = q_ > 25 * np.median(q_); big_ &= (np.bincount(chart, big_) / np.bincount(chart))[chart] < .5; stray = (sz[comp] < LEAST) | big_; w_ = np.where(stray)[0][:12]; say('stretched', [(int(i), round(float(q_[i] / np.median(q_))), float(A3[i]), V3[i].mean(0).round(2).tolist()) for i in w_]); say('islands', int((sz > 0).sum()), 'parked faces', int(stray.sum()))
 uv[stray] = uv[np.where(~stray)[0][0], 0]; me.uv_layers[0].data.foreach_set('uv', uv.ravel())
 for k in (0, 1):
     bpy.ops.object.mode_set(mode='OBJECT'); q = (ishead == bool(k)) & ~stray
