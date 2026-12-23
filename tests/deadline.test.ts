@@ -6,6 +6,7 @@ import { capToExam, newCard } from '../src/engine/scheduler';
 import { nextItem, recordAttempt, reviewLeft, startSession } from '../src/engine/session';
 import { joinSubtopics, reviewable } from '../src/learn/points';
 import { daysToExam, learnUntil, parseDay, reviseShare } from '../src/plan/deadline';
+import { loadPlan } from '../src/plan/load';
 import { computePlan } from '../src/plan/plan';
 import { computeTarget, dayGoals, loadTarget, reviewGoals, type TargetModuleIn } from '../src/plan/target';
 import { setExamDate, setLearnBy } from '../src/plan/store';
@@ -159,6 +160,21 @@ describe('the exam is a hard deadline', () => {
     await setLearnBy(iso(19));
     const b = (await loadTarget())!.modules.find((m) => m.id === 'M')!.goal;
     expect([a, b]).toEqual([2, 1]); // 20 lectures assumed: over 10 days, then 20
+  });
+
+  it('the plan counts the same due reviews as Home, in a part-done lecture and outside lessons too', async () => {
+    const due = card(at('2026-12-01'), at('2026-12-02'));
+    const d = await db();
+    await d.put('modules', { id: 'M', short: 'M', name: 'M', createdAt: 1, iloStatus: 'confirmed' });
+    await d.put('ilos', { id: 'O1', moduleId: 'M', text: 'x', lecture: 'Lecture 1', order: 0 });
+    await d.put('lectures', { id: 'M-L1', moduleId: 'M', number: 1, title: 'One', fileIds: [], iloIds: ['O1'], updatedAt: 1, userEdited: true });
+    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'M-L1', iloId: 'O1', order: 0, title: 't', intro: '', points: [{ text: 'a', quote: '', chunkId: 'c' }, { text: 'b', quote: '', chunkId: 'c' }], itemIds: ['q', 'new'], chunkIds: [], readTo: 1, updatedAt: 1 } as any);
+    await d.put('items', item({ id: 'q', sectionId: 'S', lectureId: 'M-L1', pointIndex: 0, seenCount: 1, card: due }));
+    await d.put('items', item({ id: 'new', sectionId: 'S', lectureId: 'M-L1', pointIndex: 5 }));
+    await d.put('items', item({ id: 'extra', seenCount: 1, card: due }));
+    await setExamDate('M', iso(20));
+    expect((await loadTarget())!.modules[0].dueNow).toBe(2);
+    expect((await loadPlan()).today.find((t) => t.due)?.label).toBe('M recap: 2 questions due');
   });
 
   it('the day before the exam asks for every review left', () => {

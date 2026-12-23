@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAi, useLive, useSync } from './common';
 import { load, reviewLabel, targetTasks, targetStart } from './HomeParts';
-import { loadTarget, fmtLectures, DAILY_XP_GOAL } from '../plan/target';
-import { targetMetrics, reviewsLeft } from './neural/summary';
+import { loadTarget, todaysLectures, DAILY_XP_GOAL } from '../plan/target';
+import { reviewsLeft } from './neural/summary';
 import { examDaysText } from '../welcome';
 import { greeting } from './fun';
 import { settings } from '../settings';
@@ -15,8 +15,9 @@ export function todayLine(target: Parameters<typeof targetStart>[0]): string {
   if (!target) return '';
   if (!targetStart(target)) return 'Today’s target is complete.';
   const reviews = reviewsLeft(target);
-  const lectures = Math.round(Number(fmtLectures(target.goal)) * 2) / 2;
-  const { minutes } = targetMetrics(target);
+  const share = target.modules.flatMap(todaysLectures).reduce((sum, l) => sum + l.share, 0);
+  const lectures = share && Math.max(0.5, Math.round(share * 2) / 2);
+  const minutes = targetTasks(target).reduce((sum, task) => sum + task.minutes, 0); // exactly the rows under Today
   return [reviews ? `${reviews} review${reviews === 1 ? '' : 's'}` : '', lectures ? `${lectures} lecture${lectures === 1 ? '' : 's'}` : '', minutes ? `about ${fmtMin(minutes)}` : ''].filter(Boolean).join(' · ');
 }
 

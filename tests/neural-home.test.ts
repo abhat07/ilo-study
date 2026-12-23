@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { minutesEach } from '../src/plan/target';
-import { homeSummary, progressFraction, reviewsLeft, targetMetrics } from '../src/ui/neural/summary';
+import { homeSummary, reviewsLeft } from '../src/ui/neural/summary';
 
 const card = (short: string, due: number, fresh: number) => ({ m: { short }, due, fresh }) as never;
 
-import { targetStart } from '../src/ui/HomeParts';
+import { targetStart, targetTasks } from '../src/ui/HomeParts';
+import { todayLine } from '../src/ui/Home';
 
 describe('neural home numbers', () => {
   it('sums today’s reviews and lectures and picks the first actionable module', () => {
@@ -14,39 +14,42 @@ describe('neural home numbers', () => {
     expect(result.first?.m.short).toBe('GEN');
   });
 
-  it('a lecture takes what is left at your pace, however far through it you are', () => {
-    expect(minutesEach([{ left: 0, done: true, total: 60, frac: 1 }, { left: 60, done: false, total: 120, frac: 0.5 }, { left: 120, done: false, total: 120, frac: 0 }])).toBe(120);
-    expect(minutesEach([{ left: 0, done: true, total: 60, frac: 1 }])).toBe(60);
-    expect(minutesEach([])).toBeUndefined();
-  });
-
   it('shows the reviews left, not the goal with the ones already done in it', () => {
     const target = { modules: [{ reviewGoal: 13, reviewsDone: 13, toDo: 0, goal: 0 }, { reviewGoal: 22, reviewsDone: 9, toDo: 13, goal: 0 }] } as never;
     expect(reviewsLeft(target)).toBe(13);
-    expect(targetMetrics(target).minutes).toBe(13);
   });
 
   it('starts with every module’s due reviews before any new lecture', () => {
-    const next = { path: '/lecture', label: 'L1' };
+    const queue = [{ path: '/lecture', label: 'L1', left: 30, frac: 0 }];
     const target = { modules: [
-      { id: 'a', name: 'A', short: 'A', reviewGoal: 2, toDo: 0, goal: 1, doneToday: 0, next },
-      { id: 'b', name: 'B', short: 'B', reviewGoal: 3, toDo: 3, goal: 1, doneToday: 0, next },
+      { id: 'a', name: 'A', short: 'A', reviewGoal: 2, toDo: 0, goal: 1, doneToday: 0, queue },
+      { id: 'b', name: 'B', short: 'B', reviewGoal: 3, toDo: 3, goal: 1, doneToday: 0, queue },
     ] } as never;
     expect(targetStart(target)?.path).toBe('/m/b/review');
   });
 
-  it('keeps progress rings within their track', () => {
-    expect(progressFraction(3, 4)).toBe(.75);
-    expect(progressFraction(8, 4)).toBe(1);
-    expect(progressFraction(2, 0)).toBe(0);
+  // the real day this was reported on: 1.45 AMB lectures and 0.95 of a Genetics one
+  const day = (doneToday = 0, queue = [
+    { path: '/a2', label: 'L2 · The toolkit', left: 77, frac: .2 }, { path: '/a3', label: 'L3 · PCR', left: 114, frac: 0 }, { path: '/a4', label: 'L4 · Cloning', left: 102, frac: 0 },
+  ]) => ({ modules: [
+    { id: 'a', short: 'AMB', reviewGoal: 2, toDo: 2, goal: 1.45, doneToday, queue },
+    { id: 'g', short: 'GEN', reviewGoal: 6, toDo: 6, goal: .95, doneToday: 0, queue: [{ path: '/g2', label: 'L2 · Genetics (2)', left: 64, frac: 0 }] },
+  ] }) as never;
+
+  it('lists every lecture in today’s goal, and the summary adds up exactly those rows', () => {
+    const tasks = targetTasks(day());
+    expect(tasks.slice(2).map((t) => [t.label, t.minutes])).toEqual([
+      ['Learn: AMB L2 · The toolkit', 77],
+      ['Learn: AMB L3 · PCR, up to 65%', 74],
+      ['Learn: GEN L2 · Genetics (2)', 64], // 95% is rounded up to the whole lecture
+    ]);
+    expect(tasks.reduce((n, t) => n + t.minutes, 0)).toBe(223);
+    expect(todayLine(day())).toBe('8 reviews · 2.5 lectures · about 3 h 43 min');
   });
 
-  it('combines planned review and lecture time and averages target progress', () => {
-    const result = targetMetrics({ modules: [
-      { reviewGoal: 4, reviewsDone: 2, toDo: 2, goal: 1, doneToday: .5, lectureMin: 120 },
-      { reviewGoal: 0, reviewsDone: 0, toDo: 0, goal: .5, doneToday: .5, lectureMin: 90 },
-    ] } as never);
-    expect(result.minutes).toBe(2 + 120 + 45); // your own minutes per lecture, not a flat guess
-    expect(result.ring).toBeCloseTo(2 / 3);
+  it('counts down as lectures are finished, and ticks the module off when its goal is met', () => {
+    const l3 = [{ path: '/a3', label: 'L3 · PCR', left: 114, frac: 0 }];
+    expect(targetTasks(day(.8, l3))[2]).toMatchObject({ label: 'Learn: AMB L3 · PCR, up to 65%', minutes: 74, done: false });
+    expect(targetTasks(day(1.45, l3))[2]).toMatchObject({ label: 'AMB lectures done', minutes: 0, done: true });
   });
 });

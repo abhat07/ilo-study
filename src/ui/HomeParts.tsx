@@ -8,7 +8,7 @@ import { lectureOverview, type LectureRow } from '../learn/overview';
 import { loadReef, type ReefState } from '../reef/state';
 import { examDate, uploadsComplete } from '../plan/store';
 import { daysToExam } from '../plan/deadline';
-import { learnMinutes, type Target, type TargetModule } from '../plan/target';
+import { todaysLectures, type Target, type TargetModule } from '../plan/target';
 import { reviewForecast } from '../plan/target';
 import type { Module } from '../types';
 
@@ -37,10 +37,12 @@ export function targetTasks(target?: Target | null): TodayTask[] {
   const all = target.modules.flatMap((module) => {
     const tasks: TodayTask[] = [];
     if (module.reviewGoal > 0 || module.dueNow) tasks.push({ key: `${module.id}-reviews`, short: module.short, label: reviewLabel(module), minutes: module.toDo, done: !module.toDo, path: `/m/${module.id}/review` });
-    if (module.goal > 0 && module.next) {
-      const label = module.next.label.startsWith(module.short) ? module.next.label : `${module.short} ${module.next.label}`;
-      tasks.push({ key: `${module.id}-learn`, short: module.short, label: `Learn: ${label}`, minutes: learnMinutes(module), done: module.doneToday >= module.goal, path: module.next.path });
+    const lectures = todaysLectures(module);
+    for (const l of lectures) {
+      const label = l.label.startsWith(module.short) ? l.label : `${module.short} ${l.label}`;
+      tasks.push({ key: `${module.id}-${l.label}`, short: module.short, label: `Learn: ${label}${l.to < 0.999 ? `, up to ${Math.round(l.to * 100)}%` : ''}`, minutes: l.minutes, done: false, path: l.path });
     }
+    if (module.goal > 0 && !lectures.length) tasks.push({ key: `${module.id}-learnt`, short: module.short, label: `${callIt(module)} lectures done`, minutes: 0, done: true, path: `/m/${module.id}` });
     return tasks;
   });
   // every module's due reviews come before any new lecture

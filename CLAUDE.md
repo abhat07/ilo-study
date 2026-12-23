@@ -35,7 +35,10 @@ npm run dev                                             # local app; demo mode v
 - `AGENTS.md` is a symlink to this file so Codex reads the same rules. Edit `CLAUDE.md` only.
 - Other sessions edit this folder at the same time. If `git status` isn't clean, work in a git worktree off origin/main (symlink `node_modules`), rebase, then `git push origin HEAD:main`.
 - Every push to main deploys live. Small UI changes: test, then push. Features, data, sync, marking, anything costing money: ask first.
+- Valley or dinosaur work: first read `docs/valley-plan-2.md`, `docs/dino-lessons.md` and `docs/dino-reference-guide.md` in the main folder (`~/ilo-study`), then the current stage brief. Reuse the scripts in `~/ilo-wt/valley2/art/valley/` instead of starting again, and update the lessons after each review.
 - No new ongoing AI cost; prefer free or local. Ideas the user already declined are in memory (`ilo-study-open-findings.md`): don't suggest them again.
 - Look: Apple structure with Claude warmth. Warm off-white or charcoal surfaces, serif page headings and question text (local fonts only), system sans for everything else. One accent per screen: clay on shared pages, teal throughout Genetics, blue throughout AMB. Plain lists before cards. No gradients, glows, background drawings or emoji in the interface (line icons from `ui/Icon.tsx`); motion is short fades. One primary button per screen. Slim left sidebar, hidden while studying. Home, short questions, lesson steps and the Progress summary fit one Mac screen. Wrong answers stay violet.
 - Plain British English in UI text and the README. Update the README section when a feature's behaviour changes.
 - Keep diffs small, reuse existing helpers, and add one test for risky logic (scheduling, marking, sync, data writes).
+- Every fixed bug gets one small test that fails without the fix, if a test can reach it. If not, say so.
+- If the user corrects the same thing twice, suggest one line for this file (or the global one if it applies everywhere) and add it only on their yes. Suggest removing lines that are out of date or contradict each other.

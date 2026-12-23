@@ -15,7 +15,7 @@ export function maskLabel(text: string, label: string): string {
 export function builtTo(section: LearnSection, index: number): Visual {
   const v = section.visual;
   if (section.seenAt || index >= section.points.length - 1 || !section.points.some((p) => p.visualItem !== undefined && p.visualItem >= 0)) return v;
-  const reached = new Set(section.points.slice(0, index + 1).map((p) => p.visualItem).filter((n): n is number => n !== undefined && n >= 0));
+  const reached = new Set(section.points.filter((p, k) => k <= index || p.repeatOf).map((p) => p.visualItem).filter((n): n is number => n !== undefined && n >= 0));
   return { ...v, items: v.items.map((item, i) => reached.has(i) || !section.points.some((p) => p.visualItem === i) ? item : { ...item, label: '?', detail: '' }) };
 }
 

@@ -15,7 +15,7 @@ import { ensureSections, handedOver, isGeneratingLecture, isTranscript } from '.
 import { TranscriptButton } from './Transcript';
 import { HelpChat } from './HelpChat';
 import { moduleAims } from '../plan/store';
-import { CORRECT, fmtMin, latestScores, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, sectionState } from '../learn/progress';
+import { CORRECT, fmtMin, latestScores, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState } from '../learn/progress';
 import { renderStoredPdfPage } from '../ingest/extract';
 import { fmtTime, locatorLabel } from '../ingest/text';
 import { ensureBlob, syncNow } from '../sync/sync';
@@ -210,7 +210,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     const d = await db();
     const cur = (await d.get('sections', sec.id)) ?? sec;
     const n = cur.points.length;
-    const readTo = Math.max(readToOf(cur), k + 1);
+    const readTo = readToOf({ ...cur, readTo: Math.max(readToOf(cur), k + 1) }); // also passes hidden repeats that follow
     await d.put('sections', { ...cur, readTo, seenAt: readTo >= n ? cur.seenAt ?? Date.now() : cur.seenAt, updatedAt: Date.now() });
     notifyChange();
     setStep(null);
@@ -262,7 +262,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const title = `${lecture.number ? `L${lecture.number} · ` : ''}${lecture.title}`;
   const stepSec = step ? data.sections.find((s) => s.id === step.secId) ?? null : null;
   // every step already read in this lecture, in order: what "◀ Back" walks through
-  const trail = data.sections.flatMap((s) => s.points.slice(0, readToOf(s)).map((_, k) => ({ sec: s, k })));
+  const trail = data.sections.flatMap((s) => shownSteps(s).filter(({ k }) => k < readToOf(s)).map(({ k }) => ({ sec: s, k })));
   const at = (secId: string, k: number) => trail.findIndex((t) => t.sec.id === secId && t.k === k);
   /** from a step: the read step just before it. From a question: the step it is about (or the last one read). */
   const back = (): void => {
@@ -460,7 +460,7 @@ function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lect
                 </button>
                 {state === 'now' && s.points.length > 0 && (
                   <ol class="substeps">
-                    {s.points.map((p, k) => (
+                    {shownSteps(s).map(({ p, k }) => (
                       <li key={k} class={k < readTo ? 'read' : k === readTo ? 'now' : ''}>{p.label || `Step ${k + 1}`}</li>
                     ))}
                   </ol>
@@ -510,7 +510,9 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
   }, [section.id, index]);
-  const n = section.points.length;
+  const steps = shownSteps(section);
+  const n = steps.length;
+  const pos = steps.findIndex((x) => x.k === index); // its place among the steps shown
   const p = section.points[index];
   const simpleRec = useLive(() => simpleFor(section), [section.id]);
   const simple = p ? simpleStep(simpleRec, p.text) : undefined;
@@ -526,17 +528,17 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
       </div>
     );
   }
-  const label = p.label || `Step ${index + 1}`;
+  const label = p.label || `Step ${pos + 1}`;
   const toolButton = (id: NonNullable<typeof tool>, text: string) => (
     <button type="button" class="study-tool-button" aria-expanded={tool === id} onClick={() => setTool(tool === id ? null : id)}>{text}</button>
   );
-  const nextLabel = index + 1 < n ? section.points[index + 1].label || `Step ${index + 2}` : null;
+  const nextLabel = pos + 1 < n ? steps[pos + 1].p.label || `Step ${pos + 2}` : null;
   return (
     <div class="card paper explain step-card mod-edge">
       <div class="row small"><ModTag short={short} />{review && <span class="tag"><Icon name="chevron-left" size={12} /> Looking back</span>}{ilo && <span class="tag ok"><Icon name="target" size={12} /> {ilo.id}</span>}</div>
       <div class="lesson-step-body">
         <div class="lesson-step-copy">
-      {index === 0 && (
+      {pos === 0 && (
         <>
           <h2 class="ex-title">{section.title}</h2>
           {ilo && <div class="ilo-line">ILO: {ilo.text}</div>}
@@ -544,10 +546,10 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
           {section.intro && <p class="ex-intro">{section.intro}</p>}
         </>
       )}
-      <div class="step-dots" aria-label={`Step ${index + 1} of ${n}`}>
-        {section.points.map((_, k) => <span key={k} class={k < index ? 'read' : k === index ? 'now' : ''} />)}
+      <div class="step-dots" aria-label={`Step ${pos + 1} of ${n}`}>
+        {steps.map(({ k }) => <span key={k} class={k < index ? 'read' : k === index ? 'now' : ''} />)}
       </div>
-      <div class="step-k">Step {index + 1} of {n}</div>
+      <div class="step-k">Step {pos + 1} of {n}</div>
       <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording"><Icon name="star" size={12} /> Lecturer stressed this</span>}</h3>
           <p class="step-text">{splitTerms(p.text, simple?.terms ?? []).map((part, i) => 'term' in part ? <button type="button" class="term-link" key={i} aria-expanded={openTerm === part.term} onClick={() => setOpenTerm(openTerm === part.term ? null : part.term)}>{part.term}</button> : <span key={i}>{part.text}</span>)}</p>
           {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
@@ -558,11 +560,11 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
         {simple?.line && toolButton('simple', 'Simpler')}
         {toolButton('source', 'Source')}
         <HelpChat step={{ chunkId: p.chunkId, label, text: p.text, quote: p.quote }} ilo={ilo} answered studentAnswer="" correctAnswer="" onUsedBeforeAnswer={() => {}} compact />
-        {index > 0 && toolButton('sofar', 'Steps so far')}
+        {pos > 0 && toolButton('sofar', 'Steps so far')}
       </div>
       {tool === 'simple' && simple?.line && <div class="simple-line">{simple.line}</div>}
       {tool === 'source' && <div class="step-source"><SourceQuote chunkId={p.chunkId} quote={p.quote} /><ChunkSlide chunkId={p.chunkId} /></div>}
-      {tool === 'sofar' && <ol class="so-far">{section.points.slice(0, index).map((q, k) => <li key={k}><b>{q.label || `Step ${k + 1}`}:</b> {q.text}</li>)}</ol>}
+      {tool === 'sofar' && <ol class="so-far">{steps.slice(0, pos).map(({ p: q, k }) => <li key={k}><b>{q.label || `Step ${k + 1}`}:</b> {q.text}</li>)}</ol>}
       {review ? (
         <div class="row step-nav">
           <button class="btn" disabled={!review.back} onClick={review.back}><Icon name="chevron-left" size={14} /> Back</button>
@@ -638,7 +640,7 @@ function ExplainCard({ section, ilo, onDone }: { section: LearnSection; ilo?: Il
       {section.intro && <p class="ex-intro">{section.intro}</p>}
       {section.points.length > 0 && (
         <ol class="ex-points">
-          {section.points.map((p, i) => (
+          {shownSteps(section).map(({ p, k: i }) => (
             <li key={i} style={{ '--i': i }}>
               <span>{p.label && <b>{p.label}: </b>}{p.text}{p.stressed && <span class="tag warn stressed"><Icon name="star" size={12} /> stressed</span>}</span>
               <button type="button" class="study-tool-button" aria-expanded={openQuote === i} onClick={() => setOpenQuote(openQuote === i ? null : i)}>Source</button>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { db, byModule } from '../db';
 import { sectionsOf } from '../learn/lectures';
-import { latestScores, lectureState, readToOf } from '../learn/progress';
+import { latestScores, lectureState, readToOf, shownSteps } from '../learn/progress';
 import { maskLabel } from '../learn/buildUp';
 import { normalise } from '../ingest/text';
 import type { LearnSection } from '../types';
@@ -36,7 +36,7 @@ export function LecturePage({ moduleId, lectureId }: { moduleId: string; lecture
 }
 
 function LectureSection({ section, number, fill, showAll }: { section: LearnSection; number: number; fill: boolean; showAll: boolean }) {
-  return <section class="card"><h2>{number}. {section.title}</h2><ol>{section.points.map((p, k) => <LectureStep key={k} text={p.text} label={p.label || `Step ${k + 1}`} hidden={fill && !showAll && !!p.label && k < readToOf(section)} />)}</ol></section>;
+  return <section class="card"><h2>{number}. {section.title}</h2><ol>{shownSteps(section).map(({ p, k }) => <LectureStep key={k} text={p.text} label={p.label || `Step ${k + 1}`} hidden={fill && !showAll && !!p.label && k < readToOf(section)} />)}</ol></section>;
 }
 
 /** Case, punctuation and simple plurals don't matter. */

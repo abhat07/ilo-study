@@ -21,6 +21,7 @@ import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { drawModels, dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
+import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
@@ -190,6 +191,12 @@ export async function run({ remote, backend, device, modules = [], log = console
       }
       if (checked) {
         if (reps) log(`${mod.name}: folded ${reps} repeat question${reps === 1 ? '' : 's'} into the ones they repeat`);
+        await syncOnce(remote, device);
+      }
+      // one lecture a run, earliest first: steps and questions that repeat what the lecture already taught are hidden
+      const rep = await hideRepeats(mod.id);
+      if (rep) {
+        log(`${mod.name} · Lecture ${rep.lecture.number}: ${rep.steps} repeated step${rep.steps === 1 ? '' : 's'} and ${rep.questions} repeated question${rep.questions === 1 ? '' : 's'} hidden`);
         await syncOnce(remote, device);
       }
       // every question joins a subtopic of its ILO, which is what spaced repetition schedules (free)

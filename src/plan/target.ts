@@ -82,9 +82,9 @@ export interface TargetModuleIn {
   progress: number;
   /** exam date, YYYY-MM-DD ('' = none) */
   exam?: string;
-  /** minutes a whole lecture takes, from what's left at your pace (the same estimate as the exam plan) */
-  lectureMin?: number;
-  /** where to go to continue */
+  /** unfinished lectures in order: where to go, minutes left at your pace (the same estimate as the exam plan), how far through (0..1) */
+  queue?: { path: string; label: string; left: number; frac: number }[];
+  /** where to go to continue: the first of them */
   next?: { path: string; label: string };
   /** reviews left today (questions you've seen whose review date is today or earlier) */
   dueNow?: number;
@@ -246,16 +246,22 @@ export async function doneDays(): Promise<Set<string>> {
   return new Set((await kvKeys(DONE_PREFIX)).map((k) => k.slice(DONE_PREFIX.length)));
 }
 
-/** Minutes per whole lecture: from the unfinished ones, or all of them once every lecture is done. */
-export function minutesEach(lectures: { left: number; done: boolean; total?: number; frac?: number }[]): number | undefined {
-  const todo = lectures.filter((l) => !l.done);
-  const share = todo.reduce((s, l) => s + 1 - (l.frac ?? 0), 0);
-  if (share > 0) return todo.reduce((s, l) => s + l.left, 0) / share;
-  return lectures.length ? lectures.reduce((s, l) => s + (l.total ?? 0), 0) / lectures.length : undefined;
+/**
+ * The lectures today's goal still needs, in order, with the minutes for just the part it needs. The last one can be
+ * part of a lecture (`to`: how far through it to get), unless that part is 90% or more: then it is the whole lecture.
+ */
+export function todaysLectures(m: Pick<TargetModule, 'goal' | 'doneToday' | 'queue'>) {
+  const out: { path: string; label: string; minutes: number; share: number; to: number }[] = [];
+  let need = m.goal - m.doneToday;
+  for (const l of m.queue ?? []) {
+    if (need <= 1e-6) break;
+    const room = 1 - l.frac;
+    const share = need >= room - 0.1 ? room : need;
+    out.push({ path: l.path, label: l.label, minutes: Math.max(1, Math.round((l.left * share) / room)), share, to: l.frac + share });
+    need -= share;
+  }
+  return out;
 }
-
-/** Minutes today's lecture goal takes (40 a lecture until there's an estimate). */
-export const learnMinutes = (m: Pick<TargetModule, 'goal' | 'lectureMin'>) => (m.goal > 0 ? Math.max(5, Math.round(m.goal * (m.lectureMin ?? 40))) : 0);
 
 export async function loadTarget(now = Date.now()): Promise<Target | null> {
   const [{ sortedModules }, { plannedLectures }, { lectureOverview }, { examDate, learnByDate }] = await Promise.all([
@@ -269,7 +275,10 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
     if (daysToExam(exam, now) <= 0) continue; // the exam is today or over
     const rows = await lectureOverview(m.id);
     const { lectures, complete } = await plannedLectures(m.id, rows);
-    const next = lectures.find((l) => !l.done);
+    const queue = lectures.filter((l) => !l.done).map((l) => ({
+      ...(l.placeholder ? { path: `/m/${m.id}/upload`, label: `Upload L${l.number}` } : { path: `/m/${m.id}/l/${l.id}`, label: `L${l.number} · ${l.title}` }),
+      left: l.left, frac: l.frac ?? 0,
+    }));
     const [items, attempts] = await Promise.all([byModule('items', m.id), byModule('attempts', m.id)]);
     const live = items.filter(ok);
     mods.push({
@@ -277,10 +286,8 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
       forecast: reviewForecast(live, now),
       id: m.id, short: m.short, name: m.name, exam, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),
-      lectureMin: minutesEach(lectures),
-      next: !next ? undefined : next.placeholder
-        ? { path: `/m/${m.id}/upload`, label: `Upload L${next.number}` }
-        : { path: `/m/${m.id}/l/${next.id}`, label: `L${next.number} · ${next.title}` },
+      queue,
+      next: queue[0],
     });
   }
   if (!mods.length) return null;
