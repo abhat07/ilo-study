@@ -92,6 +92,8 @@ describe('marking a written answer', () => {
     expect(await (await db()).count('spend')).toBe(1);
     await markShortAI(q, 'Because it is from a hot spring bacterium');
     expect(await (await db()).count('spend')).toBe(2);
+    await markShortAI({ ...q, rubric: [{ point: 'edited', marks: 1 }] }, 'Taq survives the 95 C denaturation step');
+    expect(await (await db()).count('spend')).toBe(3); // the question changed: marked again
   });
 
   describe('cheaper marking: Haiku first, Sonnet only when needed', () => {
@@ -153,6 +155,23 @@ describe('exam marks for 3+ mark written answers', () => {
   it('1-2 mark questions, or marks saved before this existed, have no exam mark', () => {
     expect(examMark(out('2:1', 65), 2, 1)).toEqual({});
     expect(examMark({ ...out('', 0) }, 4, 1)).toEqual({});
+  });
+});
+
+describe('points the question never asked for', () => {
+  const pt = (asked: boolean | undefined, awarded: boolean) => ({ point: 'p', asked, awarded, reasoning: '' });
+  const out = (points: ReturnType<typeof pt>[], got: number, of: number) => ({ marks_available: of, marks_awarded: got, points, overall_reasoning: '', confidence: 'high', feedback: '', exam_class: '2:2', exam_percent: 55 }) as any;
+  it('cannot lose marks, lower the class or show as missed', () => {
+    const m = markFrom(out([pt(true, true), pt(true, true), pt(true, true), pt(false, false)], 2.5, 4));
+    expect(m).toMatchObject({ score: 1, marks: { got: 3, of: 3 }, exam: { cls: '2:1', pct: 65 } });
+    expect(m.points).toHaveLength(3);
+  });
+  it('a missed point that was asked for still costs marks, and a correct extra can make up for it', () => {
+    expect(markFrom(out([pt(true, true), pt(true, false), pt(true, false)], 1, 3))).toMatchObject({ score: 0.33, exam: { cls: '2:2', pct: 50 } });
+    expect(markFrom(out([pt(true, true), pt(true, false), pt(false, true)], 2, 2)).score).toBe(1);
+  });
+  it('marks saved before this existed are unchanged', () => {
+    expect(markFrom(out([pt(undefined, true), pt(undefined, false)], 2.5, 4))).toMatchObject({ score: 0.63, points: [{}, {}] });
   });
 });
 

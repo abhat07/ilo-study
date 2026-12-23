@@ -97,6 +97,7 @@ export async function writeVariants(moduleId: string, max = 10): Promise<number>
       mergedFrom: [it.id, ...(it.mergedFrom ?? [])], variantAt: undefined,
       qualityChecked: true, dupChecked: true, pointChecked: true,
     };
+    delete v.rubricChecked;
     const tx = d.transaction('items', 'readwrite');
     await tx.store.put(v);
     await tx.store.put({ ...it, status: 'retired', flagReason: 'Replaced by a new version with different data or context', editedAt: now });

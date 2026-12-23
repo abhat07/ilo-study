@@ -528,9 +528,11 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 * **Questions test the science, not the wording** (`QUESTION_QUALITY` in `src/ai/prompts.ts`): prompts are
   clean written English (never copied transcript speech); fill-the-gap blanks the conceptual part (never a filler
   word like "speculate"), with every acceptable synonym listed; rubrics list the scientific ideas, as many as the
-  question needs. Questions with spoken filler or a filler-word blank are rejected on the device, and older ones
+  question needs, and only ideas the question's own wording asks for. The Mac write-ahead run checks this on written
+  questions 40 at a time per module, ones you've answered first: a point the question doesn't ask for is dropped, or the
+  question is reworded to ask for it (`auditRubrics` in `src/learn/audit.ts`). Questions with spoken filler or a filler-word blank are rejected on the device, and older ones
   like that are retired on start (your answers are kept).
-* **Written questions are typed only.** There is no drawing box; questions never ask you to draw or award marks for a drawing. Model diagrams can still appear in feedback after you answer. The Mac write-ahead run rewords older questions that relied on drawing so they can be answered in words.
+* **Written questions are typed only.** There is no drawing box; questions never ask you to draw or award marks for a drawing. Model diagrams already drawn still appear in feedback after you answer; no new ones are drawn. The Mac write-ahead run rewords older questions that relied on drawing so they can be answered in words.
 * **Multiple-choice options are the same length.** No option may stand out as the longest or most detailed one:
   the model is told to write all four alike, and on the device a question whose longest option is noticeably longer
   than its shortest (over 25% and 8+ characters longer) is rejected, whichever option it is. Questions you already
@@ -545,6 +547,10 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   replaces Haiku's and counts, with a note saying what changed and why (Sonnet is shown Haiku's
   mark only to explain the difference, and told to mark independently). **Dispute this mark** on a written answer has Sonnet re-mark it, reading your reason;
   the new mark replaces the old one (and counts towards mastery again).
+* **Only what the question asks for can lose marks.** The marker says for each point whether the question's wording asks
+  for it. The total is counted from those points only; an extra correct idea can earn a mark but a missing one never costs
+  one, lowers the class or shows as missed. Making every point asked for is at least a high 2:1 (65%); a first still needs
+  first-class quality.
 * **Add to your last answer.** When a 3+ mark written answer comes round again within two hours of an AI-marked
   attempt that wasn't a First, you see that answer and its grade and write only what was missing. The old answer
   and your additions are marked together in the same call, and the feedback says what the additions earned, what is

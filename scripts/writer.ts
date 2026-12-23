@@ -19,11 +19,11 @@ import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
-import { drawModels, dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
+import { dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
-import { auditQuestions } from '../src/learn/audit';
+import { auditQuestions, auditRubrics } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
 import { writeVariants } from '../src/learn/variants';
 import { evenOptions } from '../src/learn/lengths';
@@ -162,6 +162,14 @@ export async function run({ remote, backend, device, modules = [], log = console
         if (fixed) log(`${mod.name}: quality check fixed or retired ${fixed} question${fixed === 1 ? '' : 's'} that needed the lecture to answer`);
         await syncOnce(remote, device);
       }
+      let rubricChanges = 0, rubricBatches = 0;
+      for (; rubricBatches < 2; rubricBatches++) {
+        const n = await auditRubrics(mod.id);
+        if (n === null) break;
+        rubricChanges += n;
+      }
+      if (rubricChanges) log(`${mod.name}: marking points corrected on ${rubricChanges} question${rubricChanges === 1 ? '' : 's'}`);
+      if (rubricBatches) await syncOnce(remote, device);
       const drawings = await dropDrawings(mod.id);
       if (drawings) {
         log(`${mod.name}: removed drawing tasks from ${drawings} question${drawings === 1 ? '' : 's'}`);
@@ -175,11 +183,6 @@ export async function run({ remote, backend, device, modules = [], log = console
       }
       if (drawingBatches) {
         if (reworded) log(`${mod.name}: rewrote or retired ${reworded} question${reworded === 1 ? '' : 's'} that relied on drawing`);
-        await syncOnce(remote, device);
-      }
-      const models = await unlessDeclined(`model diagrams for ${mod.name}`, () => drawModels(mod.id, 12), null);
-      if (models?.tried) {
-        log(`${mod.name}: ${models.drawn} model diagram${models.drawn === 1 ? '' : 's'} drawn for feedback${models.tried > models.drawn ? ` (${models.tried - models.drawn} unusable)` : ''}`);
         await syncOnce(remote, device);
       }
       // questions that only reword another on the same ILO: fold them into one (a few ILOs a run)

@@ -72,7 +72,7 @@ export function mockRespond(call: JsonCall): unknown {
     const rubric = [...rubricBlock.matchAll(/^\d+\. (.*)$/gm)].map((m) => m[1]);
     const mw = new Set(words(model).filter((w) => w.length >= 5));
     const hit = [...new Set(words(ans))].filter((w) => mw.has(w)).length;
-    const points = rubric.map((pt, i) => ({ point: pt, awarded: hit >= 2 + 2 * i, reasoning: `(demo marker: ${hit} key words from the model answer)` }));
+    const points = rubric.map((pt, i) => ({ point: pt, asked: true, awarded: hit >= 2 + 2 * i, reasoning: `(demo marker: ${hit} key words from the model answer)` }));
     return {
       marks_available: Math.max(1, rubric.length),
       marks_awarded: points.filter((p) => p.awarded).length,

@@ -70,7 +70,8 @@ export async function markShortAI(it: Item, response: string, addOn?: AddOn, pre
 export async function markShortFast(it: Item, response: string, addOn?: AddOn, prev?: PrevMark, onEarly?: (m: MarkDetail) => void): Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }> {
   // the same answer to the same question, e.g. retyped on a repeat, is marked once; an add-on never shares an entry with a plain mark
   const misses = await missesFor(it, !!(prev || addOn));
-  const key = `${addOn ? 'markadd' : 'mark'}:${it.id}:${(await sha256(response.trim().toLowerCase().replace(/\s+/g, ' ') + it.rubric.length + (prev ? JSON.stringify(prev) : addOn?.beforeGaps ? JSON.stringify(addOn.beforeGaps) : '') + misses.join('|'))).slice(0, 16)}`;
+  // v2: marks saved before unasked points stopped costing marks are not reused, nor are marks from before the question was edited
+  const key = `${addOn ? 'markadd' : 'mark'}:${it.id}:${(await sha256('v2' + response.trim().toLowerCase().replace(/\s+/g, ' ') + it.prompt + JSON.stringify(it.rubric) + (prev ? JSON.stringify(prev) : addOn?.beforeGaps ? JSON.stringify(addOn.beforeGaps) : '') + misses.join('|'))).slice(0, 16)}`;
   const cached = await kvGet<MarkOut | null>(key, null);
   if (cached) return { mark: markFrom(cached) };
   let shown = false;
@@ -144,15 +145,23 @@ export function examMark(out: MarkOut, avail: number, score: number): { exam?: N
   return { exam: { cls, pct } };
 }
 
+/** Every point the question asks for is a high 2:1 at least, whatever else the marker would have liked. */
+const atLeast21 = (out: MarkOut): MarkOut =>
+  !out.exam_class || out.exam_class === 'first' ? out : { ...out, exam_class: '2:1', exam_percent: Math.max(65, out.exam_percent ?? 0) };
+
 /** Score from the tutor's marks (half marks allowed); falls back to the points if the totals are missing. */
 export function markFrom(out: MarkOut): MarkDetail {
-  const avail = Math.max(1, Math.round(out.marks_available || out.points.length || 1));
-  const got = Number.isFinite(out.marks_awarded) ? out.marks_awarded : out.points.filter((p) => p.awarded).length;
+  // only ideas the question asks for can lose marks: the total is counted from them, not taken from the marker
+  const asked = out.points.filter((p) => p.asked);
+  const made = asked.filter((p) => p.awarded).length;
+  const avail = asked.length || Math.max(1, Math.round(out.marks_available || out.points.length || 1));
+  const marked = Number.isFinite(out.marks_awarded) ? out.marks_awarded : out.points.filter((p) => p.awarded).length;
+  const got = asked.length ? Math.min(avail, Math.max(made, marked)) : marked;
   const score = Math.max(0, Math.min(1, got / avail));
   return {
     by: 'ai',
     score: Math.round(score * 100) / 100,
-    points: out.points,
+    points: out.points.filter((p) => p.awarded || p.asked !== false).map(({ point, awarded, reasoning }) => ({ point, awarded, reasoning })),
     reasoning: `${Math.round(got * 2) / 2} of ${avail} marks. ${out.overall_reasoning}`.trim(),
     confidence: out.confidence,
     feedback: out.feedback,
@@ -161,7 +170,7 @@ export function markFrom(out: MarkOut): MarkDetail {
     ...(out.next_level?.trim() ? { nextLevel: out.next_level.trim() } : {}),
     ...(avail >= 3 && out.model_answer?.trim() ? { modelAnswer: out.model_answer.trim() } : {}),
     ...(out.change_reason?.trim() ? { changeReason: out.change_reason.trim() } : {}),
-    ...examMark(out, avail, score),
+    ...examMark(asked.length && made === avail ? atLeast21(out) : out, avail, score),
   };
 }
 

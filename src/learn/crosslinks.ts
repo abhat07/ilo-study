@@ -41,7 +41,7 @@ export const LINKS_SYSTEM = `You write synoptic exam questions linking two modul
 - You get the lesson outlines of both modules: each section has an id (A… or B…), a title and its steps.
 - Write up to ${MAX_LINKS} questions, each linking ONE section of module A with ONE section of module B where the content genuinely connects (e.g. a technique from one used to study a process in the other, a shared mechanism, a principle applied in both). Only real links; fewer is better than forced ones. [] if none.
 - prompt: a written question (1-2 sentences) that needs both sections to answer well, like part of an essay ("Explain how … could be used to test …", "Compare …", "Use … to explain …").
-- answer: a model answer (3-5 sentences) using only what the two outlines teach. rubric: 3-4 points, 1 mark each, drawing on both. explanation: one sentence on why the link matters.
+- answer: a model answer (3-5 sentences) using only what the two outlines teach. rubric: 2-4 points, 1 mark each, drawing on both, and only ideas the question's own wording asks for (a student reading only the question would know each is wanted). explanation: one sentence on why the link matters.
 - Don't repeat the existing link questions (listed). Never write the section ids in the question. UK English.`;
 
 const outline = (secs: LearnSection[], tag: string) =>

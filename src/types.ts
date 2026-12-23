@@ -134,6 +134,8 @@ export interface Item {
   variantAt?: number;
   /** the write-ahead computer has checked it stands on its own (no lecture-only wording or missing context) */
   qualityChecked?: boolean;
+  /** the write-ahead computer has checked that each marking point is asked for */
+  rubricChecked?: boolean;
   /** the write-ahead computer has checked that this question can be answered in words without drawing */
   drawingFree?: boolean;
   /** when its content was last changed after it was written (sync keeps the newer content; answers and schedule merge separately) */
