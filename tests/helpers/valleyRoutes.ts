@@ -4,6 +4,7 @@ import * as bend from '../../src/valley/river';
 import { height, NESTS, plants, REACH, ROUTES, spot, STANDINS, stones, WATER, type Place } from '../../src/valley/world';
 import { Stander } from '../../src/valley/stand';
 import { Crawler } from '../../src/valley/crawl';
+import { ELASMOSAURUS, Swimmer } from '../../src/valley/swim';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
 import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
@@ -15,6 +16,7 @@ import jointsP from '../../art/valley/parasaurolophus/parasaurolophus-walk-joint
 import jointsV from '../../art/valley/velociraptor/velociraptor-walk-joints.json';
 import jointsT from '../../art/valley/tanystropheus/tanystropheus-walk-joints.json';
 import jointsA from '../../art/valley/archelon/archelon-walk-joints.json';
+import jointsE from '../../art/valley/elasmosaurus/elasmosaurus-walk-joints.json';
 import jointsZ from '../../art/valley/therizinosaurus/therizinosaurus-walk-joints.json';
 
 /** The animals finished in stage 5: skeleton, walk, and snout and tail tips as modelled, each with the joint that carries it. */
@@ -30,6 +32,7 @@ export const stander = (seed: number, ground?: (x: number, z: number) => number)
 /** Animals with their own way of moving, and the parts that reach past their joints: like the Tanystropheus, not for the walking tests. */
 export const OTHERS: Record<string, { make: (seed: number) => Mover; tips: [string, V][] }> = {
   archelon: { make: (seed) => new Crawler(jointsA as Joint[], seed), tips: [['head', [2.38, 0.4, 0]], ['tail3', [-1.94, 0.06, 0]], ['fingersL', [-0.2, 0.05, -2.22]], ['fingersR', [-0.2, 0.05, 2.22]]] },
+  elasmosaurus: { make: (seed) => new Swimmer(jointsE as Joint[], seed, ELASMOSAURUS), tips: [['head', [7.51, 2.03, 0]], ['tail3', [-2.82, 2.02, 0]], ['fingersL', [0.3, 1.27, -2.05]], ['fingersR', [0.3, 1.27, 2.05]], ['toesL', [-1.75, 1.42, -1.77]], ['toesR', [-1.75, 1.42, 1.77]]] },
 };
 type Two = 'velociraptor' | 'therizinosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], therizinosaurus: [1, 2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
 export const walkerOf = (k: keyof typeof NEW, seed: number) => (isTwo(k) ? new Walker(NEW[k].joints, seed, NEW[k].gait) : new Walker4(NEW[k].joints, seed, NEW[k].gait));

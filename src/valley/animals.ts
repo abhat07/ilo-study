@@ -9,12 +9,13 @@ import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR
 import { Walker4 } from './walk4';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
-import { FINISHED, height } from './world';
+import { ELASMOSAURUS, Swimmer } from './swim';
+import { FINISHED, height, WATER } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
 export type View = [[number, number, number], [number, number, number], number, number];
 /** Everything the page needs to know about one animal. */
-export interface Kind { title: string; file: string; make: (j: Joint[], seed: number) => Mover; views: Record<string, View>; moves: Record<string, Command>; cases: Record<string, (t: number) => Command>; look: { yaw: number; pitch: number; jaw: number }; circle: number; radius: number; gap: [number, number]; shade: [number, number, number, number, number] } // shade: soft dark patch under the body (ahead of the hips, length, width) and under each foot (length, width)
+export interface Kind { title: string; file: string; make: (j: Joint[], seed: number) => Mover; views: Record<string, View>; moves: Record<string, Command>; cases: Record<string, (t: number) => Command>; look: { yaw: number; pitch: number; jaw: number }; circle: number; radius: number; gap: [number, number]; shade: [number, number, number, number, number]; sea?: boolean } // shade: soft dark patch under the body (ahead of the hips, length, width) and under each foot (length, width)
 /** Buttons and test movements on the viewer page: v is the walking pace, r the fastest turn. */
 const moves = (v: number, r: number): Record<string, Command> => ({ Walk: { speed: v, turn: 0 }, 'Slow walk': { speed: v / 2, turn: 0 }, 'Turn left': { speed: v * 0.9, turn: r }, 'Turn right': { speed: v * 0.9, turn: -r }, Stop: { speed: 0, turn: 0 } });
 const cases = (v: number, r: number): Record<string, (t: number) => Command> => ({
@@ -95,6 +96,14 @@ export const KINDS: Record<string, Kind> = {
     },
     moves: moves(0.15, 0.05), cases: cases(0.15, 0.05),
   },
+  elasmosaurus: { // not a dinosaur but a plesiosaur; the first joint is the middle of the trunk
+    title: 'Elasmosaurus', file: new URL('../../art/valley/pack/elasmosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Swimmer(j, seed, ELASMOSAURUS), look: FINISHED.elasmosaurus, circle: 0, radius: 8, gap: [18, 9], shade: [0, 0, 0, 0, 0], sea: true,
+    views: {
+      rear: [[-0.5, 0, 0], [-1, 0.2, 0], 14, 30], rq: [[1, 0, 0], [-1, 0.4, 0.8], 20, 32], side: [[2.3, 0, 0], [0, 0.08, 1], 22, 30], front: [[2, 0, 0], [1, 0.15, 0], 18, 30], fq: [[2, 0, 0], [1, 0.3, 0.8], 20, 32], top: [[2.3, 0, 0], [0, 1, 0.001], 22, 32], high: [[2.3, 0, 0], [0.7, 0.75, 1], 22, 32],
+      head: [[7.1, 0.1, 0], [0.6, 0.1, 1], 2.4, 26], feet: [[0.4, -0.2, 1], [0.5, 0.4, 1], 6, 30], hips: [[-1.4, 0, 0], [-1, 0.35, 0.6], 6, 28],
+    },
+    moves: moves(1.2, 0.12), cases: cases(1.2, 0.12),
+  },
   tanystropheus: { // only stands, on the lagoon's sloping bank
     title: 'Tanystropheus', file: new URL('../../art/valley/pack/tanystropheus-walk.glb', import.meta.url).href, make: (j, seed) => new Stander(j, seed, height), look: FINISHED.tanystropheus, circle: 0, radius: 3, gap: [7, 3], shade: [0.42, 2.1, 0.75, 0.32, 0.24],
     views: {
@@ -124,10 +133,21 @@ export interface Body { root: THREE.Object3D; bones: THREE.Bone[]; walker: Mover
 export const skins = (o: THREE.Object3D) => { const r: THREE.SkinnedMesh[] = []; o.traverse((m) => { if ((m as THREE.SkinnedMesh).isSkinnedMesh) r.push(m as THREE.SkinnedMesh); }); return r; };
 /** Animals are loaded from art/valley/pack: the same files made smaller by art/valley/shared/pack.mjs. */
 export const open = async (url: string) => (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene;
+/** Under water an animal takes on the sea's colour with depth; at the waterline its skin is dark and shining, with a broken edge of foam. Measured where the skin is after the skeleton has moved it. */
+function wet(m: THREE.Material) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = `varying vec3 vSea;\n${s.vertexShader}`.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = `varying vec3 vSea;\n${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+      float under = ${WATER.toFixed(2)} - vSea.y; if (under > 0.) diffuseColor.rgb = mix(vec3(.030, .105, .125), diffuseColor.rgb, .74 * exp(-under * .85));
+      else diffuseColor.rgb *= mix(.62, 1., smoothstep(.02, .5, -under));
+      vec2 wash = vSea.xz * 5.; float lace = .5 + .25 * sin(wash.x * 1.7 + sin(wash.y * 2.3) * 1.6) + .25 * sin(wash.y * 3.1 + sin(wash.x * 4.3) * 1.3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .80, .80), .75 * smoothstep(.035 + .05 * lace, .0, abs(under - .03)) * smoothstep(.25, .7, lace));`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      if (under < 0.) roughnessFactor *= .55;`);
+  };
+}
 export async function load(kind: Kind): Promise<Model> {
   const scene = await open(kind.file); scene.updateMatrixWorld(true);
   const parts = skins(scene), bones = parts[0].skeleton.bones;
-  for (const m of parts) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (const t of Object.values(m.material)) if (t instanceof THREE.Texture) t.anisotropy = 8; }
+  for (const m of parts) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (kind.sea) wet(m.material as THREE.Material); for (const t of Object.values(m.material)) if (t instanceof THREE.Texture) t.anisotropy = 8; }
   return { kind, scene, joints: bones.map((b) => ({ name: b.name, parent: bones.indexOf(b.parent as THREE.Bone), pos: b.getWorldPosition(new V3()).toArray() })) };
 }
 export function copy(model: Model, seed: number): Body {

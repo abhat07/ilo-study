@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { OTHERS } from './helpers/valleyRoutes';
 import type { Crawler } from '../src/valley/crawl';
-import type { Mover } from '../src/valley/motion';
+import { rot, sub, type Mover, type V } from '../src/valley/motion';
+import type { Swimmer } from '../src/valley/swim';
+import { ROUTES, WATER } from '../src/valley/world';
 
 /** Largest turn of any joint against its parent in one frame, in radians. */
 const jolt = (was: number[][], now: number[][]) => Math.max(...now.map((q, i) => 2 * Math.acos(Math.min(1, Math.abs(q[0] * was[i][0] + q[1] * was[i][1] + q[2] * was[i][2] + q[3] * was[i][3])))));
@@ -18,4 +20,17 @@ it('the Archelon crawls, turns, stops and sets off: each flipper grips one spot 
     if (w.phase === 0.5) for (const f of w.feet) expect(f.swing).toBe(false); // it rests only with all four down
   }
   expect(slip).toBeLessThan(0.01); expect(over).toBeLessThan(0.01); expect(most).toBeLessThan(0.06); expect(back).toBeGreaterThan(-1e-6); expect(Math.hypot(w.x, w.z)).toBeGreaterThan(3);
+});
+
+/** Joints and tips of a swimmer in its own frame, with the herd's depth added: heights in the world. */
+const parts = (k: string, w: Mover, y: number) => [...w.wp.map((p, i) => ({ n: w.joints[i].name, p: [p[0], p[1] + y, p[2]] as V })), ...OTHERS[k].tips.map(([n, t]) => { const i = w.names[n], d = rot(w.wq[i], sub(t, w.joints[i].pos)); return { n: `${n} tip`, p: [w.wp[i][0] + d[0], w.wp[i][1] + d[1] + y, w.wp[i][2] + d[2]] as V }; })];
+it.each([['elasmosaurus', 1.2, 0.12, 0.62]] as const)('the %s swims smoothly, stays under between breaths, brings its head out to breathe, and keeps its flippers clear of its body', (kind, pace, turn, side) => {
+  const w = OTHERS[kind].make(5) as Swimmer, y = ROUTES.find((r) => r.kind === kind)!.y!; let was = still(w), most = 0, breaths = 0, out = false;
+  for (let i = 0; i < 90 * 60; i++) {
+    const t = i / 60; w.step(1 / 60, { speed: pace, turn: t > 60 ? turn : t > 30 ? -turn : 0, lookYaw: Math.sin(t) * 0.35, lookPitch: Math.cos(t * 0.7) * 0.12, jaw: t % 5 < 1 ? 0.2 : 0 }); if (i) most = Math.max(most, jolt(was, still(w))); was = still(w);
+    const all = parts(kind, w, y), head = w.wp[w.names.head][1] + y; if (w.up === 0) for (const q of all) expect(q.p[1], `${q.n} at ${t}`).toBeLessThan(WATER - 0.1);
+    if (w.up > 0.95) { if (!out) breaths++; out = true; expect(head).toBeGreaterThan(WATER); } else if (w.up < 0.1) out = false;
+    for (const q of all) if (/^(fingers|toes)/.test(q.n)) { expect(Math.abs(q.p[2]), q.n).toBeGreaterThan(side); expect(q.p[1], `${q.n} at ${t}`).toBeLessThan(WATER - 0.1); }
+  }
+  expect(most).toBeLessThan(0.03); expect(breaths).toBeGreaterThanOrEqual(3);
 });

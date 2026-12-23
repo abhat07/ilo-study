@@ -1,0 +1,50 @@
+// Animals that swim near the surface and come up to breathe: the Elasmosaurus rows with four flippers, the Mosasaurus drives with its tail. The herd keeps each at one depth; the rise, tilt and breath happen here. No drawing code.
+import { D, Mover, RX, RY, RZ, TAU, add, clamp, qmul, smooth, sub, type Command, type Joint, type V } from './motion.ts';
+
+const { sin, cos, max, min, PI, exp } = Math;
+/** `mid`: modelled height of the body's middle, which is put at the herd's depth. `rise`, `nose`: metres and radians it comes up to breathe. `flap`: how far fore and hind flippers beat, up and down. `wave`: sideways swing of each spine joint, and how far down the beat it comes. `arch`: radians the whole neck curves up, at depth and while it breathes. `lid`: tilt of the skull, for the eyelids. */
+export interface Stroke { mid: number; cycle: number; pace: number; rise: number; nose: number; every: number; flap: [number, number]; droop: [number, number]; twist: number; tuck: [number, number]; behind: number; heave: number; wave: Record<string, [number, number]>; neck: number[]; steer: number; arch: [number, number]; lid: number }
+/** Four wings under water: the hind pair beat a third of a stroke after the front pair, in the water those have left. The neck stays nearly straight: its joints allowed little. */
+export const ELASMOSAURUS: Stroke = { mid: 2, cycle: 3.4, pace: 1.2, rise: 0.5, nose: 2.6 * D, every: 26, flap: [0.42, 0.34], droop: [0.10, 0.12], twist: 0.34, tuck: [0, 0], behind: 0.33, heave: 0.03, wave: { tail1: [0.02, 0.1], tail2: [0.03, 0.2], tail3: [0.04, 0.3] }, neck: [0.10, 0.10, 0.09, 0.08, 0.08, 0.08, 0.08, 0.08, 0.09, 0.10, 0.12], steer: 2.2, arch: [-0.07, 0.17], lid: 4 * D };
+
+export class Swimmer extends Mover {
+  /** 0 at its usual depth, 1 with its back and head out of the water. */
+  up = 0; readonly feet: never[] = []; // none on the ground: the shared measuring scripts ask
+  private g: Stroke; private neck: string[]; private spine: string[]; private look = { y: 0, p: 0, j: 0 }; private bend = 0; private blink = 0; private nextBlink = 2; private clock: number;
+
+  constructor(joints: Joint[], seed: number, gait: Stroke) {
+    super(joints, seed); this.g = gait; this.phase = this.wrap(seed * 0.37); this.clock = this.wrap(seed * 0.61) * gait.every;
+    this.neck = [...gait.neck.slice(1).map((_, i) => `neck${i + 1}`), 'head']; this.spine = Object.keys(gait.wave); this.pose({ speed: 0, turn: 0 });
+  }
+
+  place(x: number, z: number, h: number) { this.x = x; this.z = z; this.h = h; }
+
+  protected move(dt: number, cmd: Command) {
+    const ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt)); this.time += dt; this.clock += dt;
+    this.speed = ap(this.speed, cmd.speed, 0.6); this.turn = ap(this.turn, cmd.turn, 0.9); this.bend = ap(this.bend, this.turn, 0.8);
+    this.h += this.turn * dt; this.x += cos(this.h) * this.speed * dt; this.z -= sin(this.h) * this.speed * dt;
+    const t = this.clock % this.g.every; this.up = smooth(0, 4, t) * smooth(11, 7, t); this.phase = this.wrap(this.phase + (dt / this.g.cycle) * clamp(this.speed / this.g.pace, 0.45, 1.2) * (1 - 0.25 * this.up)); // it glides a little as it breathes
+    this.look.y = ap(this.look.y, clamp(cmd.lookYaw ?? 0, -0.4, 0.4), 0.7); this.look.p = ap(this.look.p, clamp(cmd.lookPitch ?? 0, -0.12, 0.12), 0.7); this.look.j = ap(this.look.j, min(cmd.jaw ?? 0, 0.3), 4);
+    this.blink = max(0, this.blink - dt); this.nextBlink -= dt; if (this.nextBlink <= 0) { this.blink = 0.35; this.nextBlink = 3 + 2.6 * (1 + this.drift(9)); }
+  }
+
+  protected pose(cmd: Command) {
+    const { names: N, joints: J, g, phase: u, up } = this, id = cmd.idle ?? 1, off = (n: string, d: V) => { this.t[N[n]] = add(sub(J[N[n]].pos, J[J[N[n]].parent].pos), d); }, beat = (lag: number) => sin(TAU * (u - lag)), row = clamp(this.speed / g.pace, 0.35, 1) * (1 - 0.35 * up);
+    const rising = (this.clock % g.every < 5.5 ? 4 : -4) * up * (1 - up); // tilts up as it climbs, down as it sinks
+    const pitch = g.nose * up + 1.4 * D * rising + 0.5 * D * id * this.drift(3) * (1 - up), P = J[N.pelvis].pos;
+    this.q[N.pelvis] = qmul(RZ(pitch), RX(-1.1 * this.bend + 0.02 * id * this.drift(2))); this.t[N.pelvis] = [P[0], P[1] - g.mid + g.rise * up - g.heave * row * beat(0.25), 0]; // it leans into a turn
+    const y = this.look.y + g.steer * this.bend + 0.16 * id * this.drift(5), p = this.look.p * (1 - 0.5 * up) + 0.02 * id * this.drift(7), n = this.neck.length, arch = g.arch[0] + (g.arch[1] - g.arch[0]) * up;
+    this.neck.forEach((k, i) => { const w = g.wave[k] ?? [0, 0], s = g.neck[i], tip = i === n - 1; this.set(k, qmul(RY(s * y + 0.022 * id * this.drift(12 - i * 0.22) + w[0] * row * beat(w[1])), RZ(tip ? 0.7 * p - pitch * 0.5 - arch * 0.8 : s * (0.3 * p + arch)))); }); // a slow curve runs down the neck; the head stays level
+    for (const k of this.spine) if (!this.neck.includes(k)) this.set(k, RY(g.wave[k][0] * row * beat(g.wave[k][1]) - 0.35 * this.bend * (k === 'pelvis' ? 0 : 1)));
+    this.set('jaw', RZ(1.2 * D - this.look.j - 3 * D * up)); if (N.throat !== undefined) off('throat', [0, -0.012 * max(0, sin((this.time * TAU) / 2.4)) * id * (0.4 + up), 0]);
+    const shut = (this.blink > 0 ? sin(PI * clamp(this.blink / 0.35, 0, 1)) : 0) * 92 * D; (['L', 'R'] as const).forEach((e, i) => { const s = sin((shut * (i ? 1 : -1)) / 2); this.set('lid' + e, [cos(g.lid) * s, -sin(g.lid) * s, 0, cos(shut / 2)]); });
+    const gz = clamp((cmd.lookYaw ?? 0) - this.look.y, -0.2, 0.2); for (const e of ['L', 'R']) this.set('eye' + e, qmul(RY(gz), RZ(0.05 * id * this.drift(8))));
+    // each flipper sweeps up and down like a wing; its thin end trails, and its front edge points the way it moves, which is what pushes it along
+    ([['arm', 'hand', 'fingers'], ['thigh', 'foot', 'toes']] as const).forEach((leg, i) => { for (const [s, side] of [['L', -1], ['R', 1]] as const) {
+      const lag = i * g.behind, a = g.flap[i] * row, inner = 1 - 0.8 * this.bend * side * (i ? 0.6 : 1), lift = (w: number) => RX(-side * w), back = RY(side * g.tuck[i]); // the flipper on the inside of a turn beats less
+      this.set(leg[0] + s, qmul(back, qmul(lift(g.droop[i] + a * inner * beat(lag)), RZ(g.twist * row * sin(TAU * (u - lag) + PI / 2)))));
+      this.set(leg[1] + s, qmul(lift(0.36 * a * beat(lag + 0.17)), RZ(0.30 * g.twist * row * sin(TAU * (u - lag - 0.10) + PI / 2)))); this.set(leg[2] + s, lift(0.42 * a * beat(lag + 0.26)));
+    } });
+    this.fk();
+  }
+}

@@ -18,7 +18,7 @@ export class Crawler extends Mover {
 
   constructor(joints: Joint[], seed = 1) {
     super(joints, seed); this.phase = PUSH; const P = (n: string) => joints[this.names[n]].pos;
-    this.legs = ['L', 'R'].flatMap((s) => [['thigh', 'shin', 'foot', 'toes'], ['arm', 'fore', 'hand', 'fingers']].map((n) => n.map((k) => k + s))).map((n, i) => { const tip = P(n[3]), side = tip[2] < 0 ? -1 : 1, fore = i % 2 === 1; return { ...limb(P(n[0]), P(n[1]), P(n[2])), n, side, fore, tip, rest: [tip[0] + (fore ? 0.03 : 0.10), 0, tip[2] - side * (fore ? 0.12 : 0.15)] as V }; });
+    this.legs = ['L', 'R'].flatMap((s) => [['thigh', 'shin', 'foot', 'toes'], ['arm', 'fore', 'hand', 'fingers']].map((n) => n.map((k) => k + s))).map((n, i) => { const tip = P(n[3]), side = tip[2] < 0 ? -1 : 1, fore = i % 2 === 1; return { ...limb(P(n[0]), P(n[1]), P(n[2])), n, side, fore, tip, rest: [tip[0] + (fore ? 0.03 : 0.04), 0, tip[2] - side * (fore ? 0.12 : 0.15)] as V }; });
     this.place(0, 0, 0);
   }
 
