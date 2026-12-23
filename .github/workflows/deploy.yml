@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -20,12 +21,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
+      # The ten-minute walking tests take minutes, so they run only if something they use has changed since the last
+      # deploy that succeeded (not the last push, which may have been cancelled). If that can't be worked out, they run.
+      - name: Tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(gh run list --workflow "$GITHUB_WORKFLOW" --branch main --status success --limit 1 --json headSha -q '.[0].headSha') || base=
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$base" ] \
+            && changed=$(git diff --name-only --no-renames "$base" HEAD -- src/valley art/valley 'tests/valley*' tests/helpers package.json package-lock.json 'vite.config.*' 'tsconfig*' .github) \
+            && [ -z "$changed" ]; then
+            echo "No valley changes since $base: skipping the walking tests"
+            npm test -- --exclude 'tests/valleyHerd*' --exclude 'tests/valleyRiver*' --exclude 'tests/valleyWorldWalk*'
+          else
+            echo "Running every test. Changed: ${changed:-unknown}"
+            npm test
+          fi
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
