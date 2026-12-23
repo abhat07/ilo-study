@@ -8,7 +8,7 @@ REG = dict(all=((-2.05, 0, -.04), (2.5, 2.3, 1.1)), head=((1.2, 0, .1), (2.5, .5
 
 
 def model(h=.004, head=True):
-    m = Model(); m.claws = []; add_trunk(m); add_flippers(m)
+    m = Model(); m.claws = []; add_trunk(m); add_flippers(m); add_shell(m)
     if head: add_head(m, GAPE, h)
     return m
 

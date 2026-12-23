@@ -8,6 +8,7 @@ import { Walker } from './walk';
 import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
 import { Walker4 } from './walk4';
 import { Stander } from './stand';
+import { Crawler } from './crawl';
 import { FINISHED, height } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
@@ -85,6 +86,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[3.6, 4.55, 0], [0.6, 0.06, 1], 4, 26], feet: [[0.4, 0.4, 0], [0.15, 0.1, 1], 7, 26], hips: [[-0.1, 2, 0], [-1, 0.04, 0.35], 9, 26], shoulders: [[1.4, 2.4, 0], [1, 0.03, 0.75], 9, 26], claws: [[1.7, 1.3, 0], [0.5, 0.06, 1], 6, 26], tail: [[-2.8, 1.7, 0], [-0.5, 0.3, 1], 9, 30],
     },
     moves: moves(0.8, 0.15), cases: cases(0.8, 0.15),
+  },
+  archelon: { // a sea turtle: the first joint is the middle of the shell, not the hips
+    title: 'Archelon', file: new URL('../../art/valley/pack/archelon-walk.glb', import.meta.url).href, make: (j, seed) => new Crawler(j, seed), look: FINISHED.archelon, circle: 0.03, radius: 4, gap: [8, 5], shade: [0, 2.7, 2.3, 1.1, 0.6],
+    views: {
+      rear: [[-0.4, 0.35, 0], [-1, 0.2, 0], 9, 28], rq: [[0, 0.35, 0], [-1, 0.4, 0.8], 10, 30], side: [[0.2, 0.4, 0], [0, 0.08, 1], 10, 30], front: [[0.6, 0.4, 0], [1, 0.15, 0], 9, 30], fq: [[0.4, 0.35, 0], [1, 0.3, 0.8], 10, 30], top: [[0.2, 0.2, 0], [0, 1, 0.001], 11, 30], high: [[0.2, 0.3, 0], [0.7, 0.75, 1], 11, 30],
+      head: [[2, 0.55, 0], [0.6, 0.1, 1], 2.8, 26], feet: [[0.4, 0.2, 1.4], [0.5, 0.4, 1], 5, 28], hips: [[-1, 0.3, 0], [-1, 0.35, 0.6], 5, 26], shell: [[0, 0.8, 0], [0.3, 0.8, 1], 5, 28],
+    },
+    moves: moves(0.15, 0.05), cases: cases(0.15, 0.05),
   },
   tanystropheus: { // only stands, on the lagoon's sloping bank
     title: 'Tanystropheus', file: new URL('../../art/valley/pack/tanystropheus-walk.glb', import.meta.url).href, make: (j, seed) => new Stander(j, seed, height), look: FINISHED.tanystropheus, circle: 0, radius: 3, gap: [7, 3], shade: [0.42, 2.1, 0.75, 0.32, 0.24],

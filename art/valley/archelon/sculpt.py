@@ -22,7 +22,7 @@ def fingers(t, c):
     """Finger bones fanned through a flipper, standing up under the skin and fading at both ends: 0..1."""
     f = np.zeros(len(t))
     for j, (s, e) in enumerate(((.46, .97), (.14, .93), (-.18, .87), (-.48, .80))):
-        w = .070 + .030 * (1 - t); f = np.maximum(f, np.exp(-((c - s * S(.38, .72, t) - .25 * (1 - S(.38, .72, t))) / w) ** 2) * S(.44, .60, t) * S(e, e - .22, t) * (.80 + .20 * np.cos(t * 62 + j)))      # joints swell a little
+        w = .070 + .030 * (1 - t); f = np.maximum(f, np.exp(-((c - s * S(.38, .72, t) - .25 * (1 - S(.38, .72, t))) / w) ** 2) * S(.34, .66, t) * S(e, e - .22, t) * (.80 + .20 * np.cos(t * 62 + j)))      # joints swell a little
     return f
 
 
@@ -35,10 +35,10 @@ def face(b):
 def fields(A, NA, G, Z):
     x, y, z = A.T; u, v = skull_uv(A); fl = lambda q, w, sd, **k: fold_lines(A, q, w, sd, **k); h = np.zeros(len(A)); sh, f, t, c, a = (Z[k] for k in ('sh', 'fl', 't', 'c', 'across')); up = sh * S(.05, .45, NA[:, 2])
     en = S(1.14, .98, x) * S(-1.24, -1.05, x); kn = lambda p, o: .35 + .65 * np.clip(.5 + .5 * np.cos((x - o) / p * 2 * np.pi), 0, 1) ** 1.6
-    h += up * en * (.050 * np.exp(-(a / .050) ** 2) * kn(.235, .06) + .026 * np.exp(-((a - .36) / .042) ** 2) * kn(.20, .0) + .020 * np.exp(-((a - .69) / .040) ** 2) * kn(.18, .05) - .012 * (np.cos(a / .345 * 2 * np.pi) < 0) * np.abs(np.cos(a / .345 * 2 * np.pi)))
-    fd = np.interp(np.abs(y), SHELL[:4, 3], SHELL[:4, 0]) - x; h += sh * S(.75, .5, np.abs(y)) * .020 * np.exp(-((fd - .035) / .030) ** 2); rim = sh * S(.42, .1, np.abs(NA[:, 2])); arc = np.interp(x, _o[:, 0], ARC); h += rim * .024 * (np.abs(np.cos(arc / .225 * np.pi)) - .55)                     # scalloped edge
+    h += up * en * (.040 * np.exp(-(a / .046) ** 2) * kn(.235, .06) + .013 * np.exp(-((a - .36) / .042) ** 2) * kn(.20, .0) + .009 * np.exp(-((a - .69) / .040) ** 2) * kn(.18, .05) - .006 * (np.cos(a / .345 * 2 * np.pi) < 0) * np.abs(np.cos(a / .345 * 2 * np.pi)))
+    fd = np.interp(np.abs(y), SHELL[:4, 3], SHELL[:4, 0]) - x; h += sh * S(.75, .5, np.abs(y)) * .020 * np.exp(-((fd - .035) / .030) ** 2); rim = sh * S(.85, .15, np.abs(NA[:, 2])); arc = np.interp(x, _o[:, 0], ARC); h += rim * S(-1.18, -1.02, x) * .024 * np.cos(arc / .225 * 2 * np.pi) * .55                     # scalloped edge
     h += up * (.0026 * fl(x + .10 * np.sin(y * 9), .050, 11, warp=.5, rough=.8) + .0022 * fl(y + .15 * x, .060, 12, warp=.5, rough=.8) + .0060 * noise(A, .22, 13, 3))
-    h += f * (.020 * np.interp(t, [.4, .8, 1], [1, .75, .4]) * (fingers(t, c) - .25 * S(.44, .6, t) * S(.95, .7, t)) * S(-.1, .4, np.abs(NA[:, 2])))                          # finger bones
+    h += f * (.012 * np.interp(t, [.4, .8, 1], [1, .75, .4]) * (fingers(t, c) - .25 * S(.44, .6, t) * S(.95, .7, t)) * S(-.1, .4, np.abs(NA[:, 2])))                          # finger bones
     h += f * S(-.95, -.55, c) * 0 + f * .0055 * S(-.35, -.85, c) * S(.35, .55, t) * fl(t * 1.9 + .10 * c, .055, 14, warp=.4, rough=.6)                                      # creases in the soft back edge
     h += f * .0060 * np.maximum(np.exp(-((t - .30) / .07) ** 2), .8 * np.exp(-((t - .47) / .06) ** 2)) * fl(t * 1.9 + .05 * c, .052, 15, warp=.35, rough=.7) + f * .0065 * S(.24, .06, t) * fl(t * 1.9 + .12 * c, .080, 16, warp=.4, rough=.7)
     off = (1 - sh) * (1 - f) * (1 - Z['hd']); h += off * S(.95, 1.10, x) * .0085 * fl(x - .22 * z + .10 * np.abs(y), .072, 21, warp=.35, rough=.6) + off * S(1.15, .85, x) * S(-.9, -.7, x) * .0065 * S(.10, .2, z) * fl(x + .3 * z, .10, 22, rough=.7)

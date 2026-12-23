@@ -1,0 +1,21 @@
+import { expect, it } from 'vitest';
+import { OTHERS } from './helpers/valleyRoutes';
+import type { Crawler } from '../src/valley/crawl';
+import type { Mover } from '../src/valley/motion';
+
+/** Largest turn of any joint against its parent in one frame, in radians. */
+const jolt = (was: number[][], now: number[][]) => Math.max(...now.map((q, i) => 2 * Math.acos(Math.min(1, Math.abs(q[0] * was[i][0] + q[1] * was[i][1] + q[2] * was[i][2] + q[3] * was[i][3])))));
+
+/** Every joint but the eyelids, which really do shut in a quarter of a second. */
+const still = (w: Mover) => w.q.filter((_, i) => !w.joints[i].name.startsWith('lid')).map((q) => [...q]);
+
+it('the Archelon crawls, turns, stops and sets off: each flipper grips one spot while it pushes, and no joint jumps', () => {
+  const w = OTHERS.archelon.make(3) as Crawler, tip = ['toesL', 'fingersL', 'toesR', 'fingersR'].map((n) => w.names[n]), grip = tip.map(() => undefined as number[] | undefined); let was = still(w), slip = 0, over = 0, most = 0, back = 0;
+  for (let i = 0; i < 90 * 60; i++) {
+    const t = i / 60, x = w.x, z = w.z; w.step(1 / 60, { speed: t % 30 < 22 ? 0.15 : 0, turn: t > 60 ? 0.05 : t > 30 ? -0.05 : 0, lookYaw: Math.sin(t) * 0.55, lookPitch: Math.cos(t * 0.7) * 0.2, jaw: t % 5 < 1 ? 0.25 : 0 });
+    if (i) { most = Math.max(most, jolt(was, still(w))); } was = still(w); over = Math.max(over, w.over); back = Math.min(back, (w.x - x) * Math.cos(w.h) - (w.z - z) * Math.sin(w.h));
+    w.feet.forEach((f, k) => { if (f.swing) { grip[k] = undefined; return; } const p = w.toWorld(w.wp[tip[k]]); grip[k] ??= p; slip = Math.max(slip, Math.hypot(p[0] - grip[k]![0], p[2] - grip[k]![2])); expect(p[1]).toBeLessThan(0.1); });
+    if (w.phase === 0.5) for (const f of w.feet) expect(f.swing).toBe(false); // it rests only with all four down
+  }
+  expect(slip).toBeLessThan(0.01); expect(over).toBeLessThan(0.01); expect(most).toBeLessThan(0.06); expect(back).toBeGreaterThan(-1e-6); expect(Math.hypot(w.x, w.z)).toBeGreaterThan(3);
+});
