@@ -45,9 +45,9 @@ export class Gaze {
   zoom(k: number) { if (this.target) { const l = this.room(this.target); this.close = clamp(this.close * k, l[0], l[1]); this.aimReach = this.close; } else { this.trip = undefined; this.far *= k; this.keep(); } }
   private eye(s: Seen) { const k = STANDINS[s.kind]; return k ? Math.min(2.4, k.tall * 0.7) : 1.55; }
   /** Nearest and furthest the close view goes for an animal of this size. */
-  private room(s: Seen): [number, number] { const k = STANDINS[s.kind]; if (!k) return [7.5, 17]; const l = k.front + k.back; return [clamp(l * 0.9, 3, 17), clamp(l * 1.7, 8, 34)]; }
+  private room(s: Seen): [number, number] { const k = STANDINS[s.kind]; if (!k) return [7.5, 17]; const l = k.front + k.back, m = clamp(1.4 / this.camera.aspect, 1, 1.8); return [clamp(l * 0.9, 3, 17) * m, clamp(l * 1.7, 8, 34) * m]; } // further back in a narrow window
   look(t?: Seen) { if (t === this.target) return; this.trip = undefined; if (t && STANDINS[t.kind] || this.close > 17 || this.close < 7.5) { const l = this.room(t ?? this.target!); this.close = clamp(t ? (l[0] + l[1]) / 2 : 11.5, l[0], l[1]); } if (!t && this.target) { this.x = this.target.walker.x; this.z = this.target.walker.z; this.far = Math.min(this.far, 48); this.keep(); this.at = { x: this.x, z: this.z, far: this.far }; } this.from = t && this.target ? undefined : (t ?? this.target); if (t && this.near < 0.05) { this.turn = this.aimTurn = this.clearest(t); this.reach = this.aimReach; this.spot.set(this.mid(t)[0], this.eye(t), this.mid(t)[1]); } this.target = t; if (t) this.from = t; this.wish = t ? 1 : 0; this.onTarget(t); }
-  private mid(s: Seen): P { const k = STANDINS[s.kind], f = k ? (k.front - k.back) / 2 : s.kind === 'baryonyx' ? 0.7 : 1.3; return [s.walker.x + Math.cos(s.walker.h) * f, s.walker.z - Math.sin(s.walker.h) * f]; }
+  private mid(s: Seen): P { const k = STANDINS[s.kind], f = k ? (k.front - Math.min(k.back, k.front * 1.3)) / 2 : s.kind === 'baryonyx' ? 0.7 : 1.3; return [s.walker.x + Math.cos(s.walker.h) * f, s.walker.z - Math.sin(s.walker.h) * f]; }
   /** `px`, `py`: a place in the window. An event's own offsetX is wrong when the browser is zoomed. */
   pick(px: number, py: number) {
     const box = this.el.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((px - box.left) / box.width) * 2 - 1, 1 - ((py - box.top) / box.height) * 2), this.camera); let best: Seen | undefined, d = Infinity; const c = new V3();
@@ -59,6 +59,7 @@ export class Gaze {
     const [x, z] = this.mid(t); let best = this.aimTurn, low = Infinity;
     for (const reach of [this.close, Math.max(7.5, this.close * 0.82), Math.max(7.5, this.close * 0.66)]) for (let a = -0.8; a <= 0.81; a += 0.1) {
       const dx = Math.sin(a), dz = Math.cos(a); let cost = (1 - reach / this.close) * 4 + Math.abs(a) * 0.5 + Math.abs(a - this.aimTurn) * 0.7;
+      if (STANDINS[t.kind]) cost += 4 * Math.max(0, Math.abs(dx * Math.cos(t.walker.h) - dz * Math.sin(t.walker.h)) - 0.6); // straight from behind hides a Stegosaurus's plates
       const block = (px: number, pz: number, r: number) => { const k = (px - x) * dx + (pz - z) * dz; if (k < 1.5 || k > reach + 1.5) return; const off = Math.abs((px - x) * dz - (pz - z) * dx), want = r + 2.6 * (1 - k / (reach + 4)); if (off < want) cost += 4 * (1 - off / want) + 1; };
       for (const p of near(x, z)) block(p.x, p.z, TALL[p.kind]! * p.size); for (const o of this.herd()) if (o !== t) for (const f of [-3, 0, 3]) block(o.walker.x + Math.cos(o.walker.h) * f, o.walker.z - Math.sin(o.walker.h) * f, 1.6);
       if (cost < low) { low = cost; best = a; this.aimReach = reach; }
