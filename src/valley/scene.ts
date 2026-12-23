@@ -7,6 +7,7 @@ import { Falls } from './falls';
 import { Fireflies } from './fireflies';
 import { Gaze } from './gaze';
 import { Glider, Herd, type Member } from './herd';
+import { Flyer } from './fly';
 import { Flora, leafy, parting, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
 import * as bend from './river';
@@ -59,18 +60,18 @@ function light() { // the shadow picture covers what the camera sees near the gr
 }
 const ball = new THREE.Sphere(new V3(), 9), cone = new THREE.Frustum(); // 9 m: a shadow falls into the picture before its animal does
 /** How the shade under an animal on a slope lies; on flat ground nothing changes. `f`: metres ahead of the hips. */
-const lie = (w: Mover, f: number, at?: V) => (w instanceof Stander ? w.lie(f, at) : undefined);
+const lie = (w: Mover, f: number, at?: V) => (w instanceof Stander || w instanceof Flyer ? w.lie(f, at) : undefined);
 function advance(dt: number) {
   if (dt > 0) herd.step(dt); gaze.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y; }
   contact.start(); for (const a of animals) if (a.body.root.visible) {
-    if (a.y) continue; const w = a.walker, own = STANDINS[a.kind]; if (own && !FINISHED[a.kind]) { contact.put(w.x + Math.cos(w.h) * own.front * 0.15, w.z - Math.sin(w.h) * own.front * 0.15, w.h, (own.front + own.back) * 0.4, own.wide * 3, 0.4); continue; } const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));
+    const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1)) continue; const own = STANDINS[a.kind]; if (own && !FINISHED[a.kind]) { contact.put(w.x + Math.cos(w.h) * own.front * 0.15, w.z - Math.sin(w.h) * own.front * 0.15, w.h, (own.front + own.back) * 0.4, own.wide * 3, 0.4); continue; } const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));
     for (const t of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet) { const up = t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, 0.62 * up, lie(w, 0, t.ball)); }
   } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, renderer.domElement.height); falls.step(dt, sky.night, renderer.domElement.height); wind.value += dt; sky.step(dt, camera.position); river.night.value = sky.night; light();
 }
 /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
 const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) for (const a of animals) for (const f of a.full) if (f.visible) { f.visible = false; a.light[a.full.indexOf(f)].material = f.material; } if (!mirror) dress(); };
-function dress() { for (const a of animals) { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0, near = c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2, w.z - Math.sin(w.h) * t)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
+function dress() { for (const a of animals) { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0, near = c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y), w.z - Math.sin(w.h) * t)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
 renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
 function paint(dt: number) { mirrorsTurn = !mirrorsTurn; river.time.value += dt; if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
 let last = 0, shown = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];

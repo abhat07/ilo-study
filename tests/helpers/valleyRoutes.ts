@@ -4,6 +4,7 @@ import * as bend from '../../src/valley/river';
 import { height, NESTS, plants, REACH, ROUTES, spot, STANDINS, stones, WATER, type Place } from '../../src/valley/world';
 import { Stander } from '../../src/valley/stand';
 import { Crawler } from '../../src/valley/crawl';
+import { Flyer } from '../../src/valley/fly';
 import { ELASMOSAURUS, MOSASAURUS, Swimmer } from '../../src/valley/swim';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
@@ -18,6 +19,7 @@ import jointsT from '../../art/valley/tanystropheus/tanystropheus-walk-joints.js
 import jointsA from '../../art/valley/archelon/archelon-walk-joints.json';
 import jointsE from '../../art/valley/elasmosaurus/elasmosaurus-walk-joints.json';
 import jointsM from '../../art/valley/mosasaurus/mosasaurus-walk-joints.json';
+import jointsN from '../../art/valley/pteranodon/pteranodon-walk-joints.json';
 import jointsZ from '../../art/valley/therizinosaurus/therizinosaurus-walk-joints.json';
 
 /** The animals finished in stage 5: skeleton, walk, and snout and tail tips as modelled, each with the joint that carries it. */
@@ -35,6 +37,7 @@ export const OTHERS: Record<string, { make: (seed: number) => Mover; tips: [stri
   archelon: { make: (seed) => new Crawler(jointsA as Joint[], seed), tips: [['head', [2.38, 0.4, 0]], ['tail3', [-1.94, 0.06, 0]], ['fingersL', [-0.2, 0.05, -2.22]], ['fingersR', [-0.2, 0.05, 2.22]]] },
   elasmosaurus: { make: (seed) => new Swimmer(jointsE as Joint[], seed, ELASMOSAURUS), tips: [['head', [7.51, 2.03, 0]], ['tail3', [-2.82, 2.02, 0]], ['fingersL', [0.3, 1.27, -2.05]], ['fingersR', [0.3, 1.27, 2.05]], ['toesL', [-1.75, 1.42, -1.77]], ['toesR', [-1.75, 1.42, 1.77]]] },
   mosasaurus: { make: (seed) => new Swimmer(jointsM as Joint[], seed, MOSASAURUS), tips: [['head', [4.77, 2.1, 0]], ['head', [4.33, 2.26, 0.12]], ['pelvis', [1.53, 2.79, 0]], ['tail8', [-5.76, 2.92, 0]], ['tail9', [-7.21, 1.76, 0]], ['fingersL', [1.43, 0.68, -1.5]], ['fingersR', [1.43, 0.68, 1.5]], ['toesL', [-2.26, 1.29, -1.2]], ['toesR', [-2.26, 1.29, 1.2]]] },
+  pteranodon: { make: (seed) => new Flyer(jointsN as Joint[], seed, height), tips: [['head', [1.87, 1.28, 0]], ['head', [0.38, 1.85, 0]], ['wing4L', [0.16, 1.1, -2.768]], ['wing4R', [0.16, 1.1, 2.768]], ['footL', [-0.98, 1, -0.33]], ['footR', [-0.98, 1, 0.33]]] },
 };
 type Two = 'velociraptor' | 'therizinosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], therizinosaurus: [1, 2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
 export const walkerOf = (k: keyof typeof NEW, seed: number) => (isTwo(k) ? new Walker(NEW[k].joints, seed, NEW[k].gait) : new Walker4(NEW[k].joints, seed, NEW[k].gait));

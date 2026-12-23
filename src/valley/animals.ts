@@ -9,13 +9,14 @@ import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR
 import { Walker4 } from './walk4';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
+import { Flyer } from './fly';
 import { ELASMOSAURUS, MOSASAURUS, Swimmer } from './swim';
 import { FINISHED, height, WATER } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
 export type View = [[number, number, number], [number, number, number], number, number];
 /** Everything the page needs to know about one animal. */
-export interface Kind { title: string; file: string; make: (j: Joint[], seed: number) => Mover; views: Record<string, View>; moves: Record<string, Command>; cases: Record<string, (t: number) => Command>; look: { yaw: number; pitch: number; jaw: number }; circle: number; radius: number; gap: [number, number]; shade: [number, number, number, number, number]; sea?: boolean } // shade: soft dark patch under the body (ahead of the hips, length, width) and under each foot (length, width)
+export interface Kind { title: string; file: string; make: (j: Joint[], seed: number) => Mover; views: Record<string, View>; moves: Record<string, Command>; cases: Record<string, (t: number) => Command>; look: { yaw: number; pitch: number; jaw: number }; circle: number; radius: number; gap: [number, number]; shade: [number, number, number, number, number]; sea?: boolean; thin?: boolean } // shade: soft dark patch under the body (ahead of the hips, length, width) and under each foot (length, width)
 /** Buttons and test movements on the viewer page: v is the walking pace, r the fastest turn. */
 const moves = (v: number, r: number): Record<string, Command> => ({ Walk: { speed: v, turn: 0 }, 'Slow walk': { speed: v / 2, turn: 0 }, 'Turn left': { speed: v * 0.9, turn: r }, 'Turn right': { speed: v * 0.9, turn: -r }, Stop: { speed: 0, turn: 0 } });
 const cases = (v: number, r: number): Record<string, (t: number) => Command> => ({
@@ -112,6 +113,14 @@ export const KINDS: Record<string, Kind> = {
     },
     moves: moves(1.6, 0.14), cases: cases(1.6, 0.14),
   },
+  pteranodon: { // a flying reptile, not a dinosaur; the first joint is its balance point on the wing and its hips on the ground
+    title: 'Pteranodon', file: new URL('../../art/valley/pack/pteranodon-walk.glb', import.meta.url).href, make: (j, seed) => new Flyer(j, seed, height), look: FINISHED.pteranodon, circle: 0, radius: 4, gap: [10, 8], shade: [0.25, 1.1, 0.7, 0.26, 0.2], thin: true,
+    views: {
+      rear: [[0, 0.2, 0], [-1, 0.15, 0], 11, 30], rq: [[0, 0.2, 0], [-1, 0.4, 0.8], 11, 30], side: [[0.2, 0.3, 0], [0, 0.08, 1], 7, 30], front: [[0, 0.2, 0], [1, 0.1, 0], 11, 30], fq: [[0, 0.2, 0], [1, 0.3, 0.8], 11, 30], top: [[0, 0, 0], [0, 1, 0.001], 12, 30], high: [[0, 0.2, 0], [0.7, 0.75, 1], 11, 30],
+      head: [[1, 0.6, 0], [0.6, 0.1, 1], 4, 26], feet: [[0.2, 0.2, 0], [0.5, 0.3, 1], 3, 28], hips: [[-0.2, 0.3, 0], [-1, 0.35, 0.6], 4, 28],
+    },
+    moves: { ...moves(7, 0.3), Stop: { speed: 0, turn: 0 } }, cases: cases(7, 0.3),
+  },
   tanystropheus: { // only stands, on the lagoon's sloping bank
     title: 'Tanystropheus', file: new URL('../../art/valley/pack/tanystropheus-walk.glb', import.meta.url).href, make: (j, seed) => new Stander(j, seed, height), look: FINISHED.tanystropheus, circle: 0, radius: 3, gap: [7, 3], shade: [0.42, 2.1, 0.75, 0.32, 0.24],
     views: {
@@ -155,7 +164,7 @@ function wet(m: THREE.Material) {
 export async function load(kind: Kind): Promise<Model> {
   const scene = await open(kind.file); scene.updateMatrixWorld(true);
   const parts = skins(scene), bones = parts[0].skeleton.bones;
-  for (const m of parts) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (kind.sea) wet(m.material as THREE.Material); for (const t of Object.values(m.material)) if (t instanceof THREE.Texture) t.anisotropy = 8; }
+  for (const m of parts) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (kind.sea) wet(m.material as THREE.Material); if (kind.thin) (m.material as THREE.Material).side = THREE.FrontSide; for (const t of Object.values(m.material)) if (t instanceof THREE.Texture) t.anisotropy = 8; }
   return { kind, scene, joints: bones.map((b) => ({ name: b.name, parent: bones.indexOf(b.parent as THREE.Bone), pos: b.getWorldPosition(new V3()).toArray() })) };
 }
 export function copy(model: Model, seed: number): Body {

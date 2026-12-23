@@ -10,15 +10,20 @@ const HAND = 0.035, HIPS = 0.55, PITCH = 42 * D, FOLD = 138 * D;
 
 export class Flyer extends Mover {
   /** 0 on the wing, 1 standing with its wings folded. */
-  fold = 0; readonly feet: never[] = []; // the shared measuring scripts ask
-  private arms: Limb[]; private legs: Limb[]; private look = { y: 0, p: 0, j: 0 }; private bank = 0; private flap = 0; private blink = 0; private nextBlink = 2; private clock: number; private first = true;
+  fold = 0; feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] = []; // only while it stands: hands and feet, for the soft shade under them
+  private arms: Limb[]; private legs: Limb[]; private look = { y: 0, p: 0, j: 0 }; private bank = 0; private flap = 0; private blink = 0; private nextBlink = 2; private clock: number; private first = true; private ground: (x: number, z: number) => number;
 
-  constructor(joints: Joint[], seed: number) {
-    super(joints, seed); const P = (n: string) => joints[this.names[n]].pos; this.clock = this.wrap(seed * 0.61) * 14;
+  /** `ground`: height of the land at a place; left out, it is flat. */
+  constructor(joints: Joint[], seed: number, ground: (x: number, z: number) => number = () => 0) {
+    super(joints, seed); this.ground = ground; const P = (n: string) => joints[this.names[n]].pos; this.clock = this.wrap(seed * 0.61) * 14;
     this.arms = ['L', 'R'].map((s) => limb(P('arm' + s), P('fore' + s), P('hand' + s))); this.legs = ['L', 'R'].map((s) => limb(P('thigh' + s), P('shin' + s), P('foot' + s))); this.pose({ speed: 0, turn: 0 });
   }
 
   place(x: number, z: number, h: number) { this.x = x; this.z = z; this.h = h; }
+  /** How much higher the ground is at a point beside it than under its hips. */
+  private rise(p: V) { const w = this.toWorld(p); return this.ground(w[0], w[2]) - this.ground(this.x, this.z); }
+  /** The ground's height and tilt, `f` metres ahead of the hips or under one foot. */
+  lie(f: number, ball?: V) { const g = 0.25, up = (a: number, b: number) => this.rise([a, 0, b]); return { y: ball ? this.ground(ball[0], ball[2]) : this.ground(this.x, this.z) + up(f, 0), q: qmul(RZ(Math.atan((up(f + g, 0) - up(f - g, 0)) / (2 * g))), RX(-Math.atan((up(f, g) - up(f, -g)) / (2 * g)))) }; }
 
   protected move(dt: number, cmd: Command) {
     const ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt)); this.time += dt; this.clock += dt;
@@ -42,25 +47,29 @@ export class Flyer extends Mover {
     up.forEach((a, i) => this.set(`neck${i + 1}`, qmul(RY(yaw[i] * y), RZ(a + 0.15 * p)))); this.set('head', qmul(RY(0.22 * y), RZ(lerp(-1, -9, f) * D - pitch - up.reduce((a, b) => a + b, 0) - 0.4 * p + p)));
     this.set('jaw', RZ(-this.look.j - 0.5 * D * (1 + br) * f)); const shut = (this.blink > 0 ? sin(PI * clamp(this.blink / 0.3, 0, 1)) : 0) * 92 * D, gz = clamp((cmd.lookYaw ?? 0) - this.look.y, -0.25, 0.25);
     (['L', 'R'] as const).forEach((e, i) => { const s = sin((shut * (i ? 1 : -1)) / 2); this.set('lid' + e, [cos(8 * D) * s, -sin(8 * D) * s, 0, cos(shut / 2)]); this.set('eye' + e, qmul(RY(gz), RZ(0.05 * id * this.drift(8)))); });
-    this.fk();
+    this.fk(); const down: V[] = [];
     (['L', 'R'] as const).forEach((s, i) => {
       const side = i ? 1 : -1, lift = (a: number) => RX(-side * a), sweep = (a: number) => RY(-side * a), turnTo = (a: V, n: V, b: V, m: V): Q => { const z0 = norm(sub(n, mul(norm(a), n[0] * norm(a)[0] + n[1] * norm(a)[1] + n[2] * norm(a)[2]))), z1 = norm(sub(m, mul(norm(b), m[0] * norm(b)[0] + m[1] * norm(b)[1] + m[2] * norm(b)[2]))); return qmul(basis(norm(b), z1), qinv(basis(norm(a), z0))); };
       // ---- in the air: slow deep beats from the shoulder; the elbow and wrist give a little on the way up
       const inner = 0.10 * this.bank * side, rise = max(0, sin(TAU * (u + 0.25))) * this.flap, qa: Q[] = [qmul(lift(0.07 + inner + 0.36 * beat(0)), RZ(-0.12 * beat(0.25))), qmul(lift(-0.05 + 0.10 * beat(0.10)), sweep(0.14 * rise)), qmul(lift(-0.04 + 0.13 * beat(0.16)), sweep(-0.16 * rise)), qmul(lift(0.02 + 0.10 * beat(0.22)), sweep(0.16 * rise))];
       let q = qa;
       if (f > 0) { // ---- on the ground: the knuckle stands under the shoulder, the long finger folds up behind
-        const wa = this.wq[N.pelvis], S0 = this.wp[N['arm' + s]], K: V = [S0[0] + 0.13, HAND, side * 0.27], W: V = add(K, mul(norm([-0.16, 1, -side * 0.04]), 0.53)), [a, b] = solve(this.arms[i], S0, W, [-1, -0.35, side * 0.6]);
-        const h = turnTo(sub(P('wing1' + s), P('hand' + s)), [0, 1, 0], sub(K, W), [-0.10, 0.05, side]), ql: Q[] = [qmul(qinv(wa), a), qmul(qinv(a), b), qmul(qinv(b), h), qmul(sweep(FOLD), lift(0.05))]; q = qa.map((x, k) => mix(x, ql[k], f));
+        const wa = this.wq[N.pelvis], S0 = this.wp[N['arm' + s]], at: V = [S0[0] + 0.13, 0, side * 0.27], K: V = [at[0], HAND + this.rise(at), at[2]], W: V = add(K, mul(norm([-0.16, 1, -side * 0.04]), 0.53)), [a, b] = solve(this.arms[i], S0, W, [-1, -0.35, side * 0.6]);
+        down.push(at); const h = turnTo(sub(P('wing1' + s), P('hand' + s)), [0, 1, 0], sub(K, W), [-0.10, 0.05, side]), ql: Q[] = [qmul(qinv(wa), a), qmul(qinv(a), b), qmul(qinv(b), h), qmul(sweep(FOLD), lift(0.05))]; q = qa.map((x, k) => mix(x, ql[k], f));
       }
       ['arm', 'fore', 'hand', 'wing1'].forEach((n, k) => this.set(n + s, q[k])); [2, 3, 4].forEach((k) => this.set(`wing${k}${s}`, qmul(lift(air * (0.02 + 0.05 * beat(0.20 + k * 0.05))), sweep(f * 4 * D))));
-      this.set('claws' + s, RZ(0)); // the back edge: each point turns half-way with its joint, and is drawn in towards the bone as the wing folds
+      { // the front sheet folds flat against the arm: its edge draws in from the neck to the shoulder, and from the wrist rod to the forearm
+        const A = P('arm' + s), E = P('fore' + s), F = P('front1' + s), G = P('front2' + s), along = norm(sub(P('hand' + s), E)), g = sub(G, E), run = g[0] * along[0] + g[1] * along[1] + g[2] * along[2], near = mul(along, run), qa_ = this.q[N['arm' + s]], base = P('pelvis');
+        this.set('front1' + s, part(qa_, f)); this.t[N['front1' + s]] = add(sub(A, base), rot(part(qa_, f), mul(sub(F, A), lerp(1, 0.35, f)))); this.t[N['front2' + s]] = add(near, mul(sub(g, near), lerp(1, 0.2, f)));
+      }
+      this.set('rod' + s, sweep(-36 * D * f)); this.set('claws' + s, RZ(0)); // the back edge: each point turns half-way with its joint, and is drawn in towards the bone as the wing folds
       EDGE.forEach(([e, n, bend], k) => { const b = e + s, L = P(n + s), par = P(J[J[N[b]].parent].name), half = part(this.q[N[n + s]], bend); this.set(b, half); this.t[N[b]] = add(sub(L, par), rot(half, add(mul(sub(P(b), L), lerp(1, DRAWN[k], f)), [0, air * (0.015 * sin(TAU * (this.time * 0.9 - (Number(e[4]) - 1) * 0.13)) * id - 0.10 * beat(0.07 + Number(e[4]) * 0.05)), 0]))); });
       // ---- legs: trailed behind in flight, flat-footed under the hips on the ground
       let qt: Q = qmul(lift(0.05 * beat(0.3)), RZ(0)), qs: Q = [0, 0, 0, 1], qf: Q = RZ(0.06 * id * this.drift(4 + i));
-      if (f > 0) { const wa = this.wq[N.pelvis], H = this.wp[N['thigh' + s]], A: V = [H[0] - 0.03, 0.045, side * 0.15], [a, b] = solve(this.legs[i], H, A, [1, 0.15, side * 0.55]), g = turnTo([-1, 0, side * 0.15], [0, 1, 0], [1, 0, side * 0.22], [0, -1, 0]); qt = mix(qt, qmul(qinv(wa), a), f); qs = mix(qs, qmul(qinv(a), b), f); qf = mix(qf, qmul(qinv(b), g), f); }
+      if (f > 0) { const wa = this.wq[N.pelvis], H = this.wp[N['thigh' + s]], at: V = [H[0] - 0.03, 0, side * 0.15], A: V = [at[0], 0.02 + this.rise(at), at[2]], [a, b] = solve(this.legs[i], H, A, [1, 0.15, side * 0.55]), g = turnTo([-1, 0, side * 0.15], [0, 1, 0], [1, -0.13, side * 0.22], [0, -1, 0]); down.push(add(at, [0.1, 0, 0])); qt = mix(qt, qmul(qinv(wa), a), f); qs = mix(qs, qmul(qinv(a), b), f); qf = mix(qf, qmul(qinv(b), g), f); }
       this.set('thigh' + s, qt); this.set('shin' + s, qs); this.set('foot' + s, qf);
     });
-    this.fk();
+    this.fk(); this.feet = f < 1 ? [] : down.map((p) => ({ ball: this.toWorld(p), yaw: this.h, swing: false, u: 0, age: 9 }));
   }
 }
 /** Part of the way from one turn to another. */

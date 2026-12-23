@@ -18,4 +18,6 @@ def want(P, m, f):
     w = np.where((face < .08) & (np.hypot(u - EYE[0], v - EYE[1]) < 130), f * .42, w); w = np.where((face < .08) & (u < 250), f * .6, w); return np.where((np.minimum(g['fore'], g['hind']) < .03) | (P[:, 0] < -5), np.minimum(w, f * 1.1), w)
 
 
-if __name__ == '__main__': quad.build(model, REG, want, ER, tongue)
+if __name__ == '__main__':
+    quad.settle = lambda V: V      # it never stands: pressing it to the ground would drop the skin 14 mm below its own eyes and teeth
+    quad.build(model, REG, want, ER, tongue)

@@ -1,0 +1,5 @@
+"""What the shared bendshot.py needs to know about the Pteranodon. Points P are x forward, y up, z right; flying poses are lifted 4 m clear of the floor. Names starting s: the standing pose."""
+FEET, SOLE, SPECK, SKIN, TRAVEL = [], .0, 2e-6, {}, dict(body='pelvis', head='head')
+A = dict(side=((.1, 0, .05), (0, 1, .10), 10, 85), top=((0, 0, 0), (0, .001, 1), 15, 85), front=((0, 0, 0), (1, 0, .12), 15, 85), fq=((0, 0, 0), (1, .9, .4), 13, 85), rq=((0, 0, 0), (-1, .9, .45), 13, 85), below=((0, 0, 0), (.5, .6, -1), 14, 85), root=((-.2, .3, 0), (.2, .5, 1), 4.4, 85), under=((-.2, .3, 0), (.2, .5, -1), 4.4, 85), head=((1, 0, .2), (.3, 1, .1), 4.6, 85))
+VIEWS = {k: ((a[0], a[1], a[2] + 4), *r) for k, (a, *r) in A.items()}
+VIEWS.update(sside=((.35, 0, .85), (0, 1, .06), 6.4, 85), sfq=((.3, 0, .85), (1, .9, .25), 6.4, 85), sfront=((.2, 0, .9), (1, 0, .08), 6, 85), srq=((.2, 0, .8), (-1, .9, .3), 6.2, 85), shand=((.35, .28, .1), (.8, 1, .4), 1.6, 85), sfoot=((.05, .16, .08), (.6, 1, .5), 1.6, 85), selbow=((-.1, .3, .8), (-.4, 1, .3), 2.4, 85))
