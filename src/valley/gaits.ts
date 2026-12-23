@@ -19,7 +19,7 @@ const PILLAR: Partial<Gait4['hind']> = { peel: [[-1.05, -27], [-0.70, -12], [-0.
 
 /** Long slow steps, a neck held up in a curve (the model's is low and level), and a tail carried off the ground that swings from joint to joint. */
 export const DIPLODOCUS: Gait4 = {
-  ...GAIT4, speed: 1.1, stride: 1.95, pivot: 1.25, crouch: 0.05, bob: 0.014, sway: [0.060, 0.055], roll: [2.2 * D, 1.7 * D], yaw: [2.6 * D, 1.9 * D], blade: 8 * D, nod: 0.7 * D,
+  ...GAIT4, speed: 1.1, stride: 1.95, pivot: 1.25, crouch: 0.08, stoop: 0.04, bob: 0.014, sway: [0.060, 0.055], roll: [2.2 * D, 1.7 * D], yaw: [2.6 * D, 1.9 * D], blade: 8 * D, nod: 0.7 * D,
   hind: leg(GAIT4.hind, 1.45, { ...PILLAR, heel: -0.60, tip: 0.40, mid: -0.08, lift: 0.08 }), fore: leg(GAIT4.fore, 1.35, { ...PILLAR, heel: -0.34, tip: 0.10, mid: 0.04, lift: 0.09 }), stand: [-0.17, 0.15, 0.18, -0.16],
   trunk: 2.5, least: 1.0, clock: 0.7, swing: [1.5, 0.36], astray: 0.24, out: 0.045, span: 1.5, arm: 0.9, spin: 0.05,
   neck: {

@@ -1,5 +1,6 @@
 // What every valley test page shares: the animals, their approved colour settings, loading, copying, posing and picture saving.
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
@@ -20,7 +21,7 @@ const cases = (v: number, r: number): Record<string, (t: number) => Command> => 
 });
 export const KINDS: Record<string, Kind> = {
   baryonyx: {
-    title: 'Baryonyx', file: new URL('../../art/valley/baryonyx/baryonyx-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed), look: { yaw: 0.75, pitch: 0.2, jaw: 0.3 }, circle: 0.1, radius: 5.5, gap: [12, 6], shade: [0.35, 4.2, 1.9, 0.95, 0.6],
+    title: 'Baryonyx', file: new URL('../../art/valley/pack/baryonyx-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed), look: { yaw: 0.75, pitch: 0.2, jaw: 0.3 }, circle: 0.1, radius: 5.5, gap: [12, 6], shade: [0.35, 4.2, 1.9, 0.95, 0.6],
     views: {
   rear: [[0, 1.25, 0], [-1, 0.06, 0], 9, 24], rq: [[-0.3, 1.25, 0], [-1, 0.2, 0.8], 13, 32], side: [[-0.65, 1.25, 0], [0, 0.04, 1], 17, 32], front: [[0.8, 1.3, 0], [1, 0.03, 0], 11, 24],
   fq: [[0.6, 1.3, 0], [1, 0.12, 0.8], 12, 26], top: [[-0.4, 1, 0], [0, 1, 0.001], 17, 33], head: [[2.95, 2.15, 0], [0.5, 0.05, 1], 4, 22], feet: [[0.1, 0.4, 0], [0.15, 0.12, 1], 6, 22], hips: [[-0.2, 1.2, 0], [-1, 0.04, 0.35], 6.5, 24],
@@ -32,7 +33,7 @@ export const KINDS: Record<string, Kind> = {
     },
   },
   triceratops: {
-    title: 'Triceratops', file: new URL('../../art/valley/triceratops/triceratops-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed), look: { yaw: 0.6, pitch: 0.24, jaw: 0.14 }, circle: 0.07, radius: 5.5, gap: [11, 6], shade: [1.15, 5.6, 2.9, 1.05, 0.85],
+    title: 'Triceratops', file: new URL('../../art/valley/pack/triceratops-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed), look: { yaw: 0.6, pitch: 0.24, jaw: 0.14 }, circle: 0.07, radius: 5.5, gap: [11, 6], shade: [1.15, 5.6, 2.9, 1.05, 0.85],
     views: {
       rear: [[0.2, 1.5, 0], [-1, 0.08, 0], 11, 24], rq: [[0.7, 1.4, 0], [-1, 0.2, 0.8], 14, 32], side: [[1.1, 1.5, 0], [0, 0.04, 1], 17, 30], front: [[2, 1.6, 0], [1, 0.04, 0], 12, 24],
       fq: [[1.6, 1.4, 0], [1, 0.12, 0.8], 14, 30], top: [[1.1, 1, 0], [0, 1, 0.001], 17, 33], high: [[1, 1.2, 0], [0.7, 0.75, 1], 18, 27], head: [[3.5, 1.95, 0], [0.6, 0.06, 1], 6, 26], feet: [[1.1, 0.45, 0], [0.15, 0.10, 1], 8, 24], hips: [[0, 1.4, 0], [-1, 0.04, 0.35], 7.5, 26], shoulders: [[1.9, 1.4, 0], [1, 0.03, 0.75], 8, 26],
@@ -45,7 +46,7 @@ export const KINDS: Record<string, Kind> = {
     },
   },
   stegosaurus: {
-    title: 'Stegosaurus', file: new URL('../../art/valley/stegosaurus/stegosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, STEGOSAURUS), look: FINISHED.stegosaurus, circle: 0.07, radius: 4.5, gap: [10, 5], shade: [0.7, 4.2, 1.9, 0.6, 0.5],
+    title: 'Stegosaurus', file: new URL('../../art/valley/pack/stegosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, STEGOSAURUS), look: FINISHED.stegosaurus, circle: 0.07, radius: 4.5, gap: [10, 5], shade: [0.7, 4.2, 1.9, 0.6, 0.5],
     views: {
       rear: [[0, 1.4, 0], [-1, 0.08, 0], 9, 26], rq: [[-0.4, 1.3, 0], [-1, 0.2, 0.8], 12, 32], side: [[-0.2, 1.4, 0], [0, 0.04, 1], 14, 30], front: [[1.4, 1.4, 0], [1, 0.04, 0], 9, 26], fq: [[0.4, 1.3, 0], [1, 0.12, 0.8], 12, 30], top: [[-0.2, 1, 0], [0, 1, 0.001], 14, 33], high: [[0, 1.2, 0], [0.7, 0.75, 1], 14, 30],
       head: [[2.9, 1.25, 0], [0.6, 0.06, 1], 3.2, 26], feet: [[0.7, 0.4, 0], [0.15, 0.1, 1], 6, 24], hips: [[-0.1, 1.2, 0], [-1, 0.04, 0.35], 6, 26], shoulders: [[1.4, 1.2, 0], [1, 0.03, 0.75], 5.5, 26], plates: [[0, 2.1, 0], [-0.4, 0.4, 1], 6, 28], spikes: [[-3, 1.1, 0], [-0.8, 0.3, 1], 4, 26],
@@ -53,7 +54,7 @@ export const KINDS: Record<string, Kind> = {
     moves: moves(0.9, 0.15), cases: cases(0.9, 0.15),
   },
   diplodocus: {
-    title: 'Diplodocus', file: new URL('../../art/valley/diplodocus/diplodocus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, DIPLODOCUS), look: FINISHED.diplodocus, circle: 0.05, radius: 14, gap: [26, 14], shade: [1.2, 7.2, 2.9, 0.95, 0.6],
+    title: 'Diplodocus', file: new URL('../../art/valley/pack/diplodocus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, DIPLODOCUS), look: FINISHED.diplodocus, circle: 0.05, radius: 14, gap: [26, 14], shade: [1.2, 7.2, 2.9, 0.95, 0.6],
     views: {
       rear: [[0, 3, 0], [-1, 0.08, 0], 26, 24], rq: [[-2, 3, 0], [-1, 0.2, 0.8], 36, 32], side: [[-3.4, 3.4, 0], [0, 0.04, 1], 48, 30], front: [[2.4, 3.6, 0], [1, 0.04, 0], 26, 24], fq: [[0, 3.4, 0], [1, 0.12, 0.8], 36, 32], top: [[-3.4, 1, 0], [0, 1, 0.001], 48, 30], high: [[-2, 2.4, 0], [0.7, 0.75, 1], 44, 30],
       head: [[7.4, 7, 0], [0.6, 0.06, 1], 6, 26], neck: [[5, 5, 0], [-0.1, 0.1, 1], 16, 28], feet: [[1.3, 0.7, 0], [0.15, 0.1, 1], 11, 26], hips: [[-0.1, 2.2, 0], [-1, 0.04, 0.35], 12, 26], shoulders: [[2.4, 2.2, 0], [1, 0.03, 0.75], 10, 26], tail: [[-6, 2, 0], [-0.5, 0.3, 1], 22, 30],
@@ -61,7 +62,7 @@ export const KINDS: Record<string, Kind> = {
     moves: moves(1.1, 0.06), cases: cases(1.1, 0.06),
   },
   parasaurolophus: {
-    title: 'Parasaurolophus', file: new URL('../../art/valley/parasaurolophus/parasaurolophus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, PARASAUROLOPHUS), look: FINISHED.parasaurolophus, circle: 0.09, radius: 5.5, gap: [11, 6], shade: [0.8, 4.6, 1.9, 0.5, 0.42],
+    title: 'Parasaurolophus', file: new URL('../../art/valley/pack/parasaurolophus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, PARASAUROLOPHUS), look: FINISHED.parasaurolophus, circle: 0.09, radius: 5.5, gap: [11, 6], shade: [0.8, 4.6, 1.9, 0.5, 0.42],
     views: {
       rear: [[0, 1.6, 0], [-1, 0.08, 0], 13, 24], rq: [[-0.6, 1.6, 0], [-1, 0.2, 0.8], 15, 30], side: [[-0.5, 1.6, 0], [0, 0.04, 1], 19, 30], front: [[1.8, 1.8, 0], [1, 0.04, 0], 13, 24], fq: [[0.4, 1.7, 0], [1, 0.12, 0.8], 15, 30], top: [[-0.5, 1, 0], [0, 1, 0.001], 19, 30], high: [[0, 1.2, 0], [0.7, 0.75, 1], 19, 30],
       head: [[3.2, 2.35, 0], [0.6, 0.06, 1], 5, 26], feet: [[0.9, 0.4, 0], [0.15, 0.1, 1], 6, 26], hips: [[-0.1, 1.5, 0], [-1, 0.04, 0.35], 7, 26], shoulders: [[1.8, 1.5, 0], [1, 0.03, 0.75], 6, 26], tail: [[-2.8, 2.2, 0], [-0.5, 0.3, 1], 9, 30],
@@ -87,8 +88,10 @@ export function painter(label: string) {
 export interface Model { kind: Kind; scene: THREE.Object3D; joints: Joint[] }
 export interface Body { root: THREE.Object3D; bones: THREE.Bone[]; walker: Mover }
 export const skins = (o: THREE.Object3D) => { const r: THREE.SkinnedMesh[] = []; o.traverse((m) => { if ((m as THREE.SkinnedMesh).isSkinnedMesh) r.push(m as THREE.SkinnedMesh); }); return r; };
+/** Animals are loaded from art/valley/pack: the same files made smaller by art/valley/shared/pack.mjs. */
+export const open = async (url: string) => (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene;
 export async function load(kind: Kind): Promise<Model> {
-  const scene = (await new GLTFLoader().loadAsync(kind.file)).scene; scene.updateMatrixWorld(true);
+  const scene = await open(kind.file); scene.updateMatrixWorld(true);
   const parts = skins(scene), bones = parts[0].skeleton.bones;
   for (const m of parts) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (const t of Object.values(m.material)) if (t instanceof THREE.Texture) t.anisotropy = 8; }
   return { kind, scene, joints: bones.map((b) => ({ name: b.name, parent: bones.indexOf(b.parent as THREE.Bone), pos: b.getWorldPosition(new V3()).toArray() })) };

@@ -31,7 +31,8 @@ export const GAIT4 = {
   look: { yaw: 0.58, up: 0.10, less: 0.13 }, lid: [0.866, -0.5], jaw: 1.1 * D, flank: [0.03, 0.085, 0.03],
   tail: { quick: [11, 7.5], wander: 0.10, turn: 0.07, wave: 0.012 },
 };
-export type Gait4 = typeof GAIT4;
+/** `stoop`: how much lower it stands than modelled, so that a front leg left far ahead when it stops still reaches the ground. */
+export type Gait4 = typeof GAIT4 & { stoop?: number };
 const ORDER = [0, 0.25, 0.5, 0.75]; // left hind, left front, right hind, right front
 
 interface Leg extends Limb { B: V; side: number; front: boolean; nm: string; is: typeof HIND }
@@ -136,7 +137,7 @@ export class Walker4 extends Mover {
   private cycle() {
     const g = this.gait, w = this.walk, sl = this.still, m = (g.duty / 2) * TAU, lean = sl * Math.tanh(2.2 * this.drift(1)), h = this.phase * TAU, f = h - ORDER[1] * TAU, soft = lerp(0.5, 1, w);
     const end = (a: number, e: 0 | 1) => ({
-      bob: g.bob * cos(2 * (a - m)) * w - g.crouch * (e ? 1 : 0.7) * w - 0.008 * abs(lean) - (e ? 0.02 * max(0, -this.push) : 0.02 * max(0, this.push)), // weight goes to the front when pulling up
+      bob: g.bob * cos(2 * (a - m)) * w - g.crouch * (e ? 1 : 0.7) * w - (g.stoop ?? 0) * (1 - w) - 0.008 * abs(lean) - (e ? 0.02 * max(0, -this.push) : 0.02 * max(0, this.push)), // weight goes to the front when pulling up
       sway: -g.sway[e] * cos(a - m) * w * soft + (e ? -0.026 : 0.045) * lean + 0.05 * this.side[e],
       roll: g.roll[e] * cos(a - m + 0.2) * w * soft - (e ? -0.012 : 0.022) * lean, yaw: -g.yaw[e] * cos(a - 0.25) * w * soft,
     });

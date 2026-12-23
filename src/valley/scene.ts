@@ -1,9 +1,8 @@
 // Test page: the whole valley, with the finished animals and grey stand-ins for the rest (art/valley/scene/index.html). Not part of the app: nothing in src/ imports it.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { V } from './motion';
 import { standin } from './standins';
-import { copy, KINDS, load, painter, pose, save, skins, type Body, type Model } from './animals';
+import { copy, KINDS, load, open, painter, pose, save, skins, type Body, type Model } from './animals';
 import { Falls } from './falls';
 import { Fireflies } from './fireflies';
 import { Gaze } from './gaze';
@@ -35,7 +34,7 @@ const planted = performance.now(), flies = new Fireflies(), falls = new Falls(),
 scene.add(falls.group, flora.group, flies.points, contact.mesh);
 
 type Animal = Member & { body: Body; full: THREE.SkinnedMesh[]; light: THREE.SkinnedMesh[] };
-const FAR_FILES: Record<string, string> = { baryonyx: new URL('../../art/valley/scene/baryonyx-far.glb', import.meta.url).href, triceratops: new URL('../../art/valley/scene/triceratops-far.glb', import.meta.url).href, stegosaurus: new URL('../../art/valley/scene/stegosaurus-far.glb', import.meta.url).href, diplodocus: new URL('../../art/valley/scene/diplodocus-far.glb', import.meta.url).href, parasaurolophus: new URL('../../art/valley/scene/parasaurolophus-far.glb', import.meta.url).href };
+const FAR_FILES: Record<string, string> = Object.fromEntries(Object.keys(KINDS).map((k) => [k, new URL(`../../art/valley/pack/${k}-far.glb`, import.meta.url).href]));
 const SWAP = 34; // metres from the camera to the nearest part of an animal where it changes to its light copy
 let lights: Record<string, THREE.BufferGeometry[]> = {};
 const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow
@@ -49,7 +48,7 @@ function fill(count: number) {
   });
   if (GREY) for (const a of animals) for (const s of skins(a.body.root)) s.material = grey;
 }
-async function farShapes(url: string) { const r: THREE.BufferGeometry[] = []; (await new GLTFLoader().loadAsync(url)).scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) r.push((o as THREE.Mesh).geometry); }); return r; }
+async function farShapes(url: string) { const r: THREE.BufferGeometry[] = []; (await open(url)).traverse((o) => { if ((o as THREE.Mesh).isMesh) r.push((o as THREE.Mesh).geometry); }); return r; }
 const gaze = new Gaze(renderer.domElement, () => animals), camera = gaze.camera;
 
 function light() { // the shadow picture covers what the camera sees near the ground, and moves in whole steps so edges don't crawl

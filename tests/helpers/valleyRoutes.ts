@@ -4,17 +4,30 @@ import * as bend from '../../src/valley/river';
 import { height, NESTS, plants, REACH, ROUTES, spot, STANDINS, stones, WATER, type Place } from '../../src/valley/world';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
+import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS } from '../../src/valley/gaits';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
 import joints4 from '../../art/valley/triceratops/triceratops-walk-joints.json';
+import jointsS from '../../art/valley/stegosaurus/stegosaurus-walk-joints.json';
+import jointsD from '../../art/valley/diplodocus/diplodocus-walk-joints.json';
+import jointsP from '../../art/valley/parasaurolophus/parasaurolophus-walk-joints.json';
+
+/** The animals finished in stage 5: skeleton, walk, and snout and tail tips as modelled, each with the joint that carries it. */
+export const NEW = {
+  stegosaurus: { joints: jointsS as Joint[], gait: STEGOSAURUS, speed: 0.9, turn: 0.15, tips: [['head', [3.25, 1.05, 0]], ['tail8', [-3.68, 1.2, 0.5]], ['tail8', [-3.68, 1.2, -0.5]]] as [string, V][] },
+  diplodocus: { joints: jointsD as Joint[], gait: DIPLODOCUS, speed: 1.1, turn: 0.06, tips: [['head', [8.9, 4.4, 0]], ['tail14', [-15.6, 1.2, 0]]] as [string, V][] },
+  parasaurolophus: { joints: jointsP as Joint[], gait: PARASAUROLOPHUS, speed: 1.2, turn: 0.18, tips: [['head', [3.8, 2, 0]], ['tail9', [-4.82, 1.95, 0]]] as [string, V][] },
+};
+const isNew = (k: string): k is keyof typeof NEW => k in NEW;
 
 /** Snout or horn tip, tail tip and frill edges as modelled: the parts that reach past the joints. */
 const TIPS: Record<string, V[]> = { baryonyx: [[3.75, 2.1, 0]], triceratops: [[4.75, 2.35, 0.35], [4.75, 2.35, -0.35], [2.7, 2.6, 0.85], [2.7, 2.6, -0.85]] };
 /** The sole under each foot's toe joint, carried by the posed toes: how far it creeps over the ground during one planted step. */
 const TOES = /^(toe3a|toes|fingers)[LR]$/;
-function soles(m: { kind: string; walker: unknown }) {
-  const w = m.walker as Walker, js = (m.kind === 'baryonyx' ? joints : joints4) as Joint[], ids = js.map((_, k) => k).filter((k) => TOES.test(js[k].name) && (m.kind !== 'baryonyx' || js[k].name.startsWith('toe3')));
+export function soles(m: { kind: string; walker: unknown }) {
+  const w = m.walker as Walker, js = isNew(m.kind) ? NEW[m.kind].joints : (m.kind === 'baryonyx' ? joints : joints4) as Joint[], ids = js.map((_, k) => k).filter((k) => TOES.test(js[k].name) && (m.kind !== 'baryonyx' || js[k].name.startsWith('toe3')));
   const at = (k: number): V => { const d = rot(w.wq[k], [0, -js[k].pos[1], 0]); return w.toWorld([w.wp[k][0] + d[0], w.wp[k][1] + d[1], w.wp[k][2] + d[2]]); };
-  const foot = w.feet.map((f) => ids.reduce((a, b) => (Math.hypot(at(a)[0] - f.ball[0], at(a)[2] - f.ball[2]) < Math.hypot(at(b)[0] - f.ball[0], at(b)[2] - f.ball[2]) ? a : b))), last: (V | undefined)[] = foot.map(() => undefined), run = foot.map(() => 0);
+  // the new animals by name: the nearest joint can be another foot's when a long step is under way
+  const foot = isNew(m.kind) ? ['toesL', 'fingersL', 'toesR', 'fingersR'].map((n) => js.findIndex((j) => j.name === n)) : w.feet.map((f) => ids.reduce((a, b) => (Math.hypot(at(a)[0] - f.ball[0], at(a)[2] - f.ball[2]) < Math.hypot(at(b)[0] - f.ball[0], at(b)[2] - f.ball[2]) ? a : b))), last: (V | undefined)[] = foot.map(() => undefined), run = foot.map(() => 0);
   return () => { let worst = 0; w.feet.forEach((f, i) => { if (f.swing) { last[i] = undefined; run[i] = 0; return; } const p = at(foot[i]), q = last[i]; if (q && p[1] < 0.012 && q[1] < 0.012) run[i] += Math.hypot(p[0] - q[0], p[2] - q[2]); last[i] = p; worst = Math.max(worst, run[i]); }); return worst; };
 }
 /** Everything within `r` metres of a point, east-west and north-south. The list is sorted into squares once: looking through 97,000 plants each time took half the test. */
@@ -49,13 +62,15 @@ export function walkabout(count: number, seconds: number, places: Place[] = bend
   return worst;
 }
 
-/** The grey stand-ins, each as one stiff body of its full length and width: harder to fit than an animal that bends. Swimmers are checked for depth, flyers for clear air. */
+/** Everyone beyond the bend. Finished animals walk for real and are measured from every joint and from snout and tail tip. Grey stand-ins are one stiff body of their full length and width: harder to fit than an animal that bends. Swimmers are checked for depth, flyers for clear air. */
 export function standabout(places: (Place & { y?: number })[], seconds: number) {
-  const herd = new Herd(places.length, () => new Glider(), places), green = nearby([...plants().map((p) => ({ kind: p.kind as string, x: p.x, z: p.z, r: REACH[p.kind] * p.size })), ...stones().map((p) => ({ kind: 'rock', x: p.x, z: p.z, r: p.size })), ...NESTS.map(([x, z, r]) => ({ kind: 'nest', x, z, r: r * 1.75 }))], 20), worst = { water: Infinity, plant: Infinity, animal: Infinity, uneven: 0, stray: 0, bed: Infinity, air: Infinity, where: {} as Record<string, string> }, far = herd.members.map(() => 0);
+  const herd = new Herd(places.length, (kind, seed) => (isNew(kind) ? new Walker4(NEW[kind].joints, seed, NEW[kind].gait) : new Glider()), places), green = nearby([...plants().map((p) => ({ kind: p.kind as string, x: p.x, z: p.z, r: REACH[p.kind] * p.size })), ...stones().map((p) => ({ kind: 'rock', x: p.x, z: p.z, r: p.size })), ...NESTS.map(([x, z, r]) => ({ kind: 'nest', x, z, r: r * 1.75 }))], 20), worst = { water: Infinity, plant: Infinity, animal: Infinity, uneven: 0, stray: 0, bed: Infinity, air: Infinity, slide: 0, reach: 0, where: {} as Record<string, string> }, far = herd.members.map(() => 0), creep = herd.members.map((m) => (isNew(m.kind) ? soles(m) : () => 0));
   const less = (k: 'water' | 'plant' | 'animal' | 'bed' | 'air', v: number, text: string) => { if (v < worst[k]) { worst[k] = v; worst.where[k] = text; } };
-  const body = (m: Herd['members'][number]) => { const s = STANDINS[m.kind], pts: [number, number][] = [], reach = m.kind === 'tanystropheus' ? 0.6 : s.front; /* its neck is meant to be out over the lagoon */ for (let f = -s.back; f <= reach + 0.01; f += (s.front + s.back) / 12) for (const w of [-1, 0, 1]) { const p = m.walker.toWorld([f, 0, w * s.wide * (Math.abs(f) < s.front * 0.5 ? 1 : 0.5)]); pts.push([p[0], p[2]]); } return pts; };
+  const body = (m: Herd['members'][number]) => {
+    if (isNew(m.kind)) { const w = m.walker as unknown as Walker4, k = NEW[m.kind], at = (q: V): [number, number] => { const p = w.toWorld(q); return [p[0], p[2]]; }; return [...k.joints.map((_, i) => at(w.wp[i])), ...k.tips.map(([n, t]) => { const i = w.names[n], p = k.joints[i].pos, d = rot(w.wq[i], [t[0] - p[0], t[1] - p[1], t[2] - p[2]]); return at([w.wp[i][0] + d[0], w.wp[i][1] + d[1], w.wp[i][2] + d[2]]); })]; }
+    const s = STANDINS[m.kind], pts: [number, number][] = [], reach = m.kind === 'tanystropheus' ? 0.6 : s.front; /* its neck is meant to be out over the lagoon */ for (let f = -s.back; f <= reach + 0.01; f += (s.front + s.back) / 12) for (const w of [-1, 0, 1]) { const p = m.walker.toWorld([f, 0, w * s.wide * (Math.abs(f) < s.front * 0.5 ? 1 : 0.5)]); pts.push([p[0], p[2]]); } return pts; };
   for (let n = 0; n < seconds * 60; n++) {
-    const was = herd.members.map((m) => [m.walker.x, m.walker.z]); herd.step(1 / 60); herd.members.forEach((m, i) => { far[i] += Math.hypot(m.walker.x - was[i][0], m.walker.z - was[i][1]); }); if (n % 60) continue;
+    const was = herd.members.map((m) => [m.walker.x, m.walker.z]); herd.step(1 / 60); herd.members.forEach((m, i) => { far[i] += Math.hypot(m.walker.x - was[i][0], m.walker.z - was[i][1]); const s = creep[i](); if (s > worst.slide) { worst.slide = s; worst.where.slide = `${m.kind} ${i} ${m.mood} at ${n / 60 | 0} s`; } if (isNew(m.kind)) worst.reach = Math.max(worst.reach, (m.walker as unknown as Walker4).over); }); if (n % 60) continue;
     const seen = herd.members.map(body);
     seen.forEach((pts, i) => {
       const m = herd.members[i], name = `${m.kind} ${i}`, s = STANDINS[m.kind]; if (m.y <= 0 || ROUTES[m.route]) worst.stray = Math.max(worst.stray, m.kind === 'pteranodon' ? 0 : astray(m));
