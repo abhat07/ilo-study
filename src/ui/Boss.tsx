@@ -4,6 +4,7 @@ import { byModule, db, kvGet, notifyChange } from '../db';
 import { BOSS_PREFIX, BOSS_SIZE, bossStatus, pickBoss, type BossRec } from '../engine/boss';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
 import { syncNow } from '../sync/sync';
+import { loadValley } from '../valley/state';
 import type { Ilo, Item, Lecture } from '../types';
 import { Spinner, TopBar, go, useLive } from './common';
 import { confetti } from './fun';
@@ -15,7 +16,7 @@ export function BossButton({ lecture }: { lecture: Lecture }) {
   const rec = useLive(() => kvGet<BossRec | null>(BOSS_PREFIX + lecture.id, null), [lecture.id]);
   if (rec === undefined) return null; // still loading
   const st = bossStatus(rec ?? undefined);
-  if (st === 'won') return <p class="small center"><Icon name="shield" size={14} /> Boss beaten. Its animal lives in your valley.</p>;
+  if (st === 'won') return <p class="small center"><Icon name="shield" size={14} /> Boss beaten.</p>;
   if (st === 'wait') return <p class="small center muted"><Icon name="shield" size={14} /> The boss got away today. It's back tomorrow with a fresh set.</p>;
   return (
     <button class="btn big boss-btn" style={{ marginTop: '8px' }} onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/boss`)}>
@@ -75,7 +76,9 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
 
   const finish = async () => {
     const won = scores.current.length === BOSS_SIZE && scores.current.every((s) => s >= 0.7);
+    if (won) await loadValley().catch(console.warn); // bosses count from the day the valley starts, so it has to have started before this win is saved
     await save(won);
+    if (won) await loadValley().catch(console.warn); // brings the animal
     if (ctx.current) await endSession(ctx.current);
     notifyChange();
     void syncNow('boss');

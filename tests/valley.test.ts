@@ -104,6 +104,13 @@ describe('arrivals', () => {
 });
 
 describe('streaks, targets and bosses', () => {
+  // ui/Boss.tsx loads the valley just before saving a win, so a first boss beaten before the page was ever opened still pays
+  it('a boss beaten just after the valley starts brings its animal', async () => {
+    await loadValley(undefined, NOW);
+    await put('reef:boss:X', { at: NOW, upd: NOW, won: true, used: [] });
+    expect((await loadValley(undefined, NOW)).owned.flatMap((o) => o.how)).toContain('Beat a lecture boss');
+  });
+
   it('count from the first opening, and a saved reward never turns into another animal', async () => {
     const g = idOf(await mods(), GEN), d = await db();
     await put(START_KEY, { at: NOW - 12 * DAY });
