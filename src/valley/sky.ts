@@ -30,8 +30,8 @@ const SKY = `
     if (stars > 0. && d.y > 0.) { vec3 q = d * 210.; vec3 g = floor(q), f = fract(q) - .5; float r = h(g.xy + g.z * 7.3); c += stars * step(.9935, r) * smoothstep(.34, .05, length(f)) * (r - .993) * 260. * vec3(.8, .9, 1.) * smoothstep(.02, .3, y); }
     if (aurora * stars > 0. && d.y > 0.) { float a = atan(d.x, -d.z) * 2.6, fold = n(vec2(a * 1.3 + time * .02, time * .03)), foot = .008 + .05 * fold, ray = .45 + .55 * n(vec2(a * 16. + fold * 7., time * .22)), up = y - foot;
       c += aurora * stars * smoothstep(0., .02, up) * exp(-max(up, 0.) * 7.) * ray * smoothstep(.25, .6, n(vec2(a * .8 - time * .015, 4.))) * mix(vec3(.05, .62, .30), vec3(.30, .16, .52), smoothstep(.06, .26, up)) * .85; }
-    if (meteors * stars > 0. && d.y > 0.) for (int i = 0; i < 2; i++) { float beat = time / 5.5 + float(i) * .5, id = floor(beat) + float(i) * 91., t = fract(beat) * 5.5; if (t < .9) {
-      vec2 at = vec2(atan(d.x, -d.z), d.y), from = vec2(h(vec2(id, 1.)) * 1.3 - .65, .06 + .24 * h(vec2(id, 2.))), way = normalize(vec2(h(vec2(id, 3.)) - .5, -.35)), q = at - from; float k = dot(q, way), head = t * .42, back = head - k;
+    if (meteors * stars > 0. && d.y > 0.) for (int i = 0; i < 2; i++) { float beat = time / 4.4 + float(i) * .5, id = floor(beat) + float(i) * 91., t = fract(beat) * 4.4; if (t < .9) {
+      vec2 at = vec2(atan(d.x, -d.z), d.y), from = vec2(h(vec2(id, 1.)) * .9 - .45, .07 + .12 * h(vec2(id, 2.))), way = normalize(vec2(h(vec2(id, 3.)) < .5 ? -1. : 1., -.15 - .3 * h(vec2(id, 4.)))), q = at - from; float k = dot(q, way), head = t * .3, back = head - k;
       c += meteors * stars * vec3(1., .95, .84) * 2.6 * smoothstep(.0022, .0004, abs(q.x * way.y - q.y * way.x)) * step(0., back) * smoothstep(.13, 0., back) * step(0., k) * smoothstep(.9, .55, t); } }
     vec2 p = d.xz / (y + .16) * 1.15 + vec2(time * .004, 0.); float m = fbm(p * vec2(1., 1.7)), k = smoothstep(.47 - .45 * over, .78 - .34 * over, m) * clouds * smoothstep(.015, .20, y), lit = smoothstep(.75, .35, fbm(p * vec2(1., 1.7) + to.xz * .16));
     c = mix(c, cloud * mix(.62, 1.05, lit) + glow * pow(s, 10.) * .25, k * .85);

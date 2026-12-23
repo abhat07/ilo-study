@@ -11,7 +11,7 @@ export function StreakCard({ game }: { game: GameState }) {
     <div class="tiers">{TIERS.map((t) => <div key={t.at} class={'tier' + (game.streak >= t.at ? ' on' : '') + (si.tier.at === t.at ? ' now' : '')}><b>{t.at === 0 ? 'Start' : `${t.at} days`}</b><span>{t.name}</span><small>{t.desc}</small></div>)}</div>
     <h3>Your last 5 weeks</h3><Gel days={si.days.slice(-35)} />
     <p class="small muted">Each lane is a day; brighter and thicker bands mean more answers. The marks show freezes, repairs and rest days.</p>
-    <p class="small">Longest streak: {si.longest} days · Freezes held: {si.freezes}/{MAX_FREEZES}</p>
+    <p class="small">Longest streak: {si.longest} {si.longest === 1 ? 'day' : 'days'} · Freezes held: {si.freezes}/{MAX_FREEZES}</p>
     {si.repair && <p class="small">Repair window: {si.repair.done}/{si.repair.need} answers · {Math.max(0, Math.ceil((si.repair.lastDay - Date.now()) / 86_400_000))} days left</p>}
     <details class="small streak-rules"><summary>Streak rules</summary><ul>
       <li><b>Any answer counts.</b> One question keeps the streak alive on a bad day.</li>

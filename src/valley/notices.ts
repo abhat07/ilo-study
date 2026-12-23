@@ -17,11 +17,14 @@ export function noticesFor(v: Pick<ValleyState, 'game' | 'weather' | 'season'>, 
   if (w.level) {
     const why = [w.due > 10 && `${w.due} reviews are overdue`, w.missed && `you missed ${s(w.missed, 'day')}`].filter(Boolean).join(' and ');
     const cure = w.due > 10 ? 'Clear the reviews and the sky clears' : 'Answer anything today and the sky clears';
-    out.push({ urgent: w.level >= 2 || w.missed > 0, short: `${WEATHER[w.level]} over the valley: ${why}`, text: `${WEATHER[w.level]} over the valley: ${why}. ${cure}. Your animals are safe.` });
+    out.push({ urgent: w.level >= 2 || w.missed > 0, short: `${WEATHER[w.level]} over the valley${w.due > 10 ? `: ${w.due} reviews are overdue` : '. One answer today clears it'}`, text: `${WEATHER[w.level]} over the valley: ${why}. ${cure}. Your animals are safe.` });
   }
   for (const ev of season.active) {
     const p = season.progress.find((x) => x.ev.id === ev.id), left = daysUntil(ev.to, now) + 1, who = animalFor(ev.visitor ?? '')?.name;
-    out.push({ short: ev.name, text: `${ev.name}: ${ev.desc} ${p?.earned ? 'You earned its animal.' : `Reach your daily goal of ${answers(DAILY_GOAL)} on ${s(ev.need, 'day')} (${p?.goalDays ?? 0} so far, ${s(left, 'day')} left) and ${who ? `a ${who}` : 'a new animal'} arrives.`}` });
+    const done = p?.goalDays ?? 0;
+    const offer = p?.earned ? ' You earned its animal.' : done + left < ev.need ? '' // too late to earn it, so don't offer it
+      : ` Reach your daily goal of ${answers(DAILY_GOAL)} on ${s(ev.need, 'day')} (${done} so far, ${s(left, 'day')} left) and ${who ? `a ${who}` : 'a new animal'} arrives.`;
+    out.push({ short: ev.name, text: `${ev.name}: ${ev.desc}${offer}` });
   }
   const next = season.next;
   if (!season.active.length && next && daysUntil(next.from, now) <= 7) { const n = daysUntil(next.from, now); out.push({ short: next.name, text: `${n === 1 ? 'Tomorrow' : `In ${n} days`}: ${next.name}. ${next.desc}` }); }

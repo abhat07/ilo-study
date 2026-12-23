@@ -42,13 +42,16 @@ describe('notices', () => {
     expect(first.short).toBe('Save your 12-day streak: 1 answer to go today');
     expect(sky.text).toBe('Volcanic ash over the valley: 80 reviews are overdue and you missed 1 day. Clear the reviews and the sky clears. Your animals are safe.');
     expect(sky.urgent).toBe(true);
+    expect(noticesFor(state({ weather: { level: 3, due: 0, missed: 14 } }), NOW)[0].short).toBe('Volcanic ash over the valley. One answer today clears it');
   });
-  it('names each event while it is on, up to its last day', () => {
+  it('names each event up to its last day, and offers its animal only while there is time to earn it', () => {
     for (const ev of eventsFor(2026)) {
-      const last = ev.to + 12 * 3_600_000;
-      const said = noticesFor(state({ season: seasonStatus(last, new Map(), []) }), last).find((n) => n.short === ev.name);
-      expect(said?.text, ev.id).toContain('1 day left');
+      const said = (at: number) => noticesFor(state({ season: seasonStatus(at, new Map(), []) }), at).find((n) => n.short === ev.name)?.text;
+      expect(said(ev.from + DAY / 2), ev.id).toContain('arrives');
+      expect(said(ev.to + DAY / 2), ev.id).toBe(`${ev.name}: ${ev.desc}`);
     }
+    const exams = [{ short: 'GEN', at: new Date(2026, 5, 10).getTime() }], at = new Date(2026, 5, 1, 12).getTime();
+    expect(noticesFor(state({ season: seasonStatus(at, new Map(), exams) }), at)[0].text).toContain('a Therizinosaurus arrives');
   });
 });
 
