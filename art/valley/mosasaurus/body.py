@@ -30,6 +30,7 @@ def chord(B):
 
 def add_trunk(m):
     U = (0, 0, 1); m.group('body', .16); m.vol('body', spine(TRUNK, TSEC, .014), rot=BODY); m.tube('body', np.array(TAIL), .22, wide=U, n=240)
+    m.tube('body', [(2.3, 0, 2.48, .14, .30), (2.8, 0, 2.445, .15, .34), (3.1, 0, 2.425, .15, .34), (3.35, 0, 2.41, .14, .31), (3.62, 0, 2.385, .11, .24)], .14, wide=U)      # neck muscle carries the line of the back up on to the skull: no notch behind the head
     m.tube('body', [(*p[:3], p[3] * .96, p[4]) for p in LOBE], .10, wide=(1, 0, .10), n=120)
     m.tube('body', [(float(X(a)), 0, float(Z(b)), r, r * .75) for a, b, r in ((1400, 108, .06), (1450, 101, .06), (1500, 88, .055), (1560, 61, .045), (1620, 38, .035), (1656, 29, .024))], .09, wide=U, n=120)      # its front edge rises smoothly off the back
     p = lambda px, py, hw, a, b: (float(X(px)), hw * K, float(Z(py)), a, b)

@@ -29,7 +29,7 @@ export class Flyer extends Mover {
     const ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt)); this.time += dt; this.clock += dt;
     if (this.first) { this.first = false; this.fold = cmd.speed > 0 ? 0 : 1; this.speed = cmd.speed; } // it is met either flying or at rest; it never has to land
     this.fold = clamp(this.fold + (cmd.speed > 0 ? -dt : dt) / 2.5, 0, 1);
-    this.speed = ap(this.speed, cmd.speed, 0.5); this.turn = ap(this.turn, cmd.turn, 0.9); this.bank = ap(this.bank, this.turn, 1.1);
+    this.speed = ap(this.speed, cmd.speed, 0.5); this.turn = ap(this.turn, cmd.turn, 1.6); this.bank = ap(this.bank, this.turn, 1.1);
     this.h += this.turn * dt; this.x += cos(this.h) * this.speed * dt; this.z -= sin(this.h) * this.speed * dt;
     const t = this.clock % 14; this.flap = ap(this.flap, t < 4.2 ? 1 : 0, 1.4); this.phase = this.wrap(this.phase + dt / 1.25); // four slow beats, then a long glide
     this.look.y = ap(this.look.y, clamp(cmd.lookYaw ?? 0, -0.8, 0.8), 1.4); this.look.p = ap(this.look.p, clamp(cmd.lookPitch ?? 0, -0.3, 0.3), 1.4); this.look.j = ap(this.look.j, min(cmd.jaw ?? 0, 0.3), 5);

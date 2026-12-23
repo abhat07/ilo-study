@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { OTHERS } from './helpers/valleyRoutes';
 import type { Flyer } from '../src/valley/fly';
 import { rot, sub, type V } from '../src/valley/motion';
-import { height, PLACES } from '../src/valley/world';
+import { astray, Herd } from '../src/valley/herd';
+import { height, PLACES, WATER } from '../src/valley/world';
 
 const jolt = (was: number[][], now: number[][]) => Math.max(...now.map((q, i) => 2 * Math.acos(Math.min(1, Math.abs(q[0] * was[i][0] + q[1] * was[i][1] + q[2] * was[i][2] + q[3] * was[i][3])))));
 const still = (w: Flyer) => w.q.filter((_, i) => !w.joints[i].name.startsWith('lid')).map((q) => [...q]);
@@ -30,4 +31,10 @@ it('it stands on the cliff top on both hands and both feet, with nothing in the 
     expect(w.feet).toHaveLength(4);
   }
   expect(most).toBeLessThan(0.05);
+});
+
+it('it keeps to its loop over the sea for ten minutes and never comes near the cliff', () => {
+  const h = new Herd(1, (k, seed) => OTHERS[k].make(seed), PLACES.filter((p) => p.kind === 'pteranodon' && p.route !== undefined)), m = h.members[0]; let off = 0, air = 99;
+  for (let i = 0; i < 600 * 60; i++) { h.step(1 / 60); if (i % 20) continue; off = Math.max(off, astray(m)); for (const { p } of parts(m.walker as Flyer)) { const q = m.walker.toWorld(p); air = Math.min(air, m.y + q[1] - Math.max(WATER, height(q[0], q[2]))); } }
+  expect(off).toBeLessThan(3.5); expect(air).toBeGreaterThan(8);
 });

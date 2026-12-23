@@ -37,7 +37,7 @@ export class Herd {
       let gap = L; for (const o of this.members) if (o !== m && o.route === m.route) gap = Math.min(gap, (((o.s - m.s) % L) + L) % L);
       m.held = gap < g.gap + (m.held ? 4 : 0); // wait for the one in front, then let it get well clear
       if (!m.held && m.mood !== 'stand') {
-        const [x, z] = on(R, m.s + 3.2), off = atan2(-(z - w.z), x - w.x) - w.h, err = atan2(sin(off), cos(off)); turn = clamp(err * 0.62, -g.turn, g.turn);
+        const [x, z] = on(R, m.s + Math.max(3.2, 1.6 * g.walk)), off = atan2(-(z - w.z), x - w.x) - w.h, err = atan2(sin(off), cos(off)); turn = clamp(err * 0.62, -g.turn, g.turn);
         speed = m.mood === 'slow' ? g.slow : Math.abs(turn) > 0.03 ? g.bend : g.walk;
       }
     }
