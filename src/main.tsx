@@ -27,14 +27,13 @@ import { dropDrawings } from './learn/diagrams';
 import { mendGaps } from './learn/sections';
 import { relinkSplit } from './learn/split';
 import { applyTheme, settings } from './settings';
-import { applyReefMotion } from './ui/motion';
 import { startAutoSync } from './sync/sync';
 import { DemoBanner, DemoGate } from './ui/Demo';
 import { isDemo } from './mode';
 import { isHomeRoute, setUpdate, updatePending } from './update';
 import { Boot } from './ui/Boot';
 import { Welcome } from './ui/Welcome';
-import { sortedModules } from './reef/state';
+import { sortedModules } from './db';
 import { useLive } from './ui/common';
 import { Sidebar } from './ui/Sidebar';
 import { AddModule } from './ui/HomeParts';
@@ -73,8 +72,12 @@ const updateSW = registerSW({
 
 document.body.dataset.stage = 'home';
 if (isDemo()) document.body.classList.add('demo');
-// New valley animals and landmarks (announced wherever you are)
-addEventListener('valley-news', (e) => ((e as CustomEvent<string[]>).detail ?? []).forEach((m, i) => setTimeout(() => toast(m, 3200), 400 + i * 900)));
+// New valley animals and landmarks (announced wherever you are, but not behind the welcome). Long messages stay up longer.
+const sayNews = (news: string[]): void => {
+  if (document.querySelector('.cortex-boot, #welcome')) return void setTimeout(() => sayNews(news), 500);
+  news.forEach((m, i) => setTimeout(() => toast(m, Math.max(3200, m.length * 60)), 400 + i * 900));
+};
+addEventListener('valley-news', (e) => sayNews((e as CustomEvent<string[]>).detail ?? []));
 // Daily target: check after changes (debounced); celebrate the moment it's hit.
 let targetTimer: ReturnType<typeof setTimeout> | undefined;
 onDataChange(() => { clearTimeout(targetTimer); targetTimer = setTimeout(() => void checkTarget().catch(console.warn), 3000); });
@@ -184,5 +187,4 @@ const goFull = () => {
 addEventListener('pointerdown', goFull);
 addEventListener('keydown', goFull);
 
-applyReefMotion();
 render(<App />, document.getElementById('app')!);

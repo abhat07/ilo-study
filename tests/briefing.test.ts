@@ -21,7 +21,7 @@ it("the briefing counts the reviews left now, not this morning's goal or the com
   expect(b.today[0]).toContain('GEN: 2 due reviews first');
   expect(JSON.stringify(b)).not.toContain('24');
   // the desktop widgets subtract done from goal, so that has to come to the same 2
-  const { targetJson } = await import('../src/ui/reefSnapshot');
+  const { targetJson } = await import('../src/ui/targetWidget');
   const [m] = JSON.parse((await targetJson())!).modules;
   expect(m.reviewGoal - m.reviewsDone).toBe(2);
 });

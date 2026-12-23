@@ -9,6 +9,7 @@ import { settings } from '../settings';
 import { onUpdatePending, updatePending } from '../update';
 import { themeFor, themeStyle } from './fun';
 import { fmtMin } from '../learn/progress';
+import { noticesFor } from '../valley/notices';
 
 /** Today's plan in one line, shared by Home and the welcome. */
 export function todayLine(target: Parameters<typeof targetStart>[0]): string {
@@ -38,7 +39,7 @@ export function Home() {
   const start = targetStart(target);
   const reviews = target?.modules ?? [];
   const exams = data?.cards.filter((card) => card.exam).map((card) => ({ label: card.m.short, date: card.exam })) ?? [];
-  const reefNeedsAttention = !!data && (data.reef.pending.length > 0 || data.reef.weather.level >= 2 || data.stats.streakInfo.bleach > 0);
+  const valleyNotice = data ? noticesFor(data.valley).find((notice) => notice.urgent) : undefined;
   const aiNeedsAttention = !!ai && ((ai.cap !== null && ai.spent >= ai.cap * .9) || (!ai.ready && ai.reason !== 'offline'));
   return <>
     <main class="home-page">
@@ -55,7 +56,7 @@ export function Home() {
       </div>
       <p class="muted home-foot">{examDaysText(new Date(), exams)}</p>
       <p class="muted home-foot">{data?.stats.streak ?? 0} day streak · {data?.stats.todayXp ?? 0} of {DAILY_XP_GOAL.toLocaleString('en-GB')} XP</p>
-      {(reefNeedsAttention || aiNeedsAttention) && <a class="muted home-foot" href={reefNeedsAttention ? '#/reef' : '#/settings'}>{reefNeedsAttention ? data?.reef.pending.length ? 'Choose a reef creature' : 'Reef needs attention' : ai?.reason === 'cap-reached' ? 'AI spending limit reached' : ai?.cap !== null && ai && ai.spent >= ai.cap * .9 ? 'AI spending limit nearly reached' : 'Check AI settings'}</a>}
+      {(data?.valley.pending.length ?? 0) > 0 ? <a class="muted home-foot" href="#/valley">Choose a new animal</a> : valleyNotice ? <a class="muted home-foot" href="#/valley">{valleyNotice.short}</a> : aiNeedsAttention ? <a class="muted home-foot" href="#/settings">{ai?.reason === 'cap-reached' ? 'AI spending limit reached' : ai?.cap !== null && ai && ai.spent >= ai.cap * .9 ? 'AI spending limit nearly reached' : 'Check AI settings'}</a> : null}
       {(!online || update || sync.state === 'error') && <div class="home-status">{!online && <span>Offline</span>}{update && <button onClick={() => location.reload()}>New version: reload</button>}{sync.state === 'error' && <a href="#/settings" title={sync.error}>Sync needs attention</a>}</div>}
     </main>
   </>;

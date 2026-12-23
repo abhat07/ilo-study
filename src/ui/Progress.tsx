@@ -7,7 +7,9 @@ import { ModTag } from './fun';
 import { load as loadHome } from './HomeParts';
 import { DAILY_XP_GOAL } from '../plan/target';
 import { QUEST_XP } from '../engine/game';
-import { loadWeek, weekStart } from '../reef/report';
+import { loadWeek, weekStart } from '../valley/report';
+import { WeekSoFar } from './WeekReport';
+import { StreakCard } from './StreakCard';
 import { PageTitle } from './EmptyState';
 
 async function load(selected = '') {
@@ -76,6 +78,8 @@ export function ProgressPage() {
           <div><h2>This week</h2><strong>{week?.days.filter((d) => d.answers > 0).length ?? 0} of 7 days</strong></div>
           <div><h2>Study days · last 12 weeks</h2><div class="mock-heatmap" role="img" aria-label="Study activity for the last 12 weeks">{activity.map(({ d, count }) => <i key={d.toISOString()} class={`level-${count ? Math.min(3, Math.ceil(count / 8)) : 0}`} title={`${d.toLocaleDateString('en-GB')}: ${count} answers`} />)}</div></div>
         </section>
+        <WeekSoFar />
+        {home && <StreakCard game={home.stats} />}
         <div class="card">
           <header class="row spread"><h3>All time</h3><div class="progress-switch" role="group" aria-label="Progress module"><button class={!selected ? 'on' : ''} onClick={() => setSelected('')}>All</button>{home?.cards.map((card) => <button class={selected === card.m.id ? 'on' : ''} onClick={() => setSelected(card.m.id)} key={card.m.id}>{card.m.short === 'GEN' ? 'Genetics' : card.m.short}</button>)}</div></header>
           {!data ? <p class="muted">Loading…</p> : (

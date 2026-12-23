@@ -8,14 +8,15 @@
  * `id` is a species, or `landmark:<id>`. "Start again" removes records from before the reset, like everything else that
  * came from answering; the next load then writes a new start.
  */
-import { byModule, db, ensureModules, notifyChange } from '../db';
+import { byModule, db, ensureModules, notifyChange, sortedModules } from '../db';
 import { BOSS_PREFIX, type BossRec } from '../engine/boss';
 import { computeGame, loadGame, REST_PREFIX, type GameState } from '../engine/game';
 import { midnight, type RestChoice } from '../engine/streak';
 import { doneDays, targetStreak } from '../plan/target';
 import { examDate, uploadsComplete } from '../plan/store';
-import { LEC_PREFIX as REEF_LEC, sortedModules } from '../reef/state';
-import { nightAnswers } from '../reef/extras';
+import { latestScores } from '../learn/progress';
+import { reviewable } from '../learn/points';
+import { fieldNotes, nightAnswers, weatherFrom, type FieldNote, type Weather } from './extras';
 import { LANDMARKS, READY, type Landmark, type Ready } from './ready';
 import { seasonStatus, type SeasonStatus } from './seasons';
 import { SPECIES_BY_ID, type Species } from './species';
@@ -24,6 +25,8 @@ export const START_KEY = 'valley:start';
 export const LEC_PREFIX = 'valley:lec:';
 export const PICK_PREFIX = 'valley:pick:';
 export const GOT_PREFIX = 'valley:got:';
+/** Lectures finished before the valley replaced the reef. Still read, never written. */
+const REEF_LEC = 'reef:lec:';
 const STREAKS = [3, 7, 14, 30, 60, 100], TARGETS = [3, 7, 14, 21], NIGHTS = [20, 60, 120, 200, 300];
 
 export interface Rec { at: number; id: string; how: string }
@@ -40,6 +43,8 @@ export interface ValleyState {
   creatures: number;
   game: GameState;
   season: SeasonStatus;
+  weather: Weather;
+  notes: FieldNote[];
 }
 
 export const ANIMALS: Animal[] = READY.map((r) => ({ ...SPECIES_BY_ID.get(r.id)!, group: r.group, room: r.room }));
@@ -142,11 +147,16 @@ async function reefLectures(mods: { id: string; short: string }[]): Promise<Due[
   return old.sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1)).flatMap(([k, v]) => forLecture({ lectureId: k.slice(REEF_LEC.length), moduleId: v.moduleId, index: v.index, at: v.at }, mods));
 }
 
+/** Everything earned and saved so far, oldest first. */
+export async function savedRewards(): Promise<Kv> {
+  return (await kvPrefix<Rec>('valley:')).filter(([k]) => k !== START_KEY).sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1));
+}
+
 export async function loadValley(game?: GameState, now = Date.now()): Promise<ValleyState> {
   await ensureModules();
   const d = await db();
-  const [mods, attempts, sessions, rest, bosses, targets, g, saved] = await Promise.all([
-    sortedModules(), d.getAll('attempts'), d.getAll('sessions'), kvPrefix<RestChoice>(REST_PREFIX), kvPrefix<BossRec>(BOSS_PREFIX), doneDays(),
+  const [mods, attempts, sessions, items, sections, rest, bosses, targets, g, saved] = await Promise.all([
+    sortedModules(), d.getAll('attempts'), d.getAll('sessions'), d.getAll('items'), d.getAll('sections'), kvPrefix<RestChoice>(REST_PREFIX), kvPrefix<BossRec>(BOSS_PREFIX), doneDays(),
     game ? Promise.resolve(game) : loadGame(), d.get('kv', START_KEY) as Promise<{ at: number } | undefined>,
   ]);
   const start = saved?.at ?? now, day = midnight(start), rests = rest.map(([, v]) => v);
@@ -184,7 +194,7 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   }
   if (finished.length) await save(finished, now);
 
-  const recs = (await kvPrefix<Rec>('valley:')).filter(([k]) => k !== START_KEY).sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1));
+  const recs = await savedRewards();
   const owned = new Map<string, Owned>(), places: ValleyState['places'] = [];
   for (const [, r] of recs) {
     const animal = animalFor(r.id), place = landmarkFor(r.id); // anything a newer version saved is left alone and not shown
@@ -198,7 +208,9 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   const before = computeGame(attempts.filter((a) => a.at < start), sessions.filter((s) => s.startedAt < start), start, rests, [...targets].filter((k) => dayOf(k) < day)).level.level;
   const pending: number[] = [];
   for (let l = before + 1; l <= g.level.level; l++) if (!picked.has(l)) pending.push(l);
-  return { owned: [...owned.values()], places, pending, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season };
+  return { owned: [...owned.values()], places, pending, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
+    weather: weatherFrom(items.filter(await reviewable()), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
+    notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)) };
 }
 
 /** How many of everything you have, for offersFor. */

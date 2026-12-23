@@ -354,12 +354,11 @@ export function syncNow(reason = 'manual'): Promise<void> {
       const r = await syncOnce(remote, syncSettings.device());
       // pictures went up: sync again soon so other devices learn they're there, and send the next batch
       if (r.imagesUp) setTimeout(() => void syncNow('slide pictures'), 20_000);
-      // the reef picture for the Mac desktop widget (only when it changed, at most every 15 minutes)
-      // and today's target for the daily-target widget (only when it changed, at most every 2 minutes)
-      void import('../ui/reefSnapshot')
-        .then(async (m) => { await m.publishTarget(remote); await m.publishWidget(remote); })
+      // today's target for the Mac widget (only when it changed, at most every 2 minutes)
+      void import('../ui/targetWidget')
+        .then(({ publishTarget }) => publishTarget(remote))
         .catch((e) => console.warn('widget', e))
-        // once a day, drop old copies of the synced data from the repo's history (after the widgets, so they're in it)
+        // once a day, drop old copies of the synced data from the repo's history (after the widget, so it's in it)
         .then(async () => {
           if (Date.now() - Number(localStorage.getItem(K.squashed) ?? 0) < 24 * 3600_000) return;
           if (await remote.squash(`Cortex sync data (history cleared by ${syncSettings.device()})`)) localStorage.setItem(K.squashed, String(Date.now()));

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { byModule, ensureModules } from '../db';
 import { loadGame } from '../engine/game';
-import { loadReef } from '../reef/state';
+import { loadValley } from '../valley/state';
 import { examDate } from '../plan/store';
 import { loadTarget } from '../plan/target';
 import { settings } from '../settings';
@@ -26,7 +26,7 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
     const attempts = (await Promise.all(modules.map((module) => byModule('attempts', module.id))))
       .flat()
       .filter((attempt) => attempt.at >= yesterday.getTime() && attempt.at < tomorrow.getTime() && !attempt.elaboration);
-    const reef = await loadReef(game);
+    const valley = await loadValley(game);
 
     return {
       target,
@@ -36,7 +36,7 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
       yesterdayScore: attempts.length
         ? Math.round(attempts.reduce((sum, attempt) => sum + attempt.score, 0) / attempts.length * 100)
         : undefined,
-      reefNote: reef.creatures ? `${reef.creatures} creatures in the reef` : undefined,
+      valleyNote: valley.creatures ? `${valley.creatures} ${valley.creatures === 1 ? 'animal' : 'animals'} in your valley` : undefined,
     };
   });
 
@@ -69,7 +69,7 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
         <p class="welcome-exams">{examDaysText(now, data?.exams ?? [])}</p>
 
 {data && <p class="welcome-today">{todayLine(data.target)}</p>}
-        {data && <p class="welcome-summary">{[`${data.game.streak} day streak`, data.yesterdayScore === undefined ? '' : `yesterday ${data.yesterdayScore}%`, data.reefNote].filter(Boolean).join(' · ')}</p>}
+        {data && <p class="welcome-summary">{[`${data.game.streak} day streak`, data.yesterdayScore === undefined ? '' : `yesterday ${data.yesterdayScore}%`, data.valleyNote].filter(Boolean).join(' · ')}</p>}
         <div class="welcome-actions">
           <button class="btn primary" onClick={enter}>Continue</button>
         </div>

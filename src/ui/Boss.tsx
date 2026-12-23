@@ -1,4 +1,4 @@
-/** Boss quiz for a finished lecture (engine/boss.ts): 5 hardest questions, all right in one go wins a rare creature. */
+/** Boss quiz for a finished lecture (engine/boss.ts): 5 hardest questions, all right in one go wins a new animal. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db, kvGet, notifyChange } from '../db';
 import { BOSS_PREFIX, BOSS_SIZE, bossStatus, pickBoss, type BossRec } from '../engine/boss';
@@ -20,7 +20,7 @@ export function BossButton({ lecture }: { lecture: Lecture }) {
   if (st === 'wait') return <p class="small center muted"><Icon name="shield" size={14} /> The boss got away today. It's back tomorrow with a fresh set.</p>;
   return (
     <button class="btn big boss-btn" style={{ marginTop: '8px' }} onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/boss`)}>
-      <Icon name="shield" size={16} /> Fight the boss: {BOSS_SIZE} hardest questions, all right wins a rare creature
+      <Icon name="shield" size={16} /> Fight the boss: {BOSS_SIZE} hardest questions, all right wins a new animal
     </button>
   );
 }
@@ -97,7 +97,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
           <div class="card center boss-card">
             <h2>The {lecture?.title} boss</h2>
             <p>{BOSS_SIZE} hard questions from this lecture.</p>
-            <details class="small muted"><summary>How the boss works</summary>Get all {BOSS_SIZE} right to win a rare creature. A missed question returns tomorrow. Your answers count like any others.</details>
+            <details class="small muted"><summary>How the boss works</summary>Get all {BOSS_SIZE} right to win a new animal. A missed question returns tomorrow. Your answers count like any others.</details>
             <button class="btn primary big" onClick={() => void start()}>Fight</button>
           </div>
         )}

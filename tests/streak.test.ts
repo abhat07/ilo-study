@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { computeStreak, dayKey, REPAIR_GOAL, type RestChoice } from '../src/engine/streak';
-import { offersFor, lectureReward } from '../src/reef/state';
-import { ALL_ORGANISMS, PICKS } from '../src/reef/catalogue';
 import { emptySnapshot, mergeSnapshots } from '../src/sync/merge';
 
 const NOW = new Date('2026-11-25T15:00:00').getTime();
@@ -57,10 +55,10 @@ describe('streak', () => {
     expect(computeStreak(act(pattern), early, NOW).streak).toBe(4 + ago);
     expect(computeStreak(act(pattern), late, NOW).streak).toBe(ago);
   });
-  it('bleaches the reef with missed days and restores it when you study', () => {
-    expect(computeStreak(act('###...-'), [], NOW).bleach).toBe(1);
-    expect(computeStreak(act('###.-'), [], NOW).bleach).toBeCloseTo(1 / 3);
-    expect(computeStreak(act('###...#'), [], NOW).bleach).toBe(0);
+  it('counts missed days in a row and clears them when you study', () => {
+    expect(computeStreak(act('###...-'), [], NOW).missedInARow).toBe(3);
+    expect(computeStreak(act('###.-'), [], NOW).missedInARow).toBe(1);
+    expect(computeStreak(act('###...#'), [], NOW).missedInARow).toBe(0);
   });
   it('boosts XP on goal days by 10% per full week, capped at 50%', () => {
     const s = computeStreak(act('#'.repeat(13) + 'G'), [], NOW);
@@ -70,26 +68,7 @@ describe('streak', () => {
   });
 });
 
-describe('reef', () => {
-  it('has a large catalogue with unique ids and a fact for every creature', () => {
-    expect(ALL_ORGANISMS.length).toBeGreaterThanOrEqual(60);
-    expect(new Set(ALL_ORGANISMS.map((o) => o.id)).size).toBe(ALL_ORGANISMS.length);
-    for (const o of ALL_ORGANISMS) expect(o.fact.length).toBeGreaterThan(20);
-  });
-  it('offers the same 3 distinct creatures for a level on every device, new ones first', () => {
-    const a = offersFor(5, new Set()), b = offersFor(5, new Set());
-    expect(a.map((o) => o.id)).toEqual(b.map((o) => o.id));
-    expect(new Set(a.map((o) => o.id)).size).toBe(3);
-    const owned = new Set(PICKS.slice(0, PICKS.length - 2).map((o) => o.id));
-    const c = offersFor(5, owned);
-    expect(c.filter((o) => !owned.has(o.id))).toHaveLength(2);
-  });
-  it('gives every lecture fish for its school and every 3rd a special creature', () => {
-    expect(lectureReward(0, 0).special).toBeUndefined();
-    expect(lectureReward(0, 2).special).toBeDefined();
-    expect(lectureReward(0, 0).school.id).toBe(lectureReward(0, 7).school.id);
-    expect(lectureReward(1, 0).school.id).not.toBe(lectureReward(0, 0).school.id);
-  });
+describe('saved progress records', () => {
   it('syncs reef records, and "Start again" removes the ones from before it', () => {
     const A = emptySnapshot(), B = emptySnapshot();
     A.stores.kv = [{ key: 'reef:pick:2', value: { id: 'blue-tang', at: 100 } }, { key: 'streak:rest:50', value: { day: 0, at: 50 } }];

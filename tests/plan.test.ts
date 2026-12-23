@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { computePlan, reviewDaysFor, type PlanModuleIn } from '../src/plan/plan';
 import { isTranscript, lectureMaterial, MATERIAL_CHARS } from '../src/learn/sections';
-import { eventsFor, fullMoonsIn, seasonStatus } from '../src/reef/seasons';
-import { computeWeek, weekStart } from '../src/reef/report';
+import { eventsFor, fullMoonsIn, seasonStatus } from '../src/valley/seasons';
+import { computeWeek, weekStart } from '../src/valley/report';
 import { requestParams } from '../src/ai/client';
 import type { Attempt, Chunk, Lecture, SourceFile } from '../src/types';
 
@@ -96,13 +96,13 @@ describe('seasons', () => {
     expect(near(fullMoonsIn(2026, 11)[0], 2026, 11, 24)).toBe(true);
   });
   it('brings a visitor when the daily goal is reached on enough event days', () => {
-    const spawn = eventsFor(2026).find((e) => e.id.startsWith('spawn-2026-11'))!;
-    const day = (n: number) => spawn.from + n * 86_400_000;
+    const meteor = eventsFor(2026).find((e) => e.id.startsWith('meteor-2026-11'))!;
+    const day = (n: number) => meteor.from + n * 86_400_000;
     const two = seasonStatus(day(4), new Map([[day(0), 25], [day(1), 25]]));
-    expect(two.progress.find((p) => p.ev.id === spawn.id)!.earned).toBe(false);
+    expect(two.progress.find((p) => p.ev.id === meteor.id)!.earned).toBe(false);
     const three = seasonStatus(day(4), new Map([[day(0), 25], [day(1), 25], [day(3), 20]]));
-    expect(three.progress.find((p) => p.ev.id === spawn.id)!.earned).toBe(true);
-    expect(three.active.map((e) => e.id)).toContain(spawn.id);
+    expect(three.progress.find((p) => p.ev.id === meteor.id)!.earned).toBe(true);
+    expect(three.active.map((e) => e.id)).toContain(meteor.id);
   });
   it('makes an exam season for the two weeks before each exam', () => {
     const exam = new Date(2027, 0, 12).getTime();
@@ -119,12 +119,13 @@ describe('weekly report', () => {
     const at = (d: number) => start + d * 86_400_000 + 3_600_000 * 12;
     const a = (t: number, score: number): Attempt => ({ id: String(t) + score, itemId: 'i', moduleId: 'M', iloIds: [], sessionId: 's', at: t, confidence: 3, response: '', score, firstExposure: true, transfer: false, level: 1, durationMs: 1, mark: { by: 'auto', score } });
     const attempts = [...Array.from({ length: 20 }, (_, i) => a(at(0) + i, 1)), a(at(2), 0), a(at(-3), 1)];
-    const r = computeWeek(attempts, [{ at: at(1), moduleId: 'M', index: 0, short: 'AMB', moduleIndex: 0 }], [], start);
+    const r = computeWeek(attempts, [['valley:lec:L', { at: at(1), id: 'baryonyx', how: '' }]], start);
     expect(r.answered).toBe(21);
     expect(r.correct).toBe(20);
     expect(r.days[0].goal).toBe(true);
     expect(r.days.filter((d) => d.answers).length).toBe(2);
-    expect(r.lectures[0].fish).toBe(3);
+    expect(r.lectures).toBe(1);
+    expect(r.arrivals[0].id).toBe('baryonyx');
     expect(r.xp).toBeGreaterThan(r.xpLastWeek);
   });
 });

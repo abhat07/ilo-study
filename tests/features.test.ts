@@ -157,7 +157,7 @@ describe('boss record sync', () => {
   });
 });
 
-import { isNightAt } from '../src/reef/sun';
+import { isNightAt } from '../src/valley/sun';
 
 describe('night (London sunset to sunrise)', () => {
   const utc = (s: string) => new Date(s).getTime();
@@ -175,10 +175,10 @@ describe('night (London sunset to sunrise)', () => {
   });
 });
 
-import { souvenirs, weatherFrom } from '../src/reef/extras';
+import { fieldNotes, weatherFrom } from '../src/valley/extras';
 import { latestScores } from '../src/learn/progress';
 
-describe('reef weather and souvenirs', () => {
+describe('valley weather and field notes', () => {
   const card = (due: Date) => ({ ...newCard(), due, state: 2 as const /* Review: a card you have seen */ });
   const it3 = (id: string, seen: number, due: Date, extra: Partial<Item> = {}): Item => ({
     id, moduleId: 'M', iloIds: ['A'], type: 'cloze', level: 1, transfer: false, prompt: id, options: [], correctIndex: 0, distractorWhy: [], answer: 'x',
@@ -190,12 +190,15 @@ describe('reef weather and souvenirs', () => {
     const now = new Date(2026, 11, 4);
     const past = new Date(2026, 11, 1), future = new Date(2026, 11, 9);
     const make = (n: number) => Array.from({ length: n }, (_, k) => it3('d' + k, 1, past));
-    expect(weatherFrom([...make(10), it3('new', 0, past), it3('later', 1, future)], now)).toEqual({ due: 10, level: 0 });
-    expect(weatherFrom(make(11), now).level).toBe(1);
-    expect(weatherFrom(make(31), now).level).toBe(2);
-    expect(weatherFrom(make(61), now).level).toBe(3);
+    expect(weatherFrom([...make(10), it3('new', 0, past), it3('later', 1, future)], 0, now)).toEqual({ due: 10, missed: 0, level: 0 });
+    expect(weatherFrom(make(11), 0, now).level).toBe(1);
+    expect(weatherFrom(make(31), 0, now).level).toBe(2);
+    expect(weatherFrom(make(61), 0, now).level).toBe(3);
+    expect(weatherFrom(make(0), 1, now).level).toBe(1);
+    expect(weatherFrom(make(0), 5, now).level).toBe(3);
+    expect(weatherFrom(make(31), 1, now).level).toBe(2);
   });
-  it('leaves a souvenir for every 10 finished sections, remembering them', () => {
+  it('leaves a field note for every 10 finished sections, remembering them', () => {
     const items: Item[] = [];
     const secs: LearnSection[] = [];
     const answers: Attempt[] = [];
@@ -205,17 +208,10 @@ describe('reef weather and souvenirs', () => {
         seenAt: 1, visual: { kind: 'none', title: '', columns: [], items: [] }, points: [{ text: 't', quote: '', chunkId: 'c', label: 'Step' }] });
       answers.push(att(100 + k, 'A', 3, 1, { itemId: 'q' + k, at: new Date(2026, 10, 1 + k).getTime() }));
     }
-    const s = souvenirs(secs, new Map(items.map((i) => [i.id, i])), answers, latestScores(answers));
+    const s = fieldNotes(secs, new Map(items.map((i) => [i.id, i])), answers, latestScores(answers));
     expect(s).toHaveLength(2);
     expect(s[0].memory).toContain('From 1 Nov: Topic 0, Topic 1, Topic 2 and 7 more. 10 answers, 100% right.');
-    expect(s[1].kind).not.toBe(s[0].kind);
-  });
-});
-
-describe('desktop widget night switch', () => {
-  it('works as a standalone copy (the widget runs isNightAt.toString())', () => {
-    const copy = new Function(`return ${isNightAt.toString()}`)() as (t: number) => boolean;
-    for (const t of [Date.UTC(2026, 11, 4, 12), Date.UTC(2026, 11, 4, 20), Date.UTC(2027, 5, 21, 22)]) expect(copy(t)).toBe(isNightAt(t));
+    expect(s[1].memory).toContain('Topic 10');
   });
 });
 

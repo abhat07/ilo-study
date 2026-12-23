@@ -12,7 +12,7 @@ import { examDate } from '../plan/store';
 import { callJSON, type JsonCall } from '../ai/client';
 import { estimateMastery } from '../engine/mastery';
 import { fmtLectures, loadTarget } from '../plan/target';
-import { sortedModules } from '../reef/state';
+import { sortedModules } from '../db';
 
 export const BRIEF_PREFIX = 'brief:';
 export interface Weak { iloId: string; text: string; reminder: string; label: string }

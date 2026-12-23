@@ -8,7 +8,7 @@
  *    have a big day (double the daily goal).
  *  - Rest day: one weekday of your choice never breaks the streak (from the day after you choose it).
  *  - Streak boost: each full week of streak adds +10% XP (up to +50%) on days you reach the daily goal.
- *  - Bleaching: each missed day drains colour from the reef; studying brings it straight back.
+ *  - Weather: missed days in a row bring cloud, rain, then ash over the valley (valley/extras.ts); studying clears it.
  */
 export const DAILY_GOAL = 20;
 export const REPAIR_GOAL = DAILY_GOAL * 2;
@@ -40,8 +40,6 @@ export interface StreakState {
   freezes: number;
   /** a broken streak you can still save today */
   repair: { saved: number; need: number; done: number; lastDay: number } | null;
-  /** how washed out the reef is, 0 (full colour) to 1 */
-  bleach: number;
   missedInARow: number;
   restDay: number;
   /** XP boost if you reach the goal today */
@@ -58,13 +56,13 @@ export interface StreakTier {
 }
 
 export const TIERS: StreakTier[] = [
-  { at: 0, name: 'Still water', desc: 'Answer something today to start a streak.' },
-  { at: 3, name: 'Clear water', desc: 'Sunlight ripples through the tank.' },
-  { at: 7, name: 'Spawning night', desc: 'The corals release spawn after dark. +10% XP on goal days.' },
-  { at: 14, name: 'Bioluminescence', desc: 'Glowing plankton drift through the water. +20% XP on goal days.' },
-  { at: 30, name: 'Thriving reef', desc: 'Golden light and the whole reef in bloom. +40% XP on goal days.' },
-  { at: 60, name: 'Ancient reef', desc: 'A reef that has stood for ages. +50% XP on goal days.' },
-  { at: 100, name: 'Living legend', desc: 'A hundred days. The reef is visible from space.' },
+  { at: 0, name: 'Footprints', desc: 'Answer something today to start a streak.' },
+  { at: 3, name: 'Trackway', desc: 'Three days in a row.' },
+  { at: 7, name: 'Watering hole', desc: 'A full week. +10% XP on goal days.' },
+  { at: 14, name: 'Migration', desc: 'Two weeks. +20% XP on goal days.' },
+  { at: 30, name: 'Nesting season', desc: 'A month. +40% XP on goal days.' },
+  { at: 60, name: 'Old forest', desc: 'Two months. +50% XP on goal days.' },
+  { at: 100, name: 'Deep time', desc: 'A hundred days. +50% XP on goal days.' },
 ];
 
 export function tierFor(streak: number): { tier: StreakTier; next?: StreakTier } {
@@ -152,7 +150,6 @@ export function computeStreak(
   const repair = pending && today <= pending.lastDay
     ? { saved: pending.saved, need: REPAIR_GOAL, done: todayInfo.graded, lastDay: pending.lastDay }
     : null;
-  const bleach = studiedToday ? 0 : Math.min(1, missedInARow / 3);
   const { tier, next } = tierFor(streak);
   return {
     streak,
@@ -160,7 +157,6 @@ export function computeStreak(
     studiedToday,
     freezes,
     repair,
-    bleach,
     missedInARow,
     restDay: restDayOn(rest, today + 1),
     boostToday: boostFor(studiedToday ? streak : streak + 1),

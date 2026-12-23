@@ -125,6 +125,9 @@ export const DEFAULT_MODULES: Omit<Module, 'createdAt' | 'iloStatus'>[] = [
   { id: 'LIFE50011', short: 'GEN', name: 'Genetics' },
 ];
 
+/** Oldest first: the order modules are shown in. */
+export const sortedModules = async (): Promise<Module[]> => (await ensureModules()).sort((a, b) => a.createdAt - b.createdAt);
+
 export async function ensureModules(): Promise<Module[]> {
   const d = await db();
   const existing = await d.getAll('modules');

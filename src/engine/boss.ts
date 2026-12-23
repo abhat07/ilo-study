@@ -1,9 +1,9 @@
 /**
- * Boss quiz: after you finish a lecture, its 5 hardest questions in one go. All 5 right wins a rare reef
- * creature. Miss one and the boss is back the next day with a fresh set (questions not used last time, where
+ * Boss quiz: after you finish a lecture, its 5 hardest questions in one go. All 5 right wins a rare valley animal.
+ * Miss one and the boss is back the next day with a fresh set (questions not used last time, where
  * the lecture has enough). Answers count like any other answer (schedule, mastery, XP).
  *
- * Record per lecture, synced (it's a reef record, so "Start again" clears it):
+ * Record per lecture, synced (the saved key stays under reef: for compatibility; "Start again" clears it):
  *   reef:boss:<lectureId>  { at: first try, upd: latest try, won, used: [item ids of the latest try] }
  * (`at` never changes and `upd` grows, so sync keeps the latest try on every device: see kvWinner in sync/merge.ts.)
  */

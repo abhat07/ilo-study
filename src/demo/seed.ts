@@ -6,6 +6,8 @@ import JSZip from 'jszip';
 import { db, ensureModules } from '../db';
 import { ingestFiles, mapModule, saveConfirmedIlos } from '../ingest/pipeline';
 import { buildLectures } from '../learn/lectures';
+import { isDemo } from '../mode';
+import { GOT_PREFIX, LEC_PREFIX, type Rec, START_KEY } from '../valley/state';
 import { CLONING_SLIDES, DEMO_ILOS, DEMO_LECTURE_TITLES, DEMO_MODULE, GEL_SLIDES, PCR_PAGES, PCR_VTT, type DemoSlide } from './content';
 
 // ---------------- PDF (Helvetica text, like a simple exported slide deck) ----------------
@@ -231,6 +233,7 @@ export function seedDemoIfEmpty(progress: (m: string) => void): Promise<void> {
     seeding = (async () => {
       await ensureModules();
       const d = await db();
+      await seedValley();
       if ((await d.getAll('files')).length) return;
       progress('Making sample lectures');
       await ingestFiles(DEMO_MODULE.id, await demoFiles(), progress);
@@ -246,4 +249,15 @@ export function seedDemoIfEmpty(progress: (m: string) => void): Promise<void> {
     })();
   }
   return seeding;
+}
+
+/** A few animals to look at, once; they are ordinary records, so "Start again" clears them. Never outside the demo's own database. */
+export async function seedValley(): Promise<void> {
+  const d = await db(), at = Date.now() - 2 * 86_400_000;
+  if (!isDemo() || (await d.get('kv', 'demo:valley'))) return;
+  const put = (key: string, id: string, how: string) => d.put('kv', { at, id, how } satisfies Rec, key);
+  if (!(await d.get('kv', START_KEY))) await d.put('kv', { at }, START_KEY);
+  for (const [i, id] of ['baryonyx', 'triceratops', 'diplodocus', 'velociraptor', 'elasmosaurus', 'archelon', 'pteranodon'].entries()) await put(`${LEC_PREFIX}demo-${i}`, id, 'Finished a lecture');
+  await put(`${GOT_PREFIX}bosses:1`, 'landmark:fossil-cliff', 'First boss beaten');
+  await d.put('kv', true, 'demo:valley');
 }

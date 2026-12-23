@@ -7,7 +7,7 @@ import { joinSubtopics } from '../learn/points';
 import { examDate, learnByIso, moduleAims, setExamDate, setLearnBy } from '../plan/store';
 import { planWriteAhead, writeAhead, writeAheadError, writeAheadProgress } from '../learn/writeAhead';
 import { fmtMin } from '../learn/progress';
-import { sortedModules } from '../reef/state';
+import { sortedModules } from '../db';
 import { Bar, Spinner, go, useLive } from './common';
 import { toast } from './fun';
 import { settings } from '../settings';

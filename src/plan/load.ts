@@ -3,7 +3,7 @@ import { byModule } from '../db';
 import { estimateMastery } from '../engine/mastery';
 import { lectureOverview, type LectureRow } from '../learn/overview';
 import { reviewable } from '../learn/points';
-import { sortedModules } from '../reef/state';
+import { sortedModules } from '../db';
 import { computePlan, type Plan, type PlanLecture, type PlanModuleIn } from './plan';
 import { ESTIMATED_LECTURES, examDate, learnByDate, uploadsComplete } from './store';
 import { reviewCounts } from './target';

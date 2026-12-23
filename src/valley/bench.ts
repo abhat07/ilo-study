@@ -16,13 +16,13 @@ for (const n of ['Day', 'Moonlight']) button('light', n, () => press(n === 'Moon
 STOPS.forEach((s, i) => button('places', s.name, () => v.gaze.go(i))); $('back').onclick = () => v.gaze.look();
 setInterval(() => { if (v) $('stats').textContent = `${v.fps} frames a second`; }, 500);
 
-interface Shot { x?: number; z?: number; far?: number; animal?: number; turn?: number; close?: number; w?: number; h?: number; t?: number; night?: boolean; ratio?: number }
+interface Shot { x?: number; z?: number; far?: number; animal?: number; turn?: number; close?: number; w?: number; h?: number; t?: number; night?: boolean; weather?: number; aurora?: boolean; meteors?: boolean; ratio?: number }
 const valley = {
   ready, save, plants, homesFor, get v() { return v; }, get animals() { return v.animals; }, get opening() { return v.opening; }, close: () => closer.abort(), start,
   /** The herd restarts and runs `t` seconds first, so the same call always gives the same picture. */
   async shot(o: Shot) {
     await ready; v.run(false); await v.show(v.homes); for (let i = 0; i < (o.t ?? 4) * 60; i++) v.herd.step(1 / 60);
-    v.size(o.w ?? 1440, o.h ?? 900, 1, false); v.gaze.set(o.animal !== undefined ? { target: v.animals[o.animal], turn: o.turn, close: o.close } : o); v.sky.set(o.night ? 1 : 0); v.advance(0); v.paint(0); v.paint(0);
+    v.size(o.w ?? 1440, o.h ?? 900, 1, false); v.gaze.set(o.animal !== undefined ? { target: v.animals[o.animal], turn: o.turn, close: o.close } : o); v.sky.season(!!o.aurora, !!o.meteors); v.sky.set(o.night ? 1 : 0); v.sky.forecast(o.weather ?? 0, true); v.advance(0); v.paint(0); v.paint(0);
     const c = document.createElement('canvas'), d = v.renderer.domElement; c.width = d.width; c.height = d.height; c.getContext('2d')!.drawImage(d, 0, 0); v.size(); v.run(); return c;
   },
   /** Several shots on one sheet, two across. */
@@ -35,7 +35,7 @@ const valley = {
   },
   /** At 2880 x 1800. `cost`: milliseconds a frame when the graphics chip is kept busy (waiting after every frame lets it slow its clock, and the numbers wander). `gap`: real time between frames on screen, what the eye sees. */
   async perf(count: number, o: Shot = {}, seconds = 6) {
-    await ready; v.run(false); const { renderer } = v; if (v.animals.length !== count) await v.show(who.slice(0, count)); v.size(1440, 900, o.ratio ?? 2, false); v.gaze.set(o.animal !== undefined ? { target: v.animals[o.animal], close: o.close } : o); v.sky.set(o.night ? 1 : 0);
+    await ready; v.run(false); const { renderer } = v; if (v.animals.length !== count) await v.show(who.slice(0, count)); v.size(1440, 900, o.ratio ?? 2, false); v.gaze.set(o.animal !== undefined ? { target: v.animals[o.animal], close: o.close } : o); v.sky.season(!!o.aurora, !!o.meteors); v.sky.set(o.night ? 1 : 0); v.sky.forecast(o.weather ?? 0, true);
     const gl = renderer.getContext(), px = new Uint8Array(4), cost: number[] = [], cpu: number[] = [], gaps: number[] = [], draw = () => { const t = performance.now(); v.advance(1 / 60); v.paint(1 / 60); cpu.push(performance.now() - t); }, wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), end = performance.now() + seconds * 500;
     for (let i = 0; i < 10; i++) draw(); wait(); while (performance.now() < end) { const t = performance.now(); for (let i = 0; i < 12; i++) draw(); wait(); cost.push((performance.now() - t) / 12); await new Promise((r) => setTimeout(r)); }
     await new Promise<void>((done) => { setTimeout(done, seconds * 500 + 1500); let was = 0, n = 0; const stop = performance.now() + seconds * 500; renderer.setAnimationLoop((now) => { draw(); if (n++ > 10) gaps.push(now - was); was = now; if (performance.now() > stop) done(); }); }); renderer.setAnimationLoop(null);

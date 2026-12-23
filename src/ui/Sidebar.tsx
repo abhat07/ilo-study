@@ -1,4 +1,4 @@
-import { sortedModules } from '../reef/state';
+import { sortedModules } from '../db';
 import { useLive } from './common';
 import { Icon, type IconName } from './Icon';
 import { themeFor, themeStyle } from './fun';

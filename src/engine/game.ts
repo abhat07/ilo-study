@@ -158,7 +158,7 @@ export interface GameState {
   todayXp: number;
   level: ReturnType<typeof levelFor>;
   streak: number;
-  /** freezes, repair window, rest day, bleaching, boost and day-by-day history */
+  /** freezes, repair window, rest day, weather, boost and day-by-day history */
   streakInfo: StreakState;
   /** XP added today by the streak boost */
   boostXpToday: number;
@@ -303,10 +303,10 @@ export async function chooseRestDay(day: number): Promise<void> {
 /** Messages for anything newly achieved between two game states. */
 export function achievements(before: GameState, after: GameState): string[] {
   const out: string[] = [];
-  if (after.level.level > before.level.level) out.push(`Level ${after.level.level}: <b>${after.level.title}</b>. Choose a new creature for your reef on the home screen`);
+  if (after.level.level > before.level.level) out.push(`Level ${after.level.level}: <b>${after.level.title}</b>. Choose a new animal in your valley`);
   const bs = before.streakInfo, as = after.streakInfo;
   if (bs.repair && !as.repair && after.streak > before.streak + 1) out.push(`Streak repaired: <b>${after.streak} days</b>`);
-  if (as.tier.at > bs.tier.at) out.push(`Your reef reached <b>${as.tier.name}</b>`);
+  if (as.tier.at > bs.tier.at) out.push(`Your streak reached <b>${as.tier.name}</b>`);
   if (as.freezes > bs.freezes) out.push('You earned a streak freeze');
   if (before.boostXpToday === 0 && after.boostXpToday > 0) out.push(`Streak boost: <b>+${Math.round(as.boostToday * 100)}% XP</b> today`);
   const had = new Set(before.badges.filter((b) => b.earned).map((b) => b.id));

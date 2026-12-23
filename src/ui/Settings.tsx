@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { syncSettings } from '../sync/sync';
-import { WidgetCard } from './reefSnapshot';
+import { WidgetCard } from './targetWidget';
 import { db, notifyChange } from '../db';
 import { monthKey } from '../ai/client';
 import { MODELS, USD_TO_GBP } from '../ai/pricing';
@@ -124,7 +124,7 @@ export function Settings() {
           </p>
         </div>
 
-        <div class="group-label">Mac widgets</div>
+        <div class="group-label">Mac widget</div>
         <WidgetCard repo={syncSettings.repo()} connected={syncSettings.configured()} />
         <ComputerCard />
 

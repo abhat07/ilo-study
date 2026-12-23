@@ -15,6 +15,7 @@ export { homesFor } from './herd';
 import { Sky } from './sky';
 import { Stander } from './stand';
 import { boulders, nests, rockMaterial } from './stones';
+import { Falling } from './weather';
 
 const V3 = THREE.Vector3, SWAP = 34; // metres from the camera to the nearest part of an animal where it changes to its light copy
 const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow
@@ -35,6 +36,9 @@ export interface Options {
   /** Closes the valley: stops drawing, takes every listener off and gives the graphics memory back. Works while it is still opening too. */
   signal: AbortSignal;
   night?: boolean;
+  /** 0 clear, 1 cloud, 2 rain, 3 ash. */
+  weather?: number;
+  aurora?: boolean; meteors?: boolean;
   /** No movement: the animals stand and the camera jumps instead of gliding. */
   still?: boolean;
   onTarget?: (t?: Seen) => void;
@@ -44,7 +48,7 @@ export interface Options {
 export type Valley = Awaited<ReturnType<typeof openValley>>;
 
 /** `homes`: who lives here, from `homesFor` in herd.ts. */
-export async function openValley(host: HTMLElement, homes: Home[], { signal, night = false, still = false, onTarget, onLost }: Options) {
+export async function openValley(host: HTMLElement, homes: Home[], { signal, night = false, weather = 0, aurora = false, meteors = false, still = false, onTarget, onLost }: Options) {
   /** Lets the page draw and answer clicks between heavy steps, and stops here if the valley has been closed meanwhile. */
   const breath = async () => { await new Promise((r) => setTimeout(r)); signal.throwIfAborted(); };
   signal.throwIfAborted();
@@ -77,8 +81,8 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     leaf: part(leafy(new THREE.MeshStandardMaterial({ color: new THREE.Color(1.3, 1.42, 1.0), map: leafC, normalMap: relief ? leafN : null, vertexColors: true, roughness: 0.72, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), 0.5), tall),
     wood: part(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: relief ? grain : null, normalScale: new THREE.Vector2(1.3, 1.3), vertexColors: true, roughness: 0.92 }), tall),
   }));
-  const planted = performance.now(), flies = new Fireflies(), falls = new Falls(), contact = new Contact(400);
-  scene.add(falls.group, flora.group, flies.points, contact.mesh); await breath();
+  const planted = performance.now(), flies = new Fireflies(), falls = new Falls(), contact = new Contact(400), falling = new Falling(), ahead = new V3();
+  scene.add(falls.group, flora.group, flies.points, contact.mesh, falling.mesh); await breath();
 
   let herd = new Herd(0, () => { throw new Error('nobody'); }, []), animals: Animal[] = [];
   /** Puts these animals in the valley, each at the start of its route; whoever was there leaves. */
@@ -109,10 +113,10 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     contact.start(); for (const a of animals) if (a.body.root.visible) {
       const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1)) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));
       for (const t of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet) { const up = t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, 0.62 * up, lie(w, 0, t.ball)); }
-    } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); river.night.value = sky.night; light();
+    } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
   }
   /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
-  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) for (const a of animals) for (const f of a.full) if (f.visible) { f.visible = false; a.light[a.full.indexOf(f)].material = f.material; } if (!mirror) dress(); };
+  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const f of a.full) if (f.visible) { f.visible = false; a.light[a.full.indexOf(f)].material = f.material; } if (!mirror) dress(); };
   function dress() { for (const a of animals) { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0, near = c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y), w.z - Math.sin(w.h) * t)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
   renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
   function paint(dt: number) { if (still) dt = 0; mirrorsTurn = !mirrorsTurn; river.time.value += dt; if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
@@ -127,12 +131,14 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
 
   await Promise.all([show(homes), pictures]); signal.throwIfAborted();
   size(); const box = new ResizeObserver(() => size()); box.observe(host); signal.addEventListener('abort', () => box.disconnect());
-  sky.set(night ? 1 : 0);
+  sky.season(aurora, meteors); sky.set(night ? 1 : 0); sky.forecast(weather, true);
   for (const s of STOPS) { gaze.set(s); advance(0); paint(0); await breath(); } gaze.set({}); // draw each place once now, or the first visit freezes for most of a second while its plants are sent to the graphics chip
   run();
   return {
     show, gaze, sky, renderer, scene, land, river, flora, contact, advance, paint, size, run, opening: { ground: laid - opening, plants: planted - laid, all: performance.now() - opening },
     get animals() { return animals; }, get herd() { return herd; }, get homes() { return homes; }, /** Kinds that couldn't be loaded. */ get missing() { return [...new Set(homes.map((h) => h.kind))].filter((k) => !models[k]); }, get sharp() { return sharp; }, get fps() { return times.length ? Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0)) : 0; },
+    /** Stop or start all movement. */
+    rest(on: boolean) { still = on; },
     /** Glide to a landmark; `id` as in ready.ts. */
     place(id: string) { const [x, z] = LANDMARKS[id.replace('-', ' ') as keyof typeof LANDMARKS]; gaze.travel(id === 'waterfall' ? { x: -380, z, far: 40 } : { x, z, far: 44 }); /* a dead tree hides the fall from straight on */ },
     /** Glide to one of this kind; asked again, to the next one. */

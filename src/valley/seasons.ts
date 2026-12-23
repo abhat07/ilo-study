@@ -25,24 +25,24 @@ export function eventsFor(year:number,exams:{short:string;at:number}[]=[]):Seaso
  const out:SeasonEvent[]=[];
  for(const month of [10,11]) for(const fm of fullMoonsIn(year,month)) out.push({
   id:`meteor-${year}-${month+1}`,name:'Meteor shower',
-  desc:'A late-year meteor shower crosses the clear sky; keep your daily goal going to welcome a visitor.',
+  desc:'Shooting stars cross the valley after dark.',
   from:addDays(fm,3),to:addDays(fm,7),effect:'spawn',need:3,
  });
  out.push({
-  id:`aurora-${year}`,name:'Aurora over the polar forest',
-  desc:'Around the winter solstice, auroral light ripples above the ancient polar forest.',
+  id:`aurora-${year}`,name:'Winter aurora',
+  desc:'Green light ripples over the valley on the longest nights.',
   from:day(year,11,19),to:day(year,11,23),effect:'glow',need:3,
  });
  out.push({
   id:`newyear-${year}`,name:'New Year lights',
-  desc:'The valley sky brightens with a quiet display as the year turns.',
+  desc:'Shooting stars see the old year out.',
   from:day(year,11,31),to:day(year+1,0,2),effect:'bursts',need:2,
  });
  for(const e of exams){
   if(new Date(e.at).getFullYear()!==year&&new Date(addDays(e.at,-14)).getFullYear()!==year)continue;
   out.push({
    id:`exam-${e.short}-${new Date(e.at).toISOString().slice(0,10)}`,name:`${e.short} exam run`,
-   desc:`The two weeks before your ${e.short} exam. Keep your daily goal going to welcome a Therizinosaurus.`,
+   desc:`The two weeks before your ${e.short} exam.`,
    from:addDays(midnight(e.at),-14),to:addDays(midnight(e.at),-1),effect:'exam',visitor:'therizinosaurus',need:7,
   });
  }

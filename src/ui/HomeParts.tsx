@@ -5,7 +5,7 @@ import { endOfToday } from '../engine/scheduler';
 import { masteryMap } from '../engine/session';
 import { loadGame, type GameState } from '../engine/game';
 import { lectureOverview, type LectureRow } from '../learn/overview';
-import { loadReef, type ReefState } from '../reef/state';
+import { loadValley, type ValleyState } from '../valley/state';
 import { examDate, uploadsComplete } from '../plan/store';
 import { daysToExam } from '../plan/deadline';
 import { todaysLectures, type Target, type TargetModule } from '../plan/target';
@@ -70,7 +70,7 @@ export function ReviewForecast({ data }: { data: HomeData }) {
   </article>;
 }
 
-export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; reef: ReefState; forecast: number[] }> {
+export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; valley: ValleyState; forecast: number[] }> {
   const modules = await ensureModules();
   const cards: CardInfo[] = [];
   const canReview = await reviewable();
@@ -110,7 +110,7 @@ export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; ree
   return {
     cards,
     stats,
-    reef: await loadReef(stats),
+    valley: await loadValley(stats),
     forecast: reviewForecast(allItems.filter(canReview), Date.now(), 7),
   };
 }

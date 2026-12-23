@@ -14,7 +14,7 @@
  *    between the modules by how many each has), fixed for the day like the lecture goal. Sessions serve the backlog
  *    first, and the Review button stays until nothing is due. Any answer to a question you've seen before counts, including the recap
  *    questions inside lessons. The target needs both: reviews, then lectures.
- *  - Hitting it: +100 XP, a celebration (and a notification if you allow them), a target streak, and reef
+ *  - Hitting it: +100 XP, a celebration (and a notification if you allow them), a target streak, and valley
  *    visitors for target streaks of 3, 7, 14 and 21 days.
  *
  * Records (kv, synced; removed by "Start again"):
@@ -265,7 +265,7 @@ export function todaysLectures(m: Pick<TargetModule, 'goal' | 'doneToday' | 'que
 
 export async function loadTarget(now = Date.now()): Promise<Target | null> {
   const [{ sortedModules }, { plannedLectures }, { lectureOverview }, { examDate, learnByDate }] = await Promise.all([
-    import('../reef/state'), import('./load'), import('../learn/overview'), import('./store'),
+    import('../db'), import('./load'), import('../learn/overview'), import('./store'),
   ]);
   const mods: TargetModuleIn[] = [];
   const ok = await reviewable();

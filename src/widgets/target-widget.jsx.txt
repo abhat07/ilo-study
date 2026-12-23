@@ -12,7 +12,7 @@ export const refreshFrequency = 2 * 60 * 1000; // every 2 minutes
 
 // Where it sits (like a native "Small" widget, 170 x 170): the corner, and which place along the edge.
 const CORNER = 'top-right'; // top-left, top-right, bottom-left, bottom-right
-const SLOT = 0; // 0 = in the corner, 1 = next to it (the reef widget uses 1)
+const SLOT = 0; // 0 = in the corner, 1 = next to it
 const [V, H] = CORNER.split('-');
 
 export const className = `
