@@ -73,15 +73,15 @@ export function height(x: number, z: number, s = spot(x, z)): number {
   return lerp(old, y, s.leave);
 }
 
-// ---- who walks where. The first five routes are the bend's. Kinds without a model yet are grey stand-ins of about the right length.
+// ---- who walks where. The first five routes are the bend's. Kinds without a model yet are grey stand-ins of about the right length; finished ones have their model's own size.
 /** Length in front of and behind the hips, half-width and height (metres), and pace, for every animal beyond the bend's two. The map leaves room by these numbers. */
 export const STANDINS: Record<string, { front: number; back: number; wide: number; tall: number; walk: number; turn: number; gap: number }> = {
-  diplodocus: { front: 11, back: 14, wide: 1.4, tall: 4, walk: 1.1, turn: 0.06, gap: 60 }, stegosaurus: { front: 3.5, back: 3.5, wide: 0.9, tall: 2.8, walk: 0.9, turn: 0.15, gap: 14 }, parasaurolophus: { front: 4.5, back: 5, wide: 0.8, tall: 2.8, walk: 1.2, turn: 0.18, gap: 15 },
+  diplodocus: { front: 8.9, back: 15.6, wide: 0.9, tall: 4.4, walk: 1.1, turn: 0.06, gap: 60 }, stegosaurus: { front: 3.3, back: 3.7, wide: 0.7, tall: 2.9, walk: 0.9, turn: 0.15, gap: 14 }, parasaurolophus: { front: 3.8, back: 4.9, wide: 0.7, tall: 3, walk: 1.2, turn: 0.18, gap: 15 },
   therizinosaurus: { front: 4.5, back: 5, wide: 0.9, tall: 3.5, walk: 0.8, turn: 0.15, gap: 16 }, velociraptor: { front: 0.9, back: 1.2, wide: 0.2, tall: 0.6, walk: 1.2, turn: 0.45, gap: 5 }, tanystropheus: { front: 4, back: 2, wide: 0.3, tall: 0.9, walk: 0.5, turn: 0.2, gap: 9 },
   elasmosaurus: { front: 7, back: 4, wide: 1.8, tall: 1.4, walk: 1.2, turn: 0.12, gap: 20 }, mosasaurus: { front: 5, back: 7, wide: 0.9, tall: 1.4, walk: 1.6, turn: 0.14, gap: 22 }, archelon: { front: 2.3, back: 2.3, wide: 2, tall: 1, walk: 0.35, turn: 0.1, gap: 9 }, pteranodon: { front: 1.2, back: 0.8, wide: 3, tall: 0.5, walk: 7, turn: 0.4, gap: 40 },
 };
 /** Which of those have a real model, and how far each may look round (radians). The rest are still grey stand-ins. */
-export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 } };
+export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 }, parasaurolophus: { yaw: 0.75, pitch: 0.2, jaw: 0.12 } };
 export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 330, z: 88, l: 32, r: 26, a: 0, kind: 'diplodocus' }, { x: 338, z: 88, l: 14, r: 7, a: 0, kind: 'velociraptor' }, { x: 262, z: 118, l: 9, r: 9, a: PI / 2, kind: 'stegosaurus' }, { x: 322, z: 41, l: 22, r: 7, a: 0, kind: 'parasaurolophus' },
   { x: -322, z: -72, l: 12, r: 10, a: 0, kind: 'therizinosaurus' }, { x: -268, z: -76, l: 7, r: 9, a: PI / 2, kind: 'parasaurolophus' },

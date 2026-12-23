@@ -35,7 +35,7 @@ const planted = performance.now(), flies = new Fireflies(), falls = new Falls(),
 scene.add(falls.group, flora.group, flies.points, contact.mesh);
 
 type Animal = Member & { body: Body; full: THREE.SkinnedMesh[]; light: THREE.SkinnedMesh[] };
-const FAR_FILES: Record<string, string> = { baryonyx: new URL('../../art/valley/scene/baryonyx-far.glb', import.meta.url).href, triceratops: new URL('../../art/valley/scene/triceratops-far.glb', import.meta.url).href, stegosaurus: new URL('../../art/valley/scene/stegosaurus-far.glb', import.meta.url).href, diplodocus: new URL('../../art/valley/scene/diplodocus-far.glb', import.meta.url).href };
+const FAR_FILES: Record<string, string> = { baryonyx: new URL('../../art/valley/scene/baryonyx-far.glb', import.meta.url).href, triceratops: new URL('../../art/valley/scene/triceratops-far.glb', import.meta.url).href, stegosaurus: new URL('../../art/valley/scene/stegosaurus-far.glb', import.meta.url).href, diplodocus: new URL('../../art/valley/scene/diplodocus-far.glb', import.meta.url).href, parasaurolophus: new URL('../../art/valley/scene/parasaurolophus-far.glb', import.meta.url).href };
 const SWAP = 34; // metres from the camera to the nearest part of an animal where it changes to its light copy
 let lights: Record<string, THREE.BufferGeometry[]> = {};
 const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow

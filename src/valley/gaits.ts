@@ -29,3 +29,12 @@ export const DIPLODOCUS: Gait4 = {
   look: { yaw: 0.95, up: 0.22, less: 0.08 }, lid: [0.616, -0.788], jaw: 0.6 * D, flank: [0.035, 0.08, 0.03],
   tail: { quick: [5, 3.6], wander: 0.05, turn: 0.28, wave: 0.011 },
 };
+
+/** Weight on the hind legs, the slim front ones reaching ahead, a level back and a deep stiff tail. The neck stops well before the crest would meet the shoulders. */
+export const PARASAUROLOPHUS: Gait4 = {
+  ...GAIT4, speed: 1.2, stride: 1.55, pivot: 0.80, crouch: 0.045, bob: 0.016, sway: [0.038, 0.034], roll: [2.4 * D, 1.8 * D], yaw: [3.0 * D, 2.0 * D], blade: 11 * D, nod: 1.6 * D,
+  hind: leg(GAIT4.hind, 0.95, { heel: -0.28, tip: 0.36, mid: -0.06, lift: 0.085 }), fore: leg(GAIT4.fore, 0.92, { heel: -0.17, tip: 0.17, mid: 0.0, lift: 0.095 }), stand: [-0.13, 0.10, 0.15, -0.11],
+  trunk: 1.9, least: 0.62, clock: 0.9, swing: [1.0, 0.26], astray: 0.16, out: 0.03, span: 1.15, arm: 0.55,
+  neck: { ...GAIT4.neck, share: [0.24, 0.24, 0.22, 0.18, 0.12], rest: [0, 0, 0, 0, 0] }, look: { yaw: 0.75, up: 0.12, less: 0.08 }, lid: [0.985, -0.174], jaw: 0.9 * D, flank: [0.025, 0.065, 0.025],
+  tail: { quick: [11, 8], wander: 0.05, turn: 0.09, wave: 0.010 },
+};
