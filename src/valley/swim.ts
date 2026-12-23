@@ -2,10 +2,15 @@
 import { D, Mover, RX, RY, RZ, TAU, add, clamp, qmul, smooth, sub, type Command, type Joint, type V } from './motion.ts';
 
 const { sin, cos, max, min, PI, exp } = Math;
-/** `mid`: modelled height of the body's middle, which is put at the herd's depth. `rise`, `nose`: metres and radians it comes up to breathe. `flap`: how far fore and hind flippers beat, up and down. `wave`: sideways swing of each spine joint, and how far down the beat it comes. `arch`: radians the whole neck curves up, at depth and while it breathes. `lid`: tilt of the skull, for the eyelids. */
-export interface Stroke { mid: number; cycle: number; pace: number; rise: number; nose: number; every: number; flap: [number, number]; droop: [number, number]; twist: number; tuck: [number, number]; behind: number; heave: number; wave: Record<string, [number, number]>; neck: number[]; steer: number; arch: [number, number]; lid: number }
+/** `mid`: modelled height of the body's middle, which is put at the herd's depth. `rise`, `nose`: metres and radians it comes up to breathe. `flap`: how far fore and hind flippers beat, up and down. `wave`: sideways swing of each spine joint, and how far down the beat it comes. `arch`: radians the whole neck curves up, at depth and while it breathes. `level`: how far the head stays level as the body tilts. `recoil`: radians the body swings against the tail. `lid`: tilt of the skull, for the eyelids. */
+export interface Stroke { mid: number; cycle: number; pace: number; rise: number; nose: number; every: number; flap: [number, number]; droop: [number, number]; twist: number; tuck: [number, number]; behind: number; heave: number; wave: Record<string, [number, number]>; neck: number[]; steer: number; arch: [number, number]; level: number; recoil: number; lid: number }
 /** Four wings under water: the hind pair beat a third of a stroke after the front pair, in the water those have left. The neck stays nearly straight: its joints allowed little. */
-export const ELASMOSAURUS: Stroke = { mid: 2, cycle: 3.4, pace: 1.2, rise: 0.5, nose: 2.6 * D, every: 26, flap: [0.42, 0.34], droop: [0.10, 0.12], twist: 0.34, tuck: [0, 0], behind: 0.33, heave: 0.03, wave: { tail1: [0.02, 0.1], tail2: [0.03, 0.2], tail3: [0.04, 0.3] }, neck: [0.10, 0.10, 0.09, 0.08, 0.08, 0.08, 0.08, 0.08, 0.09, 0.10, 0.12], steer: 2.2, arch: [-0.07, 0.17], lid: 4 * D };
+export const ELASMOSAURUS: Stroke = { mid: 2, cycle: 3.4, pace: 1.2, rise: 0.5, nose: 2.6 * D, every: 21, flap: [0.37, 0.32], droop: [0.10, 0.07], twist: 0.34, tuck: [0, 0], behind: 0.33, heave: 0.03, wave: { tail1: [0.02, 0.1], tail2: [0.03, 0.2], tail3: [0.04, 0.3] }, neck: [0.10, 0.10, 0.09, 0.08, 0.08, 0.08, 0.08, 0.08, 0.09, 0.10, 0.12], steer: 2.2, arch: [-0.07, 0.17], level: 1, recoil: 0, lid: 4 * D };
+
+/** Driven by the end of its tail, like a shark: the beat runs down the backbone and grows, the head hardly swings, and the paddles only steer. */
+export const MOSASAURUS: Stroke = { mid: 2, cycle: 4.4, pace: 1.6, rise: 0.62, nose: 4.2 * D, every: 24, flap: [0.07, 0.05], droop: [0.05, 0.05], twist: 0.10, tuck: [0, 0], behind: 0.3, heave: 0.015,
+  wave: { neck1: [0.012, 0.55], neck2: [0.014, 0.5], head: [0.016, 0.45], tail1: [0.035, 0.05], tail2: [0.05, 0.10], tail3: [0.06, 0.16], tail4: [0.07, 0.22], tail5: [0.08, 0.28], tail6: [0.09, 0.34], tail7: [0.10, 0.40], tail8: [0.11, 0.46], tail9: [0.12, 0.52] },
+  neck: [0.30, 0.30, 0.40], steer: 1.4, arch: [0, 0.13], level: 0, recoil: 0.022, lid: 1 * D };
 
 export class Swimmer extends Mover {
   /** 0 at its usual depth, 1 with its back and head out of the water. */
@@ -32,10 +37,10 @@ export class Swimmer extends Mover {
     const { names: N, joints: J, g, phase: u, up } = this, id = cmd.idle ?? 1, off = (n: string, d: V) => { this.t[N[n]] = add(sub(J[N[n]].pos, J[J[N[n]].parent].pos), d); }, beat = (lag: number) => sin(TAU * (u - lag)), row = clamp(this.speed / g.pace, 0.35, 1) * (1 - 0.35 * up);
     const rising = (this.clock % g.every < 5.5 ? 4 : -4) * up * (1 - up); // tilts up as it climbs, down as it sinks
     const pitch = g.nose * up + 1.4 * D * rising + 0.5 * D * id * this.drift(3) * (1 - up), P = J[N.pelvis].pos;
-    this.q[N.pelvis] = qmul(RZ(pitch), RX(-1.1 * this.bend + 0.02 * id * this.drift(2))); this.t[N.pelvis] = [P[0], P[1] - g.mid + g.rise * up - g.heave * row * beat(0.25), 0]; // it leans into a turn
+    this.q[N.pelvis] = qmul(RZ(pitch), RX(-1.1 * this.bend + 0.02 * id * this.drift(2))); this.q[N.pelvis] = qmul(RY(g.recoil * row * beat(0)), this.q[N.pelvis]); this.t[N.pelvis] = [P[0], P[1] - g.mid + g.rise * up - g.heave * row * beat(0.25), 0]; // it leans into a turn
     const y = this.look.y + g.steer * this.bend + 0.16 * id * this.drift(5), p = this.look.p * (1 - 0.5 * up) + 0.02 * id * this.drift(7), n = this.neck.length, arch = g.arch[0] + (g.arch[1] - g.arch[0]) * up;
-    this.neck.forEach((k, i) => { const w = g.wave[k] ?? [0, 0], s = g.neck[i], tip = i === n - 1; this.set(k, qmul(RY(s * y + 0.022 * id * this.drift(12 - i * 0.22) + w[0] * row * beat(w[1])), RZ(tip ? 0.7 * p - pitch * 0.5 - arch * 0.8 : s * (0.3 * p + arch)))); }); // a slow curve runs down the neck; the head stays level
-    for (const k of this.spine) if (!this.neck.includes(k)) this.set(k, RY(g.wave[k][0] * row * beat(g.wave[k][1]) - 0.35 * this.bend * (k === 'pelvis' ? 0 : 1)));
+    this.neck.forEach((k, i) => { const w = g.wave[k] ?? [0, 0], s = g.neck[i], tip = i === n - 1; this.set(k, qmul(RY(s * y + 0.30 * s * id * this.drift(12 - i * 0.22) + w[0] * row * beat(w[1])), RZ(tip ? 0.7 * p - (pitch * 0.5 + arch * 0.8) * g.level + arch * (1 - g.level) * s : s * (0.3 * p + arch)))); }); // a slow curve runs down the neck; the head stays level
+    for (const k of this.spine) if (!this.neck.includes(k)) this.set(k, RY(g.wave[k][0] * row * beat(g.wave[k][1]) - (g.recoil ? 0.55 : 0.35) * this.bend));
     this.set('jaw', RZ(1.2 * D - this.look.j - 3 * D * up)); if (N.throat !== undefined) off('throat', [0, -0.012 * max(0, sin((this.time * TAU) / 2.4)) * id * (0.4 + up), 0]);
     const shut = (this.blink > 0 ? sin(PI * clamp(this.blink / 0.35, 0, 1)) : 0) * 92 * D; (['L', 'R'] as const).forEach((e, i) => { const s = sin((shut * (i ? 1 : -1)) / 2); this.set('lid' + e, [cos(g.lid) * s, -sin(g.lid) * s, 0, cos(shut / 2)]); });
     const gz = clamp((cmd.lookYaw ?? 0) - this.look.y, -0.2, 0.2); for (const e of ['L', 'R']) this.set('eye' + e, qmul(RY(gz), RZ(0.05 * id * this.drift(8))));

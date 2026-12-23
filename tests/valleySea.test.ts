@@ -24,12 +24,13 @@ it('the Archelon crawls, turns, stops and sets off: each flipper grips one spot 
 
 /** Joints and tips of a swimmer in its own frame, with the herd's depth added: heights in the world. */
 const parts = (k: string, w: Mover, y: number) => [...w.wp.map((p, i) => ({ n: w.joints[i].name, p: [p[0], p[1] + y, p[2]] as V })), ...OTHERS[k].tips.map(([n, t]) => { const i = w.names[n], d = rot(w.wq[i], sub(t, w.joints[i].pos)); return { n: `${n} tip`, p: [w.wp[i][0] + d[0], w.wp[i][1] + d[1] + y, w.wp[i][2] + d[2]] as V }; })];
-it.each([['elasmosaurus', 1.2, 0.12, 0.62]] as const)('the %s swims smoothly, stays under between breaths, brings its head out to breathe, and keeps its flippers clear of its body', (kind, pace, turn, side) => {
+/** Pace, turn, how near the body's middle line a flipper may come, and the nostril. */
+it.each([['elasmosaurus', 1.2, 0.12, 0.62, [7.35, 2.06, 0.05]], ['mosasaurus', 1.6, 0.14, 0.7, [4.33, 2.26, 0.12]]] as const)('the %s swims smoothly, stays under between breaths, brings its head out to breathe, and keeps its flippers clear of its body', (kind, pace, turn, side, nose) => {
   const w = OTHERS[kind].make(5) as Swimmer, y = ROUTES.find((r) => r.kind === kind)!.y!; let was = still(w), most = 0, breaths = 0, out = false;
   for (let i = 0; i < 90 * 60; i++) {
     const t = i / 60; w.step(1 / 60, { speed: pace, turn: t > 60 ? turn : t > 30 ? -turn : 0, lookYaw: Math.sin(t) * 0.35, lookPitch: Math.cos(t * 0.7) * 0.12, jaw: t % 5 < 1 ? 0.2 : 0 }); if (i) most = Math.max(most, jolt(was, still(w))); was = still(w);
-    const all = parts(kind, w, y), head = w.wp[w.names.head][1] + y; if (w.up === 0) for (const q of all) expect(q.p[1], `${q.n} at ${t}`).toBeLessThan(WATER - 0.1);
-    if (w.up > 0.95) { if (!out) breaths++; out = true; expect(head).toBeGreaterThan(WATER); } else if (w.up < 0.1) out = false;
+    const all = parts(kind, w, y), n = w.names.head, nostril = w.wp[n][1] + rot(w.wq[n], sub(nose as unknown as V, w.joints[n].pos))[1] + y; if (w.up === 0) for (const q of all) expect(q.p[1], `${q.n} at ${t}`).toBeLessThan(WATER - 0.1);
+    if (w.up > 0.95) { if (!out) breaths++; out = true; expect(nostril).toBeGreaterThan(WATER + 0.03); } else if (w.up < 0.1) out = false;
     for (const q of all) if (/^(fingers|toes)/.test(q.n)) { expect(Math.abs(q.p[2]), q.n).toBeGreaterThan(side); expect(q.p[1], `${q.n} at ${t}`).toBeLessThan(WATER - 0.1); }
   }
   expect(most).toBeLessThan(0.03); expect(breaths).toBeGreaterThanOrEqual(3);

@@ -9,7 +9,7 @@ import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR
 import { Walker4 } from './walk4';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
-import { ELASMOSAURUS, Swimmer } from './swim';
+import { ELASMOSAURUS, MOSASAURUS, Swimmer } from './swim';
 import { FINISHED, height, WATER } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
@@ -104,6 +104,14 @@ export const KINDS: Record<string, Kind> = {
     },
     moves: moves(1.2, 0.12), cases: cases(1.2, 0.12),
   },
+  mosasaurus: { // a sea lizard, not a dinosaur; the first joint is the middle of the trunk
+    title: 'Mosasaurus', file: new URL('../../art/valley/pack/mosasaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Swimmer(j, seed, MOSASAURUS), look: FINISHED.mosasaurus, circle: 0, radius: 9, gap: [20, 9], shade: [0, 0, 0, 0, 0], sea: true,
+    views: {
+      rear: [[-1, 0, 0], [-1, 0.2, 0], 18, 30], rq: [[-1.2, 0, 0], [-1, 0.4, 0.8], 23, 32], side: [[-1.2, 0, 0], [0, 0.08, 1], 25, 30], front: [[1, 0, 0], [1, 0.15, 0], 18, 30], fq: [[0, 0, 0], [1, 0.3, 0.8], 22, 32], top: [[-1.2, 0, 0], [0, 1, 0.001], 25, 32], high: [[-1.2, 0, 0], [0.7, 0.75, 1], 25, 32],
+      head: [[3.9, 0.1, 0], [0.6, 0.1, 1], 6, 26], feet: [[1.6, -0.5, 1], [0.5, 0.4, 1], 7, 30], hips: [[-3, 0, 0], [-1, 0.35, 0.6], 9, 28],
+    },
+    moves: moves(1.6, 0.14), cases: cases(1.6, 0.14),
+  },
   tanystropheus: { // only stands, on the lagoon's sloping bank
     title: 'Tanystropheus', file: new URL('../../art/valley/pack/tanystropheus-walk.glb', import.meta.url).href, make: (j, seed) => new Stander(j, seed, height), look: FINISHED.tanystropheus, circle: 0, radius: 3, gap: [7, 3], shade: [0.42, 2.1, 0.75, 0.32, 0.24],
     views: {
@@ -138,9 +146,9 @@ function wet(m: THREE.Material) {
   m.onBeforeCompile = (s) => {
     s.vertexShader = `varying vec3 vSea;\n${s.vertexShader}`.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.)).xyz;');
     s.fragmentShader = `varying vec3 vSea;\n${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
-      float under = ${WATER.toFixed(2)} - vSea.y; if (under > 0.) diffuseColor.rgb = mix(vec3(.030, .105, .125), diffuseColor.rgb, .74 * exp(-under * .85));
+      float under = ${WATER.toFixed(2)} - vSea.y; if (under > 0.) diffuseColor.rgb = mix(vec3(.030, .105, .125), diffuseColor.rgb, .68 * exp(-under * .8));
       else diffuseColor.rgb *= mix(.62, 1., smoothstep(.02, .5, -under));
-      vec2 wash = vSea.xz * 5.; float lace = .5 + .25 * sin(wash.x * 1.7 + sin(wash.y * 2.3) * 1.6) + .25 * sin(wash.y * 3.1 + sin(wash.x * 4.3) * 1.3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .80, .80), .75 * smoothstep(.035 + .05 * lace, .0, abs(under - .03)) * smoothstep(.25, .7, lace));`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      vec2 wash = vSea.xz * 13. + sin(vSea.zx * 5.) * 1.5; float lace = .5 + .25 * sin(wash.x * 1.7 + sin(wash.y * 2.3) * 1.6) + .25 * sin(wash.y * 3.1 + sin(wash.x * 4.3) * 1.3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .80, .80), .55 * smoothstep(.012 + .030 * lace, .0, abs(under - .012)) * smoothstep(.35, .8, lace));`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       if (under < 0.) roughnessFactor *= .55;`);
   };
 }

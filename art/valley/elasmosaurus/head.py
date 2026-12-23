@@ -16,6 +16,15 @@ sk2w, jw2w, skull_uv = H_.sk2w, H_.jw2w, H_.uv
 SKULLISH = ('skull', 'jaw', 'cheek')
 
 
+def lids(m):
+    """A fleshy rim close against the ball, thick enough to survive in the light game mesh."""
+    e = np.array([EYE[0] * mm, m.eye[1], EYE[1] * mm])
+    for up, tilt, r in ((1, .84, .22), (-1, .72, .28)):
+        L = []
+        for t in np.linspace(0, np.pi, 13): a, q = np.cos(t) * 1.06, np.sin(t) * tilt * up; o = np.sqrt(max(1.14 ** 2 - a * a - q * q, .02)); w = r * (.62 + .38 * np.sin(t)); L.append((e[0] - a * ER, e[1] + (o - .16) * ER, e[2] + q * ER, w * ER, w * ER))
+        m.tube('lids', H_.sk2w(L), .12 * ER, n=60)
+
+
 def add_head(m, gape=GAPE, h=.003):
     W, J, F, U = H_.W, lambda *p: H_.J(gape, *p), (H_.c, 0, -H_.s), (H_.s, 0, H_.c); m.group('skull', .05); m.vol('skull', H_.upper(h, .6), rot=H_.SK); T = lambda pts, k, w=U, n=50: m.tube('skull', W(*pts), k, wide=w, n=n)
     T([(140, 40, 42, 7, 3), (180, 50, 58, 13, 7), (218, 58, 68, 17, 10), (250, 56, 70, 12, 6)], .05); T([(225, 0, 66, 9, 8), (280, 0, 90, 15, 12), (345, 0, 104, 17, 14), (410, 0, 98, 15, 12), (470, 0, 80, 10, 8)], .055)                       # brow
@@ -27,7 +36,7 @@ def add_head(m, gape=GAPE, h=.003):
     m.tube('cheek', H_.ring(m, *EYE, 30, 26, .04, 7, 5, -3, 3), .020, wide=F, n=140)
     for u in (12, 34, 62, 90, 156): l_, w_ = np.interp(u, H_.UP[:, 0], H_.UP[:, 2]), np.interp(u, H_.UP[:, 0], H_.UP[:, 3]); m.tube('skull', W((u, w_ * .84, l_ + 14, 9, 9), (u - 1, w_ * .92, l_ - 1, 7, 7)), .012, wide=F)      # gum round each upper fang
     for s_ in (446, 428, 404, 374, 342): t_, w_ = np.interp(s_, H_.LO[::-1, 0], H_.LO[::-1, 1]), np.interp(s_, H_.LO[::-1, 0], H_.LO[::-1, 3]); m.tube('jaw', J((s_, w_ * .84, t_ - 13, 8, 8), (s_ + 1, w_ * .90, t_ - 2, 6, 6)), .010, wide=F)      # gum round each lower fang
-    H_.eyes(m, .66, .72, .58); m.group('nostril', .005, 1); y = lambda u, v: H_.surf_y(m, u, v) / mm; c_, s_ = np.cos(NOS[2]), np.sin(NOS[2])
+    H_.eyes(m, .56, .72, .58); lids(m); m.group('nostril', .005, 1); y = lambda u, v: H_.surf_y(m, u, v) / mm; c_, s_ = np.cos(NOS[2]), np.sin(NOS[2])
     for u_ in (EYE[0] - 31, EYE[0] + 31): m.tube('lids', W(*[(u_, y(u_, EYE[1] + q) - d_, EYE[1] + q, r_, r_) for q, d_, r_ in ((-11, 5, 4), (-4, 4, 6), (4, 4, 6), (10, 5, 4))]), .008, wide=F)      # fleshy corners of the eye
     m.tube('nostril', W(*[(NOS[0] + q * c_, y(NOS[0] + q * c_, NOS[1] + q * s_) - d_, NOS[1] + q * s_, a_, 5) for q, d_, a_ in ((-12, 0, 2.5), (-5, 4, 5), (2, 5, 6), (8, 4, 4.5), (13, 0, 2.5))]), 0, wide=U)
 

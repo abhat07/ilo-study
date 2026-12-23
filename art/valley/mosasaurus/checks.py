@@ -1,0 +1,4 @@
+"""What the shared bendshot.py needs to know about the Mosasaurus. Points P are x forward, y up, z right; poses are lifted 4 m clear of the floor."""
+FEET, SOLE, SPECK, SKIN, TRAVEL = [], .0, 8e-6, {}, dict(body='pelvis', head='head')
+VIEWS = {k: ((a[0], a[1], a[2] + 4), *r) for k, (a, *r) in dict(side=((-1.2, 0, 0), (0, 1, .10), 29, 85), top=((-1.2, 0, 0), (0, .001, 1), 29, 85), rear=((-2, 0, 0), (-1, 0, .2), 22, 85), front=((1, 0, 0), (1, 0, .15), 22, 85), fq=((0, 0, 0), (1, .9, .4), 27, 85), rq=((-1.5, 0, 0), (-1, .9, .45), 27, 85), below=((0, 0, 0), (.3, .6, -1), 26, 85),
+             head=((3.9, 0, .05), (.35, 1, .1), 5.6, 85), headq=((4, 0, .05), (1, .8, .3), 5.6, 85), eye=((3.8, .2, .3), (.4, 1, .1), 1.8, 85), pit=((1.8, .9, -.4), (.5, 1, .5), 7, 85), hipb=((-2, .6, -.2), (-1, .9, .5), 7, 85), fluke=((-5.8, 0, .1), (-.5, 1, .3), 8, 85)).items()}
