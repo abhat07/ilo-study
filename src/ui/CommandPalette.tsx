@@ -25,7 +25,7 @@ export function CommandPalette() {
   const commands = useMemo(() => [
     { label: 'Home', path: '/' },
     { label: 'Plan', path: '/plan' },
-    { label: 'Reef', path: '/reef' },
+    { label: 'Valley', path: '/valley' },
     { label: 'Progress', path: '/progress' },
     { label: 'Settings', path: '/settings' },
     ...(rows ?? []),

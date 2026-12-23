@@ -2,7 +2,7 @@
 import { byModule, db } from '../db';
 import type { Lecture } from '../types';
 import { buildLectures, sectionsOf } from './lectures';
-import { recordFinishedLectures } from '../reef/state';
+import { recordFinishedLectures } from '../valley/state';
 import { latestScores, lectureMinutes, lectureState, liveItems, paceFrom, type LectureState } from './progress';
 
 export interface LectureRow {
@@ -34,9 +34,8 @@ export async function lectureOverview(moduleId: string): Promise<LectureRow[]> {
         mins: lectureMinutes(lecture, secs, map, latest, pace, sections),
       };
     });
-  // a lecture reaching 100% for the first time adds fish to your reef
-  const news = await recordFinishedLectures(moduleId, rows);
-  if (news.length && typeof CustomEvent !== 'undefined') globalThis.dispatchEvent?.(new CustomEvent('reef-news', { detail: news }));
+  // Finished lectures bring animals into the valley; the state module announces arrivals.
+  await recordFinishedLectures(moduleId, rows);
   return rows;
 }
 

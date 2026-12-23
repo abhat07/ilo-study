@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db, kvGet, notifyChange } from '../db';
 import { BOSS_PREFIX, BOSS_SIZE, bossStatus, pickBoss, type BossRec } from '../engine/boss';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
-import { BOSS_CREATURES } from '../reef/catalogue';
 import { syncNow } from '../sync/sync';
 import type { Ilo, Item, Lecture } from '../types';
 import { Spinner, TopBar, go, useLive } from './common';
@@ -11,18 +10,12 @@ import { confetti } from './fun';
 import { QuestionCard } from './QuestionCard';
 import { Icon } from './Icon';
 
-const winsSoFar = async () => {
-  const d = await db();
-  const keys = (await d.getAllKeys('kv')).map(String).filter((k) => k.startsWith(BOSS_PREFIX));
-  return (await Promise.all(keys.map((k) => d.get('kv', k) as Promise<BossRec | undefined>))).filter((r) => r?.won).length;
-};
-
 /** The boss button on a finished lecture: what state the boss is in. */
 export function BossButton({ lecture }: { lecture: Lecture }) {
   const rec = useLive(() => kvGet<BossRec | null>(BOSS_PREFIX + lecture.id, null), [lecture.id]);
   if (rec === undefined) return null; // still loading
   const st = bossStatus(rec ?? undefined);
-  if (st === 'won') return <p class="small center"><Icon name="shield" size={14} /> Boss beaten. Its trophy lives in your reef.</p>;
+  if (st === 'won') return <p class="small center"><Icon name="shield" size={14} /> Boss beaten. Its animal lives in your valley.</p>;
   if (st === 'wait') return <p class="small center muted"><Icon name="shield" size={14} /> The boss got away today. It's back tomorrow with a fresh set.</p>;
   return (
     <button class="btn big boss-btn" style={{ marginTop: '8px' }} onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/boss`)}>
@@ -40,7 +33,6 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
   const [k, setK] = useState(0);
   const [ilos, setIlos] = useState<Map<string, Ilo>>(new Map());
   const [lecture, setLecture] = useState<Lecture | null>(null);
-  const [prize, setPrize] = useState('');
   const scores = useRef<number[]>([]);
   const ctx = useRef<SessionCtx | null>(null);
   const rec = useRef<BossRec | undefined>(undefined);
@@ -83,15 +75,11 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
 
   const finish = async () => {
     const won = scores.current.length === BOSS_SIZE && scores.current.every((s) => s >= 0.7);
-    const before = await winsSoFar();
     await save(won);
     if (ctx.current) await endSession(ctx.current);
     notifyChange();
     void syncNow('boss');
-    if (won) {
-      setPrize(BOSS_CREATURES[before % BOSS_CREATURES.length].name);
-      confetti(window.innerWidth / 2, 160, 24);
-    }
+    if (won) confetti(window.innerWidth / 2, 160, 24);
     setPhase(won ? 'won' : 'lost');
   };
 
@@ -123,8 +111,8 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
         {phase === 'won' && (
           <div class="card center boss-card">
             <h2>Boss beaten!</h2>
-            <p>All {BOSS_SIZE} right. A <b>{prize}</b> has joined your reef.</p>
-            <button class="btn primary big" onClick={() => go('/reef')}>See your reef</button>
+            <p>All {BOSS_SIZE} right. A new animal has joined your valley.</p>
+            <button class="btn primary big" onClick={() => go('/valley')}>See your valley</button>
             <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>
           </div>
         )}

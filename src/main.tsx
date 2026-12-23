@@ -17,7 +17,7 @@ import { Learn } from './ui/Learn';
 import { LectureEdit } from './ui/LectureEdit';
 import { LecturePage } from './ui/LecturePage';
 import { Boss } from './ui/Boss';
-import { ReefPage } from './ui/ReefPage';
+import { ValleyPage } from './ui/ValleyPage';
 import { PlanPage } from './ui/PlanPage';
 import { checkTarget } from './plan/target';
 import { confetti, ModContext, themeFor, themeStyle, toast } from './ui/fun';
@@ -73,8 +73,8 @@ const updateSW = registerSW({
 
 document.body.dataset.stage = 'home';
 if (isDemo()) document.body.classList.add('demo');
-// New reef creatures from finished lectures (announced wherever you are)
-addEventListener('reef-news', (e) => ((e as CustomEvent<string[]>).detail ?? []).forEach((m, i) => setTimeout(() => toast(m, 3200), 400 + i * 900)));
+// New valley animals and landmarks (announced wherever you are)
+addEventListener('valley-news', (e) => ((e as CustomEvent<string[]>).detail ?? []).forEach((m, i) => setTimeout(() => toast(m, 3200), 400 + i * 900)));
 // Daily target: check after changes (debounced); celebrate the moment it's hit.
 let targetTimer: ReturnType<typeof setTimeout> | undefined;
 onDataChange(() => { clearTimeout(targetTimer); targetTimer = setTimeout(() => void checkTarget().catch(console.warn), 3000); });
@@ -105,7 +105,8 @@ function Screen() {
   }, []);
   const parts = route.split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'settings') return <Settings />;
-  if (parts[0] === 'reef') return <ReefPage />;
+  if (parts[0] === 'reef') { location.replace('#/valley'); return null; }
+  if (parts[0] === 'valley') return <ValleyPage />;
   if (parts[0] === 'plan') return <PlanPage />;
   if (parts[0] === 'progress') return <ProgressPage />;
   if (parts[0] === 'hub' && parts[1] === 'progress') { location.replace('#/progress'); return null; }
