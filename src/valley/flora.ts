@@ -120,13 +120,13 @@ export function parting(m: THREE.MeshStandardMaterial) {
       #ifdef USE_INSTANCING
         vec2 way = sight.xy - sight.zw, from = instanceMatrix[3].xz - sight.zw; float far = length(way), k = dot(from, way) / far, off = abs(from.x * way.y - from.y * way.x) / far, wide = 6. + max(0., far + 4. - k) * .32, turn = fract(sin(dot(instanceMatrix[3].xz, vec2(12.99, 78.23))) * 43758.5) * .85;
         vGone = smoothstep(turn, turn + .15, giving) * smoothstep(3., 4., k) * smoothstep(far + 6., far + 5., k) * smoothstep(wide + .5, wide, off);
-      #endif`);
+      #endif`).replace('#include <project_vertex>', '#include <project_vertex>\nif (vGone > .996) gl_Position = vec4(2., 2., 2., 1.); /* gone completely: never painted at all */');
     s.fragmentShader = `varying float vGone;\n${s.fragmentShader}`.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vGone > .004 && vGone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;');
   }; return m;
 }
 const CELL = 26, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 55, spire: 55, snag: 999, log: 999 };
 export class Flora {
-  readonly group = new THREE.Group(); private cells: { at: THREE.Vector3; near: THREE.Object3D[]; far: THREE.Object3D[]; swap: number; end: number; close: boolean; gone: boolean; mirrored: boolean }[] = [];
+  readonly group = new THREE.Group(); private cells: { at: THREE.Vector3; near: THREE.Object3D[]; far: THREE.Object3D[]; swap: number; end: number; close: boolean; gone: boolean; mirrored: boolean; small: boolean }[] = [];
   /** `relief` makes both materials; far plants get them without surface relief, which is too small to see there. */
   constructor(make: (relief: boolean, tall: boolean) => { leaf: THREE.MeshStandardMaterial; wood: THREE.MeshStandardMaterial }) {
     const mats = { close: [make(true, false), make(true, true)], away: [make(false, false), make(false, true)] };
@@ -134,7 +134,7 @@ export class Flora {
     for (const p of plants()) { const name = p.kind === 'conifer' ? (p.look < 0.38 ? 'monkey' : 'spire') : p.kind, kinds = name === 'snag' || name === 'log' ? 1 : 3, size = leave(p.x, p.z) < 0.5 ? CELL : CELL * 1.6, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / size)},${Math.floor(p.z / size)},${size}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
     const made = new Map<string, { leaf?: THREE.BufferGeometry; wood?: THREE.BufferGeometry }>(), get = (name: string, k: string, far: boolean) => { const id = `${name}${k}${far}`; if (!made.has(id)) { const s = shapes[name](far, 11 + +k * 7); made.set(id, { leaf: s.leaf.idx.length ? s.leaf.build() : undefined, wood: s.wood.idx.length ? s.wood.build() : undefined }); } return made.get(id)!; };
     for (const [key, list] of sort) {
-      const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell = { at, near: [] as THREE.Object3D[], far: [] as THREE.Object3D[], swap: SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, close: true, gone: false, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45) }, tall = +(list[0].x < -120 && ['monkey', 'spire', 'treefern'].includes(name));
+      const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell = { at, near: [] as THREE.Object3D[], far: [] as THREE.Object3D[], swap: SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, close: true, gone: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45) }, tall = +(list[0].x < -120 && ['monkey', 'spire', 'treefern'].includes(name));
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
         const mesh = new THREE.InstancedMesh(g[part], mats[far ? 'away' : 'close'][tall][part], list.length); mesh.castShadow = mesh.receiveShadow = true;
         list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size, p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : name === 'log' && p.x < -150 ? C(l * 0.62, l * 0.92, l * 0.42) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
@@ -144,7 +144,7 @@ export class Flora {
     }
   }
   /** Pick the detailed or the light shape for each patch. */
-  update(eye: THREE.Vector3, aim: THREE.Vector3) { sight.value.set(eye.x, eye.z, aim.x, aim.z); giving.value = thinning(aim.x); for (const c of this.cells) { const d = c.at.distanceTo(eye); c.close = c.swap > 900 || d < c.swap; c.gone = d > c.end; } this.show(false); }
+  update(eye: THREE.Vector3, aim: THREE.Vector3) { sight.value.set(eye.x, eye.z, aim.x, aim.z); giving.value = thinning(aim.x); for (const c of this.cells) { const d = c.at.distanceTo(eye); c.close = c.swap > 900 || d < c.swap; c.gone = d > c.end; if (c.small) for (const o of c.far) o.castShadow = d < 42; /* further off, a fern's own shadow is too small to see */ } this.show(false); }
   /** The mirror in the river needs only what stands near it, in light shapes. */
   show(mirror: boolean) { for (const c of this.cells) { const near = c.swap > 900 || (c.close && !mirror), on = !c.gone && (!mirror || c.mirrored); for (const o of c.near) o.visible = near && on; for (const o of c.far) o.visible = !near && on; } }
 }
