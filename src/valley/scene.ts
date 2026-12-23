@@ -35,8 +35,8 @@ const planted = performance.now(), flies = new Fireflies(), falls = new Falls(),
 scene.add(falls.group, flora.group, flies.points, contact.mesh);
 
 type Animal = Member & { body: Body; full: THREE.SkinnedMesh[]; light: THREE.SkinnedMesh[] };
-const FAR_FILES: Record<string, string> = { baryonyx: new URL('../../art/valley/scene/baryonyx-far.glb', import.meta.url).href, triceratops: new URL('../../art/valley/scene/triceratops-far.glb', import.meta.url).href, stegosaurus: new URL('../../art/valley/scene/stegosaurus-far.glb', import.meta.url).href };
-const SWAP = 34; // metres from the camera where an animal changes to its light copy
+const FAR_FILES: Record<string, string> = { baryonyx: new URL('../../art/valley/scene/baryonyx-far.glb', import.meta.url).href, triceratops: new URL('../../art/valley/scene/triceratops-far.glb', import.meta.url).href, stegosaurus: new URL('../../art/valley/scene/stegosaurus-far.glb', import.meta.url).href, diplodocus: new URL('../../art/valley/scene/diplodocus-far.glb', import.meta.url).href };
+const SWAP = 34; // metres from the camera to the nearest part of an animal where it changes to its light copy
 let lights: Record<string, THREE.BufferGeometry[]> = {};
 const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow
 let models: Record<string, Model>, herd: Herd, animals: Animal[] = [];
@@ -68,7 +68,7 @@ function advance(dt: number) {
 }
 /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
 const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) for (const a of animals) for (const f of a.full) if (f.visible) { f.visible = false; a.light[a.full.indexOf(f)].material = f.material; } if (!mirror) dress(); };
-function dress() { for (const a of animals) { const near = camera.position.distanceTo(ball.center.set(a.walker.x, 1.2, a.walker.z)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
+function dress() { for (const a of animals) { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0, near = c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2, w.z - Math.sin(w.h) * t)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
 renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
 function paint(dt: number) { mirrorsTurn = !mirrorsTurn; river.time.value += dt; if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
 let last = 0, shown = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];

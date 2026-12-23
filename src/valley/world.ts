@@ -81,7 +81,7 @@ export const STANDINS: Record<string, { front: number; back: number; wide: numbe
   elasmosaurus: { front: 7, back: 4, wide: 1.8, tall: 1.4, walk: 1.2, turn: 0.12, gap: 20 }, mosasaurus: { front: 5, back: 7, wide: 0.9, tall: 1.4, walk: 1.6, turn: 0.14, gap: 22 }, archelon: { front: 2.3, back: 2.3, wide: 2, tall: 1, walk: 0.35, turn: 0.1, gap: 9 }, pteranodon: { front: 1.2, back: 0.8, wide: 3, tall: 0.5, walk: 7, turn: 0.4, gap: 40 },
 };
 /** Which of those have a real model, and how far each may look round (radians). The rest are still grey stand-ins. */
-export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 } };
+export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 } };
 export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 330, z: 88, l: 32, r: 26, a: 0, kind: 'diplodocus' }, { x: 338, z: 88, l: 14, r: 7, a: 0, kind: 'velociraptor' }, { x: 262, z: 118, l: 9, r: 9, a: PI / 2, kind: 'stegosaurus' }, { x: 322, z: 41, l: 22, r: 7, a: 0, kind: 'parasaurolophus' },
   { x: -322, z: -72, l: 12, r: 10, a: 0, kind: 'therizinosaurus' }, { x: -268, z: -76, l: 7, r: 9, a: PI / 2, kind: 'parasaurolophus' },

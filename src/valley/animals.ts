@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { STEGOSAURUS } from './gaits';
+import { DIPLODOCUS, STEGOSAURUS } from './gaits';
 import { Walker4 } from './walk4';
 import { FINISHED } from './world';
 
@@ -51,6 +51,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[2.9, 1.25, 0], [0.6, 0.06, 1], 3.2, 26], feet: [[0.7, 0.4, 0], [0.15, 0.1, 1], 6, 24], hips: [[-0.1, 1.2, 0], [-1, 0.04, 0.35], 6, 26], shoulders: [[1.4, 1.2, 0], [1, 0.03, 0.75], 5.5, 26], plates: [[0, 2.1, 0], [-0.4, 0.4, 1], 6, 28], spikes: [[-3, 1.1, 0], [-0.8, 0.3, 1], 4, 26],
     },
     moves: moves(0.9, 0.15), cases: cases(0.9, 0.15),
+  },
+  diplodocus: {
+    title: 'Diplodocus', file: new URL('../../art/valley/diplodocus/diplodocus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, DIPLODOCUS), look: FINISHED.diplodocus, circle: 0.05, radius: 14, gap: [26, 14], shade: [1.2, 7.2, 2.9, 0.95, 0.6],
+    views: {
+      rear: [[0, 3, 0], [-1, 0.08, 0], 26, 24], rq: [[-2, 3, 0], [-1, 0.2, 0.8], 36, 32], side: [[-3.4, 3.4, 0], [0, 0.04, 1], 48, 30], front: [[2.4, 3.6, 0], [1, 0.04, 0], 26, 24], fq: [[0, 3.4, 0], [1, 0.12, 0.8], 36, 32], top: [[-3.4, 1, 0], [0, 1, 0.001], 48, 30], high: [[-2, 2.4, 0], [0.7, 0.75, 1], 44, 30],
+      head: [[7.4, 7, 0], [0.6, 0.06, 1], 6, 26], neck: [[5, 5, 0], [-0.1, 0.1, 1], 16, 28], feet: [[1.3, 0.7, 0], [0.15, 0.1, 1], 11, 26], hips: [[-0.1, 2.2, 0], [-1, 0.04, 0.35], 12, 26], shoulders: [[2.4, 2.2, 0], [1, 0.03, 0.75], 10, 26], tail: [[-6, 2, 0], [-0.5, 0.3, 1], 22, 30],
+    },
+    moves: moves(1.1, 0.06), cases: cases(1.1, 0.06),
   },
 };
 

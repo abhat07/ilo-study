@@ -26,15 +26,22 @@ def leg_loft(T, h, pk):
 
 
 def add_toes(m, T, k=.040):
-    """name, root x, y, angle out (deg), length, radius, height of the root, hoof length (0 = none)"""
+    """name, root x, y, angle out (deg), length, radius, height of the root, hoof length (0 = none, below 0 = a tall curved claw that long)"""
     for nm, x, y, ang, L, r, z0, hoof in T:
         m.group(nm, k); a = np.radians(ang); d = np.array([np.cos(a), np.sin(a), 0]); o = np.array([x, y, 0]); P = []
         for t in np.linspace(0, 1, 11):
-            z = z0 * (1 - t) ** 1.6 + (r * .66 if hoof else z0 * .42 + .012) * (1 - (1 - t) ** 1.6)
+            z = z0 * (1 - t) ** 1.6 + (r * .66 if hoof > 0 else r * .80 if hoof < 0 else z0 * .42 + .012) * (1 - (1 - t) ** 1.6)
             P.append((*(o + d * L * t)[:2], z, r * (1.06 - .06 * t), r * (.92 - .20 * t)))
         m.tube(nm, P, 0, wide=(-d[1], d[0], 0), n=130)
-        if hoof:
+        if hoof < 0:
+            e = np.array(P[-1][:3]); m.claws.append((e - d * r * .55 + [0, 0, r * .40], d + [0, 0, .12], d + [0, 0, -.52], -hoof, r * .78, r * .46, 'claw'))
+        elif hoof:
             e = np.array(P[-1][:3]); m.claws.append((e - d * r * .75 + [0, 0, .003], d + [0, 0, -.10], d + [0, 0, -.30], hoof * .78 + r * .5, r * .80, r * 1.18, 'hoof'))
+
+
+def teeth(m, n=8, k=5):
+    from bits import cone
+    V, F = join([cone(*t[:4], n=n, k=k) for t in m.teeth]); return join([(V, F), (V * [1, -1, 1], F[:, ::-1])])
 
 
 def claws(m):
@@ -140,7 +147,7 @@ def build(model, REG, want, er, tongue, smooth_it=(3, 2)):
     if '--smooth' not in A:
         import sculpt; V = sculpt.sculpt(V, F, m, out, opt('--scales'))
     V = settle(smooth(V, F, 1)); np.savez(f'{out}/skin.npz', V=V.astype('f4'), F=F.astype('i4'))
-    for n, (v, f) in dict(eye=eyeball(m.eye, er), tongue=tongue(), claw=claws(m)).items():
+    for n, (v, f) in dict(eye=eyeball(m.eye, er), tongue=tongue(), claw=claws(m), **({'tooth': teeth(m)} if hasattr(m, 'teeth') else {})).items():
         if n == 'claw': v = v.copy(); v[:, 2] = np.maximum(v[:, 2] - .008, .001)
         np.savez(f'{out}/{n}.npz', V=v.astype('f4'), F=f.astype('i4'))
     if '--groups' in A: np.savez(f'{out}/groups.npz', G=m.groups_at(V).astype('f4'), names=np.array(m.gn))
@@ -160,16 +167,17 @@ def leg_pose(P, w0, side, dx, J):
     m = (w0 * (P[:, 1] * side > 0) * S(.0, .14 * f, P[:, 1] * side))[:, None]; out = P.copy(); out[:, [0, 2]] = q * (1 - m) + r * m; return out
 
 
-def neck_pose(P, P0, NECK, hd, yaw, pitch, roll):
+def neck_pose(P, P0, NECK, hd, yaw, pitch, roll, **k):
     """Bend the neck along its length; everything on the head turns with its end as one piece."""
-    e = np.r_[NECK[-1], 0]; pr = np.array([e[0], 0, e[1]]) + np.array([[.5, 0, .2], [1.0, 0, .2], [.5, .3, .2], [.5, 0, .7]]); q = bend(pr, NECK, yaw, pitch, roll)
-    M = np.linalg.solve((pr[1:] - pr[0]), (q[1:] - q[0])); return bend(P, NECK, yaw, pitch, roll) * (1 - hd)[:, None] + ((P0 - pr[0]) @ M + q[0]) * hd[:, None]
+    e = np.r_[NECK[-1], 0]; pr = np.array([e[0], 0, e[1]]) + np.array([[.5, 0, .2], [1.0, 0, .2], [.5, .3, .2], [.5, 0, .7]]); q = bend(pr, NECK, yaw, pitch, roll, **k)
+    M = np.linalg.solve((pr[1:] - pr[0]), (q[1:] - q[0])); return bend(P, NECK, yaw, pitch, roll, **k) * (1 - hd)[:, None] + ((P0 - pr[0]) @ M + q[0]) * hd[:, None]
 
 
 def pose_files(pose, weights, split):
     """python pose.py INDIR OUTDIR [name=value ...]"""
     src, dst = sys.argv[1:3]; os.makedirs(dst, exist_ok=True); kw = {k: float(v) for k, v in (a.split('=') for a in sys.argv[3:])}; g = np.load(f'{src}/groups.npz'); G = dict(zip(g['names'], g['G'].T))
-    for n in ('skin', 'eye', 'tongue', 'claw'):
+    for n in ('skin', 'eye', 'tongue', 'claw', 'tooth'):
+        if not os.path.exists(f'{src}/{n}.npz'): continue
         d = dict(np.load(f'{src}/{n}.npz')); V = d['V'].astype(float); o = np.ones(len(V))
         w = weights(V, G) if n == 'skin' else ((V[:, 0] < split) * o, (V[:, 0] > split) * o, 0 * o) if n == 'claw' else (0 * o, 0 * o, o)
         d['V'] = pose(V, w, **kw).astype('f4'); np.savez(f'{dst}/{n}.npz', **d)
@@ -224,6 +232,7 @@ def paint_parts(D, PAL, er, iris=((232, 158, 40), (146, 66, 20), (250, 212, 104)
     V = np.load(f'{D}/claw.npz')['V']; t = by_t(len(V), 20, 26); m = noise(V * [1, 1, .3], .03, 5, 2)
     put('claw', np.c_[mix(PAL['hoof'] * np.ones((len(V), 1)), PAL['hoof2'], np.clip(.75 * S(.5, 1, t) + .35 * S(0, .5, m), 0, 1)), .45 + .1 * m])
     V = np.load(f'{D}/tongue.npz')['V']; put('tongue', np.c_[PAL['tongue'] * (1 + .3 * noise(V, .05, 9, 2))[:, None], np.full(len(V), .28)])
+    if os.path.exists(f'{D}/tooth.npz'): V = np.load(f'{D}/tooth.npz')['V']; put('tooth', np.c_[PAL['tooth'] * (.85 + .3 * noise(V, .02, 9, 2))[:, None], np.full(len(V), .32)])
     V = np.load(f'{D}/eye.npz')['V'].astype(float); V = np.abs(V) * [0, 1, 0] + V * [1, 0, 1]; o = (V.min(0) + V.max(0)) / 2; o[1] = V[:, 1].min() + er
     q = (V - o) / er; f = np.array(look); f /= np.linalg.norm(f); fx = np.array([f[1], -f[0], 0]); fx = fx - f * (fx @ f); fx /= np.linalg.norm(fx); fz = np.cross(f, fx)
     a, b = q @ fx, q @ fz; r = np.hypot(a, b); th = np.arctan2(b, a)
@@ -246,6 +255,7 @@ def parts(D, H, m, er, tongue):
     b = np.clip((q[:, 1] - .80) / .20, 0, 1); V = q * (1 + .05 * b[:, None]) * er + m.eye; i = np.arange((k_ - 1) * n_); j = (i // n_) * n_ + (i + 1) % n_; F = np.vstack([np.c_[i, i + n_, j], np.c_[j, i + n_, j + n_]])[:, ::-1]
     uv = np.c_[.75 + q[:, 0] * .235, .75 + q[:, 2] * .235]; out['eye'] = np.vstack([V, V * [1, -1, 1]]), np.vstack([F, F[:, ::-1] + len(V)]), np.vstack([uv, uv])
     C, G = tongue(); lo, hi = C.min(0), C.max(0); out['tongue'] = C, G, np.c_[(C[:, 0] - lo[0]) / (hi[0] - lo[0]) * .48 + .01, (C[:, 1] - lo[1]) / (hi[1] - lo[1]) * .2 + .01]
+    if hasattr(m, 'teeth'): C, G = teeth(m, 5, 3); out['tooth'] = C, G, np.tile([.75, .25], (len(C), 1)) + .1 * np.random.default_rng(1).uniform(-1, 1, (len(C), 2))
     Vs, Fs, Us, o = [], [], [], 0
     for V, F, U in out.values(): Vs.append(V); Fs.append(F + o); Us.append(U); o += len(V)
     np.savez(f'{D}/parts.npz', V=np.vstack(Vs).astype('f4'), F=np.vstack(Fs).astype('i4'), U=np.vstack(Us).astype('f4'))
@@ -256,6 +266,7 @@ def parts(D, H, m, er, tongue):
     q = np.stack([(U - .75) / .235, 0 * U, (Vv - .75) / .235], -1).reshape(-1, 3); q[:, 1] = np.sqrt(np.clip(1 - q[:, 0] ** 2 - q[:, 2] ** 2, 0, 1)); half = slice(n, None) if Vh[n:, 1].mean() > 0 else slice(0, n)
     r = Vh[half] - m.eye; r /= np.linalg.norm(r, axis=1)[:, None]; Ce = np.load(f'{H}/eye.npz')['C'][half]; dd, i = cKDTree(r).query(q, k=3); w = 1 / (dd + 1e-4)
     fill((U >= .5) & (Vv > .5), (Ce[i][..., :3] * w[..., None]).sum(1) / w.sum(1)[:, None], .10); fill(Vv <= .5, PAL['tongue'] * (1 + .3 * nz)[:, None], .28)
+    if hasattr(m, 'teeth'): fill((U >= .5) & (Vv <= .5), PAL['tooth'] * (.85 + .3 * nz)[:, None], .32)
     Image.fromarray((np.clip(img, 0, 1) ** (1 / 2.2) * 255).astype('u1')).save(f'{D}/parts_col.png')
     o = np.zeros((Z, Z, 3)); o[..., 0] = 1; o[..., 1] = rough; Image.fromarray((o * 255).astype('u1')).save(f'{D}/parts_orm.png')
 

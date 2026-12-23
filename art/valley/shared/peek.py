@@ -1,5 +1,5 @@
 """Two-second grey preview without Blender, for shape work: python peek.py OUT.jpg BUILDDIR --set body [--only a,b] [--px 300]"""
-import argparse, numpy as np
+import os, argparse, numpy as np
 from numba import njit
 from PIL import Image
 from sdf import normals
@@ -37,7 +37,8 @@ if __name__ == '__main__':
     from views import SETS
     a = argparse.ArgumentParser(); a.add_argument('out'); a.add_argument('dir'); a.add_argument('--set', default='body'); a.add_argument('--only', default=''); a.add_argument('--px', type=int, default=260); a = a.parse_args()
     P, N, C, T, n0 = [], [], [], [], 0
-    for n, c in (('skin', .43), ('eye', .06), ('claw', .32), ('tongue', .35)):
+    for n, c in (('skin', .43), ('eye', .06), ('claw', .32), ('tongue', .35), ('tooth', .62)):
+        if n == 'tooth' and not os.path.exists(f'{a.dir}/{n}.npz'): continue
         m = np.load(f'{a.dir}/{n}.npz'); V, F = m['V'].astype(float), m['F'].astype(np.int64)
         P.append(V); N.append(normals(V, F)); T.append(F + n0); n0 += len(V); C.append(m['C'][:, :3].astype(float) if 'C' in m.files else np.full((len(V), 3), c))
     P, N, C, T = map(np.vstack, (P, N, C, T))

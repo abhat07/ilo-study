@@ -15,7 +15,7 @@ o = np.full((H, W, 3), 255, np.uint8)
 o[m] = (222, 219, 212); o[sil & ~m] = (246, 200, 190)
 o[e(sil)] = (200, 60, 40); o[e(m)] = (40, 60, 90)
 im = Image.fromarray(o); dr = ImageDraw.Draw(im)
-dr.text((1500, 20), 'Red: outline measured from Hartman skeletal (mid-stride). Blue/grey: this model, neutral stance.', fill=(60, 60, 60), font_size=26)
+dr.text((W - 1000, 20), getattr(__import__('views'), 'CREDIT', 'Red: outline measured from Hartman skeletal (mid-stride). Blue/grey: this model, neutral stance.'), fill=(60, 60, 60), font_size=26)
 im.resize((W * 2 // 3, H * 2 // 3), 3).save(sys.argv[3])
 for d_ in AT:
     x = int(X0 - d_ * S); q = lambda a: ((G - np.where(a[:, x])[0].min()) / S, (G - np.where(a[:, x])[0].max()) / S)

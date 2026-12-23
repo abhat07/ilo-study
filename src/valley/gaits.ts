@@ -13,3 +13,19 @@ export const STEGOSAURUS: Gait4 = {
   neck: { ...GAIT4.neck, share: [0.24, 0.24, 0.22, 0.18, 0.12], rest: [0, 0, 0, 0, 0] }, look: { yaw: 0.85, up: 0.22, less: 0.06 }, lid: [0.829, -0.559], jaw: 0.8 * D, flank: [0.02, 0.05, 0.02],
   tail: { quick: [10, 7], wander: 0.12, turn: 0.10, wave: 0.016 },
 };
+
+/** A pillar leg: the foot stays nearly flat and the sole hardly shows behind. */
+const PILLAR: Partial<Gait4['hind']> = { peel: [[-1.05, -27], [-0.70, -12], [-0.34, 0]], air: [[0, -23], [0.2, -30], [0.5, -17], [0.82, 1], [1, 4]], curl: [[0, 23], [0.36, -3], [0.6, -7], [0.87, 0], [1, 0]] };
+
+/** Long slow steps, a neck held up in a curve (the model's is low and level), and a tail carried off the ground that swings from joint to joint. */
+export const DIPLODOCUS: Gait4 = {
+  ...GAIT4, speed: 1.1, stride: 1.95, pivot: 1.25, crouch: 0.05, bob: 0.014, sway: [0.060, 0.055], roll: [2.2 * D, 1.7 * D], yaw: [2.6 * D, 1.9 * D], blade: 8 * D, nod: 0.7 * D,
+  hind: leg(GAIT4.hind, 1.45, { ...PILLAR, heel: -0.60, tip: 0.40, mid: -0.08, lift: 0.08 }), fore: leg(GAIT4.fore, 1.35, { ...PILLAR, heel: -0.34, tip: 0.10, mid: 0.04, lift: 0.09 }), stand: [-0.17, 0.15, 0.18, -0.16],
+  trunk: 2.5, least: 1.0, clock: 0.7, swing: [1.5, 0.36], astray: 0.24, out: 0.045, span: 1.5, arm: 0.9, spin: 0.05,
+  neck: {
+    names: ['neck1', 'neck2', 'neck3', 'neck4', 'neck5', 'neck6', 'neck7', 'neck8', 'neck9', 'head'], share: [0.10, 0.12, 0.12, 0.12, 0.11, 0.10, 0.09, 0.09, 0.08, 0.07], steady: [0.5, 0.3, 0.2, 0.1, 0, 0, 0, -0.05, -0.1, -0.05],
+    rest: [3.4, 6.8, 13.6, 11, 5, 1, -5, -18, -10, -1].map((a) => a * D), // the curve measured from the skeletal drawing, a little lower
+  },
+  look: { yaw: 0.95, up: 0.22, less: 0.08 }, lid: [0.616, -0.788], jaw: 0.6 * D, flank: [0.035, 0.08, 0.03],
+  tail: { quick: [5, 3.6], wander: 0.05, turn: 0.28, wave: 0.011 },
+};

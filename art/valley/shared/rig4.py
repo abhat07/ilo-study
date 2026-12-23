@@ -87,8 +87,14 @@ class Rig:
         # ---- hooves, eyes, tongue: each piece stays rigid
         pt = np.where(~sk)[0]; f = np.searchsorted(pt, F[(M[F] == 2).all(1)]); Q = P[pt]; key = np.round(Q / 2e-5).astype(np.int64); _, fi, iv = np.unique(key, axis=0, return_index=True, return_inverse=True); f = iv.ravel()[f]; nc, lab = connected_components(coo_matrix((np.ones(len(f) * 3), (f.ravel(), np.roll(f, 1, 1).ravel())), (len(fi),) * 2), False); lab = lab[iv.ravel()]; cnt = {}; eye = np.array(m.eye)
         for c in range(nc):
-            i = np.where(lab == c)[0]; ce = Q[i].mean(0); sd = 'L' if ce[1] > 0 else 'R'; k_ = ('fingers' if ce[0] > xm else 'toes') + sd if ce[2] < .3 * a else 'eye' + sd if np.linalg.norm(ce * [1, sg_(ce[1]), 1] - eye) < 1.2 * s.ER else 'jaw'; W[pt[i]] = 0; W[pt[i], ix[k_]] = 1; cnt[k_] = cnt.get(k_, 0) + 1
+            i = np.where(lab == c)[0]; ce = Q[i].mean(0); sd = 'L' if ce[1] > 0 else 'R'; k_ = ('fingers' if ce[0] > xm else 'toes') + sd if ce[2] < .3 * a else 'eye' + sd if np.linalg.norm(ce * [1, sg_(ce[1]), 1] - eye) < 1.2 * s.ER else 'head' if s.upper(ce) else 'jaw'; W[pt[i]] = 0; W[pt[i], ix[k_]] = 1; cnt[k_] = cnt.get(k_, 0) + 1
         print('pieces', cnt, '| weights add up to', W.sum(1).min().round(4), '..', W.sum(1).max().round(4)); return W, drop
+
+    def upper(s, c):
+        """Is this piece a tooth of the upper row?"""
+        T = getattr(s.m, 'teeth', None)
+        if not T: return False
+        d = [np.linalg.norm((t[0] + t[1]) / 2 - c * [1, sg_(c[1]), 1]) for t in T]; k = int(np.argmin(d)); return d[k] < .02 and T[k][4]
 
     def caps(s, P, F, W, M, drop):
         """Leaving out the triangles that join the lips opens a rim on each side: close each with the smallest surface that fits, in the colour of DARK."""
