@@ -138,6 +138,8 @@ export const thinning = (x: number) => smooth(-60, -110, x);
 
 // ---- plants: the bend's own list, unchanged, where its camera can see, then each new place from its own random numbers so that one never moves another
 let cache: Plant[] | undefined;
+/** The same list, worked out earlier in a worker (layout.ts). */
+export const usePlants = (list: Plant[]) => { cache = list; };
 export function plants(): Plant[] {
   if (cache) return cache;
   const out = bend.plants().filter((p) => leave(p.x, p.z) < 0.5).map((p) => (leave(p.x, p.z) ? { ...p, y: height(p.x, p.z) } : p)).filter((p) => !leave(p.x, p.z) || spot(p.x, p.z).d > (p.kind === 'horsetail' ? -0.6 : 2)), grid = new Map<number, Plant[]>(), G = 6, key = (i: number, j: number) => i * 65536 + j;

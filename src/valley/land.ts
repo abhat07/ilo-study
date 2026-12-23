@@ -1,43 +1,21 @@
-// The ground and water meshes, built from the numbers in river.ts.
+// The ground and water meshes, built from the numbers in layout.ts.
 import * as THREE from 'three';
-import { outside } from './river';
-import { drifts, FALL, height, layered, noise, random, sea, spot, toAnimals, toNests, WATER } from './world';
+import { landNumbers, type Land } from './layout';
+import { FALL, random, WATER } from './world';
 import { ROCK } from './stones';
-import { clamp, lerp, smooth } from './motion';
+import { smooth } from './motion';
 import type { Sky } from './sky';
 
-/** Lines of the ground's grid in one direction: the approved bend's own (300 of them, close in the middle), split where they are too far apart for the new places, then carried on ever more widely. */
-function lines(middle: number, from: number, to: number, gap: number, ends: [number, number]) {
-  const out: number[] = [], near = 105, far = 420; for (let i = 0; i < 300; i++) { const u = (i / 299) * 2 - 1; out.push(middle + near * u + (far - near) * u ** 5); }
-  for (let x = out[0], w = 4; x > ends[0]; w *= x > from ? 1 : 1.13) out.unshift((x -= x > from ? gap : w)); for (let x = out[out.length - 1], w = 4; x < ends[1]; w *= x < to ? 1 : 1.13) out.push((x += x < to ? gap : w));
-  return out.flatMap((x, i) => { const g = (out[i + 1] ?? x) - x, n = x > from && x < to ? Math.ceil(g / gap - 0.01) : 1; return Array.from({ length: Math.max(1, n) }, (_, k) => x + (g * k) / Math.max(1, n)); });
+const attr = (g: THREE.BufferGeometry, name: string, a: Float32Array, size: number) => g.setAttribute(name, new THREE.BufferAttribute(a, size));
+const bound = (g: THREE.BufferGeometry, box: number[]) => { const a = new THREE.Vector3(box[0], box[1], box[2]), b = new THREE.Vector3(box[3], box[4], box[5]); g.boundingBox = new THREE.Box3(a, b); g.boundingSphere = new THREE.Sphere(a.clone().add(b).multiplyScalar(0.5), a.distanceTo(b) / 2); };
+/** The ground in blocks that share their points, so there are no seams. */
+export function ground(l: Land = landNumbers()) {
+  const at = { position: new THREE.BufferAttribute(l.pos, 3), normal: new THREE.BufferAttribute(l.nor, 3), shore: new THREE.BufferAttribute(l.edge, 2), cover: new THREE.BufferAttribute(l.cover, 4), kind: new THREE.BufferAttribute(l.kind, 3) };
+  return l.ground.map(({ index, box }) => { const g = new THREE.BufferGeometry(); for (const [name, b] of Object.entries(at)) g.setAttribute(name, b); g.setIndex(new THREE.BufferAttribute(index, 1)); bound(g, box); return g; });
 }
-const XS = lines(-5, -470, 830, 1.7, [-1250, 1900]), ZS = lines(-10, -190, 140, 1.7, [-1400, 420]), BLOCK = 56;
-/** The grid cut into blocks, so that only what the camera sees is drawn. `f` gets the first and last column and row of each. */
-const blocks = <T>(f: (i0: number, i1: number, j0: number, j1: number) => T | undefined) => { const r: T[] = []; for (let j = 0; j < ZS.length - 1; j += BLOCK) for (let i = 0; i < XS.length - 1; i += BLOCK) { const t = f(i, Math.min(i + BLOCK, XS.length - 1), j, Math.min(j + BLOCK, ZS.length - 1)); if (t) r.push(t); } return r; };
-/** Each point carries `shore`: metres from the water's edge (negative in it) and how gently the bank slopes; `cover`; and `kind`: sand, rock, metres of sea over it. The blocks share their points, so there are no seams. */
-export function ground() {
-  const w = XS.length, n = w * ZS.length, pos = new Float32Array(n * 3), edge = new Float32Array(n * 2), kind = new Float32Array(n * 3), cover = new Float32Array(n * 4); // litter, trodden by animals, damp hollows, low moss
-  for (let k = 0; k < n; k++) {
-    const x = XS[k % w], z = ZS[Math.floor(k / w)], s = spot(x, z), v = s.leave; pos.set([x, height(x, z, s), z], k * 3); edge.set([s.d, s.soft], k * 2); kind.set([s.sand, s.rock, s.d < 0 ? s.sea * s.deep : x > 500 && s.d < 9 && s.rock < 0.05 ? -clamp(1 - sea(x, z) / 8, 0, 1) : 0], k * 3); /* the last: metres of sea over it, or below zero on the beach: -1 at the sea's edge, 0 8 m up */ if (s.sea === 1 || z < -480 || z > 260) { cover[k * 4] = 1; continue; }
-    const wood = smooth(-150, -225, x), out = lerp(s.soft > 0.5 ? outside(x, z) : 1, wood, v), open = v * smooth(150, 200, x), way = s.soft > 0.5 ? toAnimals(x, z) : 99, drift = lerp(layered(x * 0.13, z * 0.13), 0.2 + 0.45 * drifts(x, z), open), clear = Math.min(way + open * (0.5 + (layered(x * 0.09 + 60, z * 0.09) - 0.42) * 11), toNests(x, z) < 6 ? Math.max(0, toNests(x, z)) : 99), /* growth creeps over the tracks here and there, or each would be a neat bare ring */ damp = smooth(0.5, 0.72, layered(x * 0.055 + 40, z * 0.09));
-    cover.set([clamp(Math.max((0.42 + 0.58 * smooth(0.28, 0.6, drift)) * smooth(0.6, 5.5, clear), smooth(0.2, 0.8, out)) * smooth(s.soft > 0.5 ? 3 : 0.8, s.soft > 0.5 ? 8 : 3, s.d), 0, 1), smooth(2.6, 0.5, clear + (noise(x * 0.6, z * 0.6) - 0.5) * 1.4), damp * (1 - 0.8 * out) * (1 - s.sand), (0.35 + 0.65 * smooth(0.3, 0.62, layered(x * 0.1 + 9, z * 0.1))) * smooth(0.4, 4.5, clear) * (1 - 0.55 * wood * v)], k * 4);
-  }
-  const nor = new Float32Array(n * 3), y = (i: number, j: number) => pos[(j * w + i) * 3 + 1]; for (let j = 0; j < ZS.length; j++) for (let i = 0; i < w; i++) { const a = Math.max(0, i - 1), b = Math.min(w - 1, i + 1), c = Math.max(0, j - 1), d = Math.min(ZS.length - 1, j + 1), gx = (y(b, j) - y(a, j)) / (XS[b] - XS[a]), gz = (y(i, d) - y(i, c)) / (ZS[d] - ZS[c]), l = Math.hypot(gx, 1, gz); nor.set([-gx / l, 1 / l, -gz / l], (j * w + i) * 3); }
-  const at = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 3), shore: new THREE.BufferAttribute(edge, 2), cover: new THREE.BufferAttribute(cover, 4), kind: new THREE.BufferAttribute(kind, 3) };
-  return blocks((i0, i1, j0, j1) => {
-    const index: number[] = []; let lo = Infinity, hi = -Infinity; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const h = y(i, j); lo = Math.min(lo, h); hi = Math.max(hi, h); if (i < i1 && j < j1) { const a = j * w + i; index.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); } }
-    const g = new THREE.BufferGeometry(); for (const [name, b] of Object.entries(at)) g.setAttribute(name, b); g.setIndex(index); bound(g, i0, i1, j0, j1, lo, hi); return g;
-  });
-}
-const bound = (g: THREE.BufferGeometry, i0: number, i1: number, j0: number, j1: number, lo: number, hi: number) => { const a = new THREE.Vector3(XS[i0], lo, ZS[j0]), b = new THREE.Vector3(XS[i1], hi, ZS[j1]); g.boundingBox = new THREE.Box3(a, b); g.boundingSphere = new THREE.Sphere(a.clone().add(b).multiplyScalar(0.5), a.distanceTo(b) / 2); };
 /** The water's surface, only where there is some: river, marsh, lagoon and sea, all at one height so that one mirror serves them. */
-export function water() {
-  return blocks((i0, i1, j0, j1) => {
-    const w = i1 - i0 + 1, h = j1 - j0 + 1, pos: number[] = [], edge: number[] = [], flow: number[] = [], salt: number[] = [], index: number[] = [];
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = XS[i0 + i], z = ZS[j0 + j], s = spot(x, z); pos.push(x, WATER, z); edge.push(s.d, s.soft); flow.push(...s.flow); salt.push(s.sea); if (i && j) { const a = (j - 1) * w + i - 1, t = [a, a + w, a + 1, a + 1, a + w, a + w + 1]; if (t.some((v) => edge[v * 2] < 4)) index.push(...t); } }
-    if (!index.length) return undefined; const g = new THREE.BufferGeometry(), f = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); f('position', pos, 3); f('shore', edge, 2); f('flow', flow, 2); f('salt', salt, 1); f('normal', pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3); g.setIndex(index); bound(g, i0, i1, j0, j1, WATER, WATER); return g;
-  });
+export function water(l: Land = landNumbers()) {
+  return l.water.map((w) => { const g = new THREE.BufferGeometry(); attr(g, 'position', w.pos, 3); attr(g, 'shore', w.edge, 2); attr(g, 'flow', w.flow, 2); attr(g, 'salt', w.salt, 1); attr(g, 'normal', w.nor, 3); g.setIndex(new THREE.BufferAttribute(w.index, 1)); bound(g, w.box); return g; });
 }
 
 /** Four layers of smooth repeating noise in one small picture: far cheaper for the graphics chip than working noise out at every pixel. */
@@ -87,7 +65,7 @@ export function groundMaterial(pic: (name: string, colour?: boolean) => THREE.Te
 /** The river: its own depth colour near the edges and in the middle, ripples running downstream, and a mirror picture of the trees and sky. */
 export class River {
   readonly mesh = new THREE.Group(); private mirror = new THREE.WebGLRenderTarget(960, 600, { type: THREE.HalfFloatType, samples: 2 }); private cam = new THREE.PerspectiveCamera(); private to = { value: new THREE.Matrix4() }; readonly time = clock; private plane = new THREE.Plane(); /** 0 by day, 1 by moonlight. */ readonly night = { value: 0 };
-  constructor(pic: (name: string, colour?: boolean) => THREE.Texture, sky: Sky) {
+  constructor(pic: (name: string, colour?: boolean) => THREE.Texture, sky: Sky, numbers?: Land) {
     const ripple = pic('ripple-normal', false); ripple.wrapS = ripple.wrapT = THREE.RepeatWrapping; const m = new THREE.MeshStandardMaterial({ roughness: 0.13, transparent: true, envMapIntensity: 0 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { cloud: { value: cloud }, ripple: { value: ripple }, mirror: { value: this.mirror.texture }, toMirror: this.to, time: this.time, deep: sky.water, brine: sky.brine, shine: sky.shine, night: this.night });
@@ -117,7 +95,7 @@ export class River {
           outgoingLight = totalDiffuse * (1. - k) + seen * k + reflectedLight.directSpecular * shine; diffuseColor.a = max(diffuseColor.a, k * smoothstep(0., .12, deepness)); outgoingLight = mix(outgoingLight, totalDiffuse / max(diffuseColor.rgb, vec3(.004)) * .55, foam); diffuseColor.a = max(diffuseColor.a, foam); outgoingLight += vec3(.02, .30, .46) * foam * foam * vSalt * night * .8; /* at night, tiny living things light up where the water breaks */
           #include <opaque_fragment>`);
     };
-    for (const g of water()) { const b = new THREE.Mesh(g, m); b.receiveShadow = true; this.mesh.add(b); }
+    for (const g of water(numbers)) { const b = new THREE.Mesh(g, m); b.receiveShadow = true; this.mesh.add(b); }
   }
   /** Is any water in the picture? */
   seen(view: THREE.Frustum) { return this.mesh.children.some((b) => view.intersectsBox((b as THREE.Mesh).geometry.boundingBox!)); }

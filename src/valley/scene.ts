@@ -9,7 +9,8 @@ import { Herd, type Home, type Member } from './herd';
 import { Flyer } from './fly';
 import { Flora, leafy, parting, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
-import { LANDMARKS, STANDINS, STOPS } from './world';
+import { landNumbers, packPlants, unpackPlants, type Land } from './layout';
+import { LANDMARKS, STANDINS, STOPS, usePlants } from './world';
 export { homesFor } from './herd';
 import { Sky } from './sky';
 import { Stander } from './stand';
@@ -18,6 +19,17 @@ import { boulders, nests, rockMaterial } from './stones';
 const V3 = THREE.Vector3, SWAP = 34; // metres from the camera to the nearest part of an animal where it changes to its light copy
 const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow
 const farFile = (kind: string) => new URL(`../../art/valley/pack/${kind}-far.glb`, import.meta.url).href;
+/** One part of the layout from a worker; worked out here instead if the browser can't start one. */
+function layoutPart(job: 'land', signal: AbortSignal): Promise<Land>; function layoutPart(job: 'plants', signal: AbortSignal): Promise<Float64Array>;
+async function layoutPart(job: 'land' | 'plants', signal: AbortSignal): Promise<Land | Float64Array> {
+  try {
+    return await new Promise((done, no) => {
+      const w = new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' }); w.postMessage(job);
+      w.onmessage = (e) => done(e.data); w.onerror = (e) => { w.terminate(); no(new Error(e.message || 'The layout worker did not start')); };
+      signal.addEventListener('abort', () => { w.terminate(); no(signal.reason); }, { once: true });
+    });
+  } catch (e) { signal.throwIfAborted(); console.warn(e); return job === 'land' ? landNumbers() : packPlants(); }
+}
 export type Animal = Member & { body: Body; full: THREE.SkinnedMesh[]; light: THREE.SkinnedMesh[] };
 export interface Options {
   /** Closes the valley: stops drawing, takes every listener off and gives the graphics memory back. Works while it is still opening too. */
@@ -42,16 +54,25 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     renderer.dispose(); renderer.forceContextLoss(); el.remove();
   }, { once: true });
   el.addEventListener('webglcontextlost', () => { if (!signal.aborted) onLost?.(); });
-  const sky = new Sky(renderer, scene), sun = sky.light, opening = performance.now();
+  const opening = performance.now(), landed = layoutPart('land', signal), grown = layoutPart('plants', signal); landed.catch(() => {}); grown.catch(() => {}); // both awaited below
+  const models: Record<string, Model> = {}, lights: Record<string, THREE.BufferGeometry[]> = {}, coming = new Map<string, Promise<void>>();
+  /** Loads a kind once. One that can't be fetched (offline, never seen here before) is left out and tried again next time, so the others still come. */
+  const fetchKind = (kind: string) => {
+    if (!coming.has(kind)) coming.set(kind, Promise.all([load(KINDS[kind]), open(farFile(kind))]).then(([m, far]) => { lights[kind] = []; far.traverse((o) => { if ((o as THREE.Mesh).isMesh) lights[kind].push((o as THREE.Mesh).geometry); }); models[kind] = m; }, (e: unknown) => { coming.delete(kind); console.warn(e); }));
+    return coming.get(kind)!;
+  };
+  for (const h of homes) void fetchKind(h.kind);
+  const sky = new Sky(renderer, scene), sun = sky.light;
   const manager = new THREE.LoadingManager(), pictures = new Promise<void>((done, no) => { manager.onLoad = done; manager.onError = (url) => no(new Error(`Could not load ${url}`)); }); pictures.catch(() => {}); // awaited below
   const pic = (name: string, colour = true) => { const t = new THREE.TextureLoader(manager).load(new URL(`../../art/valley/scene/${name}.webp`, import.meta.url).href); t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const land = new THREE.Group(), soil = groundMaterial(pic);
-  await breath(); for (const g of ground()) { const m = new THREE.Mesh(g, soil); m.receiveShadow = true; m.renderOrder = 1; /* after plants and animals: ground they hide costs nothing */ land.add(m); } scene.add(land);
+  const numbers = await landed; signal.throwIfAborted(); for (const g of ground(numbers)) { const m = new THREE.Mesh(g, soil); m.receiveShadow = true; m.renderOrder = 1; /* after plants and animals: ground they hide costs nothing */ land.add(m); } scene.add(land);
   const laid = performance.now(); await breath();
-  const river = new River(pic, sky), rocks = rockMaterial(pic); scene.add(river.mesh, boulders(rocks), nests(soil)); await breath();
+  const river = new River(pic, sky, numbers), rocks = rockMaterial(pic); scene.add(river.mesh, boulders(rocks), nests(soil)); await breath();
   const bark = pic('bark-colour'), grain = pic('bark-normal', false); for (const t of [bark, grain]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const leafC = pic('leaf-colour'), leafN = pic('leaf-normal', false);
   const part = (m: THREE.MeshStandardMaterial, tall: boolean) => (tall ? parting(m) : m);
+  usePlants(unpackPlants(await grown)); signal.throwIfAborted(); await breath();
   const flora = new Flora((relief, tall) => ({
     leaf: part(leafy(new THREE.MeshStandardMaterial({ color: new THREE.Color(1.3, 1.42, 1.0), map: leafC, normalMap: relief ? leafN : null, vertexColors: true, roughness: 0.72, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), 0.5), tall),
     wood: part(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: relief ? grain : null, normalScale: new THREE.Vector2(1.3, 1.3), vertexColors: true, roughness: 0.92 }), tall),
@@ -59,19 +80,14 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   const planted = performance.now(), flies = new Fireflies(), falls = new Falls(), contact = new Contact(400);
   scene.add(falls.group, flora.group, flies.points, contact.mesh); await breath();
 
-  const models: Record<string, Model> = {}, lights: Record<string, THREE.BufferGeometry[]> = {};
   let herd = new Herd(0, () => { throw new Error('nobody'); }, []), animals: Animal[] = [];
-  async function fetchKind(kind: string) {
-    if (models[kind]) return; const [m, far] = await Promise.all([load(KINDS[kind]), open(farFile(kind))]); signal.throwIfAborted();
-    lights[kind] = []; far.traverse((o) => { if ((o as THREE.Mesh).isMesh) lights[kind].push((o as THREE.Mesh).geometry); }); models[kind] = m;
-  }
   /** Puts these animals in the valley, each at the start of its route; whoever was there leaves. */
   async function show(next: Home[]) {
-    homes = next; await Promise.all([...new Set(next.map((p) => p.kind))].map(fetchKind)); if (homes === next) settle();
+    homes = next; await Promise.all(next.map((p) => fetchKind(p.kind))); signal.throwIfAborted(); if (homes === next) settle();
   }
   function settle() {
-    gaze.look(); for (const a of animals) { scene.remove(a.body.root); a.full[0].skeleton.dispose(); } const made: Body[] = [];
-    herd = new Herd(homes.length, (kind, seed) => { const b = copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }, homes); animals = herd.members.map((m, i) => {
+    const here = homes.filter((h) => models[h.kind]); gaze.look(); for (const a of animals) { scene.remove(a.body.root); a.full[0].skeleton.dispose(); } const made: Body[] = [];
+    herd = new Herd(here.length, (kind, seed) => { const b = copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }, here); animals = herd.members.map((m, i) => {
       const full = skins(made[i].root), light = full.map((f, k) => { const l = new THREE.SkinnedMesh(lights[m.kind][k], f.material); l.bind(f.skeleton, f.bindMatrix); l.frustumCulled = false; l.receiveShadow = l.castShadow = true; f.castShadow = false; f.parent!.add(l); return l; }); // the light copy also casts the full one's shadow
       return Object.assign(m, { body: made[i], full, light });
     });
@@ -100,14 +116,14 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   function dress() { for (const a of animals) { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0, near = c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y), w.z - Math.sin(w.h) * t)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
   renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
   function paint(dt: number) { if (still) dt = 0; mirrorsTurn = !mirrorsTurn; river.time.value += dt; if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
-  let last = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];
+  let last = 0, begun = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];
   function frame(now: number) {
-    const was = last, ms = Math.min(100, now - last); last = now; advance(ms / 1000); paint(ms / 1000); if (now - was < 400) times.push(ms); /* longer means the page was hidden, not that the Mac is slow */ if (times.length > 120) times.shift();
+    const was = last, ms = Math.min(100, now - last); last = now; advance(ms / 1000); paint(ms / 1000); if (now - was < 400 && now - begun > 3000) times.push(ms); /* the first seconds are the page settling */ /* longer means the page was hidden, not that the Mac is slow */ if (times.length > 120) times.shift();
     // a Mac without a fan slows down when hot: if more than 10 frames in 120 are late, draw a little less finely, down to 1.5 pixels a point, until the page is opened again
     if (times.length === 120 && sharp > 1.5 && times.filter((t) => t > 25).length > 10) { sharp -= 0.25; times.length = 0; size(); }
   }
   function size(w = host.clientWidth, h = host.clientHeight, ratio = sharp, style = true) { if (!w || !h) return; renderer.setPixelRatio(ratio); renderer.setSize(w, h, style); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-  const run = (on = true) => { last = performance.now(); renderer.setAnimationLoop(on && !signal.aborted ? frame : null); };
+  const run = (on = true) => { begun = last = performance.now(); renderer.setAnimationLoop(on && !signal.aborted ? frame : null); };
 
   await Promise.all([show(homes), pictures]); signal.throwIfAborted();
   size(); const box = new ResizeObserver(() => size()); box.observe(host); signal.addEventListener('abort', () => box.disconnect());
@@ -116,7 +132,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   run();
   return {
     show, gaze, sky, renderer, scene, land, river, flora, contact, advance, paint, size, run, opening: { ground: laid - opening, plants: planted - laid, all: performance.now() - opening },
-    get animals() { return animals; }, get herd() { return herd; }, get homes() { return homes; }, get sharp() { return sharp; }, get fps() { return Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0)); },
+    get animals() { return animals; }, get herd() { return herd; }, get homes() { return homes; }, /** Kinds that couldn't be loaded. */ get missing() { return [...new Set(homes.map((h) => h.kind))].filter((k) => !models[k]); }, get sharp() { return sharp; }, get fps() { return times.length ? Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0)) : 0; },
     /** Glide to a landmark; `id` as in ready.ts. */
     place(id: string) { const [x, z] = LANDMARKS[id.replace('-', ' ') as keyof typeof LANDMARKS]; gaze.travel(id === 'waterfall' ? { x: -380, z, far: 40 } : { x, z, far: 44 }); /* a dead tree hides the fall from straight on */ },
     /** Glide to one of this kind; asked again, to the next one. */
