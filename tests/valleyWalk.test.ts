@@ -3,7 +3,7 @@ import type { Command } from '../src/valley/motion';
 import { Walker, type Joint } from '../src/valley/walk';
 import { Walker4 } from '../src/valley/walk4';
 import joints from '../art/valley/baryonyx/baryonyx-walk-joints.json';
-import { NEW, soles } from './helpers/valleyRoutes';
+import { landing, NEW, soles, walkerOf } from './helpers/valleyRoutes';
 import joints4 from '../art/valley/triceratops/triceratops-walk-joints.json';
 
 const runs: Record<string, (t: number) => { speed: number; turn: number }> = {
@@ -59,14 +59,14 @@ it.each(Object.keys(runs4))('Triceratops %s: one foot up at most, no skid on lan
 });
 
 it.each(Object.keys(NEW) as (keyof typeof NEW)[])('%s walks, turns, turns on the spot, stops, sets off and looks round: one foot up, feet stay put and above ground', (kind) => {
-  const { joints: js, gait, speed: v, turn: r } = NEW[kind], long = kind === 'diplodocus' ? 1.5 : 1;
+  const { joints: js, speed: v, turn: r } = NEW[kind], long = kind === 'diplodocus' ? 1.5 : 1;
   const runs: Record<string, (t: number) => Command> = { walk: () => ({ speed: v, turn: 0 }), slow: () => ({ speed: v / 2, turn: 0 }), turn: (t) => ({ speed: v * 0.9, turn: t < 8 * long ? r : -r }), spot: (t) => ({ speed: 0, turn: t < 9 * long ? r * 1.1 : 0 }), stop: (t) => ({ speed: t < 5 * long ? v : t < 10.5 * long ? 0 : v, turn: 0 }), look: (t) => ({ speed: v, turn: 0, lookYaw: Math.sin(t * 0.9), lookPitch: Math.sin(t * 0.63) * 0.4 }) };
   for (const [name, run] of Object.entries(runs)) {
-    const w = new Walker4(js, 1, gait), creep = soles({ kind, walker: w }); let steps = 0, up = false;
+    const w = walkerOf(kind, 1), creep = soles({ kind, walker: w }); let steps = 0, up = false;
     for (let i = 0; i < 16 * long * 60; i++) {
       w.step(1 / 60, run(i / 60)); const air = w.feet.filter((f) => f.swing).length; if (air && !up) steps++; up = air > 0;
       expect(air, name).toBeLessThan(2); expect(w.wp.flat().concat(w.wq.flat()).every(Number.isFinite)).toBe(true); expect(creep(), `${name} at ${i / 60} s`).toBeLessThan(0.01);
-      for (const n of ['toesL', 'toesR', 'fingersL', 'fingersR']) expect(w.wp[w.names[n]][1], `${name} ${n}`).toBeGreaterThan(js[w.names[n]].pos[1] - 0.012);
+      for (const n of landing(kind).flat()) expect(w.wp[w.names[n]][1], `${name} ${n}`).toBeGreaterThan(js[w.names[n]].pos[1] - (kind === 'velociraptor' ? 0.004 : 0.012));
     }
     expect(steps, name).toBeGreaterThan(5);
   }
