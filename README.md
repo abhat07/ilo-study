@@ -677,9 +677,8 @@ Parasaurolophus (6), Diplodocus (3) and a Pteranodon colony (5, two flying and t
 leader in a loose group, starts and stops at different times, and keeps clear of other animals, plants and water. Each
 one's fact says how good the evidence for herds is: good for Parasaurolophus and long-necked dinosaurs, weak for Triceratops.
 
-**Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open, until you press Day or
-Moonlight. **Pause movement** is saved per device (`ilo.reefMotion`, its old name). If the computer is set to reduce motion,
-the valley opens still.
+**Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open. There
+are no buttons for light or for pausing. If the computer is set to reduce motion, the valley stays still.
 
 **Weather** (`extras.ts`, `weather.ts`). Over 10 overdue reviews bring cloud, over 30 rain and over 60 volcanic ash. So do
 one, two and three missed days in a row; the worse of the two shows. Clearing the reviews, or studying that day, clears

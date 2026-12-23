@@ -9,7 +9,6 @@ import type { Valley } from '../valley/scene';
 import { useLive } from './common';
 import { EmptyState, PageTitle } from './EmptyState';
 import { Icon } from './Icon';
-import { MotionSwitch, valleyMotion } from './motion';
 import { stillOf, ValleyPick } from './ValleyPick';
 
 const PLACES = ['Forest', 'River bend', 'Plain', 'Coast'], EMPTY = 'No animals yet. Finish a lecture and its animal moves in.';
@@ -39,7 +38,7 @@ function World({ state }: { state?: ValleyState }) {
   const host = useRef<HTMLDivElement>(null), shown = useRef(''), next = useRef<string | undefined>(undefined);
   const [scene, setScene] = useState<Valley & { homesFor: typeof import('../valley/scene').homesFor }>();
   const [error, setError] = useState<'' | 'import' | 'open'>(''), [attempt, setAttempt] = useState(0);
-  const [panel, setPanel] = useState<Panel>(), [night, setNight] = useState(() => isNightAt(Date.now())), chosen = useRef(false);
+  const [panel, setPanel] = useState<Panel>();
   const ready = !!state;
 
   useEffect(() => {
@@ -57,7 +56,7 @@ function World({ state }: { state?: ValleyState }) {
       const [aurora, meteors] = seasonOf(state);
       try {
         const v = await code.openValley(box, code.homesFor(countIn(state)), {
-          signal, night, weather: state.weather.level, aurora, meteors, still: !valleyMotion(), onLost: () => fail('open'),
+          signal, night: isNightAt(Date.now()), weather: state.weather.level, aurora, meteors, still: matchMedia('(prefers-reduced-motion: reduce)').matches, onLost: () => fail('open'),
           onTarget: (t) => setPanel((p) => (t ? { kind: 'animal', id: t.kind } : p?.kind === 'animal' ? undefined : p)),
         });
         setScene(Object.assign(v, { homesFor: code.homesFor }));
@@ -66,10 +65,10 @@ function World({ state }: { state?: ValleyState }) {
     return () => { closer.abort(); setScene(undefined); };
   }, [ready, attempt]);
 
-  // day and moonlight follow the clock in London until you choose one yourself
+  // day and moonlight follow the clock in London
   useEffect(() => {
     if (!scene) return;
-    const follow = () => { const n = isNightAt(Date.now()); if (!chosen.current) { scene.sky.go(n ? 1 : 0); setNight(n); } };
+    const follow = () => scene.sky.go(isNightAt(Date.now()) ? 1 : 0);
     follow();
     const t = setInterval(follow, 60_000);
     return () => clearInterval(t);
@@ -88,7 +87,6 @@ function World({ state }: { state?: ValleyState }) {
   const place = (id: string) => { scene?.place(id); setPanel({ kind: 'place', id }); };
   const picked = (id: string) => { if (id.startsWith('landmark:')) place(id.slice('landmark:'.length)); else next.current = id; };
   const close = () => { scene?.gaze.look(); setPanel(undefined); };
-  const light = (n: boolean) => { chosen.current = true; scene?.sky.go(n ? 1 : 0); setNight(n); };
   const notice = state && noticesFor(state)[0];
   return (
     <div class="valley-page">
@@ -105,10 +103,6 @@ function World({ state }: { state?: ValleyState }) {
         </section>
         <div class="valley-card valley-controls" role="group" aria-label="Where to look">
           {PLACES.map((p, i) => <button key={p} class="btn sm" onClick={() => { scene.gaze.go(i); setPanel(undefined); }}>{p}</button>)}
-          <span class="valley-sep" />
-          <button class="btn sm" aria-pressed={!night} onClick={() => light(false)}>Day</button>
-          <button class="btn sm" aria-pressed={night} onClick={() => light(true)}>Moonlight</button>
-          <MotionSwitch onChange={(on) => scene.rest(!on)} />
         </div>
         {panel && <aside class="valley-card valley-panel" aria-live={panel.kind === 'list' ? undefined : 'polite'}>
           <button class="valley-close" aria-label={panel.kind === 'list' ? 'Close the list' : 'Back to the valley'} onClick={close}><Icon name="close" /></button>
