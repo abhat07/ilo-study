@@ -45,7 +45,7 @@ export function on(r: Route, s: number): P {
 export const PATHS: P[][] = ROUTES.map((r) => { const n = Math.ceil(lengthOf(r)); return Array.from({ length: n }, (_, i) => on(r, (i / n) * lengthOf(r))); });
 
 /** Who is here, in order: the first 10 are the usual herd, all 25 the speed test. `at` is metres round a route, or a standing spot [x, z, heading]. */
-export interface Place { kind: string; route?: number; at: number | [number, number, number] }
+export interface Place { kind: string; route?: number; at: number | [number, number, number]; /** in a herd: metres to the left of the route. The first of a herd leads */ lane?: number }
 export const PLACES: Place[] = [
   { kind: 'triceratops', route: 0, at: 6 }, { kind: 'baryonyx', route: 1, at: 22 }, { kind: 'triceratops', route: 0, at: 50 }, { kind: 'baryonyx', route: 1, at: 84 }, { kind: 'triceratops', at: [-13, 14.5, 0.25] },
   { kind: 'triceratops', route: 2, at: 34 }, { kind: 'baryonyx', at: [-21, -8, 0.15] }, { kind: 'baryonyx', route: 3, at: 60 }, { kind: 'triceratops', at: [-52, 9, 1.4] }, { kind: 'baryonyx', at: [6, 28, 2.2] },

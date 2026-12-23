@@ -1,18 +1,18 @@
 /** The animals that have a finished model, and the landmarks in the world. Plain data: importing world.ts or animals.ts here would pull the 3D code into the main script. tests/valley.test.ts checks it against both. */
-export interface Ready { id: string; module: 'GEN' | 'AMB'; /** what it is, in a few words */ group: string; /** how many the world has room for; more than that are counted but not drawn */ room: number }
+export interface Ready { id: string; module: 'GEN' | 'AMB'; /** what it is, in a few words */ group: string; /** how many the world has room for; more than that are counted but not drawn */ room: number; /** walks as a group, and what the fossils say about that */ herd?: string }
 export const READY: Ready[] = [
-  { id: 'baryonyx', module: 'GEN', group: 'Dinosaur, a spinosaurid', room: 5 },
-  { id: 'triceratops', module: 'GEN', group: 'Dinosaur, a horned plant eater', room: 5 },
+  { id: 'baryonyx', module: 'GEN', group: 'Dinosaur, a spinosaurid', room: 2 },
+  { id: 'triceratops', module: 'GEN', group: 'Dinosaur, a horned plant eater', room: 6, herd: 'Here they walk as a herd, but that is partly a guess: most Triceratops are found alone, and only a few sites hold several together.' },
   { id: 'stegosaurus', module: 'GEN', group: 'Dinosaur, a plated plant eater', room: 1 },
-  { id: 'diplodocus', module: 'GEN', group: 'Dinosaur, a sauropod', room: 1 },
-  { id: 'parasaurolophus', module: 'GEN', group: 'Dinosaur, a hadrosaur', room: 3 },
+  { id: 'diplodocus', module: 'GEN', group: 'Dinosaur, a sauropod', room: 3, herd: 'Here they walk as a small herd. Trackways show that some sauropods travelled side by side, though none can be tied to Diplodocus for certain.' },
+  { id: 'parasaurolophus', module: 'GEN', group: 'Dinosaur, a hadrosaur', room: 6, herd: 'Here they walk as a herd. The evidence is good for its close relatives, from bone beds and from trackways of adults and young together.' },
   { id: 'velociraptor', module: 'GEN', group: 'Dinosaur, a feathered hunter', room: 2 },
   { id: 'therizinosaurus', module: 'GEN', group: 'Dinosaur, a feathered plant eater', room: 1 },
   { id: 'elasmosaurus', module: 'AMB', group: 'Plesiosaur, a marine reptile and not a dinosaur', room: 1 },
   { id: 'mosasaurus', module: 'AMB', group: 'Mosasaur, a sea lizard and not a dinosaur', room: 1 },
   { id: 'tanystropheus', module: 'AMB', group: 'Long-necked reptile, not a dinosaur', room: 1 },
   { id: 'archelon', module: 'AMB', group: 'Sea turtle, not a dinosaur', room: 2 },
-  { id: 'pteranodon', module: 'AMB', group: 'Pterosaur, a flying reptile and not a dinosaur', room: 2 },
+  { id: 'pteranodon', module: 'AMB', group: 'Pterosaur, a flying reptile and not a dinosaur', room: 5, herd: 'Here they live as a colony. That is likely rather than proven: over a thousand have been found in the same sea bed, but no nests.' },
 ];
 
 export interface Landmark { id: string; name: string; fact: string }

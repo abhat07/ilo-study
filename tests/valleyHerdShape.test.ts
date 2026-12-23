@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { Herd, homesFor } from '../src/valley/herd';
+import type { Joint } from '../src/valley/motion';
+import { Walker4 } from '../src/valley/walk4';
+import { ROUTES } from '../src/valley/world';
+import joints4 from '../art/valley/triceratops/triceratops-walk-joints.json';
+import { walkerOf } from './helpers/valleyRoutes';
+
+const sizes: [string, number][] = [['triceratops', 2], ['triceratops', 3], ['triceratops', 6], ['parasaurolophus', 2], ['parasaurolophus', 5], ['diplodocus', 2], ['diplodocus', 3]]; // the user has part of a herd for weeks
+describe.each(sizes)('a herd of %s, %i strong', (kind, count) => {
+  it('stays together, side by side and not in single file, stops and starts at different moments, and never gets stuck', () => {
+    const herd = new Herd(99, (k, seed) => (k === 'triceratops' ? new Walker4(joints4 as Joint[], seed) : walkerOf(k as 'diplodocus', seed)), homesFor((k) => (k === kind ? count : 0))), all = herd.members;
+    expect(all).toHaveLength(count);
+    let apart = 0, mixed = 0, idle = 0, longest = 0; const far = all.map(() => 0);
+    for (let i = 0; i < 300 * 60; i++) {
+      const was = all.map((m) => [m.walker.x, m.walker.z]); herd.step(1 / 60); all.forEach((m, k) => { far[k] += Math.hypot(m.walker.x - was[k][0], m.walker.z - was[k][1]); });
+      for (const m of all) apart = Math.max(apart, all[0].s - m.back - m.s);
+      const still = all.filter((m) => m.walker.speed < 0.05).length; if (still && still < count) mixed++; idle = still === count ? idle + 1 : 0; longest = Math.max(longest, idle);
+    }
+    expect(Math.max(...all.map((m) => m.lane!)) - Math.min(...all.map((m) => m.lane!))).toBeGreaterThan(4);
+    expect(apart).toBeLessThan(18); expect(mixed / 60).toBeGreaterThan(8); expect(longest / 60).toBeLessThan(45); expect(Math.min(...far)).toBeGreaterThan(60);
+    for (const m of all) expect(ROUTES[m.route].r - m.lane!, 'turns no tighter than it can').toBeGreaterThan(5);
+  }, 120000);
+});

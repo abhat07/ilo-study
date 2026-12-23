@@ -23,18 +23,20 @@ it('the Pteranodon flies smoothly, flaps and glides, and its wings stay on their
   expect(most).toBeLessThan(0.07); expect(high - low).toBeGreaterThan(1);
 });
 
-it('it stands on the cliff top on both hands and both feet, with nothing in the ground and its folded wings clear of its body', () => {
-  const at = PLACES.find((p) => p.kind === 'pteranodon' && typeof p.at !== 'number')!, w = OTHERS.pteranodon.make(3) as Flyer; w.place(...(at.at as [number, number, number])); let was = still(w), most = 0;
+it('all three of the colony stand on the cliff top on both hands and both feet, with nothing in the ground and its folded wings clear of its body', () => {
+  for (const at of PLACES.filter((p) => p.kind === 'pteranodon' && typeof p.at !== 'number')) {
+  const w = OTHERS.pteranodon.make(3) as Flyer; w.place(...(at.at as [number, number, number])); let was = still(w), most = 0;
   for (let i = 0; i < 40 * 60; i++) {
     const t = i / 60; w.step(1 / 60, { speed: 0, turn: 0, lookYaw: Math.sin(t) * 0.7, lookPitch: Math.cos(t * 0.7) * 0.25, jaw: t % 5 < 1 ? 0.2 : 0 }); if (i > 1) most = Math.max(most, jolt(was, still(w))); was = still(w); if (i % 20) continue;
     for (const { n, p } of parts(w)) { const q = w.toWorld(p), up = q[1] + at.y! - height(q[0], q[2]); expect(up, `${n} at ${t}`).toBeGreaterThan(0); if (n === 'wing1L' || n === 'wing1R') expect(up).toBeLessThan(0.06); if (/^wing/.test(n)) expect(p[2] * (n.endsWith('R') ? 1 : -1), n).toBeGreaterThan(0.17); }
     expect(w.feet).toHaveLength(4);
   }
   expect(most).toBeLessThan(0.05);
+  }
 });
 
-it('it keeps to its loop over the sea for ten minutes and never comes near the cliff', () => {
-  const h = new Herd(1, (k, seed) => OTHERS[k].make(seed), PLACES.filter((p) => p.kind === 'pteranodon' && p.route !== undefined)), m = h.members[0]; let off = 0, air = 99;
-  for (let i = 0; i < 600 * 60; i++) { h.step(1 / 60); if (i % 20) continue; off = Math.max(off, astray(m)); for (const { p } of parts(m.walker as Flyer)) { const q = m.walker.toWorld(p); air = Math.min(air, m.y + q[1] - Math.max(WATER, height(q[0], q[2]))); } }
-  expect(off).toBeLessThan(3.5); expect(air).toBeGreaterThan(8);
+it('the two in the air keep to their loops over the sea for ten minutes, clear of the cliff and of each other', () => {
+  const h = new Herd(2, (k, seed) => OTHERS[k].make(seed), PLACES.filter((p) => p.kind === 'pteranodon' && p.route !== undefined)), [a, b] = h.members; let off = 0, air = 99, near = 99;
+  for (let i = 0; i < 600 * 60; i++) { h.step(1 / 60); if (i % 20) continue; near = Math.min(near, Math.hypot(a.walker.x - b.walker.x, a.walker.z - b.walker.z)); for (const m of h.members) { off = Math.max(off, astray(m)); for (const { p } of parts(m.walker as Flyer)) { const q = m.walker.toWorld(p); air = Math.min(air, m.y + q[1] - Math.max(WATER, height(q[0], q[2]))); } } }
+  expect(near).toBeGreaterThan(6.5); expect(off).toBeLessThan(3.5); expect(air).toBeGreaterThan(8);
 });

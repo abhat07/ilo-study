@@ -8,7 +8,7 @@ import { plants, STOPS } from './world';
 
 const $ = (id: string) => document.getElementById(id)!, ask = new URLSearchParams(location.search), who = numbered(ask.has('bend') ? bend.PLACES : undefined);
 let v: Valley, closer = new AbortController();
-const start = async () => { closer = new AbortController(); v = await openValley(document.body, who.slice(0, +(ask.get('herd') ?? (ask.has('bend') ? 10 : 25))), { signal: closer.signal, still: ask.has('still'), onTarget: (t) => { $('back').hidden = !t; } }); };
+const start = async () => { closer = new AbortController(); v = await openValley(document.body, who.slice(0, +(ask.get('herd') ?? (ask.has('bend') ? 10 : who.length))), { signal: closer.signal, still: ask.has('still'), onTarget: (t) => { $('back').hidden = !t; } }); };
 const ready = start(); ready.catch((e: unknown) => { $('stats').textContent = `Could not open the valley: ${String(e)}`; });
 const press = (night: boolean) => { v?.sky.go(night ? 1 : 0); for (const b of $('light').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.textContent === 'Moonlight') === night)); };
 const button = (box: string, name: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = act; $(box).append(b); };

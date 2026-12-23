@@ -80,30 +80,50 @@ export const STANDINS: Record<string, { front: number; back: number; wide: numbe
   therizinosaurus: { front: 4.13, back: 4.23, wide: 1.1, tall: 4.8, walk: 0.8, turn: 0.15, gap: 16 }, velociraptor: { front: 0.75, back: 1.24, wide: 0.13, tall: 0.66, walk: 1.2, turn: 0.45, gap: 5 }, tanystropheus: { front: 3.32, back: 1.95, wide: 0.55, tall: 0.89, walk: 0, turn: 0, gap: 9 },
   elasmosaurus: { front: 7.5, back: 2.85, wide: 2.05, tall: 0.9, walk: 1.2, turn: 0.12, gap: 20 }, mosasaurus: { front: 4.8, back: 7.25, wide: 1.5, tall: 1.6, walk: 1.6, turn: 0.14, gap: 22 }, archelon: { front: 2.4, back: 2, wide: 2.3, tall: 0.86, walk: 0.15, turn: 0.05, gap: 9 }, pteranodon: { front: 1.55, back: 1.35, wide: 2.77, tall: 1.5, walk: 7, turn: 0.4, gap: 40 },
 };
+/** The same for any kind; the Triceratops and Baryonyx keep their approved numbers elsewhere. */
+export const bodyOf = (kind: string) => STANDINS[kind] ?? { front: 4.8, back: 3.5, wide: 1.1 };
 /** Which of those have a real model, and how far each may look round (radians). The rest are still grey stand-ins. */
 export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 }, parasaurolophus: { yaw: 0.75, pitch: 0.2, jaw: 0.12 }, velociraptor: { yaw: 0.9, pitch: 0.25, jaw: 0.2 }, therizinosaurus: { yaw: 0.9, pitch: 0.25, jaw: 0.14 }, archelon: { yaw: 0.55, pitch: 0.2, jaw: 0.25 }, tanystropheus: { yaw: 0.55, pitch: 0.14, jaw: 0.2 }, elasmosaurus: { yaw: 0.35, pitch: 0.12, jaw: 0.2 }, mosasaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.25 }, pteranodon: { yaw: 0.7, pitch: 0.25, jaw: 0.2 } };
 export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 330, z: 88, l: 32, r: 26, a: 0, kind: 'diplodocus' }, { x: 338, z: 88, l: 14, r: 7, a: 0, kind: 'velociraptor' }, { x: 262, z: 118, l: 9, r: 9, a: PI / 2, kind: 'stegosaurus' }, { x: 322, z: 41, l: 22, r: 7, a: 0, kind: 'parasaurolophus' },
   { x: -322, z: -72, l: 12, r: 10, a: 0, kind: 'therizinosaurus' }, { x: -268, z: -76, l: 7, r: 9, a: PI / 2, kind: 'parasaurolophus' },
   { x: 724, z: 62, l: 13, r: 7, a: 0, kind: 'archelon' }, { x: 640, z: -35, l: 26, r: 15, a: 0, kind: 'elasmosaurus', y: -1.07 }, { x: 686, z: -88, l: 34, r: 18, a: 0, kind: 'mosasaurus', y: -1.4 }, { x: 640, z: -30, l: 52, r: 26, a: 0.2, kind: 'pteranodon', y: 15 },
+  // the herds' own loops. The land and plants were laid out round the routes above, so those stay, used or not; plants on a herd's way are lifted out at the end
+  { x: -13, z: 15.75, l: 13.75, r: 11.25, a: 0, kind: 'triceratops' }, { x: 331, z: 43.5, l: 24, r: 12, a: 0, kind: 'parasaurolophus' },
 ];
-/** The usual herd: ten in the bend as approved, then the stand-ins, 25 in all. `y` lifts or sinks one that doesn't stand on the ground. */
-export const PLACES: (Place & { y?: number })[] = [...bend.PLACES.slice(0, 10),
-  { kind: 'diplodocus', route: 5, at: 20 }, { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 7, at: 10 }, { kind: 'parasaurolophus', route: 8, at: 8 }, { kind: 'parasaurolophus', route: 8, at: 60 },
+/** How far a straight tail swings outside a bend of this radius. */
+export const swing = (r: number, back: number) => hypot(r, back) - r;
+const LAID = ROUTES.slice(5, 15);
+/** Point on a route, `lane` metres to the left of it (inside the loop). */
+export function beside(r: Route, s: number, lane = 0): P { const [x, z] = on(r, s); if (!lane) return [x, z]; const [a, b] = on(r, s - 0.05), [c, d] = on(r, s + 0.05), l = hypot(c - a, d - b); return [x + ((d - b) / l) * lane, z - ((c - a) / l) * lane]; }
+/** One after another: [metres behind the leader, lane]. Those in the same lane need a body length between them. */
+const herd = (kind: string, route: number, at: number, slots: [number, number][]) => slots.map(([back, lane]) => ({ kind, route, at: at - back, lane }));
+/** Everyone the valley has room for; the first of each kind come first. `y` lifts or sinks one that doesn't stand on the ground. */
+export const PLACES: (Place & { y?: number })[] = [
+  { kind: 'baryonyx', route: 1, at: 22 }, { kind: 'baryonyx', route: 3, at: 60 },
+  ...herd('triceratops', 15, 40, [[0, 0], [4.5, 5.4], [12.5, 0.1], [19, 5.6], [25.5, 0], [34, 5.3]]),
+  ...herd('parasaurolophus', 16, 60, [[0, 0], [5, 4.5], [13, 0.1], [20, 5.1], [26.5, 0.3]]),
+  ...herd('diplodocus', 5, 60, [[0, 0], [10, 7], [48, 1]]), { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 7, at: 10 },
   { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 10, at: 30 }, { kind: 'archelon', route: 11, at: 10 }, { kind: 'archelon', at: [668, 38, 1.3] }, { kind: 'tanystropheus', at: [615, 47, -2.5] },
-  { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40 }, { kind: 'pteranodon', at: [543, -34, -1.1], y: height(543, -34) },
+  { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40, lane: 0 }, ...([[543, -34, -1.1], [538, -29, -0.3], [536.5, -36.5, 0.4]] as [number, number, number][]).map((at) => ({ kind: 'pteranodon', at, y: height(at[0], at[1]) })),
+  { kind: 'pteranodon', route: 14, at: 22, lane: 4, y: 17.5 },
 ];
 /** Ground kept clear for landmarks: x, z, radius. */
 export const LANDMARKS = { waterfall: [-399, -136, 13], 'fern marsh': [-326, -4, 16], 'nesting ground': [420, 90, 14], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;
-const ground = ROUTES.slice(5).filter((r) => r.y === undefined).map((r) => ({ wide: STANDINS[r.kind].wide + 0.4, back: STANDINS[r.kind].back, r: r.r, path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => on(r, i * 1.5)), box: [r.x, r.z, r.l + r.r + 14] }));
-const stood = PLACES.slice(10).filter((p) => typeof p.at !== 'number' && p.y === undefined);
+const ground = LAID.filter((r) => r.y === undefined).map((r) => ({ wide: STANDINS[r.kind].wide + 0.4, back: STANDINS[r.kind].back, r: r.r, path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => on(r, i * 1.5)), box: [r.x, r.z, r.l + r.r + 14] }));
+const stood = PLACES.filter((p) => typeof p.at !== 'number' && p.y === undefined);
 /** Metres of free ground between a point and anything that can walk or stand there; 99 when well away. A long straight body cuts inside and swings outside its loop, and that is allowed for. */
 export function toAnimals(x: number, z: number) {
   let b = leave(x, z) < 1 ? bend.toAnimals(x, z) : 99;
-  for (const g of ground) if (abs(x - g.box[0]) < g.box[2] + 4 && abs(z - g.box[1]) < g.box[2] + 4) { const swing = hypot(g.r, g.back) - g.r; for (const [a, c] of g.path) b = min(b, hypot(x - a, z - c) - g.wide - swing + 0.8); }
+  for (const g of ground) if (abs(x - g.box[0]) < g.box[2] + 4 && abs(z - g.box[1]) < g.box[2] + 4) { const out = swing(g.r, g.back); for (const [a, c] of g.path) b = min(b, hypot(x - a, z - c) - g.wide - out + 0.8); }
   for (const p of stood) { const [a, c, h] = p.at as [number, number, number], s = STANDINS[p.kind], t = clamp((x - a) * cos(h) - (z - c) * sin(h), -s.back, s.front); b = min(b, hypot(x - a - t * cos(h), z - c + t * sin(h)) - s.wide + 0.8); }
   return b;
 }
+
+const trodden = PLACES.filter((p) => p.lane !== undefined && p.y === undefined && ROUTES[p.route!].y === undefined).map((p) => { const r = ROUTES[p.route!], b = bodyOf(p.kind); return { clear: b.wide + swing(r.r - p.lane!, b.back), box: [r.x, r.z, r.l + r.r + 14], path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => beside(r, i * 1.5, p.lane)) }; });
+/** Metres of free ground between a point and any herd that may come by; 99 when well away. */
+export function toHerds(x: number, z: number) { let b = 99; for (const h of trodden) if (abs(x - h.box[0]) < h.box[2] && abs(z - h.box[1]) < h.box[2]) for (const [a, c] of h.path) b = min(b, hypot(x - a, z - c) - h.clear); return b; }
+const spared = (p: { x: number; z: number }, reach: number) => toHerds(p.x, p.z) > reach + 0.9;
 
 // ---- things that don't grow
 /** Nests on the plain: x, z, and how big (1 is 1.9 m from rim to rim). */
@@ -113,7 +133,8 @@ export const toNests = (x: number, z: number) => { let d = 99; for (const [a, b,
 export const drifts = (x: number, z: number) => smooth(0.43, 0.56, layered(x * 0.045 + 3, z * 0.062) + (noise(x * 0.3, z * 0.3) - 0.5) * 0.09);
 export interface Stone { x: number; y: number; z: number; size: number; turn: number; look: number }
 let rocks: Stone[] | undefined;
-export function stones(): Stone[] {
+export const stones = () => allStones().filter((s) => spared(s, s.size));
+function allStones(): Stone[] {
   if (rocks) return rocks; const out: Stone[] = (rocks = []), r = random(401);
   const put = (x: number, z: number, size: number) => { if (leave(x, z) < 0.9 || (x < -330 && behind(x, z) > 1.5) || toAnimals(x, z) < size + 0.6 || toNests(x, z) < size) return; out.push({ x, y: height(x, z) + size * 0.12, z, size, turn: r() * PI * 2, look: r() }); };
   /** One big block with smaller ones fallen round it. */
@@ -145,7 +166,7 @@ export function plants(): Plant[] {
   const out = bend.plants().filter((p) => leave(p.x, p.z) < 0.5).map((p) => (leave(p.x, p.z) ? { ...p, y: height(p.x, p.z) } : p)).filter((p) => !leave(p.x, p.z) || spot(p.x, p.z).d > (p.kind === 'horsetail' ? -0.6 : 2)), grid = new Map<number, Plant[]>(), G = 6, key = (i: number, j: number) => i * 65536 + j;
   const add = (p: Plant) => { const k = key(floor(p.x / G), floor(p.z / G)); if (!grid.has(k)) grid.set(k, []); grid.get(k)!.push(p); }; out.forEach(add);
   const room = (x: number, z: number, gap: number) => { const i = floor(x / G), j = floor(z / G); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const p of grid.get(key(i + a, j + b)) ?? []) if (hypot(p.x - x, p.z - z) < gap) return false; return true; };
-  const blocks = new Map<number, Stone[]>(); for (const s of stones()) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = key(floor(s.x / G) + a, floor(s.z / G) + b); if (!blocks.has(k)) blocks.set(k, []); blocks.get(k)!.push(s); }
+  const blocks = new Map<number, Stone[]>(); for (const s of allStones()) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = key(floor(s.x / G) + a, floor(s.z / G) + b); if (!blocks.has(k)) blocks.set(k, []); blocks.get(k)!.push(s); }
   const hard = (x: number, z: number, gap: number) => (blocks.get(key(floor(x / G), floor(z / G))) ?? []).some((s) => hypot(s.x - x, s.z - z) < s.size * 0.8 + gap);
   const marks = Object.values(LANDMARKS).filter((_, i) => i !== 1 && i !== 4);
   const place = (seed: number, tries: number, [x0, x1, z0, z1]: number[], f: (x: number, z: number, s: Spot, rnd: () => number, put: (kind: Plant['kind'], size: number, gap: number) => boolean) => void) => {
@@ -179,6 +200,6 @@ export function plants(): Plant[] {
   place(303, 5000, [530, 700, 46, 96], (x, z, s, r, put) => { if (s.d < -0.7 || s.d > 1.6 || sea(x, z) < 14) return; if (noise(x * 0.09 + 5, z * 0.09) > 0.60) put('horsetail', 0.6 + r() * 0.6, 0.5); });
   place(304, 90, [575, 800, 24, 100], (x, z, s, r, put) => { if (s.d > 2.5) put('log', 0.35 + r() * 0.65, 14); });
   place(305, 9000, [430, 620, -330, 10], (x, z, s, r, put) => { if (s.rock < 0.5 || steep(x, z) > 1.3 || s.d < 9) return; if (r() < 0.2 + 0.8 * drifts(x, z)) put('fern', 0.6 + r() * 0.8, 1.5); else if (r() < 0.05) put('conifer', 0.45 + r() * 0.5, 5); });
-  return (cache = out);
+  return (cache = out.filter((p) => spared(p, REACH[p.kind] * p.size)));
 }
 export { layered, lengthOf, noise, on, random, REACH, WATER, type P, type Place, type Plant, type Route };

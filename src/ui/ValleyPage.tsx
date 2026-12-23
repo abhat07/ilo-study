@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { applyUpdate, updatePending } from '../update';
 import { SECTIONS_PER_NOTE } from '../valley/extras';
 import { noticesFor } from '../valley/notices';
-import { ANIMALS, loadValley, type ValleyState } from '../valley/state';
+import { ANIMALS, loadValley, XP_STEP, type ValleyState } from '../valley/state';
 import { isNightAt } from '../valley/sun';
 import type { Valley } from '../valley/scene';
 import { useLive } from './common';
@@ -97,6 +97,7 @@ function World({ state }: { state?: ValleyState }) {
         <section class="valley-card valley-top">
           <h1>Your valley</h1>
           <p>{state.creatures ? `${state.creatures} ${state.creatures === 1 ? 'animal' : 'animals'}` : EMPTY}</p>
+          {state.toNext && <p class="small">{state.toNext} XP to the next one</p>}
           {notice && <p class="small">{notice.short}</p>}
           {scene.missing.length > 0 && <p class="small">Some animals couldn't load. They come back when you're online.</p>}
           <button class="btn sm" aria-expanded={panel?.kind === 'list'} onClick={() => { scene.gaze.look(); setPanel(panel?.kind === 'list' ? undefined : { kind: 'list' }); }}>Who lives here</button>
@@ -143,6 +144,7 @@ function AnimalFacts({ o, drawn }: { o: ValleyState['owned'][number]; drawn?: bo
   return <>
     <p class="muted">{a.group}</p>
     <p>{a.fact}</p>
+    {a.herd && <p>{a.herd}</p>}
     <dl><dt>Lived</dt><dd>{a.era}</dd><dt>Found</dt><dd>{a.found}</dd><dt>In your valley</dt><dd>{o.count}{drawn && o.count > a.room ? ` (${a.room} shown)` : ''}</dd></dl>
     <p class="muted small">How it came: {o.how.join(', ')}</p>
   </>;
@@ -176,6 +178,7 @@ function More({ state }: { state: ValleyState }) {
     <details class="small"><summary>How animals arrive</summary><ul>
       <li>Every lecture you finish brings one. Every third one is rarer.</li>
       <li>Every level-up lets you choose one of three.</li>
+      <li>Every {XP_STEP} XP brings one: a new kind, then another for one of your herds, until the valley is full.</li>
       <li>Beating a lecture boss brings a rarer one.</li>
       <li>Streaks of 3, 7, 14, 21, 30, 60 and 100 days, and 3, 7, 14 and 21 days in a row on target, bring one each.</li>
       <li>So do answers at night (20, 60, 120, 200 and 300 of them) and seasonal events.</li>

@@ -663,12 +663,19 @@ lives in it. There are 12 kinds of animal so far, each with one true fact. Click
 
 * **Lectures.** Each lecture you finish brings an animal, and every third one of a module a rarer one. Lectures finished
   before the valley opened bring theirs too, announced in one message. A later wrong answer never takes one away.
+* **Every 500 XP** brings an animal: a new kind one time (Genetics and AMB in turn), another member for a herd you own the
+  next. If one of those has run out you get the other, and it stops when the valley is full. The card shows the XP left.
 * **Level-ups** let you choose one of three. The offers are the same on every device.
 * **Streaks** of 3, 7, 14, 21, 30, 60 and 100 days, **target streaks** of 3, 7, 14 and 21 days, a beaten **lecture boss**,
   five bosses, and **night answers** (20, 60, 120, 200 and 300 given between sunset and sunrise) each bring one.
 * **Landmarks** (fossil cliff, nesting ground, fern marsh, waterfall and others) are always in the view. Earning one adds
   its name and fact. They come from the first boss, a 10-day streak, a week on target, a finished module and level-ups.
-* Everything except lectures counts from the day the valley first opened, so past streaks and levels don't.
+* Everything except lectures counts from the day the valley first opened, so past streaks, levels and XP don't.
+
+**Herds** (`herd.ts`, places in `world.ts`). There is room for 31 animals. Four kinds live in groups: Triceratops (6),
+Parasaurolophus (6), Diplodocus (3) and a Pteranodon colony (5, two flying and three on the cliff). A walking herd follows a
+leader in a loose group, starts and stops at different times, and keeps clear of other animals, plants and water. Each
+one's fact says how good the evidence for herds is: good for Parasaurolophus and long-necked dinosaurs, weak for Triceratops.
 
 **Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open, until you press Day or
 Moonlight. **Pause movement** is saved per device (`ilo.reefMotion`, its old name). If the computer is set to reduce motion,
@@ -705,7 +712,7 @@ small database of its own (`valley-layout`), so later openings are quicker. Afte
 new release needs one more visit online. A browser without 3D shows the same animals as pictures.
 
 **Records.** Rewards are small synced kv records, `{at, id, how}`, saved once and never changed: `valley:start` (first
-opening), `valley:lec:<lectureId>`, `valley:pick:<level>` and `valley:got:<what>`. Older `reef:` records are kept as they
+opening), `valley:lec:<lectureId>`, `valley:pick:<level>` and `valley:got:<what>` (`valley:got:xp:<n>` for the nth 500 XP). Older `reef:` records are kept as they
 are; `reef:lec:` still dates past lectures and `reef:boss:` is still the boss record. Weather, notes and the report are worked
 out from your answers. "Start again" clears both kinds (rest-day choices, `streak:rest:<time>`, stay: they are settings).
 

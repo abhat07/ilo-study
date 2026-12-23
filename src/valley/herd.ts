@@ -1,6 +1,6 @@
-// Who walks where: each animal follows its own loop or stands on its spot. No drawing code. The routes in river.ts never cross, so only animals on the same loop need to watch each other.
+// Who walks where: each animal follows its own loop, keeps its place in a herd, or stands on its spot. No drawing code. The routes in use never cross, so only animals on the same loop need to watch each other.
 import { clamp, Mover, type Command } from './motion';
-import { FINISHED, lengthOf, on, PLACES, random, ROUTES, STANDINS } from './world';
+import { beside, bodyOf, FINISHED, lengthOf, PLACES, random, ROUTES, STANDINS, swing } from './world';
 import type { Place } from './river';
 
 /** A place and its fixed number, which decides that animal's stride and habits, so it behaves the same whoever else is there. */
@@ -22,30 +22,51 @@ export class Glider extends Mover {
   protected move(dt: number, c: Command) { const k = 1 - Math.exp(-dt * 1.5); this.speed += (c.speed - this.speed) * k; this.turn += (c.turn - this.turn) * k * 2; this.h += this.turn * dt; this.x += cos(this.h) * this.speed * dt; this.z -= sin(this.h) * this.speed * dt; }
   protected pose() {}
 }
-export interface Member { kind: string; walker: Mover; route: number; s: number; rnd: () => number; mood: 'walk' | 'slow' | 'stand'; until: number; held: boolean; y: number; look: { yaw: number; pitch: number; jaw: number; next: number } }
+export interface Member { kind: string; walker: Mover; route: number; s: number; rnd: () => number; mood: 'walk' | 'slow' | 'stand'; until: number; held: boolean; y: number; look: { yaw: number; pitch: number; jaw: number; next: number }; /** in a herd: its side of the route, how far behind the leader it belongs, and the lag that sets it off again */ lane?: number; back: number; slack: number }
 export class Herd {
   members: Member[] = []; time = 0;
   /** `places`: who and where. Left out, it is the whole valley's usual herd. */
   constructor(count: number, make: (kind: string, seed: number) => Mover, places: Home[] = PLACES) {
     places.slice(0, count).forEach((p, i) => {
       const rnd = random(100 + (p.n ?? i) * 17), walker = make(p.kind, (p.n ?? i) + 1), route = p.route ?? -1, s = typeof p.at === 'number' ? p.at : 0;
-      if (route >= 0) { const [x, z] = on(ROUTES[route], s), [a, b] = on(ROUTES[route], s + 0.5); walker.place(x, z, atan2(z - b, a - x)); } else { const [x, z, h] = p.at as [number, number, number]; walker.place(x, z, h); }
-      this.members.push({ kind: p.kind, walker, route, s, rnd, mood: route >= 0 ? 'walk' : 'stand', until: 15 + rnd() * 45, held: false, y: p.y ?? ROUTES[route]?.y ?? 0, look: { yaw: 0, pitch: 0, jaw: 0, next: rnd() * 3 } });
+      if (route >= 0) { const [x, z] = beside(ROUTES[route], s, p.lane), [a, b] = beside(ROUTES[route], s + 0.5, p.lane); walker.place(x, z, atan2(z - b, a - x)); } else { const [x, z, h] = p.at as [number, number, number]; walker.place(x, z, h); }
+      this.members.push({ kind: p.kind, walker, route, s, rnd, mood: route >= 0 ? 'walk' : 'stand', until: 15 + rnd() * 45, held: false, y: p.y ?? ROUTES[route]?.y ?? 0, look: { yaw: 0, pitch: 0, jaw: 0, next: rnd() * 3 }, lane: p.lane, back: 0, slack: 1.5 + ((p.n ?? i) * 1.7) % 3 });
     });
+    for (const m of this.members) m.back = this.leader(m).s - m.s;
     for (let i = 0; i < 180; i++) this.step(1 / 60); // already moving when first seen
   }
   step(dt: number) { this.time += dt; for (const m of this.members) m.walker.step(dt, this.command(m)); }
+  /** The first of its herd; itself if it isn't in one. */
+  private leader(m: Member) { return m.lane === undefined ? m : this.members.find((o) => o.route === m.route && o.lane !== undefined)!; }
+  /** How fast a herd animal goes: the leader below full pace, so that the others can catch up. Each sets off and stops in its own time. */
+  private pace(m: Member, r: () => number): number {
+    const g = GAIT[m.kind], lead = this.leader(m), behind = lead.s - m.back - m.s, top = m.y ? g.walk * 1.12 : g.walk;
+    if (m.y) return m === lead ? g.walk : clamp(lead.walker.speed + behind * 0.25, g.walk * 0.85, top); // on the wing nobody stops
+    if (m === lead) {
+      const lag = Math.max(0, ...this.members.filter((o) => o.lane !== undefined && o.route === m.route && !o.held).map((o) => m.s - o.back - o.s));
+      m.held = lag > (m.held ? 3 : 8); // waits for the last ones, but not for one that is itself waiting behind another: then nobody would ever move
+      if (this.time > m.until) { m.mood = m.mood === 'stand' ? 'walk' : 'stand'; m.until = this.time + (m.mood === 'stand' ? 14 + r() * 20 : 35 + r() * 50); }
+      return m.held || m.mood === 'stand' ? 0 : g.walk * 0.8;
+    }
+    m.held = false; const b = bodyOf(m.kind), r0 = ROUTES[m.route].r;
+    // right behind another, or where its tail swings out in a bend. Measured straight, as the inside of a bend is shorter
+    for (const o of this.members) { const in_ = o.lane! - m.lane!; if (o !== m && o.route === m.route && o.s > m.s && in_ > -2 * b.wide - 0.6 && in_ < 2 * b.wide + 1 + swing(r0 - o.lane!, b.back) && hypot(o.walker.x - m.walker.x, o.walker.z - m.walker.z) < b.front + b.back + 2) { m.held = true; return 0; } }
+    if (m.mood === 'stand' ? behind > m.slack : behind < 0) { m.mood = m.mood === 'stand' ? 'walk' : 'stand'; m.slack = 1 + r() * 4; }
+    return m.mood === 'stand' ? 0 : clamp(g.walk * 0.7 + behind * 0.15, g.slow, top);
+  }
   private command(m: Member): Command {
     const g = GAIT[m.kind], w = m.walker, l = m.look, r = m.rnd; let speed = 0, turn = 0;
     if (m.route >= 0) {
       const R = ROUTES[m.route], L = lengthOf(R);
-      for (let i = 0; i < 8; i++) { const [x, z] = on(R, m.s + 0.1); if ((x - w.x) * cos(w.h) - (z - w.z) * sin(w.h) > 0) break; m.s += 0.1; }
-      if (this.time > m.until && !m.y) { const u = r(); m.mood = m.mood === 'stand' ? 'walk' : u < 0.45 ? 'stand' : u < 0.65 ? 'slow' : 'walk'; m.until = this.time + (m.mood === 'stand' ? 7 + r() * 12 : 20 + r() * 40); }
-      let gap = L; for (const o of this.members) if (o !== m && o.route === m.route) gap = Math.min(gap, (((o.s - m.s) % L) + L) % L);
-      m.held = gap < g.gap + (m.held ? 4 : 0); // wait for the one in front, then let it get well clear
-      if (!m.held && m.mood !== 'stand') {
-        const [x, z] = on(R, m.s + Math.max(3.2, 1.6 * g.walk)), off = atan2(-(z - w.z), x - w.x) - w.h, err = atan2(sin(off), cos(off)); turn = clamp(err * 0.62, -g.turn, g.turn);
-        speed = m.mood === 'slow' ? g.slow : Math.abs(turn) > 0.03 ? g.bend : g.walk;
+      for (let i = 0; i < 8; i++) { const [x, z] = beside(R, m.s + 0.1, m.lane); if ((x - w.x) * cos(w.h) - (z - w.z) * sin(w.h) > 0) break; m.s += 0.1; }
+      let pace = m.lane === undefined ? undefined : this.pace(m, r); const step = ((w.phase % 1) + 1) % 1, ease = pace === 0 && (!m.held || m === this.leader(m)) && w.speed > g.slow * 0.8 && (w.speed > g.slow * 1.05 || step > 0.72 || step < 0.05);
+      if (ease) pace = g.slow; // slows down first, and never stops in the last part of a stride: that can leave a Diplodocus's front foot out of reach
+      if (pace === undefined && this.time > m.until && !m.y) { const u = r(); m.mood = m.mood === 'stand' ? 'walk' : u < 0.45 ? 'stand' : u < 0.65 ? 'slow' : 'walk'; m.until = this.time + (m.mood === 'stand' ? 7 + r() * 12 : 20 + r() * 40); }
+      if (pace === undefined) { let gap = L; for (const o of this.members) if (o !== m && o.route === m.route) gap = Math.min(gap, (((o.s - m.s) % L) + L) % L);
+      m.held = gap < g.gap + (m.held ? 4 : 0); } // wait for the one in front, then let it get well clear
+      if (pace ?? (!m.held && m.mood !== 'stand')) {
+        const [x, z] = beside(R, m.s + Math.max(3.2, 1.6 * g.walk), m.lane), off = atan2(-(z - w.z), x - w.x) - w.h, err = atan2(sin(off), cos(off)); turn = clamp(err * 0.62, -g.turn, g.turn);
+        speed = pace !== undefined ? Math.min(pace, Math.abs(turn) > 0.03 && !m.y ? Math.min(g.bend, 0.8 * g.turn * (R.r - m.lane!)) : pace) : m.mood === 'slow' ? g.slow : Math.abs(turn) > 0.03 ? g.bend : g.walk;
       }
     }
     if (this.time > l.next) { const still = speed === 0; l.yaw = (r() * 2 - 1) * (still ? 1 : 1 / 3) * g.yaw; l.pitch = (r() * 2 - 1) * (still ? 1 : 0.3) * g.pitch; l.jaw = still && r() < 0.35 ? g.jaw : 0; l.next = this.time + (l.jaw ? 1.3 : 3.5 + r() * 4); }
@@ -53,4 +74,4 @@ export class Herd {
   }
 }
 /** Metres off its route: for tests. */
-export const astray = (m: Member) => { if (m.route < 0) return 0; const [x, z] = on(ROUTES[m.route], m.s); return hypot(x - m.walker.x, z - m.walker.z); };
+export const astray = (m: Member) => { if (m.route < 0) return 0; const [x, z] = beside(ROUTES[m.route], m.s, m.lane); return hypot(x - m.walker.x, z - m.walker.z); };
