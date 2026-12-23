@@ -1,6 +1,13 @@
 // Who walks where: each animal follows its own loop or stands on its spot. No drawing code. The routes in river.ts never cross, so only animals on the same loop need to watch each other.
 import { clamp, Mover, type Command } from './motion';
-import { FINISHED, lengthOf, on, PLACES, random, ROUTES, STANDINS, type Place } from './world';
+import { FINISHED, lengthOf, on, PLACES, random, ROUTES, STANDINS } from './world';
+import type { Place } from './river';
+
+/** A place and its fixed number, which decides that animal's stride and habits, so it behaves the same whoever else is there. */
+export type Home = Place & { y?: number; n?: number };
+export const numbered = (places: Home[] = PLACES): Home[] => places.map((p, n) => ({ ...p, n }));
+/** Homes for this many of each kind, as far as the valley has room. Never filter PLACES itself: the plants leave room by it. */
+export function homesFor(count: (kind: string) => number): Home[] { const used: Record<string, number> = {}; return numbered().filter((p) => (used[p.kind] = (used[p.kind] ?? 0) + 1) <= count(p.kind)); }
 
 const { atan2, cos, hypot, sin } = Math;
 /** Speeds the walks were tuned at, from the stage 3 handover. */
@@ -19,11 +26,11 @@ export interface Member { kind: string; walker: Mover; route: number; s: number;
 export class Herd {
   members: Member[] = []; time = 0;
   /** `places`: who and where. Left out, it is the whole valley's usual herd. */
-  constructor(count: number, make: (kind: string, seed: number) => Mover, places: Place[] = PLACES) {
+  constructor(count: number, make: (kind: string, seed: number) => Mover, places: Home[] = PLACES) {
     places.slice(0, count).forEach((p, i) => {
-      const rnd = random(100 + i * 17), walker = make(p.kind, i + 1), route = p.route ?? -1, s = typeof p.at === 'number' ? p.at : 0;
+      const rnd = random(100 + (p.n ?? i) * 17), walker = make(p.kind, (p.n ?? i) + 1), route = p.route ?? -1, s = typeof p.at === 'number' ? p.at : 0;
       if (route >= 0) { const [x, z] = on(ROUTES[route], s), [a, b] = on(ROUTES[route], s + 0.5); walker.place(x, z, atan2(z - b, a - x)); } else { const [x, z, h] = p.at as [number, number, number]; walker.place(x, z, h); }
-      this.members.push({ kind: p.kind, walker, route, s, rnd, mood: route >= 0 ? 'walk' : 'stand', until: 15 + rnd() * 45, held: false, y: (p as { y?: number }).y ?? ROUTES[route]?.y ?? 0, look: { yaw: 0, pitch: 0, jaw: 0, next: rnd() * 3 } });
+      this.members.push({ kind: p.kind, walker, route, s, rnd, mood: route >= 0 ? 'walk' : 'stand', until: 15 + rnd() * 45, held: false, y: p.y ?? ROUTES[route]?.y ?? 0, look: { yaw: 0, pitch: 0, jaw: 0, next: rnd() * 3 } });
     });
     for (let i = 0; i < 180; i++) this.step(1 / 60); // already moving when first seen
   }

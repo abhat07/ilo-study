@@ -19,7 +19,7 @@ export class Gaze {
   x = 6; z = -4; far = 74; // the wanted view
   target?: Seen; onTarget: (t?: Seen) => void = () => {};
   private at = { x: 6, z: -4, far: 74 }; private near = 0; private wish = 0; private from?: Seen; private turn = 0; private aimTurn = 0; private checked = 0; private spot = new V3(); private close = 11.5; private reach = 11.5; private aimReach = 11.5; // metres: wished, now, and the most there is room for
-  constructor(private el: HTMLElement, private herd: () => Seen[]) {
+  constructor(private el: HTMLElement, private herd: () => Seen[], signal?: AbortSignal) {
     el.tabIndex = 0; let down: { x: number; y: number; moved: boolean } | undefined;
     el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, moved: false }; el.setPointerCapture(e.pointerId); });
     el.addEventListener('pointermove', (e) => {
@@ -32,15 +32,17 @@ export class Gaze {
     el.addEventListener('pointercancel', () => { down = undefined; });
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -80, 80) * 0.0025)); }, { passive: false });
     el.ownerDocument.addEventListener('keydown', (e) => { // the whole page, so keys still work after a button has been clicked
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.key === 'Enter' && (e.target as Element).tagName === 'BUTTON')) return;
+      const on = e.target as Element; if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || on.closest?.('input, textarea, select, [contenteditable]') || el.ownerDocument.querySelector('[role=dialog]') || (e.key === 'Enter' && on.closest?.('button, a, summary'))) return;
       const step = this.far * 0.08, k = e.key; if (k === 'Escape') this.look(); else if (k === 'ArrowLeft') this.pan(-step, 0); else if (k === 'ArrowRight') this.pan(step, 0); else if (k === 'ArrowUp') this.pan(0, -step); else if (k === 'ArrowDown') this.pan(0, step);
-      else if (k === '+' || k === '=') this.zoom(0.88); else if (k === '-') this.zoom(1.14); else if (STOPS[+k - 1]) this.go(+k - 1); else if (k === 'Enter') { const h = this.herd(); const far = (a: Seen) => Math.hypot(a.walker.x - this.x, a.walker.z - this.z); this.look(this.target ? h[(h.indexOf(this.target) + 1) % h.length] : h.reduce((a, b) => (far(b) < far(a) ? b : a))); } else return; e.preventDefault();
-    });
+      else if (k === '+' || k === '=') this.zoom(0.88); else if (k === '-') this.zoom(1.14); else if (STOPS[+k - 1]) this.go(+k - 1); else if (k === 'Enter') { const h = this.herd(); if (!h.length) return; const far = (a: Seen) => Math.hypot(a.walker.x - this.x, a.walker.z - this.z); this.look(this.target ? h[(h.indexOf(this.target) + 1) % h.length] : h.reduce((a, b) => (far(b) < far(a) ? b : a))); } else return; e.preventDefault();
+    }, { signal });
   }
   private tilt(far: number) { const l = limits(this.at.x); return lerp(l.low, l.high, smooth(24, 92, far)) * D; }
   private keep() { const l = limits(this.x); this.x = l.x; this.z = clamp(this.z, l.z0, l.z1); this.far = clamp(this.far, l.near, l.far); }
   /** Glide to a place on the list: up a little, across, and down. */
-  go(stop: number) { const s = STOPS[stop]; this.look(); const from = { ...this.at }, d = Math.hypot(s.x - from.x, s.z - from.z); this.trip = { from, to: { x: s.x, z: s.z, far: s.far }, t: 0, long: clamp(1.6 + d / 90, 1.8, 7) }; }
+  go(stop: number) { this.travel(STOPS[stop]); }
+  /** The same to anywhere, as near as the camera may go. */
+  travel(to: { x: number; z: number; far: number }) { const l = limits(to.x), s = { x: l.x, z: clamp(to.z, l.z0, l.z1), far: clamp(to.far, l.near, l.far) }; this.look(); const from = { ...this.at }, d = Math.hypot(s.x - from.x, s.z - from.z); this.trip = { from, to: { x: s.x, z: s.z, far: s.far }, t: 0, long: clamp(1.6 + d / 90, 1.8, 7) }; }
   pan(dx: number, dz: number) { if (this.target) return; this.trip = undefined; this.x += dx; this.z += dz; this.keep(); }
   zoom(k: number) { if (this.target) { const l = this.room(this.target); this.close = clamp(this.close * k, l[0], l[1]); this.aimReach = this.close; } else { this.trip = undefined; this.far *= k; this.keep(); } }
   private eye(s: Seen) { const k = STANDINS[s.kind]; return !k ? 1.55 : s.y! > 0 && s.walker.speed > 1 ? 0 : Math.min(2.4, k.tall * 0.7); } // on the wing it is seen level

@@ -11,6 +11,7 @@ import { LANDMARKS, READY } from '../src/valley/ready';
 import { eventsFor } from '../src/valley/seasons';
 import { SPECIES } from '../src/valley/species';
 import { ANIMALS, choosePick, countsOf, loadValley, newsFor, offerId, offersFor, ranked, recordFinishedLectures, START_KEY, type Rec } from '../src/valley/state';
+import { Glider, Herd, homesFor } from '../src/valley/herd';
 import * as world from '../src/valley/world';
 
 const DAY = 86_400_000, NOW = new Date(2026, 10, 10, 12).getTime();
@@ -45,6 +46,18 @@ describe('what can be earned', () => {
   });
   it('only the seven land animals are called dinosaurs, not the sea and sky ones or the Tanystropheus', () => {
     for (const a of ANIMALS) expect(/^Dinosaur/.test(a.group), a.id).toBe(home(a.id) === 'GEN');
+  });
+});
+
+describe('who is drawn', () => {
+  it('only as many as you have, up to the room there is, and an animal behaves the same whoever else is there', () => {
+    expect(homesFor(() => 0)).toEqual([]);
+    expect(homesFor(() => 99)).toHaveLength(world.PLACES.length);
+    expect(homesFor((k) => (k === 'triceratops' ? 2 : 0)).map((h) => h.kind)).toEqual(['triceratops', 'triceratops']);
+    const seeds = (count: (k: string) => number) => { const out: Record<string, number> = {}; const h = new Herd(99, (kind, seed) => { out[kind] ??= seed; return new Glider(); }, homesFor(count)); return { out, stego: h.members.find((m) => m.kind === 'stegosaurus')! }; };
+    const all = seeds(() => 99), one = seeds((k) => (k === 'stegosaurus' ? 1 : 0));
+    expect(one.out.stegosaurus).toBe(all.out.stegosaurus);
+    expect([one.stego.walker.x, one.stego.walker.z, one.stego.until]).toEqual([all.stego.walker.x, all.stego.walker.z, all.stego.until]);
   });
 });
 
