@@ -9,7 +9,8 @@ import { Herd, type Home, type Member } from './herd';
 import { Flyer } from './fly';
 import { Flora, leafy, parting, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
-import { STANDINS, STOPS } from './world';
+import { LANDMARKS, STANDINS, STOPS } from './world';
+export { homesFor } from './herd';
 import { Sky } from './sky';
 import { Stander } from './stand';
 import { boulders, nests, rockMaterial } from './stones';
@@ -116,6 +117,8 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   return {
     show, gaze, sky, renderer, scene, land, river, flora, contact, advance, paint, size, run, opening: { ground: laid - opening, plants: planted - laid, all: performance.now() - opening },
     get animals() { return animals; }, get herd() { return herd; }, get homes() { return homes; }, get sharp() { return sharp; }, get fps() { return Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0)); },
+    /** Glide to a landmark; `id` as in ready.ts. */
+    place(id: string) { const [x, z] = LANDMARKS[id.replace('-', ' ') as keyof typeof LANDMARKS]; gaze.travel({ x, z, far: 44 }); },
     /** Glide to one of this kind; asked again, to the next one. */
     visit(kind: string) { const all = animals.filter((a) => a.kind === kind); if (all.length) gaze.look(all[(all.indexOf(gaze.target as Animal) + 1) % all.length]); },
   };

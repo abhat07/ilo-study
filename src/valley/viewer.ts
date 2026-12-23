@@ -31,7 +31,7 @@ function make(seed: number): Animal { const a = copy(model, seed); scene.add(a.r
 
 const ready = load(K).then((m) => {
   model = m;
-  herd(1); for (let i = 0; i < 240; i++) animals[0].walker.step(1 / 60, MOVES.Walk); // already walking when the page opens
+  herd(1); for (let i = 0; i < 240; i++) animals[0].walker.step(1 / 60, MOVES.Walk ?? MOVES.Stop); // already walking when the page opens
   jump(VIEWS.rq); renderer.setAnimationLoop(frame);
 });
 
@@ -48,7 +48,7 @@ function follow() {
 function light(x: number, z: number) { sun.target.position.set(x, 0.8, z); sun.position.set(x - 9, 18, z + 11); ground.position.set(Math.round(x), 0, Math.round(z)); }
 
 
-let move = 'Walk', time = 1;
+let move = MOVES.Walk ? 'Walk' : 'Stop', time = 1; // the Tanystropheus only stands
 function command(a: Animal): Command {
   const c = { ...MOVES[move] }, l = a.look, t = a.walker.time, still = c.speed === 0;
   if (t > l.next) { l.yaw = (Math.random() * 2 - 1) * (still ? 1 : 1 / 3) * K.look.yaw; l.pitch = (Math.random() * 2 - 1) * (still ? 1 : 0.3) * K.look.pitch; l.jaw = still && Math.random() < 0.35 ? K.look.jaw : 0; l.next = t + (l.jaw ? 1.3 : 3.5 + Math.random() * 4); }
@@ -109,6 +109,19 @@ const valley = {
   async frames(o: { name: string; views: string[]; from: number; seconds: number; fps: number; size: number; folder: string }) {
     const c = document.createElement('canvas'), g = c.getContext('2d')!, cols = o.views.length > 2 ? 2 : o.views.length; c.width = cols * o.size; c.height = Math.ceil(o.views.length / cols) * o.size;
     await run(o.name, o.from, 1 / o.fps, Math.round(o.seconds * o.fps), o.size, async (_, i, shoot) => { o.views.forEach((v, k) => g.drawImage(shoot(v), (k % cols) * o.size, Math.floor(k / cols) * o.size)); await save(c, `${o.folder}/${String(i).padStart(4, '0')}.jpg`); });
+  },
+  /** The small picture the app shows of this animal (src/valley/stills): three-quarter view on plain warm grey, filling the frame. */
+  async still(o: { name?: string; t?: number; dir?: [number, number, number]; w?: number; h?: number; path: string }) {
+    await ready; renderer.setAnimationLoop(null); for (const a of animals) a.root.visible = false; const w = o.w ?? 600, h = o.h ?? 400, a = make(1), cam = new THREE.PerspectiveCamera(24, w / h, 0.1, 160), back = '#d8d2c5';
+    for (let n = 0; n < (o.t ?? 6) * 60; n++) a.walker.step(1 / 60, CASES[o.name ?? 'walk'](n / 60)); pose(a); a.root.updateMatrixWorld(true);
+    scene.background = new THREE.Color(back); const fog = scene.fog; scene.fog = null; const air = K.sea || kind === 'pteranodon', shade = new THREE.ShadowMaterial({ opacity: 0.28 }); ground.material = shade as unknown as typeof soil; ground.visible = !air; light(a.walker.x, a.walker.z);
+    const spots: THREE.Vector3[] = []; a.root.traverse((m) => { const s = m as THREE.SkinnedMesh; if (s.isSkinnedMesh) for (let i = 0; i < s.geometry.attributes.position.count; i += 7) spots.push(s.getVertexPosition(i, new V3()).applyMatrix4(s.matrixWorld)); });
+    const dir = new V3(...(o.dir ?? [0.75, 0.22, 1])).normalize().applyAxisAngle(UP, a.walker.h), mid = new THREE.Box3().setFromPoints(spots).getCenter(new V3());
+    for (let k = 0, far = 30; k < 12; k++) { cam.position.copy(mid).addScaledVector(dir, far); cam.lookAt(mid); cam.updateMatrixWorld(); const b = new THREE.Box2(); for (const p of spots) { const q = p.clone().project(cam); b.expandByPoint(new THREE.Vector2(q.x, q.y)); } const c = b.getCenter(new THREE.Vector2()), size = b.getSize(new THREE.Vector2()), half = Math.tan((12 * Math.PI) / 180) * far; mid.addScaledVector(new V3(1, 0, 0).applyQuaternion(cam.quaternion), c.x * half * cam.aspect).addScaledVector(new V3(0, 1, 0).applyQuaternion(cam.quaternion), c.y * half); far *= Math.max(size.x, size.y) / 1.76; }
+    const reach = cam.position.distanceTo(mid); cam.position.copy(mid).addScaledVector(dir, reach); renderer.setPixelRatio(2); renderer.setSize(w, h, false); renderer.render(scene, cam);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(renderer.domElement, 0, 0, w, h);
+    ground.material = soil; ground.visible = true; scene.fog = fog; scene.background = new THREE.Color(PAPER); scene.remove(a.root); size(); renderer.setAnimationLoop(frame);
+    await new Promise<void>((ok, no) => c.toBlob((b) => fetch(`http://127.0.0.1:5198/${o.path}`, { method: 'POST', body: b!.slice(0, b!.size, 'text/plain') }).then(() => ok(), no), 'image/webp', 0.86));
   },
   /** Time whole frames, waiting for the graphics chip to finish each one. */
   async perf(n: number, seconds = 3) {
