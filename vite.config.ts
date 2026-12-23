@@ -35,7 +35,7 @@ export default defineConfig({
         globIgnores: ['**/{scene,layout.worker}-*.js', '**/*-{colour,normal}-*.webp'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         // OCR engine and language data are fetched from jsDelivr on first OCR use; keep a copy for offline.
-        clientsClaim: true, // the very first visit is kept for offline too, without needing a reload; new versions still wait for "Update"
+        clientsClaim: true, // the very first visit is kept for offline too, without needing a reload; new versions still apply only on Home (main.tsx)
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*/,
