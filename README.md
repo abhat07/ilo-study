@@ -6,7 +6,7 @@ choice you make is which module to study.
 
 Runs in the browser on a phone or laptop. It is an installable PWA (progressive web app), and all learning data stays on the device.
 
-Home shows today’s target, review links, planned lessons, module progress, exam dates, streak and XP. A slim sidebar links to Plan, Progress, Reef, modules and Settings. Pages use warm light and dark surfaces, short headings and plain lists.
+Home shows today’s target, review links, planned lessons, module progress, exam dates, streak and XP. A slim sidebar links to Plan, Progress, Valley, modules and Settings. Pages use warm light and dark surfaces, short headings and plain lists.
 
 ---
 
@@ -92,7 +92,7 @@ if anything changed. If another device pushed in the meantime, it merges again.
 * A module's ILO list is taken whole from the device that confirmed it most recently, so deletions propagate.
   Passages: the newest edit wins. Questions keep their strictest status (retired > flagged > active).
 * Duplicate questions generated for the same passage on two devices: the unanswered copies are retired.
-* Small records (today's target, target-hit days, reef picks, exam dates…) written differently on two devices:
+* Small records (today's target, target-hit days, valley choices, exam dates…) written differently on two devices:
   every device keeps the same one (the first written; an edit of it beats the original), so they agree and stop
   re-uploading. Edits of an existing record reach the other devices too.
 * A written lesson always beats an empty copy of the same one.
@@ -188,7 +188,7 @@ without real material or an API key:
   (marked by key words from the model answer), put-in-order, and link questions within and across lectures. The
   pretend spend still counts towards the cap shown, so the cap can be seen working.
 * **Separate sandbox.** Demo data lives in its own database (`ilo-study-demo`). Your real modules, answers,
-  XP and streak are untouched, and sync is off. A striped banner stays at the top. **Reset** clears only the
+  XP and streak are untouched, and sync is off. The demo's valley starts with seven animals and one landmark. A striped banner stays at the top. **Reset** clears only the
   sandbox and rebuilds it; **Exit demo** returns to your real data.
 
 ## Lectures and lessons
@@ -381,8 +381,7 @@ got right; your prediction against the answer; and how sure you felt against how
 
 **Boss** (`src/engine/boss.ts`, `ui/Boss.tsx`, `#/m/<module>/l/<lecture>/boss`). A finished lecture offers its boss:
 the 5 hardest questions you've met in it (most missed, then closest to forgotten, written and ordering questions
-first). All 5 right in one go wins a rare reef creature (great hammerhead, hawksbill turtle, ocean sunfish, leafy
-seadragon, zebra shark, dugong, in that order). A miss is saved straight away, and the boss returns the next day
+first). All 5 right in one go brings a rarer animal to your valley. A miss is saved straight away, and the boss returns the next day
 with a fresh set. Answers count like any others,
 but a miss there (or in any later review) never reopens a finished lecture: FSRS brings the question back instead. Record: kv `reef:boss:<lectureId>` `{at, upd, won, used}`;
 `at` never changes and `upd` grows, so sync keeps the latest try everywhere.
@@ -465,16 +464,15 @@ leaves the target on its exam day.
   again tomorrow, so a missed or light day is caught up automatically. Ticking "all uploaded" updates today's
   goal straight away.
 * **Rewards:** +100 XP when hit, a short confetti burst and a notification (allow them on the card), a target streak, and
-  reef visitors for 3, 7, 14 and 21 days in a row (banded coral shrimp, harlequin shrimp, mimic octopus,
-  tasselled wobbegong).
+  a new valley animal for 3, 7, 14 and 21 days in a row.
 * Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
   removed by "Start again".
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to Plan, Progress, Reef, modules and Settings.
+Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to Plan, Progress, Valley, modules and Settings.
 
-Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and reef summary. The daily welcome date is stored on this device only. Reduced motion skips the title.
+Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and the number of animals in your valley. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
 On phones (up to 768px), navigation moves to a safe-area bottom bar. Plan remains available from Home. Home reports offline status and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
 
@@ -482,7 +480,7 @@ Each module opens on Lectures, with separate **What I know** and **Materials** t
 
 ## Progress (`src/learn/tracker.ts`, `src/ui/Progress.tsx`, `#/progress`)
 
-Opened from **Progress** in the sidebar. Nothing new is stored: every number comes from saved answers. A compact summary shows the streak, daily XP goal, study days, this week and daily quests. Switch detailed totals between all modules and one module; earned badges appear first.
+Opened from **Progress** in the sidebar. Nothing new is stored: every number comes from saved answers. A compact summary shows the streak, daily XP goal, study days, this week and daily quests. Switch detailed totals between all modules and one module; earned badges appear first. The page also holds the streak (its names, rules, last five weeks and your rest day) and the week so far.
 
 - **Study time**: each answer's time, capped at five minutes, so time on the home screen does not count. Reading lessons is not timed, so it is not counted.
 - **Answers, reviews, new**: reviews are answers to questions seen before; new are first-time questions. Elaboration answers are left out.
@@ -585,29 +583,21 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 * With "Let my computer write lessons" on, lessons and review questions come out of your Claude subscription
   instead (above), leaving only marking, feedback and the helper on the API.
 
-## Reef widget for the Mac desktop
+## Daily-target widget for the Mac desktop
 
-Settings → **Reef on your Mac desktop**: an animated reef widget for Übersicht (free). After each sync (at most
-every 15 minutes, only when it changed) the app saves `widget/reef.svg` (a self-contained animated SVG) to your
-private sync repo. The downloaded `reef.widget` folder fetches it every 10 minutes with a **read-only** token you
-put in its `token.txt` (steps in its README). Mac only (iPhone widgets can't animate).
+Settings → **Mac widget** (`src/ui/targetWidget.tsx`, `src/widgets/target-widget.jsx.txt`): a small widget for Übersicht
+(free) that shows today's target: both modules' rings, which to start with, overall progress and the target streak.
+Click it to open the app. The app saves `widget/target.json` to your private sync repo after each sync (at most every
+2 minutes, only when it changed) and the widget refreshes every 2 minutes with a **read-only** token you put in its
+`token.txt` (steps in its README). After midnight it asks you to open the app so the new day's target can be set.
 
-A second widget, **🎯 daily target** (`src/widgets/target-widget.jsx.txt`), shows today's target: both modules'
-rings, which to start with, overall progress and the target streak; click it to open the app. The app saves
-`widget/target.json` after each sync (at most every 2 minutes, only when it changed) and the widget refreshes
-every 2 minutes. After midnight it asks you to open the app so the new day's target can be set. The same
-read-only token works for both widgets.
+It is 170 x 170, the size of a native macOS "Small" widget, and follows the Mac's light or dark look. Übersicht widgets
+can't be dragged, so `index.jsx` starts with `CORNER` and `SLOT` settings.
 
-Both widgets are 170 x 170 squares, the size of a native macOS "Small" widget (22 px corners, soft shadow). They
-follow the Mac's light or dark look (white or near-black card; the reef's water keeps its own colours and night
-mode). The reef fills the square from the middle of the tank. Übersicht widgets can't be dragged, so each
-`index.jsx` starts with `CORNER` and `SLOT` settings: by default the target sits top-right and the reef next to it,
-16 px apart. Anyone with an older download needs to download again once and copy their existing `token.txt` into
-the new folder.
+There is no valley widget. The old reef widget is no longer updated: it keeps showing its last picture, and its
+`reef.widget` folder can be deleted from Übersicht's widgets folder.
 
-The reef picture is saved by day. The widget switches it to night itself at sunset with its own copy of
-`isNightAt` (`src/reef/sun.ts`), so night arrives on time even with the app closed. Weather, souvenirs and new
-creatures arrive with the next picture. Widgets downloaded before this change need downloading again for night.
+---
 
 ## The learning engine
 
@@ -651,7 +641,7 @@ Reduced motion is respected. Confetti and XP remain on completion.
 ### Game layer (`engine/game.ts`)
 
 XP, levels (Nucleotide → Codon → Gene → … → Biosphere), a 20-question daily goal, 3 daily quests (+30 XP each),
-18 badges, day streaks and your reef (below). Everything is **derived from your stored answers**, so backups carry it and nothing
+18 badges, day streaks and your valley (below). Everything is **derived from your stored answers**, so backups carry it and nothing
 can drift. The rules reward good learning:
 
 * New questions earn more than repeats (10 vs 6, plus up to 10 for correctness). Due reviews still count.
@@ -660,65 +650,58 @@ can drift. The rules reward good learning:
 * "I don't know" earns 3 XP, because attempting before seeing the answer helps.
 * Applying an idea to a new case (+10), written answers (+5) and "Think it through" prompts (+5) earn extra.
 
-### Your reef (`src/reef/`, `ui/Reef.tsx`, `ui/ReefPage.tsx`)
+### Your valley (`src/valley/`, `ui/ValleyPage.tsx`, `#/valley`)
 
-XP builds a living coral reef shown in the Reef card on Home (open the full reef page at `#/reef`).
-It is all hand-drawn SVG with real species and one true fact each: 67 creatures and 6 corals.
+A Mesozoic valley in 3D that fills with animals as you study. The land is complete from the first day; you earn who
+lives in it. There are 12 kinds of animal so far, each with one true fact. Click one to follow it and read about it.
 
-* **Coral from XP.** Every 50 XP lays down a polyp. Each module grows its own coral species (staghorn, brain,
-  table, …) from the XP earned on it, so the reef grows with every answer.
-* **Schools from lectures.** Each lecture you finish adds 3 fish to that module's school (blue-green chromis,
-  sea goldies, …), so many lectures build one big shoal. Every 3rd lecture of a module also brings a special
-  creature (clownfish in an anemone, octopus, moray, giant clam, …). A later
-  wrong answer doesn't take a finished lecture's fish or its full ring away.
-* **A choice at every level-up.** Pick one of 3 creatures (47 to collect). The offers are the same on every device.
-* **Streak visitors.** 3 days: cleaner shrimp; 7: green sea turtle; 14: manta ray; 30: whale shark;
-  60: humpback whale; 100: coelacanth.
-* **The streak shows in the water.** Tiers (Clear water → Spawning night → Bioluminescence → Thriving reef →
-  Ancient reef → Living legend) add light rays, coral spawn, glowing plankton and golden light. Missed days
-  **bleach** the coral; one study day brings the colour back.
-* **Motion.** The reef follows the computer's "reduce motion" setting, so it starts still there. The ▶ chip on the
-  reef lets the fish swim anyway (⏸ pauses them). This is saved per device in `localStorage` (`ilo.reefMotion`).
+* **Lectures.** Each lecture you finish brings an animal, and every third one of a module a rarer one. Lectures finished
+  before the valley opened bring theirs too, announced in one message. A later wrong answer never takes one away.
+* **Level-ups** let you choose one of three. The offers are the same on every device.
+* **Streaks** of 3, 7, 14, 21, 30, 60 and 100 days, **target streaks** of 3, 7, 14 and 21 days, a beaten **lecture boss**,
+  five bosses, and **night answers** (20, 60, 120, 200 and 300 given between sunset and sunrise) each bring one.
+* **Landmarks** (fossil cliff, nesting ground, fern marsh, waterfall and others) are always in the view. Earning one adds
+  its name and fact. They come from the first boss, a 10-day streak, a week on target, a finished module and level-ups.
+* Everything except lectures counts from the day the valley first opened, so past streaks and levels don't.
 
-**Streak rules** (`engine/streak.ts`), worked out day by day from your answers:
+**Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open, until you press Day or
+Moonlight. **Pause movement** is saved per device (`ilo.reefMotion`, its old name). If the computer is set to reduce motion,
+the valley opens still.
+
+**Weather** (`extras.ts`, `weather.ts`). Over 10 overdue reviews bring cloud, over 30 rain and over 60 volcanic ash. So do
+one, two and three missed days in a row; the worse of the two shows. Clearing the reviews, or studying that day, clears
+it. Animals are never harmed or lost.
+
+**Seasons** (`seasons.ts`). Each event brings an animal if you reach your daily goal on enough days while it runs:
+
+* **Meteor shower**, nights 3–7 after the November and December full moons (3 goal days). Shooting stars after dark.
+* **Winter aurora**, 19–23 Dec (3 goal days). Green light in the night sky.
+* **New Year lights**, 31 Dec–2 Jan (2 goal days). Shooting stars.
+* **Exam run**, the 2 weeks before each exam (7 goal days). Brings a Therizinosaurus.
+
+**Field notes.** Every 10 lesson sections you finish leave a note under **Who lives here**: which topics, how many answers
+and how many right, and the hardest step.
+
+**Weekly report** (`report.ts`, on Progress): XP, answers and accuracy, lectures finished, the 7 days, the best day and who
+arrived in the valley since Monday.
+
+**Streak rules** (`engine/streak.ts`, shown on Progress), worked out day by day from your answers:
 
 * Any answer counts, so one question keeps the streak alive.
-* **❄️ Freezes (cryptobiosis):** every 7 days of streak earns one (up to 2). A missed day uses one automatically.
-* **🩹 Repair:** miss a day with no freeze and you have 2 days to save the streak with a big day (40 answers).
-* **💤 Rest day:** choose one weekday that never breaks the streak (applies from the day after you choose).
-* **⚡ Boost:** +10% XP per full week of streak, up to +50%, on days you reach the daily goal.
-* A gel-electrophoresis calendar on the reef page shows the last 5 weeks, one lane per day.
+* **Freezes:** every 7 days of streak earns one (up to 2). A missed day uses one automatically.
+* **Repair:** miss a day with no freeze and you have 2 days to save the streak with a big day (40 answers).
+* **Rest day:** choose one weekday that never breaks the streak (applies from the day after you choose).
+* **Boost:** +10% XP per full week of streak, up to +50%, on days you reach the daily goal.
 
-**Seasons** (`src/reef/seasons.ts`): the reef changes with the calendar, and each event brings a rare visitor if
-you reach your daily goal on enough days while it runs:
+**Opening and offline.** The 3D code (`scene.ts` and what it loads) is a separate download, fetched only when the valley
+opens. The layout of the land and plants is worked out in background workers (`layout.worker.ts`) and remembered in a
+small database of its own (`valley-layout`), so later openings are quicker. After one visit the valley opens offline; a
+new release needs one more visit online. A browser without 3D shows the same animals as pictures.
 
-* 🌕 **Coral mass spawning**, nights 3–7 after the November and December full moons (worked out from the lunar
-  cycle), as on the Great Barrier Reef: spawn drifts up. Visitor: basket star (3 goal days).
-* 🌌 **The longest night**, 19–23 Dec: bioluminescent plankton. Visitor: splitfin flashlightfish (3 goal days).
-* 🎆 **New Year bloom**, 31 Dec–2 Jan: glowing bursts. Visitor: Spanish dancer (2 goal days).
-* 📝 **Exam season**, the 2 weeks before each exam: golden light. Visitor: bumphead parrotfish (7 goal days).
-
-**Weekly report** (`src/reef/report.ts`): on Sunday (this week) and Monday–Tuesday (last week) the home screen shows
-your reef's week until you close it: XP vs the week before, polyps grown, answers and accuracy, the 7 days (goal days
-in green), best day, fish and creatures that arrived, and a "best week yet" note. The reef page always shows this
-week so far.
-
-**Night dives** (`src/reef/sun.ts`). Between sunset and sunrise in London (solar equations, to a few minutes)
-the water darkens, the moon shows through the surface and plankton glows. Answers given at night bring night
-creatures that only come out after dark: crystal jelly (20 answers, the source of GFP), sea sparkle (60),
-lanternfish (120), firefly squid (200), sea firefly (300).
-
-**Weather** (`src/reef/extras.ts`). Overdue reviews (seen questions past their review date) change the water: over
-10 murky, over 30 rain on the surface, over 60 a storm with lightning. The home reef says how many are overdue;
-clearing them clears the water.
-
-**Souvenirs.** Every 10 lesson sections you finish leave an object on the seabed (bottle, anchor, amphora, chest,
-compass, diving helmet, bell, ship's wheel). Tap one on the reef page, or read the list there, for its memory:
-when, which topics, how many answers and how many right, and the hardest step. Worked out from your answers.
-
-Level-up picks (`reef:pick:<level>`), finished lectures (`reef:lec:<id>`) and rest-day choices
-(`streak:rest:<time>`) are small kv records that sync; everything else is derived. "Start again" clears the reef
-records too (rest-day choices stay, as they are settings).
+**Records.** Rewards are small synced kv records, `{at, id, how}`, saved once and never changed: `valley:start` (first
+opening), `valley:lec:<lectureId>`, `valley:pick:<level>` and `valley:got:<what>`. Older `reef:` records are kept as they
+are; `reef:lec:` still dates past lectures and `reef:boss:` is still the boss record. Weather, notes and the report are worked
+out from your answers. "Start again" clears both kinds (rest-day choices, `streak:rest:<time>`, stay: they are settings).
 
 ### Mastery model (`engine/mastery.ts`)
 
@@ -781,6 +764,7 @@ src/
     mastery.ts          mastery + calibration
     session.ts          next-question selection, local marking, attempts, disputes, summary
     marking.ts          AI marking, self-marking, "explain more" (cached)
+  valley/               the 3D valley: rewards (state.ts), weather, seasons, and the scene (loaded on demand)
   ui/                   Preact screens: Home, Upload, IloConfirm, Session, ModulePage, Settings
 tests/                  unit tests (vitest)
 scripts/
@@ -828,7 +812,7 @@ IndexedDB database `ilo-study`, version 1. The stores (see `src/types.ts`):
 | `spend` | `id` | month, model, purpose, tokens, £ |
 | `genlog` | cache key | accepted/rejected counts and rejection reasons |
 | `events` | `id` | upload history and diff summaries |
-| `kv` | string | pending ILO candidates, cached explanations, simple lesson lines (`simple:<sectionId>`), notepad notes (`notes:<id>`) |
+| `kv` | string | pending ILO candidates, cached explanations, simple lesson lines (`simple:<sectionId>`), notepad notes (`notes:<id>`), valley rewards (`valley:…`) |
 
 **Backup file** (Settings → Export): a `.zip` containing `data.json`
 (`{ app: "ilo-study", version: 1, exportedAt, settings: {cap, notice}, stores: {...} }`), `files/<id>.pdf` and
@@ -864,6 +848,11 @@ matcher, mastery weighting (unseen vs repeat, transfer cap, decay, overconfidenc
 mapping, item validation, local marking, interleaving and retry selection, and pricing.
 
 Type check: `npx tsc --noEmit`.
+
+The valley's tests cover rewards and sync (`valley.test.ts`), weather, notices, notes, report and demo (`valleyDays.test.ts`),
+and the river, walks and layout (the other `valley*.test.ts`). `art/valley/scene/index.html` on the dev server is a test page
+that takes pictures and frame timings by day, by moonlight and in each weather. Offline use can only be tried on a build
+(`npx vite build && npx vite preview`).
 
 **Fake model for manual testing (dev only):** run `npm run dev`, open Settings → Developer → "Use the fake model".
 It returns crude but correctly-shaped answers with no API calls, so you can exercise upload → ILOs → session
