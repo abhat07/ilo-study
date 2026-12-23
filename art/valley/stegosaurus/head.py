@@ -40,5 +40,5 @@ def add_head(m, gape=GAPE, h=.003):
     m.tube('nostril', W(*[(NOS[0] + q * c_, y(NOS[0] + q * c_, NOS[1] + q * s_) - d_, NOS[1] + q * s_, a_, 7) for q, d_, a_ in ((-13, 1, 4), (-6, 5, 9), (2, 6, 11), (9, 4, 9), (14, 0, 4))]), 0, wide=U)
 
 
-tongue = lambda: H_.tongue(GAPE, ((90, 3, 26, 10), (150, 5, 24, 10), (210, 6, 19, 9), (245, 7, 13, 7), (268, 8, 6, 4), (276, 9, 2, 2)))
-mouth_lining = lambda P, N: H_.lining(P, N, GAPE, 2, 330, .4)
+tongue = lambda: H_.tongue(GAPE, ((90, -2, 26, 9), (140, -1, 23, 9), (185, 0, 18, 8), (215, 0, 12, 6), (235, 0, 6, 4), (243, 0, 2, 2)))
+mouth_lining = lambda P, N: H_.lining(P, N, GAPE, 14, 330, .4)

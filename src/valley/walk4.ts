@@ -1,4 +1,4 @@
-// Four-legged walking: the Triceratops. Frame and shared maths are in motion.ts.
+// Four-legged walking. The numbers here are the Triceratops's; the others are in gaits.ts. Frame and shared maths are in motion.ts.
 // Feet are fixed to the ground in world space while they carry weight. Hips and chest each ride over their own pair of legs, and the trunk joins them.
 
 import { D, Mover, RX, RY, RZ, TAU, add, clamp, keys, lerp, limb, mul, part, qinv, qmul, rot, smooth, solve, sub, type Command, type Joint, type Limb, type V } from './motion.ts';
@@ -25,20 +25,25 @@ export const GAIT4 = {
   crouch: 0.028, bob: 0.013, sway: [0.050, 0.058], roll: [3.4 * D, 2.6 * D], yaw: [3.2 * D, 2.2 * D], // [hips, chest]
   blade: 9.5 * D, nod: 1.5 * D,
   hind: HIND, fore: FORE,
+  stand: [-0.13, 0.11, 0.15, -0.12], // resting feet are not quite level, as in the approved relaxed pose
+  trunk: 1.9, least: 0.62, clock: 0.72, swing: [1.1, 0.3], astray: 0.16, out: 0.035, span: 1.2, arm: 0.6, spin: 0.2, // hips to chest; shortest stride; most strides a second; longest and shortest time a foot is up; how far off its place a standing foot may be; how far it swings out; a full step for the foot's roll; arm travel that swings the blade fully; how fast turning may change
+  neck: { names: ['neck1', 'neck2', 'neck3', 'neck4', 'head'], share: [0.32, 0.28, 0.20, 0.12, 0.08], steady: [0.85, 0.5, 0.1, -0.15, -0.4], rest: [0, 0, 0, 0, 0] }, // where turning happens; how much of the chest's swing each takes out; how far each is raised from the model
+  look: { yaw: 0.58, up: 0.10, less: 0.13 }, lid: [0.866, -0.5], jaw: 1.1 * D, flank: [0.03, 0.085, 0.03],
+  tail: { quick: [11, 7.5], wander: 0.10, turn: 0.07, wave: 0.012 },
 };
+export type Gait4 = typeof GAIT4;
 const ORDER = [0, 0.25, 0.5, 0.75]; // left hind, left front, right hind, right front
-const STAND = [-0.13, 0.11, 0.15, -0.12]; // resting feet are not quite level, as in the approved relaxed pose
 
 interface Leg extends Limb { B: V; side: number; front: boolean; nm: string; is: typeof HIND }
 interface Foot { ball: V; at: V; from: V; to: V; yaw: number; yaw0: number; swing: boolean; u: number; q: number; age: number; span: number; toe: number; toe0: number; tip: number; tip0: number; load: number; over: number }
 
 export class Walker4 extends Mover {
-  feet: Foot[] = []; readonly gait: typeof GAIT4;
+  feet: Foot[] = []; readonly gait: Gait4;
   private leg: Leg[] = []; private tail: { y: number; p: number; vy: number; vp: number }[] = [];
   private look = { y: 0, p: 0, j: 0 }; private belly = { o: 0, v: 0, y: 0, vy: 0 }; private nod = { o: 0, v: 0 };
   private still = 1; private push = 0; private side = [0, 0]; private blink = 0; private nextBlink = 1.5; private started = false;
 
-  constructor(joints: Joint[], seed = 1, gait = GAIT4) {
+  constructor(joints: Joint[], seed = 1, gait: Gait4 = GAIT4) {
     super(joints, seed); this.gait = gait;
     for (const nm of ['L', 'R']) for (const is of [gait.hind, gait.fore]) {
       const P = (k: number) => joints[this.names[is.names[k] + nm]].pos;
@@ -55,16 +60,16 @@ export class Walker4 extends Mover {
   }
 
   /** Middle of a foot's travel under the body; standing still, its resting place. */
-  private home(i: number, w: number): V { const l = this.leg[i]; return [l.B[0] + lerp(STAND[i], l.is.mid, w), l.B[1], l.B[2] * lerp(1, l.is.track, w)]; }
+  private home(i: number, w: number): V { const l = this.leg[i]; return [l.B[0] + lerp(this.gait.stand[i], l.is.mid, w), l.B[1], l.B[2] * lerp(1, l.is.track, w)]; }
   /** How the body moves over the ground at a point under it. */
   private flow(p: V): [number, number] { return [this.speed + this.turn * p[2], -this.turn * (p[0] - this.gait.pivot)]; }
-  private pace(v: number) { return max(0.62, this.gait.stride * (max(v, 0.02) / this.gait.speed) ** 0.5); }
+  private pace(v: number) { return max(this.gait.least, this.gait.stride * (max(v, 0.02) / this.gait.speed) ** 0.5); }
 
   protected move(dt: number, cmd: Command) {
     const g = this.gait, ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt));
     this.time += dt; const v0 = this.speed;
     this.speed += clamp((cmd.speed - this.speed) * 1.8, -0.55, 0.4) * dt; if (cmd.speed === 0 && this.speed < 0.012) this.speed = 0;
-    this.turn += clamp((cmd.turn - this.turn) * 2, -0.2, 0.2) * dt; if (cmd.turn === 0 && abs(this.turn) < 0.003) this.turn = 0;
+    this.turn += clamp((cmd.turn - this.turn) * 2, -g.spin, g.spin) * dt; if (cmd.turn === 0 && abs(this.turn) < 0.003) this.turn = 0;
     const v = this.speed, eff = hypot(v, this.turn * g.pivot), moving = cmd.speed > 0.02 || abs(cmd.turn) > 0.02 || eff > 0.1;
     this.push = ap(this.push, clamp((v - v0) / dt, -1, 1), 2.6);
     const c0 = cos(this.h), s0 = sin(this.h); this.h += this.turn * dt; const c1 = cos(this.h), s1 = sin(this.h);
@@ -82,23 +87,23 @@ export class Walker4 extends Mover {
       this.started = true; this.feet.forEach((f, i) => { f.q = this.wrap(this.phase - ORDER[i]); });
     }
     if (!moving) this.started = false;
-    const rate = moving ? min(0.72, eff * max(1 / stride, need(this.phase))) : 0, dp = rate * dt; this.phase += dp;
+    const rate = moving ? min(g.clock, eff * max(1 / stride, need(this.phase))) : 0, dp = rate * dt; this.phase += dp;
 
     this.feet.forEach((f, i) => {
       const l = this.leg[i], q = this.wrap(this.phase - ORDER[i]), free = this.feet.every((o) => !o.swing), hm = this.home(i, go);
       if (moving) f.q = q;
-      const astray = !moving && v < 0.05 && hypot(at[i][0] - hm[0], at[i][2] - hm[2]) > 0.16;
+      const astray = !moving && v < 0.05 && hypot(at[i][0] - hm[0], at[i][2] - hm[2]) > g.astray;
       if (!f.swing && free && f.age > 0.02 && ((moving && q >= duty && q < 0.97) || astray)) { f.swing = true; f.u = 0; f.from = [...f.at]; f.toe0 = f.toe; f.tip0 = f.tip; f.yaw0 = f.yaw; f.span = 0; }
       if (f.swing) {
-        const late = q < 0.5, du = moving ? clamp(late ? dt / 0.3 : ((1 - f.u) * dp) / max(1e-3, 1 - q), dt / 1.1, dt / 0.3) : dt / 0.8; f.u = min(1, f.u + du);
+        const late = q < 0.5, du = moving ? clamp(late ? dt / g.swing[1] : ((1 - f.u) * dp) / max(1e-3, 1 - q), dt / g.swing[0], dt / g.swing[1]) : dt / 0.8; f.u = min(1, f.u + du);
         const left = ((1 - f.u) * dt) / du, h2 = this.h + this.turn * left, mh = this.h + (this.turn * left) / 2, [a, b] = this.flow(hm), k = hypot(a, b) || 1, ahead = moving ? planted * g.reach * smooth(0, 0.12, eff) : 0;
         // where the body will be when the foot comes down
         const px = this.x + g.pivot * cos(this.h) + cos(mh) * v * left - g.pivot * cos(h2), pz = this.z - g.pivot * sin(this.h) - sin(mh) * v * left + g.pivot * sin(h2), tx = hm[0] + (a / k) * ahead, tz = hm[2] + (b / k) * ahead;
         if (f.u < 0.85 || f.span === 0) f.to = [px + tx * cos(h2) + tz * sin(h2), l.B[1], pz - tx * sin(h2) + tz * cos(h2)]; // settled before the foot comes down
         const to = f.to; if (f.span === 0) f.span = max(0.05, hypot(to[0] - f.from[0], to[2] - f.from[2]));
-        const u = f.u, big = clamp(f.span / 1.2, 0.3, 1), r = min(1, u / 0.95), e = r * r * (3 - 2 * r) + 0.25 * r * (1 - r) ** 2, fade = 1 - smooth(0, 0.45, u), arc = (kk: Keys, now: number, was: number) => lerp(0, keys(kk, u) * D, now) + (was - kk[0][1] * D * now) * fade;
+        const u = f.u, big = clamp(f.span / g.span, 0.3, 1), r = min(1, u / 0.95), e = r * r * (3 - 2 * r) + 0.25 * r * (1 - r) ** 2, fade = 1 - smooth(0, 0.45, u), arc = (kk: Keys, now: number, was: number) => lerp(0, keys(kk, u) * D, now) + (was - kk[0][1] * D * now) * fade;
         f.toe = arc(l.is.air, big, f.toe0); f.tip = f.toe + arc(l.is.curl, big, f.tip0 - f.toe0); f.yaw = lerp(f.yaw0, h2, smooth(0.05, 0.95, u));
-        const out = l.side * 0.035 * big * sin(PI * u) ** 2, lift = l.is.lift * lerp(0.6, 1, big) * sin(PI * u ** 0.85) ** 1.1;
+        const out = l.side * g.out * big * sin(PI * u) ** 2, lift = l.is.lift * lerp(0.6, 1, big) * sin(PI * u ** 0.85) ** 1.1;
         const back = this.heelRoll(l, f.toe) * smooth(0.6, 1, u);
         f.at = [lerp(f.from[0], to[0], e) + out * sin(this.h) + back * cos(f.yaw), l.B[1] + this.clear(l, f.toe, f.tip) + lift, lerp(f.from[2], to[2], e) + out * cos(this.h) - back * sin(f.yaw)];
         if (u >= 1) { f.swing = false; f.u = 0; f.ball = to; f.age = 0; f.toe0 = f.toe; }
@@ -114,7 +119,7 @@ export class Walker4 extends Mover {
 
     const c = this.cycle(), base = this.h + c.hips.yaw * 0.6 + this.still * 0.17 * this.drift(3) - this.turn * 0.25; let y = base, p = c.pitch * -1.2 + this.push * -0.05;
     this.tail.forEach((s, i) => { // each piece chases the one before it, a little late
-      const w = lerp(11, 7.5, i / (this.tail.length - 1)), bend = this.still * 0.10 * this.drift(4 + i * 0.14) - this.turn * 0.07 + 0.012 * this.walk * sin(this.phase * TAU - 0.9 - i * 0.25), sag = 0.014 * this.still * this.drift(11 + i * 0.15) + 0.006 * this.walk * cos(2 * this.phase * TAU - 1 - i * 0.3);
+      const w = lerp(g.tail.quick[0], g.tail.quick[1], i / (this.tail.length - 1)), bend = this.still * g.tail.wander * this.drift(4 + i * 0.14) - this.turn * g.tail.turn + g.tail.wave * this.walk * sin(this.phase * TAU - 0.9 - i * 0.25), sag = 0.014 * this.still * this.drift(11 + i * 0.15) + 0.006 * this.walk * cos(2 * this.phase * TAU - 1 - i * 0.3);
       s.vy += (w * w * (y + bend - s.y) - 2 * 0.55 * w * s.vy) * dt; s.y += s.vy * dt; s.vp += (w * w * (p + sag - s.p) - 2 * 0.6 * w * s.vp) * dt; s.p += s.vp * dt; y = s.y; p = s.p;
     });
     const b = this.belly, mid = (c.hips.bob + c.chest.bob) / 2, vy = (mid - b.y) / dt, acc = clamp((vy - b.vy) / dt, -4, 4); b.y = mid; b.vy = vy; b.v += (-100 * b.o - 5 * b.v - acc) * dt; b.o = clamp(b.o + b.v * dt, -0.03, 0.03);
@@ -135,7 +140,7 @@ export class Walker4 extends Mover {
       sway: -g.sway[e] * cos(a - m) * w * soft + (e ? -0.026 : 0.045) * lean + 0.05 * this.side[e],
       roll: g.roll[e] * cos(a - m + 0.2) * w * soft - (e ? -0.012 : 0.022) * lean, yaw: -g.yaw[e] * cos(a - 0.25) * w * soft,
     });
-    const hips = end(h, 0), chest = end(f, 1), L = 1.9;
+    const hips = end(h, 0), chest = end(f, 1), L = g.trunk;
     return { hips, chest, f, h, pitch: (chest.bob - hips.bob) / L, line: atan2(hips.sway - chest.sway, L), bend: this.turn * 0.5 };
   }
 
@@ -150,18 +155,18 @@ export class Walker4 extends Mover {
     const br = 0.5 + 0.5 * breath, k = lerp(0.020, 0.016, w); this.s[N.ribs] = [1 + k * 0.15 * br, 1 + k * 0.5 * br, 1 + k * 1.7 * br]; this.t[N.belly] = add(sub(J[N.belly].pos, J[J[N.belly].parent].pos), [0, this.belly.o - 0.010 * br, (c.hips.sway + c.chest.sway) * -0.22]);
 
     // neck and head: the frill stops it looking up far, least of all when turned, and it turns mostly from the base of the neck so that the frill clears the shoulders (frill.py). Shared aim, most of the chest's swing taken out again, and the nod
-    const ly = 0.58 * Math.tanh((this.look.y + this.turn * 0.9 + id * 0.24 * Math.tanh(1.8 * this.drift(5)) + 0.02 * w * this.drift(6)) / 0.58), top = 0.10 - 0.13 * abs(ly), lp0 = this.look.p + id * 0.085 * this.drift(7), lp = lp0 > top - 0.06 ? top - 0.06 * exp(-(lp0 - top + 0.06) / 0.06) : lp0, sh = [0.32, 0.28, 0.20, 0.12, 0.08], steady = [0.85, 0.5, 0.1, -0.15, -0.4]; // the base of the neck cancels the chest's swing, so the head travels straight
-    ['neck1', 'neck2', 'neck3', 'neck4', 'head'].forEach((n, i) => this.set(n, qmul(RY(sh[i] * ly - steady[i] * y1), qmul(RZ(sh[i] * (lp - c.pitch * 0.7) + (i > 2 ? 0.35 : 0.1) * this.nod.o), RX(-sh[i] * (c.chest.roll * 0.8 + ly * 0.10))))));
+    const g = this.gait, ly = g.look.yaw * Math.tanh((this.look.y + this.turn * 0.9 + id * 0.24 * Math.tanh(1.8 * this.drift(5)) + 0.02 * w * this.drift(6)) / g.look.yaw), top = g.look.up - g.look.less * abs(ly), lp0 = this.look.p + id * 0.085 * this.drift(7), lp = lp0 > top - 0.06 ? top - 0.06 * exp(-(lp0 - top + 0.06) / 0.06) : lp0, sh = g.neck.share, steady = g.neck.steady, rest = g.neck.rest; // the base of the neck cancels the chest's swing, so the head travels straight
+    g.neck.names.forEach((n, i) => this.set(n, qmul(RY(sh[i] * ly - steady[i] * y1), qmul(RZ(sh[i] * (lp - c.pitch * 0.7) + (i > sh.length - 3 ? 0.35 : 0.1) * this.nod.o + rest[i]), RX(-sh[i] * (c.chest.roll * 0.8 + ly * 0.10))))));
     this.t[N.throat] = add(sub(J[N.throat].pos, J[J[N.throat].parent].pos), [0, -0.008 * max(0, sin((this.time * TAU) / 2.3 + 1)) * lerp(1, 0.5, w), 0]);
     // chewing in bouts while it stands; the jaw is modelled 1.5 degrees open and never shuts further than that
-    const chew = id * smooth(0.05, 0.35, this.drift(13)), bite = 0.5 - 0.5 * cos(this.time * TAU * 0.95); this.set('jaw', qmul(RY(0.022 * chew * sin(this.time * TAU * 0.95)), RZ(1.1 * D - max(this.look.j, chew * 0.055 * bite) - 0.4 * D * br)));
-    const tuck = (this.blink > 0 ? sin(PI * clamp(this.blink / 0.3, 0, 1)) : 0) * 92 * D; (['L', 'R'] as const).forEach((e, i) => { const s = sin((tuck * (i ? 1 : -1)) / 2); this.set('lid' + e, [0.866 * s, -0.5 * s, 0, cos(tuck / 2)]); }); // swings down round the skull's long axis
+    const chew = id * smooth(0.05, 0.35, this.drift(13)), bite = 0.5 - 0.5 * cos(this.time * TAU * 0.95); this.set('jaw', qmul(RY(0.022 * chew * sin(this.time * TAU * 0.95)), RZ(g.jaw - max(this.look.j, chew * 0.055 * bite) - 0.4 * D * br)));
+    const tuck = (this.blink > 0 ? sin(PI * clamp(this.blink / 0.3, 0, 1)) : 0) * 92 * D; (['L', 'R'] as const).forEach((e, i) => { const s = sin((tuck * (i ? 1 : -1)) / 2); this.set('lid' + e, [g.lid[0] * s, g.lid[1] * s, 0, cos(tuck / 2)]); }); // swings down round the skull's long axis
     const gz = clamp((cmd.lookYaw ?? 0) - this.look.y, -0.2, 0.2); for (const e of ['L', 'R']) this.set('eye' + e, qmul(RY(gz), RZ(0.05 * id * this.drift(8))));
 
     // the shoulder blade swings with the arm, which is most of what lets so short a leg take a long step
     const at = this.feet.map((f) => this.toRoot(f.at));
-    this.leg.forEach((l, i) => { if (!l.front) return; const n = N['blade' + l.nm], f = this.feet[i]; this.q[n] = RZ(this.gait.blade * clamp((at[i][0] - l.B[0]) / 0.6, -1.15, 1.15)); this.t[n] = add(sub(J[n].pos, J[J[n].parent].pos), [0, 0.022 * (f.load - 1) * w + 0.008 * w, 0]); });
-    this.leg.forEach((l, i) => { if (l.front) return; const n = N['flank' + l.nm], knee = clamp((at[i][0] - l.B[0]) / 0.5, 0, 1), elbow = clamp((this.leg[i + 1].B[0] - at[i + 1][0]) / 0.5, 0, 1); this.t[n] = add(sub(J[n].pos, J[J[n].parent].pos), [-0.03 * elbow, 0, l.side * (0.085 * elbow + 0.03 * knee * elbow)]); });
+    this.leg.forEach((l, i) => { if (!l.front) return; const n = N['blade' + l.nm], f = this.feet[i]; this.q[n] = RZ(this.gait.blade * clamp((at[i][0] - l.B[0]) / this.gait.arm, -1.15, 1.15)); this.t[n] = add(sub(J[n].pos, J[J[n].parent].pos), [0, 0.022 * (f.load - 1) * w + 0.008 * w, 0]); });
+    this.leg.forEach((l, i) => { if (l.front) return; const n = N['flank' + l.nm], knee = clamp((at[i][0] - l.B[0]) / 0.5, 0, 1), elbow = clamp((this.leg[i + 1].B[0] - at[i + 1][0]) / 0.5, 0, 1); this.t[n] = add(sub(J[n].pos, J[J[n].parent].pos), [-this.gait.flank[0] * elbow, 0, l.side * (this.gait.flank[1] * elbow + this.gait.flank[2] * knee * elbow)]); });
     this.fk();
     this.over = 0;
     this.feet.forEach((f, i) => {

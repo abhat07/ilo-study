@@ -9,7 +9,7 @@ from head import EYE, ER, NOS, SKULLISH, skull_uv
 
 PAL = dict(cream=lin(222, 204, 166), sand=lin(182, 156, 116), sage=lin(136, 132, 98), moss=lin(92, 96, 72), bark=lin(62, 58, 46), dark=lin(42, 40, 36), char=lin(62, 60, 56), char2=lin(112, 108, 98), pale=lin(186, 176, 150),
            ochre=lin(190, 142, 78), rust=lin(142, 74, 44), wine=lin(78, 40, 36), edge=lin(44, 34, 32), horn=lin(206, 190, 154), hornbase=lin(112, 94, 72), horntip=lin(48, 42, 38), beak=lin(74, 68, 60), beak2=lin(136, 124, 104),
-           hoof=lin(94, 82, 66), hoof2=lin(178, 162, 132), mouth=lin(164, 82, 76), throat=lin(88, 30, 32), tongue=lin(184, 96, 90))
+           hoof=lin(94, 82, 66), hoof2=lin(178, 162, 132), mouth=lin(122, 76, 68), throat=lin(62, 32, 32), tongue=lin(142, 88, 82))
 
 
 def skin(V, F, G, c):

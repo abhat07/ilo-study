@@ -19,10 +19,10 @@ def labels(D):
     L = np.zeros(len(F), int); L[x < -1.35] = 14
     quad.leg_labels(L, A, NA, np.minimum(G['hind'], low('htoe')), .82, x < .75, [.07, .4, .6, .78, .9], [.313, .322, .33, .337, .333], 1, 4); quad.leg_labels(L, A, NA, np.minimum(G['fore'], low('fin')), .74, x >= .75, [.07, .24, .42, .6, .76], [.334, .336, .35, .362, .355], 5, 15)
     fc = np.minimum.reduce([G[k] for k in SKULLISH]); hd = (fc < .010) & (u < 450); ln = mouth_lining(A, NA) > .5; jaw = G['jaw'] < G['skull']; L[hd] = np.where(jaw[hd] & (u[hd] < 300), 9, 8); L[ln & hd] = np.where(jaw[ln & hd], 11, 12)
-    s = (G['spike'] < .004) & (Z['sa'] > .06) & (x < -2.95); L[s] = np.where(NA[s, 2] > -.2, 18, 19)
-    lab = L * 2 + sg; p = (G['plate'] < .003) & (Z['pt'] > .01); i = Z['pid'].astype(int); mid = np.array([plates.middle(a, b) for a, b in zip(np.maximum(i, 0), P[:, 2])]); lab[p] = 200 + i[p] * 2 + (P[p, 1] > mid[p])   # both faces of every plate are charts of their own
+    s = (G['spike'] < .012) & (Z['sa'] > .06) & (x < -2.95); L[s] = np.where(NA[s, 2] > -.2, 18, 19) + 10 * Z['sk'][s].astype(int)
+    lab = L * 2 + sg; p = (G['plate'] < .012) & (Z['pt'] > .03); i = Z['pid'].astype(int); mid = np.array([plates.middle(a, b) for a, b in zip(np.maximum(i, 0), P[:, 2])]); lab[p] = 200 + i[p] * 2 + (P[p, 1] > mid[p])   # both faces of every plate are charts of their own
     lab, cc, nc = tidy(V, F, lab, lambda l: np.where(l >= 200, 4, 60))
-    np.savez(f'{D}/labels.npz', lab=lab, chart=cc, least=3, reach=(.008, .022), head=np.isin(lab // 2, (8, 9, 11, 12, 18, 19)) | (lab >= 200), shelf=[(8, 2.6), (9, 2.2), (11, .8), (12, .8), (18, 1.), (19, .8)] + [(100 + i, 1.) for i in range(plates.N)])
+    np.savez(f'{D}/labels.npz', lab=lab, chart=cc, least=3, reach=(.008, .022), head=np.isin(lab // 2, (8, 9, 11, 12, 18, 19, 28, 29)) | (lab >= 200), shelf=[(8, 2.6), (9, 2.2), (11, .8), (12, .8), (18, 1.), (19, .8), (28, 1.), (29, .8)] + [(100 + i, 1.) for i in range(plates.N)])
     print('charts', nc, [(int(l) // 2, int(l) % 2, int((lab == l).sum())) for l in np.unique(lab)])
 
 

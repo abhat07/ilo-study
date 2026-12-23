@@ -49,7 +49,9 @@ def broken():
     bpy.ops.object.mode_set(mode='OBJECT'); uv = np.empty(n * 6, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2); T = Vl.reshape(-1, 3)[Fl.reshape(-1, 3)]
     a3 = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2; e, f = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; a2 = np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) / 2; r = np.sqrt(a2 / (a3 + 1e-12)); K = range(chart.max() + 1)
     med = np.array([np.median(r[chart == c]) for c in K]); fill = np.array([a2[chart == c].sum() / (np.prod(np.ptp(uv[chart == c].reshape(-1, 2), axis=0)) + 1e-12) for c in K])
-    return np.where((med < .2 * np.median(med)) | (fill < .10))[0], uv, T
+    def disc(c):                                                                    # left as the plain circle it started from: smeared texture
+        p = uv[chart == c].reshape(-1, 2); p = p - (p.min(0) + p.max(0)) / 2; r_ = np.hypot(*p.T); w_ = ((np.arctan2(p[:, 1], p[:, 0]) / np.pi + 1) * 35.99).astype(int); q = np.zeros(72); np.maximum.at(q, w_, r_); return len(p) > 600 and q.min() > .97 * q.max()
+    return np.where((med < .2 * np.median(med)) | (fill < .10) | np.array([disc(c) for c in K]))[0], uv, T
 for how in ('ANGLE_BASED', 'CONFORMAL', 'FLAT'):
     bad, uv, T = broken()
     if not len(bad): break
@@ -83,8 +85,8 @@ lab = L['lab']; isl = []
 for l in np.unique(lab[ishead]):                                                  # a few faces parked or torn off far away would stretch the chart's box: keep them inside it
     f_ = np.where(lab == l)[0]; P2 = uv[f_].mean(1); r_ = np.linalg.norm(P2 - np.median(P2, 0), axis=1); far = stray[f_] | (r_ > 6 * np.median(r_))
     if far.any() and far.mean() < .05: say('kept inside chart', int(l), int(far.sum())); uv[f_[far]] = uv[f_[~far]][0, 0]
-for l in np.unique(lab[ishead]):
-    f_ = np.where(lab == l)[0]; P2 = uv[f_].reshape(-1, 2); c_ = P2.mean(0); best = None
+for c in np.unique(chart[ishead]):                                               # each connected piece on its own: two loose halves of one label would be laid out with the gap between them
+    f_ = np.where(chart == c)[0]; l = lab[f_[0]]; P2 = uv[f_].reshape(-1, 2); c_ = P2.mean(0); best = None
     for t in np.radians(np.arange(0, 180, 3)):
         R = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]); Q = (P2 - c_) @ R.T; w = Q.max(0) - Q.min(0)
         if w[0] >= w[1] and (best is None or w[0] * w[1] < best[0]): best = (w[0] * w[1], Q - Q.min(0), w)
