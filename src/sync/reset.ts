@@ -19,10 +19,10 @@ export function historyOf(it: Pick<Item, 'id' | 'mergedFrom'>, byItem: Map<strin
 
 export const RESET_KEY = 'progressResetAt';
 
-/** kv records that sync between devices: reef picks and lectures, rest-day choices, exam dates and module-wide ILOs, the write-ahead computer's last report, core-concept picks, lecture predictions, simple lesson lines, notepad notes */
-export const isSyncedGameKey = (k: string) => k.startsWith('reef:') || k.startsWith('streak:') || k.startsWith('plan:') || k.startsWith('target:') || k.startsWith('writer:') || k.startsWith('core:') || k.startsWith('predict:') || k.startsWith('simple:') || k.startsWith('brief:') || k.startsWith('paper') || k.startsWith('notes:');
+/** kv records that sync between devices: reef and valley rewards, rest-day choices, exam dates and module-wide ILOs, the write-ahead computer's last report, core-concept picks, lecture predictions, simple lesson lines, notepad notes */
+export const isSyncedGameKey = (k: string) => k.startsWith('reef:') || k.startsWith('valley:') || k.startsWith('streak:') || k.startsWith('plan:') || k.startsWith('target:') || k.startsWith('writer:') || k.startsWith('core:') || k.startsWith('predict:') || k.startsWith('simple:') || k.startsWith('brief:') || k.startsWith('paper') || k.startsWith('notes:');
 /** kv records that come from answering, so "Start again" removes the ones from before it */
-export const isProgressKey = (k: string) => k.startsWith('reef:') || k.startsWith('target:');
+export const isProgressKey = (k: string) => k.startsWith('reef:') || k.startsWith('valley:') || k.startsWith('target:');
 
 export async function progressResetAt(): Promise<number> {
   return kvGet<number>(RESET_KEY, 0);
@@ -61,7 +61,7 @@ export async function enforceReset(at: number): Promise<number> {
       changed++;
     }
   }
-  // reef picks and finished-lecture records from before the reset
+  // reef, valley and target records from before the reset
   for (const k of await tx.objectStore('kv').getAllKeys()) {
     if (!isProgressKey(String(k))) continue;
     const v = (await tx.objectStore('kv').get(k)) as { at?: number } | undefined;

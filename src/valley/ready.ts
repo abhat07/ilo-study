@@ -1,0 +1,25 @@
+/** The animals that have a finished model, and the landmarks in the world. Plain data: importing world.ts or animals.ts here would pull the 3D code into the main script. tests/valley.test.ts checks it against both. */
+export interface Ready { id: string; module: 'GEN' | 'AMB'; /** what it is, in a few words */ group: string; /** how many the world has room for; more than that are counted but not drawn */ room: number }
+export const READY: Ready[] = [
+  { id: 'baryonyx', module: 'GEN', group: 'Dinosaur, a spinosaurid', room: 5 },
+  { id: 'triceratops', module: 'GEN', group: 'Dinosaur, a horned plant eater', room: 5 },
+  { id: 'stegosaurus', module: 'GEN', group: 'Dinosaur, a plated plant eater', room: 1 },
+  { id: 'diplodocus', module: 'GEN', group: 'Dinosaur, a sauropod', room: 1 },
+  { id: 'parasaurolophus', module: 'GEN', group: 'Dinosaur, a hadrosaur', room: 3 },
+  { id: 'velociraptor', module: 'GEN', group: 'Dinosaur, a feathered hunter', room: 2 },
+  { id: 'therizinosaurus', module: 'GEN', group: 'Dinosaur, a feathered plant eater', room: 1 },
+  { id: 'elasmosaurus', module: 'AMB', group: 'Plesiosaur, a marine reptile and not a dinosaur', room: 1 },
+  { id: 'mosasaurus', module: 'AMB', group: 'Mosasaur, a sea lizard and not a dinosaur', room: 1 },
+  { id: 'tanystropheus', module: 'AMB', group: 'Long-necked reptile, not a dinosaur', room: 1 },
+  { id: 'archelon', module: 'AMB', group: 'Sea turtle, not a dinosaur', room: 2 },
+  { id: 'pteranodon', module: 'AMB', group: 'Pterosaur, a flying reptile and not a dinosaur', room: 2 },
+];
+
+export interface Landmark { id: string; name: string; fact: string }
+export const LANDMARKS: Landmark[] = [
+  { id: 'waterfall', name: 'Waterfall', fact: 'Waterfalls form where resistant rock overlies softer rock and the softer layer erodes faster.' },
+  { id: 'fern-marsh', name: 'Fern marsh', fact: 'Ferns reproduce with spores rather than seeds.' },
+  { id: 'nesting-ground', name: 'Nesting ground', fact: 'Fossil nesting grounds can preserve repeated visits by animals across several breeding seasons.' },
+  { id: 'fossil-cliff', name: 'Fossil cliff', fact: 'Erosion can expose fossil-bearing sedimentary layers at a cliff face.' },
+  { id: 'tidal-lagoon', name: 'Tidal lagoon', fact: 'A lagoon is a shallow body of water separated from a larger sea by a barrier.' },
+];

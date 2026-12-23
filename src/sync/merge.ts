@@ -12,7 +12,7 @@
  *  - items (questions): union; most severe status wins (retired > flagged > active); the FSRS
  *    schedule and seen-count are rebuilt from the merged answers when neither side has them all;
  *    duplicate questions generated on two devices for the same passage are retired if unanswered
- *  - kv: only cached explanations, the progress-reset time, reef records, rest-day choices, plan: settings, the write-ahead computer's report and core-concept picks, lecture predictions, simple lesson lines and morning briefings are synced
+ *  - kv: only cached explanations, the progress-reset time, reef and valley records, rest-day choices, plan: settings, the write-ahead computer's report and core-concept picks, lecture predictions, simple lesson lines and morning briefings are synced
  *  - progress reset ("Start again"): the latest reset time wins; answers, sessions and disputes from before
  *    it are dropped and lesson reading progress recorded before it is cleared, on both sides, before merging
  *  - images (slide pictures, metadata only): union; removed wins; uploaded/pruned flags are kept once set
@@ -21,7 +21,7 @@ import type { Attempt, Chunk, Dispute, GenLog, Ilo, IngestEvent, Item, LearnSect
 import { ALL_STORES } from '../db';
 import { replayCard } from '../engine/scheduler';
 import { NOT_POOL } from '../engine/generate';
-import { historyOf, isSyncedGameKey, RESET_KEY } from './reset';
+import { historyOf, isProgressKey, isSyncedGameKey, RESET_KEY } from './reset';
 import { capPoints, sharePointCards } from '../learn/points';
 import { REPEAT_REASON } from '../learn/repeats';
 import { readToOf } from '../learn/progress';
@@ -117,8 +117,8 @@ function scrub(s: Snapshot['stores'], R: number): Snapshot['stores'] {
     attempts: s.attempts.filter((t) => t.at >= R),
     sessions: s.sessions.filter((x) => x.startedAt >= R),
     disputes: s.disputes.filter((x) => x.at >= R),
-    // reef records come from answering, so they go too (rest-day choices are settings and stay)
-    kv: s.kv.filter((k) => !(k.key.startsWith('reef:') || k.key.startsWith('target:')) || Number((k.value as { at?: number } | null)?.at ?? 0) >= R),
+    // reef and valley records come from answering, so they go too (rest-day choices are settings and stay)
+    kv: s.kv.filter((k) => !isProgressKey(k.key) || Number((k.value as { at?: number } | null)?.at ?? 0) >= R),
     sections: s.sections.map((x) => {
       if (x.updatedAt >= R || (!x.seenAt && !x.readTo)) return x;
       const { seenAt, readTo, ...rest } = x;
