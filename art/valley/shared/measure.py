@@ -24,15 +24,16 @@ def world(fr, V): c, s = np.cos(fr['h']), np.sin(fr['h']); return np.c_[fr['x'] 
 
 if __name__ == '__main__':
     from checks import FEET, SKIN
-    k = Skin(sys.argv[1]); near = [f(k.P) & (k.P[:, 1] < .6) for f in FEET]; foot = [np.where(f(k.P) & (k.P[:, 1] < .012))[0] for f in FEET]; low = np.where(np.any(near, 0))[0]; nf = len(foot)
+    import checks; SOLE, SPECK = getattr(checks, 'SOLE', .012), getattr(checks, 'SPECK', 2e-5)     # a small animal sets its own
+    k = Skin(sys.argv[1]); near = [f(k.P) & (k.P[:, 1] < .6) for f in FEET]; foot = [np.where(f(k.P) & (k.P[:, 1] < SOLE))[0] for f in FEET]; low = np.where(np.any(near, 0))[0]; nf = len(foot)
     F = k.F[(k.F < k.body).all(1)]; ar = lambda V, f: np.linalg.norm(np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]), axis=1); zone = {}
-    for n, t in SKIN.items(): z = F[t(k.P[F]).all(1)]; a0 = ar(k.P, z); ok = a0 > 2e-5; zone[n] = z[ok], a0[ok]
+    for n, t in SKIN.items(): z = F[t(k.P[F]).all(1)]; a0 = ar(k.P, z); ok = a0 > SPECK; zone[n] = z[ok], a0[ok]
     for path in sys.argv[2:]:
         fr = json.load(open(path))['frames']; tot = [[] for _ in foot]; sink = 0; last = [None] * nf; run = [0] * nf
         for f in fr:
             V = world(f, k.pose(f, low)); sink = min(sink, V[:, 1].min())
             for i in range(nf):
-                Q = world(f, k.pose(f, foot[i])); on = Q[:, 1] < .012                    # sole points touching the ground now and in the last frame should not have moved
+                Q = world(f, k.pose(f, foot[i])); on = Q[:, 1] < SOLE                    # sole points touching the ground now and in the last frame should not have moved
                 if last[i] is not None and f['plant'][i]:
                     b = on & last[i][1]
                     if b.sum() > 3: run[i] += np.median(np.linalg.norm((Q - last[i][0])[b][:, [0, 2]], axis=1))

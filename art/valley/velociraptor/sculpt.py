@@ -22,7 +22,7 @@ def flow(A, NA, G):
 def zones(V, N, G):
     A, NA = fold_y(V, N); x, y, z = A.T; u, v = skull_uv(A); Z = {}; fc = np.minimum(np.minimum(G['skull'], G['jaw']), G['cheek']); on = S(.05, .0, fc) * S(1000, 880, u); n = noise(A, .10, 7, 2)
     r = np.hypot((u - EYE[0]) / 1.15, v - EYE[1]) * 1e-3 / ER; snout = on * S(430, 330, u + .35 * (v - 40) + 60 * n); eye = on * S(1.62, 1.36, r + .15 * n) * (y > .04)
-    toes = np.minimum.reduce([G[k] for k in ('toe1', 'toe2', 'toe3', 'toe4')]); fins = np.minimum.reduce([G[k] for k in ('fin1', 'fin2', 'fin3')]); foot = np.maximum(S(.03, .0, toes), S(.05, .01, G['hind']) * S(.66, .56, z + .06 * n + .10 * (x + .03))) * (x < .8); hand = S(.018, .004, fins) * S(1.02, .95, z + .04 * n) * (x > .8)
+    toes = np.minimum.reduce([G[k] for k in ('toe1', 'toe2', 'toe3', 'toe4')]); fins = np.minimum.reduce([G[k] for k in ('fin1', 'fin2', 'fin3')]); foot = np.maximum(S(.03, .0, toes), S(.05, .01, G['hind']) * S(.80, .50, z + .16 * n + .05 * noise(A, .035, 9) + .10 * (x + .03))) * (x < .8); hand = S(.018, .004, fins) * S(1.02, .95, z + .04 * n) * (x > .8)
     Z['bare'] = np.clip(np.maximum.reduce([snout, eye, foot * (z < .9), hand]), 0, 1); Z['line'] = mouth_lining(A, NA); Z['r'] = r; return Z
 
 

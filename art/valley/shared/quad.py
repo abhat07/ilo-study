@@ -176,10 +176,10 @@ def neck_pose(P, P0, NECK, hd, yaw, pitch, roll, **k):
 def pose_files(pose, weights, split):
     """python pose.py INDIR OUTDIR [name=value ...]"""
     src, dst = sys.argv[1:3]; os.makedirs(dst, exist_ok=True); kw = {k: float(v) for k, v in (a.split('=') for a in sys.argv[3:])}; g = np.load(f'{src}/groups.npz'); G = dict(zip(g['names'], g['G'].T))
-    for n in ('skin', 'eye', 'tongue', 'claw', 'tooth'):
+    for n in ('skin', 'eye', 'tongue', 'claw', 'tooth', 'vane'):
         if not os.path.exists(f'{src}/{n}.npz'): continue
         d = dict(np.load(f'{src}/{n}.npz')); V = d['V'].astype(float); o = np.ones(len(V))
-        w = weights(V, G) if n == 'skin' else ((V[:, 0] < split) * o, (V[:, 0] > split) * o, 0 * o) if n == 'claw' else (0 * o, 0 * o, o)
+        w = weights(V, G) if n == 'skin' else ((V[:, 0] < split) * o, (V[:, 0] > split) * o, 0 * o) if n == 'claw' else (0 * o, 0 * o, (n != 'vane') * o)
         d['V'] = pose(V, w, **kw).astype('f4'); np.savez(f'{dst}/{n}.npz', **d)
 
 

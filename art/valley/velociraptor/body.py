@@ -10,7 +10,7 @@ NECKLINE = np.array([(1.00, 1.78), (1.24, 1.80), (1.48, 1.90), (1.72, 2.06), (1.
 # world x, top, bottom, half-width
 SP = np.array([
  [2.34, 2.480, 2.330, .040], [2.27, 2.545, 2.205, .082], [2.16, 2.555, 2.080, .108], [2.02, 2.500, 1.955, .124], [1.86, 2.392, 1.825, .138], [1.70, 2.275, 1.690, .158], [1.54, 2.195, 1.560, .192], [1.38, 2.160, 1.440, .236], [1.20, 2.160, 1.350, .280],
- [1.00, 2.182, 1.290, .315], [.75, 2.215, 1.245, .336], [.50, 2.245, 1.225, .338], [.25, 2.262, 1.225, .322], [.00, 2.262, 1.235, .300], [-.20, 2.245, 1.245, .272], [-.40, 2.215, 1.285, .236], [-.60, 2.178, 1.410, .196], [-.85, 2.142, 1.610, .158], [-1.10, 2.128, 1.735, .132],
+ [1.00, 2.182, 1.300, .300], [.75, 2.215, 1.270, .312], [.50, 2.245, 1.272, .305], [.25, 2.262, 1.290, .284], [.00, 2.262, 1.300, .258], [-.20, 2.245, 1.300, .226], [-.40, 2.215, 1.305, .186], [-.60, 2.178, 1.400, .160], [-.85, 2.142, 1.620, .144], [-1.10, 2.128, 1.735, .132],
  [-1.50, 2.140, 1.850, .108], [-2.00, 2.190, 1.985, .086], [-2.60, 2.262, 2.095, .066], [-3.20, 2.325, 2.195, .050], [-3.80, 2.362, 2.268, .036], [-4.20, 2.362, 2.300, .024], [-4.36, 2.350, 2.318, .012]])
 SEC = {
  -2.34: [(.42, .955), (.82, .78), (1.0, .48), (.90, .20), (.48, .04)],
@@ -34,8 +34,8 @@ def add_trunk(m, h=.008):
 
 # thigh and shin carry feathers down to the ankle; the long foot below is bare
 HIND = np.array([
- [2.12, -.20, .16, .00, .13], [1.98, -.32, .33, .00, .235], [1.82, -.35, .45, .00, .305], [1.66, -.29, .525, .02, .345], [1.50, -.19, .56, .07, .358], [1.36, -.07, .550, .112, .354], [1.22, -.010, .515, .138, .352],
- [1.08, -.030, .440, .156, .344], [.94, -.065, .340, .174, .330], [.80, -.105, .232, .192, .311], [.68, -.118, .135, .200, .303], [.58, -.120, .048, .204, .298], [.48, -.092, .035, .206, .295], [.36, -.045, .062, .208, .293], [.24, .005, .112, .205, .297], [.15, .055, .165, .205, .300], [.10, .085, .165, .212, .294]])
+ [2.12, -.20, .16, .00, .13], [1.98, -.32, .33, .00, .235], [1.82, -.35, .45, .00, .305], [1.66, -.29, .525, .02, .345], [1.50, -.20, .575, .055, .368], [1.36, -.09, .565, .095, .366], [1.22, -.015, .515, .130, .354],
+ [1.08, -.030, .425, .165, .332], [.94, -.065, .315, .188, .312], [.80, -.105, .205, .204, .298], [.68, -.118, .115, .208, .294], [.58, -.120, .048, .204, .298], [.48, -.092, .035, .206, .295], [.36, -.045, .062, .208, .293], [.24, .005, .112, .205, .297], [.15, .055, .165, .205, .300], [.10, .085, .165, .212, .294]])
 FY = .250      # middle line of a foot
 TOES = {3: (.262, 2, .440, .040), 4: (.292, 17, .390, .037)}       # side offset, angle, length, radius: the two toes that carry the weight
 
@@ -57,7 +57,7 @@ def add_hind(m):
         m.tube(nm, P, 0, wide=(-d[1], d[0], 0), n=60); e = np.array(P[-1][:3]); m.claws.append((e - d * .022 + [0, 0, .006], d + [0, 0, .10], d + [0, 0, -.75], .115, .030, .020, 'hand'))
     # the second toe: folded up off the ground, carrying the big claw (its sheath about 8.5 cm round the curve in life)
     m.group('toe2', .016); P = [(.095, .216, .130, .036, .038), (.150, .207, .165, .038, .038), (.186, .203, .208, .034, .035), (.190, .201, .246, .038, .038)]; m.tube('toe2', P, 0, wide=O, n=40)
-    m.claws.append(((.172, .201, .238), (.78, 0, .62), (-.05, 0, -1), .335, .052, .025, 'hand'))
+    m.claws.append(((.172, .201, .238), (.78, 0, .62), (-.05, 0, -1), .325, .040, .023, 'hand'))
     m.group('toe1', .014); m.tube('toe1', [(.010, .215, .235, .017, .017), (-.012, .196, .190, .018, .017), (-.012, .188, .150, .014, .014)], 0, wide=O); m.claws.append((np.array([-.012, .188, .160]), (0, -.15, -1), (.7, -.1, -.6), .062, .015, .010, 'hand'))
 
 
@@ -82,13 +82,17 @@ def vanes():
     for i in range(11):                                                                                             # secondaries: along the back edge of the forearm (quill knobs: Turner and others 2007)
         t = i / 10; p = mix(ELB + [.02, .012, -.035], WRI + [-.03, .012, -.032], t); d = mix((-.93, .10, -.36), (-.80, .06, -.60), t); Q.append(dict(root=p, dir=d + [j(.02), j(.015), j(.03)], up=out, L=.58 + .14 * np.sin(np.pi * (.25 + .5 * t)) + j(.015), w=.052, droop=8, sweep=-10 + j(3), lead=.36, kind=0, joint='fore', order=t))
     for i in range(9):                                                                                              # primaries: hand and second finger
-        t = i / 8; p = mix(WRI + [-.03, .012, -.03], np.array(FIN[2][2]) + [-.02, .010, .02], t); d = mix((-.79, .06, -.61), (-.62, .03, -.79), t); Q.append(dict(root=p, dir=d + [j(.02), j(.015), 0], up=out, L=.72 - .28 * t + j(.015), w=.046 - .008 * t, droop=6, sweep=-14 + j(3), lead=.30, kind=0, joint='hand', order=1 + t))
+        t = i / 8; p = mix(WRI + [-.03, .012, -.03], np.array(FIN[2][1]) + [-.025, .010, .02], t); d = mix((-.79, .06, -.61), (-.62, .03, -.79), t); Q.append(dict(root=p, dir=d + [j(.02), j(.015), 0], up=out, L=.72 - .28 * t + j(.015), w=.046 - .008 * t, droop=6, sweep=-14 + j(3), lead=.30, kind=0, joint='hand', order=1 + t))
     for i in range(12):                                                                                             # one row of coverts over their roots
-        t = i / 11; p = mix(ELB + [.0, .034, .010], WRI + [-.01, .032, .0], min(1, t * 1.6)) if t < .625 else mix(WRI + [-.01, .032, 0], np.array(FIN[2][1]) + [-.01, .026, 0], (t - .625) / .375); d = mix((-.92, .08, -.38), (-.64, .04, -.77), t); Q.append(dict(root=p, dir=d, up=out, L=.25 + j(.02), w=.044, droop=10, sweep=-6 + j(4), lead=.42, kind=1, joint='fore' if t < .625 else 'hand', order=t))
+        t = i / 11; p = mix(ELB + [.0, .034, .010], WRI + [-.01, .032, .0], min(1, t * 1.6)) if t < .625 else mix(WRI + [-.01, .032, 0], np.array(FIN[2][0]) + [-.015, .026, -.05], (t - .625) / .375); d = mix((-.92, .08, -.38), (-.64, .04, -.77), t); Q.append(dict(root=p, dir=d, up=out, L=.25 + j(.02), w=.044, droop=10, sweep=-6 + j(4), lead=.42, kind=1, joint='fore' if t < .625 else 'hand', order=t))
+    for i in range(9):                                                                                              # small coverts over the outer face of the forearm
+        t = i / 8; Q.append(dict(root=mix(ELB + [.05, .066, .030], WRI + [.005, .048, .020], t), dir=(-.80, .10, -.58 + j(.05)), up=out, L=.135 + j(.015), w=.034, droop=14, sweep=j(6), lead=.5, kind=1, joint='fore', order=t))
     for i in range(30):                                                                                             # tail: a stiff frond widening to the tip, as in Zhenyuanlong and Microraptor
-        t = i / 29; x = -.95 - 3.35 * t ** .95; w = np.interp(x, SP[::-1, 0], SP[::-1, 3]); z = TAILZ(x); a = np.radians(np.interp(t, [0, .5, .85, 1], [20, 25, 18, 4])); Q.append(dict(root=(x, w * .72, z), dir=(-np.cos(a), np.sin(a), .02 + j(.02)), up=(0, .10, 1), L=np.interp(t, [0, .3, .7, 1], [.34, .46, .60, .64]) + j(.015), w=.052 + .014 * t, droop=5, sweep=-8 + j(3), lead=.36, kind=2, joint='tail', order=t))
+        t = i / 29; x = -.95 - 3.35 * t ** .95; w = np.interp(x, SP[::-1, 0], SP[::-1, 3]); z = TAILZ(x); a = np.radians(np.interp(t, [0, .5, .85, 1], [20, 25, 18, 4])); Q.append(dict(root=(x, w * .72, z), dir=(-np.cos(a), np.sin(a), .02 + j(.02)), up=(0, .10, 1), L=np.interp(t, [0, .3, .7, 1], [.22, .46, .60, .64]) * min(1, .55 + .12 * i) + j(.015), w=.052 + .014 * t, droop=5, sweep=-8 + j(3), lead=.36, kind=2, joint='tail', order=t))
     for i in range(22):
         t = i / 21; x = -.95 - 3.15 * t; w = np.interp(x, SP[::-1, 0], SP[::-1, 3]); z = TAILZ(x); a = np.radians(24 - 12 * t); Q.append(dict(root=(x, w * .55, z + w * .55), dir=(-np.cos(a), np.sin(a), -.03), up=(0, .22, 1), L=.27 + .05 * t + j(.02), w=.044, droop=8, sweep=-5 + j(4), lead=.45, kind=3, joint='tail', order=t))
     def tuft(p, d, up, L, w, joint): Q.append(dict(root=np.array(p) + r.normal(0, .010, 3), dir=np.array(d) + r.normal(0, .10, 3), up=up, L=L * r.uniform(.8, 1.2), w=w, droop=r.uniform(4, 22), sweep=j(14), lead=.5, kind=4, joint=joint, order=r.random()))
     for i in range(7): t = i / 6; tuft(mix((.80, .385, 1.46), (.62, .400, 1.40), t), (-.86, .16, -.46), (.1, 1, .2), .20, .032, 'arm')                                                                      # elbow
+    for q in Q:                                                                                                     # turned a little about its own length, so neighbours lap instead of sharing one plane
+        if q['kind'] < 4: d = np.array(q['dir']) / np.linalg.norm(q['dir']); u = np.array(q['up'], float); q['up'] = u + np.cross(d, u) * np.tan(np.radians(-10 if q['kind'] > 1 else 10))
     return pair(Q)

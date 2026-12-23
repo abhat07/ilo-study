@@ -1,5 +1,6 @@
-// How each four-legged animal after the Triceratops walks: only what differs from walk4.ts. Metres, seconds, radians; foot angles in degrees.
+// How each animal after the Baryonyx and Triceratops walks: only what differs from walk.ts (two legs) or walk4.ts (four). Metres, seconds, radians; foot angles in degrees.
 import { D } from './motion.ts';
+import { GAIT } from './walk.ts';
 import { GAIT4, type Gait4 } from './walk4.ts';
 
 /** A leg's keys with every distance made `k` times as long. */
@@ -37,4 +38,15 @@ export const PARASAUROLOPHUS: Gait4 = {
   trunk: 1.9, least: 0.62, clock: 0.9, swing: [1.0, 0.26], astray: 0.16, out: 0.03, span: 1.15, arm: 0.55,
   neck: { ...GAIT4.neck, share: [0.24, 0.24, 0.22, 0.18, 0.12], rest: [0, 0, 0, 0, 0] }, look: { yaw: 0.75, up: 0.12, less: 0.08 }, lid: [0.985, -0.174], jaw: 0.9 * D, flank: [0.025, 0.065, 0.025],
   tail: { quick: [11, 8], wander: 0.05, turn: 0.09, wave: 0.010 },
+};
+
+/** Two-legged keys with every distance made `k` times as long. */
+const step = (t: [number, number][], k: number): [number, number][] => t.map(([a, b]) => [a * k, b]);
+
+/** Small and quick: short steps, the feet almost on one line, a stiff tail, folded arms, and the killing claw carried clear of the ground. */
+export const VELOCIRAPTOR: typeof GAIT = {
+  ...GAIT, size: 0.27, speed: 1.2, stride: 0.80, duty: 0.58, track: 0.040, stand: 0.062, crouch: 0.012, bob: 0.009, sway: 0.014, roll: 4 * D, yaw: 4.5 * D,
+  lean: step(GAIT.lean, 0.36), peel: step(GAIT.peel, 0.36), late: 0.31, span: 0.55,
+  sole: { heel: 0.012, rise: 0.021, ball: 0.0225, pad: 0.012, knuckle: 0.033, toe: 0.037, claw: 0.069 }, toes: [3, 4], held: [2],
+  jaw: 8, lid: [0.988, -0.156], arms: 0.5, tail: 0.6,
 };
