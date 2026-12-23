@@ -72,3 +72,15 @@ def add_fore(m):
     f = np.array([np.cos(np.radians(24)), np.sin(np.radians(24)), 0]); s = np.array([-f[1], f[0], 0]); m.tube('fore', [(*(WRI - f * .035 + [0, 0, -.055]), .040, .038), (*(WRI + f * .05 + [0, 0, -.060]), .066, .046), (*(WRI + f * .13 + [0, 0, -.085]), .084, .038)], .04, wide=s)
     for i in (-1.5, -.5, .5, 1.5): m.tube('fore', [(*(WRI + f * .02 + s * i * .020 + [0, 0, -.025]), .013, .015), (*(WRI + f * .13 + s * i * .038 + [0, 0, -.060]), .015, .019)], .018, wide=s)
     add_toes(m, FTOES, .016)
+LIFE = 1 / 3
+
+
+def limb_side(A, bones):
+    """For points (left side): share of the way along each of two bones, distance along the whole limb, and which side of the bend a point is on (+ outside, - inside)."""
+    a, b, c = bones; f = np.cross(b - a, c - b); f /= np.linalg.norm(f); out = []
+    for p, q in ((a, b), (b, c)):
+        d = q - p; L = np.linalg.norm(d); w = np.cross(d / L, f); t = (A - p) @ d / L ** 2; o = A - p - np.clip(t, 0, 1)[:, None] * d; out.append((t, np.linalg.norm(o, axis=1), o @ w))
+    (t1, d1, s1), (t2, d2, s2) = out; k = d1 < d2; return t1, t2, np.where(k, s1, s2) * np.sign(w_out(bones, f))
+
+
+def w_out(bones, f): a, b, c = bones; d = (b - a) / np.linalg.norm(b - a); return np.cross(d, f) @ (b - (a + c) / 2)
