@@ -132,6 +132,8 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   await Promise.all([show(homes), pictures]); signal.throwIfAborted();
   size(); const box = new ResizeObserver(() => size()); box.observe(host); signal.addEventListener('abort', () => box.disconnect());
   sky.season(aurora, meteors); sky.set(night ? 1 : 0); sky.forecast(weather, true);
+  // The graphics programs, for the mirror and then for the screen, are made side by side in the background: one at a time, as they are first drawn, froze the page for 4 seconds in a browser that had never opened the valley
+  gaze.set(STOPS[0]); advance(0); renderer.setRenderTarget(river.mirror); renderer.compile(scene, camera); renderer.setRenderTarget(null); await renderer.compileAsync(scene, camera); signal.throwIfAborted();
   for (const s of STOPS) { gaze.set(s); advance(0); paint(0); await breath(); } gaze.set({}); // draw each place once now, or the first visit freezes for most of a second while its plants are sent to the graphics chip
   run();
   return {

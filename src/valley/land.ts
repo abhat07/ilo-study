@@ -64,7 +64,7 @@ export function groundMaterial(pic: (name: string, colour?: boolean) => THREE.Te
 }
 /** The river: its own depth colour near the edges and in the middle, ripples running downstream, and a mirror picture of the trees and sky. */
 export class River {
-  readonly mesh = new THREE.Group(); private mirror = new THREE.WebGLRenderTarget(960, 600, { type: THREE.HalfFloatType, samples: 2 }); private cam = new THREE.PerspectiveCamera(); private to = { value: new THREE.Matrix4() }; readonly time = clock; private plane = new THREE.Plane(); /** 0 by day, 1 by moonlight. */ readonly night = { value: 0 };
+  readonly mesh = new THREE.Group(); readonly mirror = new THREE.WebGLRenderTarget(960, 600, { type: THREE.HalfFloatType, samples: 2 }); private cam = new THREE.PerspectiveCamera(); private to = { value: new THREE.Matrix4() }; readonly time = clock; private plane = new THREE.Plane(); /** 0 by day, 1 by moonlight. */ readonly night = { value: 0 };
   constructor(pic: (name: string, colour?: boolean) => THREE.Texture, sky: Sky, numbers?: Land) {
     const ripple = pic('ripple-normal', false); ripple.wrapS = ripple.wrapT = THREE.RepeatWrapping; const m = new THREE.MeshStandardMaterial({ roughness: 0.13, transparent: true, envMapIntensity: 0 });
     m.onBeforeCompile = (s) => {
