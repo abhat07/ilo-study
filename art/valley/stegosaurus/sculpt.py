@@ -94,7 +94,7 @@ def sculpt(V, F, m, out, amp):
         throat = S(1.72, 1.95, x) * S(2.92, 2.78, x) * S(.36, .20, (z - np.interp(x, SP[::-1, 0], SP[::-1, 2])) / .32) * S(.0, .02, fc)                                    # bony lumps under the neck
         body = np.maximum(S(.03, .09, fc) * S(.95, 1.25, z) * S(-2.0, -1.2, x) * S(1.9, 1.7, x), throat) * (G['plate'] > .02)
         # scales first with room for flank studs, then the closer throat armour on top
-        h, cell, bd, rnd = pack_scales(V, A, size, body * (throat < .5), (.15, .17)); ht, ct, bt, rt = pack_scales(V, A, np.where(throat > .02, .019, .20), throat, (.034, .010), (1.5, 1.9), 1.5, 6)
+        h, cell, bd, rnd = pack_scales(V, A, size, body * (throat < .5), (.15, .17)); ht, ct, bt, rt = pack_scales(V, A, np.where((x > 1.6) & (x < 3.05) & (fc > -.02), .019, .20), throat, (.034, .010), (1.5, 1.9), 1.5, 6)
         q = throat > .5; h, cell, bd, rnd = np.where(q, ht, h * (1 - throat)), np.where(q, ct + cell.max() + 1, cell), np.where(q, bt, bd), np.where(q, rt, rnd)
         # plates: fine upright growth streaks, a few branching vessel tracks, and steps along the edge where the horn grew
         f, pa, pt, pe, pid = (Z[k] for k in ('plate', 'pa', 'pt', 'pe', 'pid')); P3 = np.c_[pa * 1.0, pid * 3.1, pt * .16]

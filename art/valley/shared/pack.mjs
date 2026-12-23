@@ -5,6 +5,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const [, , src, dst] = process.argv, b = readFileSync(src), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n);
 const T = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, W = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+if (j.extensionsUsed?.includes('EXT_meshopt_compression')) throw new Error(src + ' is already packed');
 const read = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], A = T[a.componentType], w = W[a.type], o = (v.byteOffset ?? 0) + (a.byteOffset ?? 0), step = v.byteStride ?? A.BYTES_PER_ELEMENT * w, out = new A(a.count * w); for (let k = 0; k < a.count; k++) out.set(new A(bin.buffer.slice(bin.byteOffset + o + k * step, bin.byteOffset + o + k * step + A.BYTES_PER_ELEMENT * w)), k * w); return out; };
 const views = [], accessors = [], chunks = []; let at = 0, loose = 0;
 const push = (u8, extra = {}) => { chunks.push([at, u8]); const v = { buffer: 0, byteOffset: at, byteLength: u8.length, ...extra }; at += (u8.length + 3) & ~3; return v; };
@@ -29,7 +30,7 @@ for (const m of j.meshes) for (const p of m.primitives) {
 }
 for (const s of j.skins ?? []) s.inverseBindMatrices = whole(s.inverseBindMatrices);
 tally('pictures', () => { for (const i of j.images ?? []) i.bufferView = keep(i.bufferView); });
-if (j.animations) throw new Error('animations are not handled'); if (worst > 2e-4) throw new Error(`a point moved ${worst} m`);
+if (j.animations) throw new Error('animations are not handled'); if (!(worst <= 2e-4)) throw new Error(`a point moved ${worst} m`);
 j.accessors = accessors; j.bufferViews = views; const uses = [...new Set([...(j.extensionsUsed ?? []), 'EXT_meshopt_compression', 'KHR_mesh_quantization'])]; j.extensionsUsed = uses; j.extensionsRequired = [...new Set([...(j.extensionsRequired ?? []), 'EXT_meshopt_compression', 'KHR_mesh_quantization'])];
 j.buffers = [{ byteLength: at }, { byteLength: loose, extensions: { EXT_meshopt_compression: { fallback: true } } }];
 let js = Buffer.from(JSON.stringify(j)); js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 32)]); const body = Buffer.alloc(at); for (const [o, u] of chunks) body.set(u, o);

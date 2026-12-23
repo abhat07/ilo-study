@@ -43,7 +43,8 @@ def skin(V, F, G, c):
     Pc = Pc * (1 + .30 * c['st'])[:, None]; Pc = mix(Pc, P['horn'], .50 * S(.010, .002, pe + .005 * n3) * S(.2, .4, pt)); C = mix(C, Pc, f * S(.0, .14, pt + .05 * n2)); C = mix(C, P['bark'], .45 * S(.035, .0, G['plate']) * (1 - f))
     sa = Z['sa']; So = mix(P['hornbase'] * one, P['horn'], S(.18, .45, sa + .05 * n2)); So = mix(So, P['horntip'], .85 * S(.74, .97, sa + .03 * n2)); C = mix(C, So * (1 + .25 * noise(np.c_[A[:, 1] * .15, A[:, 2], A[:, 0] * .4], .012, 47, 2))[:, None], Z['spike'])
     hard = np.maximum.reduce([Z['spike'], Z['beak'], .75 * f]); C, wash = finish(V, F, C, c, np.maximum(Z['spike'], np.maximum(Z['beak'], f)), .4 * f, .7); line = c['line']
-    M = mix(P['mouth'] * one, P['throat'], S(150, 300, u)); C = mix(C, M, line); C = mix(C, P['throat'] * .35, S(.002, -.003, G['nostril']) * (u < 120))
+    M = mix(mix(P['mouth'] * one, P['throat'], S(150, 300, u)), P['horntip'] * .5, .9 * S(130, 80, u)); # dark at the front, where a red edge between the beaks reads as a tear
+    C = mix(C, M, line); C = mix(C, P['throat'] * .35, S(.002, -.003, G['nostril']) * (u < 120))
     rough = .66 + .05 * n2 - .10 * S(.5, 1, c['bd']) + .10 * wash - .20 * hard; return np.c_[np.clip(C, 0, 1), np.clip(rough * (1 - line) + .26 * line, .2, .95)]
 
 
