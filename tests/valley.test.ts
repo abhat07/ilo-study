@@ -38,14 +38,14 @@ describe('what can be earned', () => {
     for (const r of READY) for (const part of ['walk', 'far']) expect(models).toContain(`../art/valley/pack/${r.id}-${part}.glb`);
     expect(LANDMARKS.map((l) => l.id.replace('-', ' ')).sort()).toEqual(Object.keys(world.LANDMARKS).sort());
   });
-  it('the bank holds the 68 the plan keeps, each with a fact', () => {
-    expect(new Set(SPECIES.map((s) => s.id)).size).toBe(68);
+  it('the bank holds the 69 the plan keeps, each with a fact', () => {
+    expect(new Set(SPECIES.map((s) => s.id)).size).toBe(69);
     for (const s of SPECIES) expect(s.fact.length).toBeGreaterThan(20);
     for (const gone of ['tyrannosaurus', 'smilodon', 'woolly-mammoth', 'meganeura']) expect(SPECIES.some((s) => s.id === gone)).toBe(false);
-    expect(ANIMALS.filter((a) => a.rarity === 'rare').map((a) => a.id).sort()).toEqual(['archelon', 'mosasaurus', 'tanystropheus', 'therizinosaurus']);
+    expect(ANIMALS.filter((a) => a.rarity === 'rare').map((a) => a.id).sort()).toEqual(['archelon', 'mosasaurus', 'spinosaurus', 'tanystropheus', 'therizinosaurus']);
   });
-  it('only the seven land animals are called dinosaurs, not the sea and sky ones or the Tanystropheus', () => {
-    for (const a of ANIMALS) expect(/^Dinosaur/.test(a.group), a.id).toBe(home(a.id) === 'GEN');
+  it('only the land animals are called dinosaurs, not the sea and sky ones or the Tanystropheus', () => {
+    for (const a of ANIMALS) expect(/^Dinosaur/.test(a.group), a.id).toBe(home(a.id) === 'GEN' || a.id === 'spinosaurus');
   });
 });
 

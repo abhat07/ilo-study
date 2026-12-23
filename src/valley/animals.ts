@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
+import { DIPLODOCUS, PARASAUROLOPHUS, SPINOSAURUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
 import { Walker4 } from './walk4';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
@@ -88,6 +88,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[3.6, 4.55, 0], [0.6, 0.06, 1], 4, 26], feet: [[0.4, 0.4, 0], [0.15, 0.1, 1], 7, 26], hips: [[-0.1, 2, 0], [-1, 0.04, 0.35], 9, 26], shoulders: [[1.4, 2.4, 0], [1, 0.03, 0.75], 9, 26], claws: [[1.7, 1.3, 0], [0.5, 0.06, 1], 6, 26], tail: [[-2.8, 1.7, 0], [-0.5, 0.3, 1], 9, 30],
     },
     moves: moves(0.8, 0.15), cases: cases(0.8, 0.15),
+  },
+  spinosaurus: {
+    title: 'Spinosaurus', file: new URL('../../art/valley/pack/spinosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed, SPINOSAURUS), look: FINISHED.spinosaurus, circle: 0.07, radius: 6.5, gap: [14, 7], shade: [-0.2, 6.2, 1.9, 0.7, 0.5],
+    views: {
+      rear: [[0, 2, 0], [-1, 0.08, 0], 18, 26], rq: [[-0.6, 1.9, 0], [-1, 0.2, 0.8], 23, 32], side: [[-0.3, 2, 0], [0, 0.04, 1], 27, 30], front: [[1.4, 2, 0], [1, 0.04, 0], 18, 26], fq: [[0.4, 1.9, 0], [1, 0.12, 0.8], 23, 32], top: [[-0.3, 1.6, 0], [0, 1, 0.001], 27, 30], high: [[0, 1.8, 0], [0.7, 0.75, 1], 26, 30],
+      head: [[5, 2.9, 0], [0.6, 0.06, 1], 5, 26], feet: [[0.4, 0.4, 0], [0.15, 0.1, 1], 7, 26], hips: [[-0.1, 1.8, 0], [-1, 0.04, 0.35], 10, 26], shoulders: [[2.6, 1.9, 0], [1, 0.03, 0.75], 10, 26], sail: [[1, 3.2, 0], [-0.4, 0.2, 1], 10, 28], tail: [[-4, 1.9, 0], [-0.5, 0.3, 1], 13, 30],
+    },
+    moves: moves(0.9, 0.12), cases: cases(0.9, 0.12),
   },
   archelon: { // a sea turtle: the first joint is the middle of the shell, not the hips
     title: 'Archelon', file: new URL('../../art/valley/pack/archelon-walk.glb', import.meta.url).href, make: (j, seed) => new Crawler(j, seed), look: FINISHED.archelon, circle: 0.03, radius: 4, gap: [8, 5], shade: [0, 2.7, 2.3, 1.1, 0.6],

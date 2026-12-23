@@ -8,6 +8,7 @@ export const READY: Ready[] = [
   { id: 'parasaurolophus', module: 'GEN', group: 'Dinosaur, a hadrosaur', room: 6, herd: 'Here they walk as a herd. The evidence is good for its close relatives, from bone beds and from trackways of adults and young together.' },
   { id: 'velociraptor', module: 'GEN', group: 'Dinosaur, a feathered hunter', room: 2 },
   { id: 'therizinosaurus', module: 'GEN', group: 'Dinosaur, a feathered plant eater', room: 1 },
+  { id: 'spinosaurus', module: 'AMB', group: 'Dinosaur, a spinosaurid', room: 1 },
   { id: 'elasmosaurus', module: 'AMB', group: 'Plesiosaur, a marine reptile and not a dinosaur', room: 1 },
   { id: 'mosasaurus', module: 'AMB', group: 'Mosasaur, a sea lizard and not a dinosaur', room: 1 },
   { id: 'tanystropheus', module: 'AMB', group: 'Long-necked reptile, not a dinosaur', room: 1 },

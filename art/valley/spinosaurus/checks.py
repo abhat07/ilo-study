@@ -1,0 +1,9 @@
+"""What the shared measuring scripts (measure.py, feel.py, bendshot.py) need to know about the Spinosaurus. Life size. Points P are x forward, y up, z right."""
+FEET = [lambda P, g=g: (P[:, 0] < 1.4) & (P[:, 0] > -.6) & (P[:, 1] < .7) & (P[:, 2] * g > 0) for g in (-1, 1)]
+LEGS = [lambda P, g=g: (P[:, 1] < 1.0) & (P[:, 0] < 1.4) & (P[:, 0] > -.5) & (P[:, 2] * g > .02) for g in (-1, 1)]
+SOLE, SPECK = .012, 2e-5                                                   # how close to the ground counts as touching; the smallest triangle worth measuring
+_z = lambda a, b, lo, hi: lambda P: (P[..., 0] > a) & (P[..., 0] < b) & (P[..., 1] > lo) & (P[..., 1] < hi)
+SKIN = dict(hip=_z(-1.3, 1.2, .9, 2.4), shoulder=_z(1.8, 3.3, 1.2, 2.6), sail=_z(-.8, 2.8, 2.5, 4.4), neck=_z(2.7, 4.6, 2.2, 3.6))
+TRAVEL = dict(hips='pelvis', chest='spine3', head='head', **{'tail tip': 'tail10'})
+VIEWS = dict(snout=((5.75, .05, 2.6), (.45, 1, .05), 2.1, 85), thigh=((.3, .5, 1.7), (.3, 1, .05), 4.2, 85), side=((-.3, 0, 2.05), (0, 1, .04), 34, 85), whole=((-.3, 0, 2.05), (0, 1, .04), 34, 85), rear=((0, 0, 2.1), (-1, 0, .06), 17, 85), front=((1, 0, 2.1), (1, 0, .04), 18, 85), rq=((-.6, 0, 1.9), (-1, .75, .14), 26, 85), fq=((1.2, 0, 2.0), (1, .8, .12), 24, 85), top=((-.3, 0, 2.6), (0, .001, 1), 34, 85), low=((.6, 0, 1.3), (.7, 1, -.1), 12, 85),
+             flank=((.7, 0, 1.8), (.35, 1, .02), 11, 85), arm=((2.7, .4, 1.4), (.5, 1, .1), 7, 85), armin=((2.8, 0, 1.4), (1, .15, .05), 9, 85), head=((5.0, 0, 2.75), (.45, 1, .05), 5.4, 85), feet=((.3, 0, .4), (.4, 1, .2), 6, 85), feetr=((.2, 0, .5), (-1, .5, .3), 6, 85), eye=((4.75, .1, 3.0), (.35, 1, .15), 2.2, 85), nape=((3.6, 0, 2.9), (-.6, 1, .5), 7, 85), tail=((-4, 0, 1.8), (-.5, 1, .4), 12, 85), belly=((.8, 0, 1.4), (.4, 1, -.25), 9, 85), sail=((.9, 0, 3), (.5, 1, .3), 11, 85), groin=((.1, 0, 1.4), (-1, .45, -.12), 7, 85))

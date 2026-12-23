@@ -59,3 +59,10 @@ export const THERIZINOSAURUS: typeof GAIT = {
   late: 0.9, span: 1.5, sole: { heel: 0.42, rise: 0.11, ball: 0.115, pad: 0.42, knuckle: 0.16, toe: 0.19, claw: 0.36 }, toes: [1, 2, 3, 4],
   dip: [[1.14, 1.14], [0.17, 0.17], [0, 0], [0.43, 0.43]], neck: [0.10, 0.14, 0.18, 0.18, 0.14, 0.08], jaw: 3, lid: [0.970, -0.242], arms: 0.4, tail: 0.6,
 };
+
+/** Short legs under a very long body: feet well ahead of the hips where the weight is, small unhurried steps, and little roll, because the sail shows every degree of it. */
+export const SPINOSAURUS: typeof GAIT = {
+  ...GAIT, size: 1.1, speed: 0.9, stride: 1.55, duty: 0.66, reach: 0.46, fore: 0.30, track: 0.24, stand: 0.34, crouch: 0.03, bob: 0.018, sway: 0.075, roll: 2.6 * D, yaw: 3 * D,
+  peel: [[-0.72, -38], [-0.52, -18], [-0.32, 0]], late: 0.74, span: 1.25,
+  sole: { heel: 0.06, rise: 0.09, ball: 0.099, pad: 0.06, knuckle: 0.147, toe: 0.149, claw: 0.33 }, jaw: 12.5, lid: [0.934, -0.358], arms: 0.6, tail: 0.6,
+};

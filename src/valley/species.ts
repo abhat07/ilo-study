@@ -48,6 +48,7 @@ export const SPECIES: Species[] = [
     ['metriorhynchus', 'Metriorhynchus', 'Middle Jurassic, about 160 Ma', 'Oxford Clay, England', 'A crocodile relative fully adapted to the open sea, with flippers and a shark-like tail fin.'],
     ['dakosaurus', 'Dakosaurus', 'Late Jurassic, about 150 Ma', 'Solnhofen, Germany', 'A sea-going crocodile relative with a short, deep snout and serrated teeth for tackling large prey.'],
     ['pteranodon', 'Pteranodon', 'Late Cretaceous, about 85 Ma', 'Kansas, USA', 'Its name means “toothless wing”; like all pterosaurs, it was a flying reptile, not a dinosaur.'],
+    ['spinosaurus', 'Spinosaurus', 'Late Cretaceous, about 100–94 Ma', 'Kem Kem beds, Morocco', 'Its tail was tall and flat, like a paddle.', 'r'],
     ['nyctosaurus', 'Nyctosaurus', 'Late Cretaceous, about 85 Ma', 'Kansas, USA', 'Some adults grew an antler-like crest far taller than their own head, and it had no claws on its hands.', 'r'],
     ['quetzalcoatlus', 'Quetzalcoatlus', 'Late Cretaceous, about 68 Ma', 'Texas, USA', 'With a wingspan of around 10 metres, it stood about as tall as a giraffe on the ground.', 'r'],
     ['dimorphodon', 'Dimorphodon', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'Found by Mary Anning in 1828, it had a big, deep head and two distinct kinds of teeth.'],

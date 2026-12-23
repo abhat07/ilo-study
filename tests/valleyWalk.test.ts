@@ -59,7 +59,7 @@ it.each(Object.keys(runs4))('Triceratops %s: one foot up at most, no skid on lan
 });
 
 it.each(Object.keys(NEW) as (keyof typeof NEW)[])('%s walks, turns, turns on the spot, stops, sets off and looks round: one foot up, feet stay put and above ground', (kind) => {
-  const { joints: js, speed: v, turn: r } = NEW[kind], long = kind === 'diplodocus' || kind === 'therizinosaurus' ? 1.5 : 1;
+  const { joints: js, speed: v, turn: r } = NEW[kind], long = kind === 'spinosaurus' ? 2 : kind === 'diplodocus' || kind === 'therizinosaurus' ? 1.5 : 1;
   const runs: Record<string, (t: number) => Command> = { walk: () => ({ speed: v, turn: 0 }), slow: () => ({ speed: v / 2, turn: 0 }), turn: (t) => ({ speed: v * 0.9, turn: t < 8 * long ? r : -r }), spot: (t) => ({ speed: 0, turn: t < 9 * long ? r * 1.1 : 0 }), stop: (t) => ({ speed: t < 5 * long ? v : t < 10.5 * long ? 0 : v, turn: 0 }), look: (t) => ({ speed: v, turn: 0, lookYaw: Math.sin(t * 0.9), lookPitch: Math.sin(t * 0.63) * 0.4 }) };
   for (const [name, run] of Object.entries(runs)) {
     const w = walkerOf(kind, 1), creep = soles({ kind, walker: w }); let steps = 0, up = false;

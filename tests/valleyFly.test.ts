@@ -39,4 +39,4 @@ it('the two in the air keep to their loops over the sea for ten minutes, clear o
   const h = new Herd(2, (k, seed) => OTHERS[k].make(seed), PLACES.filter((p) => p.kind === 'pteranodon' && p.route !== undefined)), [a, b] = h.members; let off = 0, air = 99, near = 99;
   for (let i = 0; i < 600 * 60; i++) { h.step(1 / 60); if (i % 20) continue; near = Math.min(near, Math.hypot(a.walker.x - b.walker.x, a.walker.z - b.walker.z)); for (const m of h.members) { off = Math.max(off, astray(m)); for (const { p } of parts(m.walker as Flyer)) { const q = m.walker.toWorld(p); air = Math.min(air, m.y + q[1] - Math.max(WATER, height(q[0], q[2]))); } } }
   expect(near).toBeGreaterThan(6.5); expect(off).toBeLessThan(3.5); expect(air).toBeGreaterThan(8);
-});
+}, 60000); // over the usual 5 s when every test runs at once
