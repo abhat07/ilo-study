@@ -131,8 +131,8 @@ export const STOPS = [{ name: 'Forest', x: -312, z: -52, far: 46 }, { name: 'Riv
 const LIMITS = [[-388, -96, -30, 20, 62, 14, 21], [-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [742, -52, 78, 24, 96, 11, 14.5]];
 /** `low` and `high`: degrees the camera looks down when close and when wide. Flatter where the land is open, so that sky and horizon show. */
 export function limits(x: number) { const a = LIMITS; x = clamp(x, a[0][0], a[a.length - 1][0]); let i = 1; while (x > a[i][0]) i++; const p = a[i - 1], q = a[i], t = smooth(p[0], q[0], x), [z0, z1, near, far, low, high] = [1, 2, 3, 4, 5, 6].map((k) => lerp(p[k], q[k], t)); return { x, z0, z1, near, far, low, high }; }
-/** 1 in the forest, where trees between the camera and what it looks at give way. */
-export const thinning = (x: number) => smooth(-130, -215, x);
+/** 1 in the forest and up to the edge of the approved bend, where trees between the camera and what it looks at give way. */
+export const thinning = (x: number) => smooth(-60, -110, x);
 
 // ---- plants: the bend's own list, unchanged, where its camera can see, then each new place from its own random numbers so that one never moves another
 let cache: Plant[] | undefined;
