@@ -52,12 +52,12 @@ def blades(Q, k=5, m=3, detail=False):
     """Q: list of dicts root, dir, up (which way the top faces), L, w (half-width), droop and sweep (degrees over the length, down and towards +side), lead (share of the width on the +side), id. Both faces have their own points, so edges stay crisp.
     Returns points, faces, texture place (along, across -1..1) and which feather each point belongs to."""
     if not Q: return np.zeros((0, 3)), np.zeros((0, 3), int), np.zeros((0, 2)), np.zeros(0, int)
-    V, F, U, K, o = [], [], [], [], 0; t = np.linspace(0, 1, k) ** (1 if detail else .85); c = np.linspace(-1, 1, m)
+    V, F, U, K, o = [], [], [], [], 0; t = np.linspace(0, 1, k) if detail else np.r_[np.linspace(0, .80, k - 1), .93, 1]; c = np.linspace(-1, 1, m); k = len(t)      # the light version has one more row, for a rounded tip
     for n, q in enumerate(Q):
         d = np.array(q['dir'], float); d /= np.linalg.norm(d); u = np.array(q['up'], float); u -= d * (u @ d); u /= np.linalg.norm(u); s = np.cross(u, d); r = np.random.default_rng(n + 11)
         a, b = np.radians(q.get('droop', 0)) * t, np.radians(q.get('sweep', 0)) * t; T = np.cos(a)[:, None] * (np.cos(b)[:, None] * d + np.sin(b)[:, None] * s) - np.sin(a)[:, None] * u
         P = np.array(q['root'], float) + np.vstack([[0, 0, 0], np.cumsum((T[1:] + T[:-1]) / 2 * np.diff(t)[:, None], 0)]) * q['L']; X = np.cross(u, T); X /= np.linalg.norm(X, axis=1)[:, None]; Nn = np.cross(T, X)
-        ld = q.get('lead', .5); w = q['w'] * (leaf(t) if detail else np.maximum(leaf(t), .42)); side = np.where(c > 0, 2 * ld, 2 * (1 - ld)); C = np.broadcast_to(c, (k, m)).copy(); E = np.ones((k, m))
+        ld = q.get('lead', .5); w = q['w'] * (leaf(t) if detail else np.r_[np.maximum(leaf(t[:-1]), .42), .12]); side = np.where(c > 0, 2 * ld, 2 * (1 - ld)); C = np.broadcast_to(c, (k, m)).copy(); E = np.ones((k, m))
         if detail:
             for _ in range(3): t0 = r.uniform(.35, .95); sd = r.choice([-1, 1]); E -= .30 * r.random() * np.exp(-((t[:, None] - .06 * np.abs(C) - t0) / .008) ** 2) * (C * sd > 0) * np.abs(C)         # places where the barbs have parted
         top = P[:, None] + X[:, None] * (C * E * w[:, None] * side)[..., None] - Nn[:, None] * (q['w'] * .30 * (np.abs(C) ** 1.7) * leaf(t)[:, None])[..., None]
