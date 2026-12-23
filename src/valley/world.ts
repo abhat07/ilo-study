@@ -90,7 +90,7 @@ export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
 /** The usual herd: ten in the bend as approved, then the stand-ins, 25 in all. `y` lifts or sinks one that doesn't stand on the ground. */
 export const PLACES: (Place & { y?: number })[] = [...bend.PLACES.slice(0, 10),
   { kind: 'diplodocus', route: 5, at: 20 }, { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 7, at: 10 }, { kind: 'parasaurolophus', route: 8, at: 8 }, { kind: 'parasaurolophus', route: 8, at: 60 },
-  { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 10, at: 30 }, { kind: 'archelon', route: 11, at: 10 }, { kind: 'archelon', at: [668, 38, 1.3] }, { kind: 'tanystropheus', at: [606, 76, 0.5] },
+  { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 10, at: 30 }, { kind: 'archelon', route: 11, at: 10 }, { kind: 'archelon', at: [668, 38, 1.3] }, { kind: 'tanystropheus', at: [615, 47, -2.5] },
   { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40 }, { kind: 'pteranodon', at: [543, -34, -1.1], y: height(543, -34) + 0.6 },
 ];
 /** Ground kept clear for landmarks: x, z, radius. */
