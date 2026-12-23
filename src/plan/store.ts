@@ -3,6 +3,7 @@
  * merge cleanly (newest wins), like rest-day choices:
  *   plan:exam:<moduleId>:<at>  {moduleId, date, at}   the module's exam date ('' = none)
  *   plan:aims:<moduleId>:<at>  {moduleId, list, at}   the module-wide (overarching) ILOs
+ *   plan:fast:<at>             {on, at}               fast pass lessons (quick questions only) on or off
  * These are settings, so "Start again" leaves them alone.
  */
 import { db, notifyChange } from '../db';
@@ -102,4 +103,15 @@ export async function learnByDate(): Promise<number> {
 export async function setLearnBy(date: string): Promise<void> {
   const at = Date.now();
   await put(`plan:learnby:${at}`, { date, at } satisfies LearnByRec);
+}
+
+interface FastRec { on: boolean; at: number }
+
+/** Fast pass: lessons ask only their quick questions; the written ones come back in review (learn/progress.ts fastSections). */
+export async function fastPass(): Promise<boolean> {
+  return (await latest<FastRec>('plan:fast:'))?.on ?? false;
+}
+export async function setFastPass(on: boolean): Promise<void> {
+  const at = Date.now();
+  await put(`plan:fast:${at}`, { on, at } satisfies FastRec);
 }

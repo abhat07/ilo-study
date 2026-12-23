@@ -2,6 +2,8 @@
 import { useState } from 'preact/hooks';
 import { db, ensureModules } from '../db';
 import { lastDays, lecturesDone, totals, type Totals } from '../learn/tracker';
+import { fastSections } from '../learn/progress';
+import { fastPass } from '../plan/store';
 import { useLive } from './common';
 import { ModTag } from './fun';
 import { load as loadHome } from './HomeParts';
@@ -14,13 +16,15 @@ import { PageTitle } from './EmptyState';
 
 async function load(selected = '') {
   const d = await db();
-  const [mods, attempts, items, sections, lectures] = await Promise.all([
+  const [mods, attempts, items, stored, lectures, fast] = await Promise.all([
     ensureModules(),
     d.getAll('attempts'),
     d.getAll('items'),
     d.getAll('sections'),
     d.getAll('lectures'),
+    fastPass(),
   ]);
+  const sections = fast ? fastSections(stored, new Map(items.map((i) => [i.id, i]))) : stored;
   const done = lecturesDone(lectures, sections, items, attempts);
   const chosen = mods.find((m) => m.id === selected);
   const subset = chosen ? attempts.filter((a) => a.moduleId === chosen.id) : attempts;

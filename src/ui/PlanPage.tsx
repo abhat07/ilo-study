@@ -4,7 +4,7 @@ import { byModule } from '../db';
 import { loadPlan } from '../plan/load';
 import type { DayTask, Plan } from '../plan/plan';
 import { joinSubtopics } from '../learn/points';
-import { examDate, learnByIso, moduleAims, setExamDate, setLearnBy } from '../plan/store';
+import { examDate, fastPass, learnByIso, moduleAims, setExamDate, setFastPass, setLearnBy } from '../plan/store';
 import { planWriteAhead, writeAhead, writeAheadError, writeAheadProgress } from '../learn/writeAhead';
 import { fmtMin } from '../learn/progress';
 import { sortedModules } from '../db';
@@ -73,6 +73,7 @@ export function PlanPage() {
 }
 
 function Overview({ plan }: { plan: Plan }) {
+  const fast = useLive(() => fastPass());
   const live = plan.modules.filter((m) => m.phase !== 'none');
   if (!live.length) return <div class="card"><EmptyState icon="plan" text="Set an exam date below and your countdown and daily plan appear here." /></div>;
   return (
@@ -108,6 +109,10 @@ function Overview({ plan }: { plan: Plan }) {
           spreads what's left over the days remaining, so there is nothing to catch up.
         </p>
       )}
+      {fast !== undefined && <div class="row spread small" style={{ margin: '8px 0 12px' }}>
+        <span class="muted">{fast ? 'Fast pass is on: lessons ask only the quick questions. Written and calculation questions come back in review.' : 'Fast pass: lessons ask only the quick questions (fill the gap, multiple choice, select all, put in order). Written and calculation questions come back later in review.'}</span>
+        <button class="btn sm" onClick={() => void setFastPass(!fast)}>{fast ? 'Turn off fast pass' : 'Turn on fast pass'}</button>
+      </div>}
       {plan.today.length > 0 && (
         <>
           <h3>Next in the plan</h3>

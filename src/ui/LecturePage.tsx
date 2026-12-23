@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { db, byModule } from '../db';
 import { sectionsOf } from '../learn/lectures';
-import { latestScores, lectureState, readToOf, shownSteps } from '../learn/progress';
+import { fastSections, latestScores, lectureState, readToOf, shownSteps } from '../learn/progress';
+import { fastPass } from '../plan/store';
 import { maskLabel } from '../learn/buildUp';
 import { normalise } from '../ingest/text';
 import type { LearnSection } from '../types';
@@ -11,8 +12,10 @@ import { TopBar, useLive } from './common';
 export function LecturePage({ moduleId, lectureId }: { moduleId: string; lectureId: string }) {
   const data = useLive(async () => {
     const d = await db();
-    const [lecture, all, items, attempts] = await Promise.all([d.get('lectures', lectureId), byModule('sections', moduleId), byModule('items', moduleId), byModule('attempts', moduleId)]);
-    return { lecture, sections: lecture ? sectionsOf(lecture, all) : [], all, items: new Map(items.map((i) => [i.id, i])), attempts };
+    const [lecture, stored, items, attempts, fast] = await Promise.all([d.get('lectures', lectureId), byModule('sections', moduleId), byModule('items', moduleId), byModule('attempts', moduleId), fastPass()]);
+    const itemMap = new Map(items.map((i) => [i.id, i]));
+    const all = fast ? fastSections(stored, itemMap) : stored;
+    return { lecture, sections: lecture ? sectionsOf(lecture, all) : [], all, items: itemMap, attempts };
   }, [moduleId, lectureId]);
   const [fill, setFill] = useState(false);
   const [showAll, setShowAll] = useState(false);

@@ -18,7 +18,7 @@
  *    visitors for target streaks of 3, 7, 14 and 21 days.
  *
  * Records (kv, synced; removed by "Start again"):
- *   target:day:<dayKey>   {at, base, goal, lead, reviews}   today's starting progress, lecture goal and review goal per module
+ *   target:day:<dayKey>   {at, base, goal, lead, reviews, fast}   today's starting progress, lecture goal and review goal per module
  *   target:done:<dayKey>  {at}                     the day's target was hit
  */
 import { byModule, db, notifyChange } from '../db';
@@ -96,7 +96,7 @@ export interface TargetModuleIn {
   forecast?: number[];
 }
 
-export interface DayRec { at: number; /** the learn-by and exam dates it was worked out from */ by?: string; /** last edit, so other devices take it (sync) */ upd?: number; base: Record<string, number>; goal: Record<string, number>; lead: string; lectures?: Record<string, number>; /** due reviews to do today, per module */ reviews?: Record<string, number> }
+export interface DayRec { at: number; /** the learn-by and exam dates it was worked out from */ by?: string; /** last edit, so other devices take it (sync) */ upd?: number; base: Record<string, number>; goal: Record<string, number>; lead: string; lectures?: Record<string, number>; /** due reviews to do today, per module */ reviews?: Record<string, number>; /** counted with fast pass lessons */ fast?: boolean }
 
 export interface TargetModule extends TargetModuleIn {
   goal: number; // lectures to do today
@@ -264,16 +264,17 @@ export function todaysLectures(m: Pick<TargetModule, 'goal' | 'doneToday' | 'que
 }
 
 export async function loadTarget(now = Date.now()): Promise<Target | null> {
-  const [{ sortedModules }, { plannedLectures }, { lectureOverview }, { examDate, learnByDate }] = await Promise.all([
+  const [{ sortedModules }, { plannedLectures }, { lectureOverview }, { examDate, fastPass, learnByDate }] = await Promise.all([
     import('../db'), import('./load'), import('../learn/overview'), import('./store'),
   ]);
   const mods: TargetModuleIn[] = [];
   const ok = await reviewable();
+  const fast = await fastPass(); // read once: progress and the day's record must be counted the same way
   for (const m of await sortedModules()) {
     if (m.iloStatus !== 'confirmed') continue;
     const exam = await examDate(m.id);
     if (daysToExam(exam, now) <= 0) continue; // the exam is today or over
-    const rows = await lectureOverview(m.id);
+    const rows = await lectureOverview(m.id, fast);
     const { lectures, complete } = await plannedLectures(m.id, rows);
     const queue = lectures.filter((l) => !l.done).map((l) => ({
       ...(l.placeholder ? { path: `/m/${m.id}/upload`, label: `Upload L${l.number}` } : { path: `/m/${m.id}/l/${l.id}`, label: `L${l.number} · ${l.title}` }),
@@ -300,14 +301,16 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
   const changed = (r: DayRec) => mods.filter((m) => !(m.id in r.goal) || (r.lectures && r.lectures[m.id] !== m.lectures));
   // (a day started before reviews were part of the target gets its review goal now)
   const moved = !!rec && rec.by !== dates(mods, learnBy); // a learn-by or exam date changed: today is worked out again, from this morning
-  if (!rec || moved || changed(rec).length || !rec.reviews) {
-    const fresh = dayGoals(mods.map((m) => ({ ...m, progress: rec?.base[m.id] ?? m.progress })), learnBy, now);
-    if (rec && moved) rec = { ...fresh, at: rec.at, upd: now };
+  // fast pass switched on or off: every ring just moved, so today starts again from here (the reviews asked for stay)
+  const switched = !!rec && !!rec.fast !== fast;
+  if (!rec || switched || moved || changed(rec).length || !rec.reviews) {
+    const fresh = dayGoals(mods.map((m) => ({ ...m, progress: (switched ? undefined : rec?.base[m.id]) ?? m.progress })), learnBy, now);
+    if (rec && (switched || moved)) rec = { ...fresh, at: rec.at, upd: now, fast, reviews: moved ? fresh.reviews : { ...fresh.reviews, ...rec.reviews } };
     else if (rec) {
       const goal = { ...rec.goal }, base = { ...fresh.base, ...rec.base };
       for (const m of changed(rec)) goal[m.id] = fresh.goal[m.id];
       rec = { ...rec, base, goal, lectures: fresh.lectures, reviews: { ...fresh.reviews, ...rec.reviews }, upd: now };
-    } else rec = fresh;
+    } else rec = { ...fresh, fast };
     await d.put('kv', rec, key);
   }
   return computeTarget(mods, rec, await doneDays(), learnBy, now);

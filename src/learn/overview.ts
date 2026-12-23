@@ -3,7 +3,8 @@ import { byModule, db } from '../db';
 import type { Lecture } from '../types';
 import { buildLectures, sectionsOf } from './lectures';
 import { recordFinishedLectures } from '../valley/state';
-import { latestScores, lectureMinutes, lectureState, liveItems, paceFrom, type LectureState } from './progress';
+import { fastPass } from '../plan/store';
+import { fastSections, latestScores, lectureMinutes, lectureState, liveItems, paceFrom, type LectureState } from './progress';
 
 export interface LectureRow {
   lecture: Lecture;
@@ -13,12 +14,14 @@ export interface LectureRow {
   mins: { total: number; left: number; recap: number };
 }
 
-export async function lectureOverview(moduleId: string): Promise<LectureRow[]> {
+/** `fast`: count the fast pass lesson (left out: as the setting says). */
+export async function lectureOverview(moduleId: string, fast?: boolean): Promise<LectureRow[]> {
   const mod = await (await db()).get('modules', moduleId);
   if (!mod || mod.iloStatus !== 'confirmed') return [];
   const lectures = await buildLectures(moduleId); // cheap and idempotent; keeps your edits
-  const [sections, items, attempts] = await Promise.all([byModule('sections', moduleId), byModule('items', moduleId), byModule('attempts', moduleId)]);
+  const [stored, items, attempts] = await Promise.all([byModule('sections', moduleId), byModule('items', moduleId), byModule('attempts', moduleId)]);
   const map = new Map(items.map((i) => [i.id, i]));
+  const sections = (fast ?? await fastPass()) ? fastSections(stored, map) : stored;
   const latest = latestScores(attempts);
   const pace = paceFrom(attempts, map);
   const rows = lectures

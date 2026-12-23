@@ -5,10 +5,12 @@ import { TranscriptButton } from './Transcript';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { Ring } from './Visual';
+import { fastPass, setFastPass } from '../plan/store';
 
 /** The module's lectures, each with its progress ring, and what to do next. */
 export function LectureList({ moduleId }: { moduleId: string }) {
   const rows = useLive(() => lectureOverview(moduleId), [moduleId]);
+  const fast = useLive(() => fastPass());
   if (!rows) return null;
   if (!rows.length) {
     return (
@@ -24,10 +26,11 @@ export function LectureList({ moduleId }: { moduleId: string }) {
     <>
       <div class="row spread group-head">
         <details class="small muted group-note"><summary>How lessons work</summary>
-        Lectures use short steps from your slides and transcript, with questions as you go. Wrong answers repeat until right; at 100% the lecture moves to spaced recap. Times adjust to your pace.
+        Lectures use short steps from your slides and transcript, with questions as you go. {fast ? 'In fast pass, lessons ask only the quick questions (plus a written one where a topic has no quick one); the other written questions come back in review. ' : ''}Wrong answers repeat until right; at 100% the lecture moves to spaced recap. Times adjust to your pace.
       </details>
         <a class="small" href={`#/m/${moduleId}/lectures`}>Edit lectures</a>
       </div>
+      {fast && <p class="small muted">Fast pass is on: quick questions only. <button class="btn sm ghost" onClick={() => void setFastPass(false)}>Turn off</button></p>}
       {totalDue > 0 && <div class="pill-row" style={{ marginBottom: '8px' }}><span class="pill hot"><Icon name="clock" size={13} /> {totalDue} recap questions due</span></div>}
       <div class="group lec-list">
         {rows.map((r) => {

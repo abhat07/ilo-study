@@ -7,15 +7,15 @@
  * right, then the lecture moves to spaced recap.
  */
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
-import { byModule, db, notifyChange } from '../db';
+import { byModule, db } from '../db';
 import type { Ilo, Item, LearnSection, Lecture } from '../types';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
 import { buildLectures, sectionsOf } from '../learn/lectures';
 import { ensureSections, handedOver, isGeneratingLecture, isTranscript } from '../learn/sections';
 import { TranscriptButton } from './Transcript';
 import { HelpChat } from './HelpChat';
-import { moduleAims } from '../plan/store';
-import { CORRECT, fmtMin, latestScores, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState } from '../learn/progress';
+import { fastPass, moduleAims } from '../plan/store';
+import { CORRECT, fastSections, fmtMin, latestScores, markRead, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState } from '../learn/progress';
 import { renderStoredPdfPage } from '../ingest/extract';
 import { fmtTime, locatorLabel } from '../ingest/text';
 import { ensureBlob, syncNow } from '../sync/sync';
@@ -44,11 +44,12 @@ async function loadAll(moduleId: string, lectureId: string) {
     await buildLectures(moduleId);
     lecture = await d.get('lectures', lectureId);
   }
-  const [sections, items, attempts, ilos, lectures, prediction, guess] = await Promise.all([
+  const [stored, items, attempts, ilos, lectures, prediction, guess, fast] = await Promise.all([
     byModule('sections', moduleId), byModule('items', moduleId), byModule('attempts', moduleId), byModule('ilos', moduleId), byModule('lectures', moduleId),
-    predictionFor(lectureId), guessFor(lectureId),
+    predictionFor(lectureId), guessFor(lectureId), fastPass(),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
+  const sections = fast ? fastSections(stored, itemMap) : stored;
   return {
     lecture,
     lectures: lectures.sort((a, b) => a.number - b.number),
@@ -61,6 +62,7 @@ async function loadAll(moduleId: string, lectureId: string) {
     attempts,
     prediction,
     guess,
+    fast,
     handedOver: lecture ? await handedOver(lecture) : false,
   };
 }
@@ -207,12 +209,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
 
   /** "Got it": mark this step read and go to its question(s). */
   async function readStep(sec: LearnSection, k: number) {
-    const d = await db();
-    const cur = (await d.get('sections', sec.id)) ?? sec;
-    const n = cur.points.length;
-    const readTo = readToOf({ ...cur, readTo: Math.max(readToOf(cur), k + 1) }); // also passes hidden repeats that follow
-    await d.put('sections', { ...cur, readTo, seenAt: readTo >= n ? cur.seenAt ?? Date.now() : cur.seenAt, updatedAt: Date.now() });
-    notifyChange();
+    await markRead(sec.id, k);
     setStep(null);
     setMode('loading');
     await askNext();
@@ -335,7 +332,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             index={step.index}
             ilo={data.ilos.get(stepSec.iloId)}
             questions={liveItems(stepSec, data.items).filter((i) => i.pointIndex === step.index).length}
-            onNext={() => (stepSec.points.length ? readStep(stepSec, step.index) : skipEmpty(stepSec))}
+            onNext={() => readStep(stepSec, step.index)}
             onBack={canBack ? back : undefined}
           />
         )}
@@ -373,7 +370,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
         {mode === 'sectionDone' && doneSection && (
           <div class="card center section-done">
             <h2>{doneSection.title}: complete</h2>
-            <p class="muted small">Every step read and every question answered correctly. It will come back in spaced recap.</p>
+            <p class="muted small">{data.fast ? 'Every step read and every quick question answered. Its written questions come back in review.' : 'Every step read and every question answered correctly. It will come back in spaced recap.'}</p>
             {canRebuild(doneSection.visual) && <RebuildDiagram visual={doneSection.visual} />}
             <button class="btn primary big" onClick={() => { setDoneSection(null); setMode('loading'); void askNext(); }}>Continue →</button>
           </div>
@@ -383,14 +380,6 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       </div>
     </div>
   );
-
-  async function skipEmpty(sec: LearnSection) {
-    await (await db()).put('sections', { ...sec, seenAt: Date.now(), updatedAt: Date.now() });
-    notifyChange();
-    setStep(null);
-    setMode('loading');
-    await askNext();
-  }
 }
 
 /** Put the labels back on the section's diagram, one slot at a time. Practice only: nothing is recorded. */
@@ -731,7 +720,7 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
     <WrappedCards lecture={lecture} sections={data.sections} items={data.items} attempts={data.attempts} prediction={data.prediction} guess={data.guess} />
     <div class="card center">
       <h2>{lecture.title}: lecture complete</h2>
-      <p class="small muted">{data.sections.length} sections · {total} questions, all right in the end.</p>
+      <p class="small muted">{data.fast ? `${data.sections.length} sections · ${total} questions answered. The other written questions come back in review.` : `${data.sections.length} sections · ${total} questions, all right in the end.`}</p>
       <details class="small muted"><summary>How spaced recap works</summary>Questions return for review before you are likely to forget them.</details>
       {st.due > 0 && <button class="btn primary big" onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>Recap now ({st.due} due)</button>}
       {next && <button class={'btn big' + (st.due ? '' : ' primary')} style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}

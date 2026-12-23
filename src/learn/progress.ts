@@ -7,10 +7,11 @@
  * stalls rather than moving on with gaps. Once a lecture reaches 100% it switches to spaced recap (FSRS) and stays
  * finished: a later miss (boss, review, recap) is rescheduled by FSRS, it doesn't reopen the lecture.
  */
+import { db, notifyChange } from '../db';
 import type { Attempt, Item, LearnSection, Lecture } from '../types';
 import { isDue, retrievability } from '../engine/scheduler';
 import { sectionsOf } from './lectures';
-import { dueKeys, movedLinkBack } from './points';
+import { dueKeys, groupOf, movedLinkBack } from './points';
 
 export const CORRECT = 0.7;
 const EXPLAIN_SHARE = 0.1;
@@ -37,6 +38,32 @@ export function liveItems(section: LearnSection, items: Map<string, Item>): Item
   return section.itemIds.map((id) => items.get(id)).filter((i): i is Item => !!i && i.status === 'active' && !movedLinkBack(i));
 }
 
+const QUICK: Item['type'][] = ['cloze', 'mcq', 'multi', 'order'];
+
+/**
+ * Fast pass: the same sections, asking only their quick questions. A subtopic with none keeps one written question, as
+ * only subtopics you've answered come back in review. Depends only on the questions, so it is the same on every device.
+ * For reading progress only: never save what this returns, or the held-back questions would leave the lesson.
+ */
+export function fastSections(sections: LearnSection[], items: Map<string, Item>): LearnSection[] {
+  const step = (i: Item) => ((i.pointIndex ?? -1) >= 0 ? i.pointIndex! : Infinity);
+  const plain = (i: Item) => i.type === 'short' && i.kind !== 'link';
+  return sections.map((s) => {
+    const live = liveItems(s, items);
+    const keep = new Set(live.filter((i) => QUICK.includes(i.type)).map((i) => i.id));
+    const covered = new Set(live.filter((i) => keep.has(i.id)).map(groupOf));
+    const byStep = [...live].sort((a, b) => Number(plain(b)) - Number(plain(a)) || (step(a) === step(b) ? 0 : step(a) - step(b)) || (a.id < b.id ? -1 : 1));
+    for (const i of byStep) {
+      const g = groupOf(i);
+      // (a question not matched to a step yet isn't a subtopic: joinSubtopics gives it one)
+      if (!g?.startsWith('sg_') || covered.has(g)) continue;
+      covered.add(g);
+      keep.add(i.id);
+    }
+    return { ...s, itemIds: s.itemIds.filter((id) => keep.has(id)) };
+  });
+}
+
 export interface SectionState {
   frac: number; // 0..1
   done: boolean;
@@ -56,6 +83,17 @@ export function readToOf(section: LearnSection): number {
   let r = Math.min(n, Math.max(section.readTo ?? 0, section.seenAt ? n : 0));
   while (r > 0 && r < n && section.points[r].repeatOf) r++;
   return r;
+}
+
+/** Mark a section read up to step `k` (one with no steps: seen). Always edits the stored section: the lesson's own copy may be trimmed (fastSections). */
+export async function markRead(sectionId: string, k: number): Promise<void> {
+  const d = await db();
+  const cur = await d.get('sections', sectionId);
+  if (!cur) return;
+  const n = cur.points.length;
+  const readTo = readToOf({ ...cur, readTo: Math.max(readToOf(cur), k + 1) }); // also passes hidden repeats that follow
+  await d.put('sections', { ...cur, readTo, seenAt: readTo >= n ? cur.seenAt ?? Date.now() : cur.seenAt, updatedAt: Date.now() });
+  notifyChange();
 }
 
 export function sectionState(section: LearnSection, items: Map<string, Item>, latest: Latest): SectionState {

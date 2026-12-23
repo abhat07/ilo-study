@@ -8,7 +8,8 @@ import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
 import { capToExam, isDue, newCard, replayCard } from '../engine/scheduler';
 import { daysToExam } from '../plan/deadline';
-import { examDate } from '../plan/store';
+import { examDate, fastPass } from '../plan/store';
+import { fastSections, liveItems, readToOf } from './progress';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item, Lecture, LearnSection } from '../types';
 
@@ -96,7 +97,7 @@ export const unlocked = (i: Item, started: Set<string>) => {
   return i.needs.every((id) => begun.has(iloOf(id)));
 };
 
-/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet, ones still waiting on other lessons, and modules whose exam is over. */
+/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet (a fast pass lesson's held-back ones are reached once their step is read and their subtopic answered), ones still waiting on other lessons, and modules whose exam is over. */
 export async function reviewable(): Promise<(i: Item) => boolean> {
   const d = await db();
   const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
@@ -104,9 +105,21 @@ export async function reviewable(): Promise<(i: Item) => boolean> {
   const ok = covered(sections, lectures, started);
   // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
   const reached = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
+  const held = new Set<string>();
+  if (await fastPass()) {
+    const map = new Map(items.map((i) => [i.id, i]));
+    const quick = new Set(fastSections(sections, map).flatMap((s) => s.itemIds));
+    for (const s of sections) {
+      const n = s.points.length, readTo = readToOf(s);
+      for (const i of liveItems(s, map)) {
+        const k = i.pointIndex ?? -1;
+        if (!quick.has(i.id) && (k >= 0 ? readTo > k : n ? readTo >= n : !!s.seenAt)) held.add(i.id);
+      }
+    }
+  }
   const over = new Set<string>();
   for (const id of new Set(items.map((i) => i.moduleId))) if (daysToExam(await examDate(id)) < 0) over.add(id);
-  return (i) => !over.has(i.moduleId) && ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !(movedLinkBack(i) && reached.has(pointOf(i))));
+  return (i) => !over.has(i.moduleId) && ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !((movedLinkBack(i) || held.has(i.id)) && reached.has(pointOf(i))));
 }
 
 const SCHEMA = {

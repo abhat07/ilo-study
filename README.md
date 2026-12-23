@@ -256,6 +256,12 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
 6. At **100%** the lecture switches to **recap**: an FSRS-scheduled session using only that lecture's questions
    (`#/m/<module>/l/<lecture>/recap`).
 
+**Fast pass** is an optional switch on the exam plan, shared by both modules and synced. Lessons keep fill-the-gap,
+multiple choice, select-all and put-in-order questions, while written and calculation questions are held for review.
+If a sub-topic has no quick question, its lesson keeps one written question. Held questions are asked in review and
+recap once their step has been read and a question in that sub-topic has been answered. Turning fast pass off restores the full lesson;
+lectures finished in fast pass can reopen.
+
 **No repeated teaching** (`src/learn/repeats.ts`). Each section is written from the whole lecture, so neighbouring ILOs
 could teach the same idea twice. The write-ahead computer checks one lecture per module per run, earliest first (Sonnet
 on your subscription, not the API). A step is hidden only if a first check says one or two earlier steps teach all of it, a second,
@@ -465,6 +471,7 @@ leaves the target on its exam day.
   goal straight away.
 * **Rewards:** +100 XP when hit, a short confetti burst and a notification (allow them on the card), a target streak, and
   a new valley animal for 3, 7, 14 and 21 days in a row.
+* **Fast pass:** switching it on or off restarts today's lecture goal from the progress at that moment. The review goal stays the same.
 * Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
   removed by "Start again".
 
@@ -508,6 +515,9 @@ their text on wide screens and stack on phones. Question tools appear only when 
 * *After it:* the module is over: nothing is due, practised, planned or written for it. Its data stays until you delete it.
 * The write-ahead run does the module with the nearest exam first.
 * A module with no exam date and no learn-by date still ahead is spread over 30 days. Set its exam date on the plan page.
+
+The exam plan has a fast pass switch for both modules. It changes which questions lessons ask; held written and
+calculation questions come back in review. The setting syncs as `plan:fast:<time>`.
 
 Exam dates (AMB 12 Jan 2027, Genetics 14 Jan 2027 to start with; change them on the plan page, synced as
 `plan:exam:<module>:<time>`) drive a **rolling plan** worked out afresh from what's left each time, so a missed day
@@ -824,7 +834,7 @@ IndexedDB database `ilo-study`, version 1. The stores (see `src/types.ts`):
 | `spend` | `id` | month, model, purpose, tokens, £ |
 | `genlog` | cache key | accepted/rejected counts and rejection reasons |
 | `events` | `id` | upload history and diff summaries |
-| `kv` | string | pending ILO candidates, cached explanations, simple lesson lines (`simple:<sectionId>`), notepad notes (`notes:<id>`), valley rewards (`valley:…`) |
+| `kv` | string | pending ILO candidates, cached explanations, simple lesson lines (`simple:<sectionId>`), notepad notes (`notes:<id>`), valley rewards (`valley:…`), plan settings (`plan:…`, including fast pass) |
 
 **Backup file** (Settings → Export): a `.zip` containing `data.json`
 (`{ app: "ilo-study", version: 1, exportedAt, settings: {cap, notice}, stores: {...} }`), `files/<id>.pdf` and
