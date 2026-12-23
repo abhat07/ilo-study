@@ -4,15 +4,23 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
+import { STEGOSAURUS } from './gaits';
 import { Walker4 } from './walk4';
+import { FINISHED } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
 export type View = [[number, number, number], [number, number, number], number, number];
 /** Everything the page needs to know about one animal. */
-export interface Kind { title: string; file: string; make: (j: Joint[], seed: number) => Mover; views: Record<string, View>; moves: Record<string, Command>; cases: Record<string, (t: number) => Command>; look: { yaw: number; pitch: number; jaw: number }; circle: number; radius: number; gap: [number, number] }
+export interface Kind { title: string; file: string; make: (j: Joint[], seed: number) => Mover; views: Record<string, View>; moves: Record<string, Command>; cases: Record<string, (t: number) => Command>; look: { yaw: number; pitch: number; jaw: number }; circle: number; radius: number; gap: [number, number]; shade: [number, number, number, number, number] } // shade: soft dark patch under the body (ahead of the hips, length, width) and under each foot (length, width)
+/** Buttons and test movements on the viewer page: v is the walking pace, r the fastest turn. */
+const moves = (v: number, r: number): Record<string, Command> => ({ Walk: { speed: v, turn: 0 }, 'Slow walk': { speed: v / 2, turn: 0 }, 'Turn left': { speed: v * 0.9, turn: r }, 'Turn right': { speed: v * 0.9, turn: -r }, Stop: { speed: 0, turn: 0 } });
+const cases = (v: number, r: number): Record<string, (t: number) => Command> => ({
+  walk: () => ({ speed: v, turn: 0 }), slow: () => ({ speed: v / 2, turn: 0 }), turn: (t) => ({ speed: v * 0.9, turn: t < 8 ? r : -r }), spot: (t) => ({ speed: 0, turn: t < 9 ? r * 1.1 : 0 }), idle: () => ({ speed: 0, turn: 0 }), bind: () => ({ speed: 0, turn: 0 }),
+  stop: (t) => ({ speed: t < 5 ? v : t < 10.5 ? 0 : v, turn: 0 }), look: (t) => ({ speed: 0, turn: 0, lookYaw: Math.sin(t) * 0.8, lookPitch: Math.sin(t * 0.7) * 0.25, jaw: t % 4 > 3 ? 0.18 : 0 }),
+});
 export const KINDS: Record<string, Kind> = {
   baryonyx: {
-    title: 'Baryonyx', file: new URL('../../art/valley/baryonyx/baryonyx-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed), look: { yaw: 0.75, pitch: 0.2, jaw: 0.3 }, circle: 0.1, radius: 5.5, gap: [12, 6],
+    title: 'Baryonyx', file: new URL('../../art/valley/baryonyx/baryonyx-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed), look: { yaw: 0.75, pitch: 0.2, jaw: 0.3 }, circle: 0.1, radius: 5.5, gap: [12, 6], shade: [0.35, 4.2, 1.9, 0.95, 0.6],
     views: {
   rear: [[0, 1.25, 0], [-1, 0.06, 0], 9, 24], rq: [[-0.3, 1.25, 0], [-1, 0.2, 0.8], 13, 32], side: [[-0.65, 1.25, 0], [0, 0.04, 1], 17, 32], front: [[0.8, 1.3, 0], [1, 0.03, 0], 11, 24],
   fq: [[0.6, 1.3, 0], [1, 0.12, 0.8], 12, 26], top: [[-0.4, 1, 0], [0, 1, 0.001], 17, 33], head: [[2.95, 2.15, 0], [0.5, 0.05, 1], 4, 22], feet: [[0.1, 0.4, 0], [0.15, 0.12, 1], 6, 22], hips: [[-0.2, 1.2, 0], [-1, 0.04, 0.35], 6.5, 24],
@@ -24,7 +32,7 @@ export const KINDS: Record<string, Kind> = {
     },
   },
   triceratops: {
-    title: 'Triceratops', file: new URL('../../art/valley/triceratops/triceratops-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed), look: { yaw: 0.6, pitch: 0.24, jaw: 0.14 }, circle: 0.07, radius: 5.5, gap: [11, 6],
+    title: 'Triceratops', file: new URL('../../art/valley/triceratops/triceratops-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed), look: { yaw: 0.6, pitch: 0.24, jaw: 0.14 }, circle: 0.07, radius: 5.5, gap: [11, 6], shade: [1.15, 5.6, 2.9, 1.05, 0.85],
     views: {
       rear: [[0.2, 1.5, 0], [-1, 0.08, 0], 11, 24], rq: [[0.7, 1.4, 0], [-1, 0.2, 0.8], 14, 32], side: [[1.1, 1.5, 0], [0, 0.04, 1], 17, 30], front: [[2, 1.6, 0], [1, 0.04, 0], 12, 24],
       fq: [[1.6, 1.4, 0], [1, 0.12, 0.8], 14, 30], top: [[1.1, 1, 0], [0, 1, 0.001], 17, 33], high: [[1, 1.2, 0], [0.7, 0.75, 1], 18, 27], head: [[3.5, 1.95, 0], [0.6, 0.06, 1], 6, 26], feet: [[1.1, 0.45, 0], [0.15, 0.10, 1], 8, 24], hips: [[0, 1.4, 0], [-1, 0.04, 0.35], 7.5, 26], shoulders: [[1.9, 1.4, 0], [1, 0.03, 0.75], 8, 26],
@@ -35,6 +43,14 @@ export const KINDS: Record<string, Kind> = {
       walk: () => ({ speed: 1, turn: 0 }), slow: () => ({ speed: 0.5, turn: 0 }), turn: (t) => ({ speed: 0.9, turn: t < 8 ? 0.18 : -0.18 }), spot: (t) => ({ speed: 0, turn: t < 9 ? 0.2 : 0 }), idle: () => ({ speed: 0, turn: 0 }), bind: () => ({ speed: 0, turn: 0 }),
       stop: (t) => ({ speed: t < 5 ? 1 : t < 10.5 ? 0 : 1, turn: 0 }), look: (t) => ({ speed: 0, turn: 0, lookYaw: Math.sin(t) * 0.55, lookPitch: Math.sin(t * 0.7) * 0.25, jaw: t % 4 > 3 ? 0.18 : 0 }),
     },
+  },
+  stegosaurus: {
+    title: 'Stegosaurus', file: new URL('../../art/valley/stegosaurus/stegosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, STEGOSAURUS), look: FINISHED.stegosaurus, circle: 0.07, radius: 4.5, gap: [10, 5], shade: [0.7, 4.2, 1.9, 0.6, 0.5],
+    views: {
+      rear: [[0, 1.4, 0], [-1, 0.08, 0], 9, 26], rq: [[-0.4, 1.3, 0], [-1, 0.2, 0.8], 12, 32], side: [[-0.2, 1.4, 0], [0, 0.04, 1], 14, 30], front: [[1.4, 1.4, 0], [1, 0.04, 0], 9, 26], fq: [[0.4, 1.3, 0], [1, 0.12, 0.8], 12, 30], top: [[-0.2, 1, 0], [0, 1, 0.001], 14, 33], high: [[0, 1.2, 0], [0.7, 0.75, 1], 14, 30],
+      head: [[2.9, 1.25, 0], [0.6, 0.06, 1], 3.2, 26], feet: [[0.7, 0.4, 0], [0.15, 0.1, 1], 6, 24], hips: [[-0.1, 1.2, 0], [-1, 0.04, 0.35], 6, 26], shoulders: [[1.4, 1.2, 0], [1, 0.03, 0.75], 5.5, 26], plates: [[0, 2.1, 0], [-0.4, 0.4, 1], 6, 28], spikes: [[-3, 1.1, 0], [-0.8, 0.3, 1], 4, 26],
+    },
+    moves: moves(0.9, 0.15), cases: cases(0.9, 0.15),
   },
 };
 

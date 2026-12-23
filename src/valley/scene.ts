@@ -1,4 +1,4 @@
-// Test page: the whole valley, with both animals and grey stand-ins for the rest (art/valley/scene/index.html). Not part of the app: nothing in src/ imports it.
+// Test page: the whole valley, with the finished animals and grey stand-ins for the rest (art/valley/scene/index.html). Not part of the app: nothing in src/ imports it.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { V } from './motion';
@@ -11,7 +11,7 @@ import { Glider, Herd, type Member } from './herd';
 import { Flora, leafy, parting, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
 import * as bend from './river';
-import { PLACES, plants, STANDINS, STOPS } from './world';
+import { FINISHED, PLACES, plants, STANDINS, STOPS } from './world';
 import { Sky } from './sky';
 import { boulders, nests, rockMaterial } from './stones';
 
@@ -35,7 +35,7 @@ const planted = performance.now(), flies = new Fireflies(), falls = new Falls(),
 scene.add(falls.group, flora.group, flies.points, contact.mesh);
 
 type Animal = Member & { body: Body; full: THREE.SkinnedMesh[]; light: THREE.SkinnedMesh[] };
-const FAR_FILES: Record<string, string> = { baryonyx: new URL('../../art/valley/scene/baryonyx-far.glb', import.meta.url).href, triceratops: new URL('../../art/valley/scene/triceratops-far.glb', import.meta.url).href };
+const FAR_FILES: Record<string, string> = { baryonyx: new URL('../../art/valley/scene/baryonyx-far.glb', import.meta.url).href, triceratops: new URL('../../art/valley/scene/triceratops-far.glb', import.meta.url).href, stegosaurus: new URL('../../art/valley/scene/stegosaurus-far.glb', import.meta.url).href };
 const SWAP = 34; // metres from the camera where an animal changes to its light copy
 let lights: Record<string, THREE.BufferGeometry[]> = {};
 const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow
@@ -43,7 +43,7 @@ let models: Record<string, Model>, herd: Herd, animals: Animal[] = [];
 const BEND = ask.has('bend'); // ?bend: only the approved animals, for the approved pictures and speed readings
 function fill(count: number) {
   for (const a of animals) scene.remove(a.body.root); const made: Body[] = [];
-  herd = new Herd(count, (kind, seed) => { const b: Body = STANDINS[kind] ? { root: standin(kind), bones: [], walker: new Glider() } : copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }, BEND ? bend.PLACES : PLACES); animals = herd.members.map((m, i) => {
+  herd = new Herd(count, (kind, seed) => { const b: Body = STANDINS[kind] && !FINISHED[kind] ? { root: standin(kind), bones: [], walker: new Glider() } : copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }, BEND ? bend.PLACES : PLACES); animals = herd.members.map((m, i) => {
     const full = skins(made[i].root), light = full.map((f, k) => { const l = new THREE.SkinnedMesh(lights[m.kind][k], f.material); l.bind(f.skeleton, f.bindMatrix); l.frustumCulled = false; l.receiveShadow = l.castShadow = true; f.castShadow = false; f.parent!.add(l); return l; }); // the light copy also casts the full one's shadow
     return Object.assign(m, { body: made[i], full, light });
   });
@@ -62,8 +62,8 @@ function advance(dt: number) {
   if (dt > 0) herd.step(dt); gaze.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y; }
   contact.start(); for (const a of animals) if (a.body.root.visible) {
-    if (a.y) continue; const w = a.walker, own = STANDINS[a.kind]; if (own) { contact.put(w.x + Math.cos(w.h) * own.front * 0.15, w.z - Math.sin(w.h) * own.front * 0.15, w.h, (own.front + own.back) * 0.4, own.wide * 3, 0.4); continue; } const big = a.kind === 'triceratops', f = big ? 1.15 : 0.35; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, big ? 5.6 : 4.2, big ? 2.9 : 1.9, 0.42);
-    for (const t of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet) { const up = t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, big ? 1.05 : 0.95, big ? 0.85 : 0.6, 0.62 * up); }
+    if (a.y) continue; const w = a.walker, own = STANDINS[a.kind]; if (own && !FINISHED[a.kind]) { contact.put(w.x + Math.cos(w.h) * own.front * 0.15, w.z - Math.sin(w.h) * own.front * 0.15, w.h, (own.front + own.back) * 0.4, own.wide * 3, 0.4); continue; } const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42);
+    for (const t of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet) { const up = t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, 0.62 * up); }
   } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, renderer.domElement.height); falls.step(dt, sky.night, renderer.domElement.height); wind.value += dt; sky.step(dt, camera.position); river.night.value = sky.night; light();
 }
 /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */

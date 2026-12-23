@@ -9,6 +9,8 @@ const TALL: Partial<Record<string, number>> = { conifer: 1.2, treefern: 1.6, cyc
 let tall: Map<string, Plant[]> | undefined; const BIN = 24;
 /** Tall plants within about 24 m or more: the whole valley has too many to go through each time. */
 function near(x: number, z: number) { if (!tall) { tall = new Map(); for (const p of plants()) if (TALL[p.kind]) { const k = `${Math.floor(p.x / BIN)},${Math.floor(p.z / BIN)}`; if (!tall.has(k)) tall.set(k, []); tall.get(k)!.push(p); } } const out: Plant[] = [], i = Math.floor(x / BIN), j = Math.floor(z / BIN); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) out.push(...(tall.get(`${i + a},${j + b}`) ?? [])); return out; }
+/** Spots along an animal, metres ahead of its hips, that a click may land on: about 1.5 m apart from most of the way down the tail to the head. */
+const along = (kind: string) => { const k = STANDINS[kind]; if (!k) return [-1.6, 0, 1.5, 3]; const a = -k.back * 0.6, b = k.front * 0.9, n = Math.ceil((b - a) / 1.5); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
 export class Gaze {
   private trip?: { from: { x: number; z: number; far: number }; to: { x: number; z: number; far: number }; t: number; long: number; next?: Seen };
   /** What the camera looks at now. */
@@ -49,7 +51,7 @@ export class Gaze {
   /** `px`, `py`: a place in the window. An event's own offsetX is wrong when the browser is zoomed. */
   pick(px: number, py: number) {
     const box = this.el.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((px - box.left) / box.width) * 2 - 1, 1 - ((py - box.top) / box.height) * 2), this.camera); let best: Seen | undefined, d = Infinity; const c = new V3();
-    for (const s of this.herd()) for (const f of [-1.6, 0, 1.5, 3]) { c.set(s.walker.x + Math.cos(s.walker.h) * f, 1.4 + (s.y ?? 0), s.walker.z - Math.sin(s.walker.h) * f); if (ray.ray.distanceSqToPoint(c) < 1.7) { const k = c.distanceTo(this.camera.position); if (k < d) { d = k; best = s; } } }
+    for (const s of this.herd()) for (const f of along(s.kind)) { c.set(s.walker.x + Math.cos(s.walker.h) * f, 1.4 + (s.y ?? 0), s.walker.z - Math.sin(s.walker.h) * f); if (ray.ray.distanceSqToPoint(c) < 1.7) { const k = c.distanceTo(this.camera.position); if (k < d) { d = k; best = s; } } }
     return best;
   }
   /** The direction with the least in the way, as near to straight on as it can be. Where something is always in the way, the camera comes in nearer than it. */

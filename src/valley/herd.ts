@@ -1,13 +1,13 @@
 // Who walks where: each animal follows its own loop or stands on its spot. No drawing code. The routes in river.ts never cross, so only animals on the same loop need to watch each other.
 import { clamp, Mover, type Command } from './motion';
-import { lengthOf, on, PLACES, random, ROUTES, STANDINS, type Place } from './world';
+import { FINISHED, lengthOf, on, PLACES, random, ROUTES, STANDINS, type Place } from './world';
 
 const { atan2, cos, hypot, sin } = Math;
 /** Speeds the walks were tuned at, from the stage 3 handover. */
 const GAIT: Record<string, { walk: number; slow: number; bend: number; turn: number; gap: number; yaw: number; pitch: number; jaw: number }> = {
   baryonyx: { walk: 1.3, slow: 0.6, bend: 1.1, turn: 0.35, gap: 13.5, yaw: 0.75, pitch: 0.2, jaw: 0.3 }, triceratops: { walk: 1, slow: 0.5, bend: 0.9, turn: 0.18, gap: 12.5, yaw: 0.6, pitch: 0.24, jaw: 0.14 },
 };
-for (const [k, s] of Object.entries(STANDINS)) GAIT[k] = { walk: s.walk, slow: s.walk / 2, bend: s.walk * 0.9, turn: s.turn, gap: s.gap, yaw: 0, pitch: 0, jaw: 0 };
+for (const [k, s] of Object.entries(STANDINS)) GAIT[k] = { walk: s.walk, slow: s.walk / 2, bend: s.walk * 0.9, turn: s.turn, gap: s.gap, ...(FINISHED[k] ?? { yaw: 0, pitch: 0, jaw: 0 }) };
 /** Moves a stand-in along its route: no legs, just pace and turning. */
 export class Glider extends Mover {
   constructor() { super([], 0); }
