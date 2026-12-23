@@ -50,3 +50,12 @@ export const VELOCIRAPTOR: typeof GAIT = {
   sole: { heel: 0.012, rise: 0.021, ball: 0.0225, pad: 0.012, knuckle: 0.033, toe: 0.037, claw: 0.069 }, toes: [3, 4], held: [2],
   jaw: 8, lid: [0.988, -0.156], arms: 0.5, tail: 0.6,
 };
+
+/** Heavy and unhurried: broad flat feet under the belly, the heel pad down until the body has passed over it, and arms held almost still so the claws stay clear. */
+export const THERIZINOSAURUS: typeof GAIT = {
+  ...GAIT, size: 1.2, speed: 0.8, stride: 1.75, duty: 0.66, fore: 0.40, track: 0.36, stand: 0.435, crouch: 0.02, bob: 0.024, sway: 0.085, roll: 3.2 * D, yaw: 3 * D,
+  lean: [[-0.80, -20], [-0.50, -3], [-0.25, 14], [0, 26], [0.15, 27.5], [0.58, 27.5]], peel: [[-0.85, -36], [-0.66, -20], [-0.42, 0]],
+  airLean: [[0, -12], [0.26, -26], [0.52, 0], [0.8, 28], [1, 31]], airToe: [[0, -20], [0.16, -30], [0.42, -13], [0.72, 3], [1, 3.5]], airCurl: [[0, 20], [0.32, -10], [0.58, -10], [0.82, 0], [1, 0]],
+  late: 0.9, span: 1.5, sole: { heel: 0.42, rise: 0.11, ball: 0.115, pad: 0.42, knuckle: 0.16, toe: 0.19, claw: 0.36 }, toes: [1, 2, 3, 4],
+  dip: [[1.14, 1.14], [0.17, 0.17], [0, 0], [0.43, 0.43]], neck: [0.10, 0.14, 0.18, 0.18, 0.14, 0.08], jaw: 3, lid: [0.970, -0.242], arms: 0.4, tail: 0.6,
+};

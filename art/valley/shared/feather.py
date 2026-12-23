@@ -32,8 +32,9 @@ def _coat(P, I, R, T, B, L, W, LF, RN, hair):
 def coat(A, NA, T, L, mask, lift, wide=.42, gap=.42, hair=0., seed=5, most=1500000):
     """A, NA: points and outward directions folded to +y. T: which way feathers lie. L: feather length, mask 0..1, lift: height of a tip as a share of L, all per point.
     Returns height, place along the feather 0..1, across -1..1, feather number (-1 = none) and a random number per feather."""
-    rng = np.random.default_rng(seed); T = T - NA * (T * NA).sum(1)[:, None]; T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; hair = np.broadcast_to(hair, len(A))
-    ok = np.where(mask > .15)[0]; pick = ok if len(ok) < most else rng.choice(ok, most, replace=False); s = pick[scale_seeds(A[pick], L[pick] * gap * rng.uniform(.85, 1.2, len(pick)), seed, cap=.6)]
+    rng = np.random.default_rng(seed); sure = np.linalg.norm(T, axis=1); T = T - NA * (T * NA).sum(1)[:, None]; sure = (np.linalg.norm(T, axis=1) > .45 * sure) | ~(np.max(hair) > 0)      # filaments only: none where 'along the body' points into the skin, or they wrap round it
+    T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; hair = np.broadcast_to(hair, len(A))
+    ok = np.where(mask > .15)[0]; pick = ok if len(ok) < most else rng.choice(ok, most, replace=False); s = pick[scale_seeds(A[pick], L[pick] * gap * rng.uniform(.85, 1.2, len(pick)), seed, cap=.6)]; s = s[sure[s]]
     R = A[s].copy(); t = T[s].copy(); mid = R[:, 1] < .16 * L[s]; R[mid, 1] = 0; t[mid, 1] = 0; t += .16 * rng.normal(size=t.shape) * ~mid[:, None]; t -= NA[s] * (t * NA[s]).sum(1)[:, None]; t /= np.linalg.norm(t, axis=1)[:, None] + 1e-9
     b = np.cross(NA[s], t); l = L[s] * rng.uniform(.82, 1.22, len(s)); rn = rng.random(len(s)); m = np.where(~mid)[0]; fl = np.array([1, -1, 1]); own = np.r_[np.arange(len(s)), m]; f8 = lambda q: q.astype(float)
     R, t, b = np.vstack([R, R[m] * fl]), np.vstack([t, t[m] * fl]), np.vstack([b, b[m] * fl]); l, rn, lf, hr = l[own], rn[own], (lift * L)[s][own], hair[s][own].astype(float); near = cKDTree(R + t * l[:, None] * .5)
@@ -43,7 +44,7 @@ def coat(A, NA, T, L, mask, lift, wide=.42, gap=.42, hair=0., seed=5, most=15000
     barb = noise(np.c_[tt * 4 - np.abs(cc) * 2.4, o * 3.17, 0 * h], .09, 3) * (o >= 0)                         # fine lines slanting off the shaft
     fine = np.sin(2 * np.pi * (tt - np.abs(cc) * .34) * np.maximum(L, .03) / .0125) * S(.06, .2, np.abs(cc))
     if np.max(hair) > 0:                                                                                      # filaments: strands run the length of a lock instead of slanting off a shaft
-        st = noise(np.c_[tt * .55, cc * .62 + 1.3 * np.sin(3 * o + 2 * tt) * .08, o * 3.17], .085, 3); barb = np.where(hair > 0, 2.6 * st * (o >= 0), barb); fine = np.where(hair > 0, 2.2 * noise(np.c_[tt * .8, cc * .62, o * 1.71], .030, 4) * (o >= 0), fine)
+        st = noise(np.c_[tt * .55, cc * .62 + 1.3 * np.sin(3 * o + 2 * tt) * .08, o * 3.17], .30, 3); barb = np.where(hair > 0, 2.2 * st * (o >= 0), barb); fine = np.where(hair > 0, 0, fine)      # nothing narrower than the mesh can hold, or it beads; finer strands are painted
     return h * (1 + .16 * barb) + .045 * lift * L * fine * (o >= 0) * S(.15, .6, mask), tt, cc, o, r1
 
 
@@ -60,7 +61,7 @@ def blades(Q, k=5, m=3, detail=False):
     """Q: list of dicts root, dir, up (which way the top faces), L, w (half-width), droop and sweep (degrees over the length, down and towards +side), lead (share of the width on the +side), id. Both faces have their own points, so edges stay crisp.
     Returns points, faces, texture place (along, across -1..1) and which feather each point belongs to."""
     if not Q: return np.zeros((0, 3)), np.zeros((0, 3), int), np.zeros((0, 2)), np.zeros(0, int)
-    V, F, U, K, o = [], [], [], [], 0; t = np.linspace(0, 1, k) if detail else np.r_[np.linspace(0, .80, k - 1), .93, 1]; c = np.linspace(-1, 1, m); k = len(t)      # the light version has one more row, for a rounded tip
+    V, F, U, K, o = [], [], [], [], 0; t = np.linspace(0, 1, k) if detail or Q[0].get('lock') else np.r_[np.linspace(0, .80, k - 1), .93, 1]; c = np.linspace(-1, 1, m); k = len(t)      # the light version has one more row, for a rounded tip
     for n, q in enumerate(Q):
         d = np.array(q['dir'], float); d /= np.linalg.norm(d); u = np.array(q['up'], float); u -= d * (u @ d); u /= np.linalg.norm(u); s = np.cross(u, d); r = np.random.default_rng(n + 11)
         a, b = np.radians(q.get('droop', 0)) * t, np.radians(q.get('sweep', 0)) * t; T = np.cos(a)[:, None] * (np.cos(b)[:, None] * d + np.sin(b)[:, None] * s) - np.sin(a)[:, None] * u

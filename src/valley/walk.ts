@@ -10,6 +10,7 @@ const { sin, cos, abs, min, max, PI, exp, atan2, hypot } = Math;
 export const GAIT = {
   size: 1, // scales every small length below that has no setting of its own: about hip height over the Baryonyx's
   speed: 1.3, stride: 2.05, duty: 0.62, reach: 0.44, // reach: share of the planted distance that lies ahead of the hip
+  fore: 0, // how far ahead of the hip joint the feet stand: a front-heavy animal needs them under its belly
   track: 0.155, stand: 0.25, crouch: 0.005, bob: 0.03, sway: 0.065, roll: 5 * D, yaw: 4.2 * D,
   // long foot: degrees leaning back from upright, by how far the ball of the foot is ahead of the hip
   lean: [[-0.80, -13], [-0.45, 3], [-0.1, 15], [0.2, 21], [0.58, 32]] as [number, number][],
@@ -21,6 +22,7 @@ export const GAIT = {
   late: 0.86, span: 1.5, // a foot left this far behind the hip steps early; a step this long gets the full swing
   sole: { heel: 0.05, rise: 0.085, ball: 0.095, pad: 0.05, knuckle: 0.125, toe: 0.131, claw: 0.31 }, // the foot under the ankle: lengths along it from the ball, and the ball's height when flat
   tip: 'toe3b', toes: [2, 3, 4], held: [] as number[], // toes that carry weight, and toes kept off the ground
+  dip: [[0.28, 0.08], [0.28, 0.08], [0, 0], [0.28, 0.08]] as [number, number][], // toes 1 to 4, as the foot peels off: how much a shorter toe bends down at its root, and back up at its middle, so it stays on the ground with the long one
   neck: [0.12, 0.19, 0.22, 0.17, 0.12], head: 0.18, // share of a look taken by each neck joint and by the head
   jaw: 15, lid: [0.956, -0.292] as [number, number], arms: 1, tail: 1, // degrees that close the mouth from how it was modelled; the lid's hinge; how far arms and tail swing
 };
@@ -54,7 +56,7 @@ export class Walker extends Mover {
   }
 
   private rest(l: { A: V; B: V }) { return atan2(l.B[0] - l.A[0], l.A[1] - l.B[1]); }
-  private home(i: number): V { return [i ? 0.32 * this.gait.size : 0.0, this.leg[i].B[1], (i ? 1 : -1) * this.gait.stand]; }
+  private home(i: number): V { return [(i ? 0.32 * this.gait.size : 0.0) + this.gait.fore, this.leg[i].B[1], (i ? 1 : -1) * this.gait.stand]; }
 
   private strideAt(v: number) { return max(0.75 * this.gait.size, this.gait.stride * (max(v, 0.05) / this.gait.speed) ** 0.55); }
 
@@ -80,13 +82,13 @@ export class Walker extends Mover {
     this.feet.forEach((f, i) => {
       const o = this.feet[1 - i], side = f.side, l = this.leg[i], r = fr[i], q = this.wrap(this.phase + i * 0.5), due = q >= g.duty && f.q < g.duty; f.q = q;
       const hm = this.home(i), astray = !moving && v < 0.25 && hypot(r[0] - hm[0], r[2] - hm[2]) > 0.13 * z && abs(o.u - 0) < 1e-9;
-      const late = moving && r[0] < -g.late; // left too far behind: go early
+      const late = moving && r[0] - g.fore < -g.late; // left too far behind: go early
       if (!f.swing && ((moving && due) || late || astray) && (!o.swing || (moving && o.u > 0.8))) {
         f.swing = true; f.u = 0; f.from = [...f.at]; f.lean0 = f.lean; f.toe0 = f.toe; f.curl0 = f.curl; f.yaw0 = f.yaw; f.span = 0;
       }
       if (f.swing) {
         const rate = max(dp / (1 - g.duty), dt / (moving ? 1.1 : 0.85)); f.u = min(1, f.u + rate); const left = (1 - f.u) * dt / rate;
-        const w = moving ? smooth(0, 0.7, v) : 0, ahead = moving ? planted * g.reach * smooth(0, 0.4, v) + hm[0] * (1 - smooth(0, 0.6, v)) : hm[0];
+        const w = moving ? smooth(0, 0.7, v) : 0, ahead = moving ? planted * g.reach * smooth(0, 0.4, v) + (hm[0] - g.fore) * (1 - smooth(0, 0.6, v)) + g.fore : hm[0];
         const h2 = this.h + this.turn * left, hm2 = h2 + this.turn * 0.35 * smooth(0, 0.3, abs(this.turn)), vx = v * left, tr = lerp(g.stand + 0.05 * z * min(1, abs(this.turn) * 2), g.track + 0.07 * z * min(1, abs(this.turn) * 2), w);
         const c = cos(h2), s = sin(h2), mh = (this.h + h2) / 2, X = this.x + cos(mh) * vx, Z = this.z - sin(mh) * vx;
         const to: V = [X + ahead * c + side * tr * s, l.B[1], Z - ahead * s + side * tr * c]; if (f.span === 0) f.span = hypot(to[0] - f.from[0], to[2] - f.from[2]);
@@ -102,7 +104,7 @@ export class Walker extends Mover {
       }
       if (!f.swing) {
         f.age += dp + dt * 0.12; f.load = smooth(0, 0.12, f.age);
-        const p = this.toRoot(f.ball), peel = keys(g.peel, p[0]) * D, set = f.toe0 * (1 - smooth(0, 0.09, f.age)); f.lean = lerp(f.lean, keys(g.lean, p[0]) * D, 1 - exp(-30 * dt)); f.toe = peel + set; f.curl = -peel;
+        const p = this.toRoot(f.ball); p[0] -= g.fore; const peel = keys(g.peel, p[0]) * D, set = f.toe0 * (1 - smooth(0, 0.09, f.age)); f.lean = lerp(f.lean, keys(g.lean, p[0]) * D, 1 - exp(-30 * dt)); f.toe = peel + set; f.curl = -peel;
         // pivots stay put on the ground: the heel pad while the foot comes down, the toes while it peels off
         const piv: V = peel < 0 ? sub(l.T, l.B) : [-g.sole.pad, -l.B[1], 0], w = sub(piv, rot(RZ(f.toe), piv)), c = cos(f.yaw), s = sin(f.yaw);
         f.at = [f.ball[0] + w[0] * c, l.B[1] + w[1], f.ball[2] - w[0] * s];
@@ -170,8 +172,8 @@ export class Walker extends Mover {
       const lt = qmul(qinv(pw), th), ls = qmul(qinv(th), shn), lf = qmul(qinv(shn), met);
       this.set('thigh' + nm, lt); this.set('hipA' + nm, part(lt, 1 / 3)); this.set('hipB' + nm, part(lt, 2 / 3)); this.set('shin' + nm, ls); this.set('kneeH' + nm, part(ls, 0.5)); this.set('foot' + nm, lf); this.set('ankleH' + nm, part(lf, 0.5)); this.set('toes' + nm, qmul(qinv(met), toe));
       const air = f.swing ? sin(PI * clamp(f.u, 0, 1)) : 0, spread = (2 * f.load - 9 * air) * D * f.side, kn = this.knuckle(f.curl), pe = max(0, f.curl); // pe: the part of the curl that lifts the toe
-      for (const k2 of g.toes) this.set(`toe${k2}a` + nm, k2 === 3 ? RZ(kn) : qmul(RY(k2 < 3 ? spread : -spread), RZ(kn - pe * 0.28)));
-      for (const k2 of g.toes) this.set(`toe${k2}b` + nm, RZ(f.curl + (k2 === 3 ? 0 : pe * 0.08)));
+      for (const k2 of g.toes) this.set(`toe${k2}a` + nm, k2 === 3 ? RZ(kn) : qmul(RY(k2 < 3 ? spread : -spread), RZ(kn - pe * g.dip[k2 - 1][0])));
+      for (const k2 of g.toes) this.set(`toe${k2}b` + nm, RZ(f.curl + (k2 === 3 ? 0 : pe * g.dip[k2 - 1][1])));
       for (const k2 of g.held) this.set(`toe${k2}a` + nm, RZ(-f.toe * 0.6 + (6 * air - 3 * f.load) * D)); // stays up while the foot peels away under it
       // arms hang loose and answer the opposite leg
       const sw = -f.side * cos(c.a - 0.5) * w, idl = id * this.drift(12 + i); this.set('arm' + nm, qmul(RX(-f.side * (0.02 + 0.02 * idl)), RZ((1 + 8 * g.arms * sw) * D + 0.035 * idl + 0.008 * breath))); const el = (13 * g.arms * w - 6 * g.arms * f.side * cos(c.a - 1.1) * w) * D + 0.04 * idl; this.set('fore' + nm, RZ(el)); this.set('elbowH' + nm, RZ(el / 2)); this.set('hand' + nm, RZ((-4 * g.arms * w - 3 * g.arms * f.side * -cos(c.a - 1.7) * w) * D + 0.05 * id * this.drift(14 + i)));

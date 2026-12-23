@@ -18,11 +18,11 @@ SKULLISH = ('skull', 'jaw', 'cheek')
 
 def add_head(m, gape=GAPE, h=.004):
     W, J, F, U = H_.W, lambda *p: H_.J(gape, *p), (H_.c, 0, -H_.s), (H_.s, 0, H_.c); m.group('skull', .05); m.vol('skull', H_.upper(h, .6), rot=H_.SK); T = lambda pts, k, w=U, n=50: m.tube('skull', W(*pts), k, wide=w, n=n)
-    T([(310, 60, 108, 14, 6), (380, 84, 142, 20, 10), (446, 102, 156, 24, 13), (520, 104, 154, 22, 12), (590, 92, 138, 14, 6)], .05)                      # ridge over the eye
-    T([(230, 62, 4, 14, 5), (330, 86, 4, 24, 9), (430, 106, 16, 28, 11), (520, 112, 28, 24, 9), (590, 104, 42, 12, 5)], .05)                              # cheek bone
+    T([(310, 58, 104, 14, 5), (380, 80, 136, 20, 8), (446, 97, 150, 24, 10), (520, 100, 149, 22, 9), (590, 90, 134, 14, 5)], .07)                      # ridge over the eye
+    T([(230, 60, 4, 16, 5), (330, 80, 4, 26, 7), (430, 100, 14, 30, 8), (520, 106, 26, 26, 7), (590, 100, 42, 14, 4)], .08)                              # cheek bone
     T([(550, 98, 120, 34, 12), (580, 104, 56, 42, 16), (570, 100, -20, 38, 14)], .06, F); T([(560, 34, 140, 56, 44), (660, 30, 116, 84, 66), (770, 20, 78, 106, 86), (880, 0, 40, 130, 108)], .09)      # jaw muscle; back of the skull into the neck
     m.group('jaw', 0); m.vol('jaw', H_.lower(h, .6), rot=H_.jaw_rot(gape) @ np.vstack([H_.SK, [0, 0, 1]]))
-    m.group('cheek', .035); m.tube('cheek', np.vstack([W((250, 62, -24, 14, 9)), H_.mid(gape, 330, -44, 78, 270, -8, 72, 22, 12), H_.mid(gape, 430, -40, 94, 170, -4, 88, 34, 16), J((90, 92, -44, 42, 24))]), .02, wide=F)      # the cheek, closing the back half of the mouth
+    m.group('cheek', .035); m.tube('cheek', np.vstack([W((250, 62, -24, 14, 9)), H_.mid(gape, 330, -44, 78, 270, -8, 72, 22, 12), H_.mid(gape, 430, -40, 94, 170, -4, 88, 34, 16), J((90, 92, -44, 42, 24))]), .055, wide=F)      # the cheek, closing the back half of the mouth
     m.tube('cheek', np.vstack([W((590, 0, 60, 66, 92)), J((-50, 0, -34, 66, 90)), J((-120, 0, -70, 60, 70))]), .08, wide=F); m.tube('cheek', J((-170, 0, -110, 62, 64), (-50, 0, -92, 60, 76), (60, 0, -92, 36, 62), (170, 0, -92, 14, 38)), .07, wide=U)
     m.tube('cheek', H_.ring(m, *EYE, 50, 42, .05, 11, 8, -3, 4), .026, wide=F, n=140)
     H_.eyes(m, .66, .74, .62); m.group('nostril', .006, 1); y = lambda u, v: H_.surf_y(m, u, v) / mm; c_, s_ = np.cos(NOS[2]), np.sin(NOS[2])

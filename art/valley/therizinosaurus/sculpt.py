@@ -36,7 +36,7 @@ def lock_size(A, G, leg, arm, s, t):
 
 def face(b):
     W = lambda *p: [tuple(sk2w(np.array((u, 0, v), float) * 1e-3)[0][[0, 2]]) for u, v in p]; K = b.stroke
-    K(W((130, 40), (210, 34), (300, 40), (380, 58)), .018, .0060, .3, (.45, .5)); K(W((60, -20), (150, -16), (240, -20)), .010, .0022, .4, (.3, .5)); K(W((150, 60), (118, 34), (108, 4), (112, -22)), .007, .0034, .4, (.4, .5))       # behind the horn of the beak
+    K(W((130, 40), (210, 34), (300, 40), (380, 58)), .018, .0060, .3, (.45, .5)); K(W((60, -20), (150, -16), (240, -20)), .010, .0022, .4, (.3, .5)); K(W((150, 60), (118, 34), (108, 4), (112, -22)), .012, .0018, .4, (.4, .5))       # behind the horn of the beak
 
 
 def sculpt(V, F, m, out, amp):
@@ -46,9 +46,9 @@ def sculpt(V, F, m, out, amp):
     J = lambda *a: joint_folds(A, *a); h += bare * (J((.18, .60), (.1, -1), (1, .2), .16, .040, .0085, 52, G['hind']) + J((.38, .20), (.8, -.6), (1, .4), .11, .032, .0070, 58, G['hind']) + .0050 * low * fold_lines(A, x * S(.6, .3, z) + z * S(.3, .6, z), .034, 55, warp=.3, rough=.7) + .0028 * S(140, 260, u) * S(560, 420, u) * fold_lines(A, (u * .7 + v) * 1e-3, .026, 32, warp=.6) * hz)
     V = V + N * h[:, None]; N = normals(V, F); A, NA = fold_y(V, N); size = lock_size(A, G, leg, arm, s, t)
     if amp:
-        hf, ft, fcx, fid, fr = coat(A, NA, T, size, fe, np.interp(size, [.05, .12, .32], [.080, .098, .105]), wide=.30, gap=.26, hair=1.)
+        hf, ft, fcx, fid, fr = coat(A, NA, T, size, fe, np.interp(size, [.05, .12, .32], [.080, .098, .105]), wide=.32, gap=.23, hair=1.)
         sc = np.interp(z, [0, .2, .6, 1.2, 1.8], [.016, .022, .034, .028, .020]); shin = S(.08, .02, G['hind']) * S(.2, .8, NA[:, 0]) * S(.14, .3, z) * S(1.0, .8, z); sc = sc * (1 + .9 * shin); hd = S(.05, .0, np.minimum(G['skull'], G['jaw'])) * hz; sc = np.where(hd > .3, np.interp(u, [120, 300, 520], [.0075, .0095, .0120]) * np.interp(Z['r'], [1, 2], [.7, 1]), sc)
-        hs, cell, bd, rnd = pack_scales(V, A, np.maximum(sc, .0068), bare * 0, amp=1.35); lid = 1 - S(1.35, 1.0, Z['r']) * (y > .04) * hd; hs = hs * bare * (1 - line) * lid * (1 - beak); hs += beak * (.0010 * noise(A * [1, .4, .4], .008, 41, 2) + .0022 * noise(A, .035, 42)) + .0030 * beak * S(90, 112, u)
+        hs, cell, bd, rnd = pack_scales(V, A, np.maximum(sc, .0068), bare * 0, amp=1.35); lid = 1 - S(1.35, 1.0, Z['r']) * (y > .04) * hd; hs = hs * bare * (1 - line) * lid * (1 - beak); hs += beak * (.0010 * noise(A * [1, .4, .4], .008, 41, 2) + .0022 * noise(A, .035, 42)) + .0012 * beak * S(70, 112, u)
         c = lambda q: np.asarray(q, 'f4'); np.savez(f'{out}/cells.npz', cell=cell.astype('i4'), bd=c(bd), rnd=c(rnd), line=c(line), base=c(f0), N=c(N), ft=c(ft), fc=c(fcx), fid=fid.astype('i4'), fr=c(fr), fe=c(fe), leg=c(leg), arm=c(arm), s=c(s), t=c(t), **{'z_' + k: c(q) for k, q in Z.items()})
         V = V + N * (hf + hs + line * .0009 * np.sin(u / 2.6) * S(-.2, -.8, NA[:, 2]))[:, None]
     return V
