@@ -10,3 +10,9 @@ it('a click finds the animal under the pointer when the browser is zoomed and of
   g.look(); on.keydown({ key: 'Enter', target: { tagName: 'BUTTON' }, preventDefault() {} }); expect(g.target).toBeUndefined(); // the button's own press
   on.keydown({ key: 'Enter', target: { tagName: 'BODY' }, preventDefault() {} }); expect(g.target).toBe(animal); // the nearest, not the first in the list
 }, 30000); // laying out 16,000 plants takes a second, more when every test runs at once
+
+it('the five approved animals keep the camera distances they were approved with', () => {
+  const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, g = new Gaze(el as unknown as HTMLElement, () => []); g.camera.aspect = 1.6;
+  const room = (kind: string) => (g as unknown as { room: (s: unknown) => number[] }).room({ kind }).map((v) => +v.toFixed(2));
+  expect(Object.fromEntries(['baryonyx', 'triceratops', 'stegosaurus', 'diplodocus', 'parasaurolophus'].map((k) => [k, room(k)]))).toEqual({ baryonyx: [7.5, 17], triceratops: [7.5, 17], stegosaurus: [6.3, 11.9], diplodocus: [17, 34], parasaurolophus: [7.83, 14.79] });
+});

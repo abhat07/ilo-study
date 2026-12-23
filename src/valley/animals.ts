@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, VELOCIRAPTOR } from './gaits';
+import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
 import { Walker4 } from './walk4';
 import { FINISHED } from './world';
 
@@ -76,6 +76,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[0.62, 0.57, 0], [0.6, 0.06, 1], 1.1, 26], feet: [[0.05, 0.1, 0], [0.15, 0.1, 1], 1.3, 26], hips: [[0, 0.35, 0], [-1, 0.04, 0.35], 1.7, 26], wing: [[0.2, 0.3, 0.1], [0.2, 0.1, 1], 1.2, 26], tail: [[-0.8, 0.55, 0], [-0.5, 0.5, 1], 2, 28],
     },
     moves: moves(1.2, 0.45), cases: cases(1.2, 0.45),
+  },
+  therizinosaurus: {
+    title: 'Therizinosaurus', file: new URL('../../art/valley/pack/therizinosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed, THERIZINOSAURUS), look: FINISHED.therizinosaurus, circle: 0.07, radius: 5.5, gap: [12, 6], shade: [0.6, 4.2, 2.3, 1.15, 0.7],
+    views: {
+      rear: [[0, 2.2, 0], [-1, 0.08, 0], 15, 26], rq: [[-0.4, 2.2, 0], [-1, 0.2, 0.8], 19, 30], side: [[0, 2.3, 0], [0, 0.04, 1], 21, 30], front: [[1, 2.3, 0], [1, 0.04, 0], 15, 26], fq: [[0.4, 2.3, 0], [1, 0.12, 0.8], 18, 30], top: [[0, 1.6, 0], [0, 1, 0.001], 20, 30], high: [[0, 2, 0], [0.7, 0.75, 1], 20, 30],
+      head: [[3.6, 4.55, 0], [0.6, 0.06, 1], 4, 26], feet: [[0.4, 0.4, 0], [0.15, 0.1, 1], 7, 26], hips: [[-0.1, 2, 0], [-1, 0.04, 0.35], 9, 26], shoulders: [[1.4, 2.4, 0], [1, 0.03, 0.75], 9, 26], claws: [[1.7, 1.3, 0], [0.5, 0.06, 1], 6, 26], tail: [[-2.8, 1.7, 0], [-0.5, 0.3, 1], 9, 30],
+    },
+    moves: moves(0.8, 0.15), cases: cases(0.8, 0.15),
   },
 };
 

@@ -40,7 +40,7 @@ def skin(V, F, G, c):
     # bare face: slate, darker on top, dull ochre behind the eye and along the cheek, horn beak
     fc = np.minimum.reduce([G[k] for k in SKULLISH]); hz = z > 3.5; hd = S(.06, .0, fc) * hz * bare; Hc = mix(P['skin'] * one, P['skin2'], np.clip(.75 * S(40, 130, v + 20 * n2) + .35 * S(.5, 1, c['rnd'].astype(float)) + .2 * n2, 0, 1)); Hc = mix(Hc, P['ochre'], .62 * S(1, .35, np.hypot((u - 470) / 130, (v - 34 - .12 * (u - 470)) / 46) + .5 * n3) ); Hc = mix(Hc, P['buff'], .40 * S(-20, -90, v + 14 * n2))
     bk = c['z_beak'].astype(float); Bk = mix(P['horn'] * one, P['horn2'], np.clip(S(-10, 70, v) + .35 * n3, 0, 1)); Hc = mix(Hc, Bk, bk); C = mix(C, Hc, hd)
-    rr = np.hypot((u - EYE[0]) / 1.15, v - EYE[1]) * 1e-3 / ER; C = mix(C, P['dark'], .78 * (y > .04) * hz * S(1.42, 1.08, rr + .10 * n2) * S(.06, 0, fc)); C = mix(C, P['dark'], .7 * S(30, 14, np.hypot((u - NOS[0]) * .7, (v - NOS[1]) * 1.6) + 2 * n2) * (fc < .02) * hz)
+    rr = np.hypot((u - EYE[0]) / 1.15, v - EYE[1]) * 1e-3 / ER; C = mix(C, P['dark'], .55 * (y > .04) * hz * S(1.30, 1.02, rr + .10 * n2) * S(.06, 0, fc)); C = mix(C, P['dark'], .7 * S(30, 14, np.hypot((u - NOS[0]) * .7, (v - NOS[1]) * 1.6) + 2 * n2) * (fc < .02) * hz)
     q = dict(c); q['bd'] = np.where(fe > .3, .55 + .4 * ft, c['bd']); q['rnd'] = np.where(fe > .3, fr, c['rnd']); C, wash = finish(V, F, C, q, 0 * x, .1, 1.7); line = c['line'].astype(float)
     M = mix(P['mouth'] * one, P['throat'], S(180, 330, u)); C = mix(C, M, line * S(60, 130, u + 30 * n3)); C = mix(C, P['throat'] * .35, S(.003, -.004, G['nostril']) * (u < 200) * hz)
     rough = np.where(fe > .3, .88, .64) + .05 * n2 + .06 * wash - .22 * bk * hd; return np.c_[np.clip(C, 0, 1), np.clip(rough * (1 - line) + .28 * line, .2, .95)]

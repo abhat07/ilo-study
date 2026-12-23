@@ -102,7 +102,7 @@ def vanes():
         for i in range(19): t = i / 18; lock(mix(ELB + [-.03, .02 + .035 * row, h], WRI + [.0, .015 + .020 * row, h * .7], t), mix((-.62, .04, -.78), (-.10, .02, -.99), t), (.5, .75, .1), L * (1 - .30 * t), .021, 0)
     for i in range(16): t = i / 15; lock(mix(ELB + [.0, .085, .02], WRI + [-.03, .062, .01], t), mix((-.30, .16, -.93), (.25, .10, -.96), t), (.1, 1, .1), .22, .021, 0)                 # over the outer face
     for row in range(2):
-        for i in range(20):                                                                                          # under the tail
-            x = -2.35 - 1.80 * i / 19; wd, bt = (np.interp(x, SP[::-1, 0], SP[::-1, k]) for k in (3, 2)); lock((x, wd * (.30 + .42 * row), bt + .025 + .055 * row), (-.92, .06, -.36), (0, .8, -.5), np.interp(x, [-4.2, -3, -2.3], [.34, .28, .20]), .027, 2, 10)
+        for i in range(16):                                                                                          # under the tail
+            x = -2.95 - 1.20 * i / 15; wd, bt = (np.interp(x, SP[::-1, 0], SP[::-1, k]) for k in (3, 2)); lock((x, wd * (.30 + .42 * row), bt + .025 + .055 * row), (-.92, .06, -.36), (0, .8, -.5), np.interp(x, [-4.2, -3, -2.3], [.34, .28, .20]), .027, 2, 10)
     for i in range(14): a = (i % 7) / 6; lock((-4.08 - .008 * (i % 5), .014 + .022 * a, 1.13 + .13 * a), (-.84, .14 * a, -.52 + .14 * a), (0, .6, .8), (.26, .44, .34, .52, .30)[i % 5], .026, 2, 16)              # tail tip
     return pair(Q)

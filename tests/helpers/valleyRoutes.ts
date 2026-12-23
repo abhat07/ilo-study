@@ -4,13 +4,14 @@ import * as bend from '../../src/valley/river';
 import { height, NESTS, plants, REACH, ROUTES, spot, STANDINS, stones, WATER, type Place } from '../../src/valley/world';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
-import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
+import { DIPLODOCUS, PARASAUROLOPHUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
 import joints4 from '../../art/valley/triceratops/triceratops-walk-joints.json';
 import jointsS from '../../art/valley/stegosaurus/stegosaurus-walk-joints.json';
 import jointsD from '../../art/valley/diplodocus/diplodocus-walk-joints.json';
 import jointsP from '../../art/valley/parasaurolophus/parasaurolophus-walk-joints.json';
 import jointsV from '../../art/valley/velociraptor/velociraptor-walk-joints.json';
+import jointsZ from '../../art/valley/therizinosaurus/therizinosaurus-walk-joints.json';
 
 /** The animals finished in stage 5: skeleton, walk, and snout and tail tips as modelled, each with the joint that carries it. */
 export const NEW = {
@@ -18,10 +19,12 @@ export const NEW = {
   diplodocus: { joints: jointsD as Joint[], gait: DIPLODOCUS, speed: 1.1, turn: 0.06, tips: [['head', [8.9, 4.4, 0]], ['tail14', [-15.6, 1.2, 0]]] as [string, V][] },
   parasaurolophus: { joints: jointsP as Joint[], gait: PARASAUROLOPHUS, speed: 1.2, turn: 0.18, tips: [['head', [3.8, 2, 0]], ['tail9', [-4.82, 1.95, 0]]] as [string, V][] },
   velociraptor: { joints: jointsV as Joint[], gait: VELOCIRAPTOR, speed: 1.2, turn: 0.45, tips: [['head', [0.75, 0.6, 0]], ['tail10', [-1.235, 0.585, 0]]] as [string, V][] },
+  therizinosaurus: { joints: jointsZ as Joint[], gait: THERIZINOSAURUS, speed: 0.8, turn: 0.15, tips: [['head', [4.115, 4.425, 0]], ['tail10', [-4.21, 1.16, 0]]] as [string, V][] },
 };
-export const walkerOf = (k: keyof typeof NEW, seed: number) => (k === 'velociraptor' ? new Walker(NEW[k].joints, seed, NEW[k].gait) : new Walker4(NEW[k].joints, seed, NEW[k].gait));
+type Two = 'velociraptor' | 'therizinosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], therizinosaurus: [1, 2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
+export const walkerOf = (k: keyof typeof NEW, seed: number) => (isTwo(k) ? new Walker(NEW[k].joints, seed, NEW[k].gait) : new Walker4(NEW[k].joints, seed, NEW[k].gait));
 /** The joints that carry weight in each foot, in the walker's order: every landing toe of a two-legged animal, one toe joint for each foot of a four-legged one. */
-export const landing = (k: keyof typeof NEW) => (k === 'velociraptor' ? [['toe3aL', 'toe4aL'], ['toe3aR', 'toe4aR']] : [['toesL'], ['fingersL'], ['toesR'], ['fingersR']]);
+export const landing = (k: keyof typeof NEW) => (isTwo(k) ? ['L', 'R'].map((s) => TWO[k].map((n) => `toe${n}a${s}`)) : [['toesL'], ['fingersL'], ['toesR'], ['fingersR']]);
 const isNew = (k: string): k is keyof typeof NEW => k in NEW;
 
 /** Snout or horn tip, tail tip and frill edges as modelled: the parts that reach past the joints. */

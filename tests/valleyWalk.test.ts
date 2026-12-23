@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Command } from '../src/valley/motion';
+import { clamp, rot, sub, type Command, type V } from '../src/valley/motion';
 import { Walker, type Joint } from '../src/valley/walk';
 import { Walker4 } from '../src/valley/walk4';
 import joints from '../art/valley/baryonyx/baryonyx-walk-joints.json';
@@ -59,7 +59,7 @@ it.each(Object.keys(runs4))('Triceratops %s: one foot up at most, no skid on lan
 });
 
 it.each(Object.keys(NEW) as (keyof typeof NEW)[])('%s walks, turns, turns on the spot, stops, sets off and looks round: one foot up, feet stay put and above ground', (kind) => {
-  const { joints: js, speed: v, turn: r } = NEW[kind], long = kind === 'diplodocus' ? 1.5 : 1;
+  const { joints: js, speed: v, turn: r } = NEW[kind], long = kind === 'diplodocus' || kind === 'therizinosaurus' ? 1.5 : 1;
   const runs: Record<string, (t: number) => Command> = { walk: () => ({ speed: v, turn: 0 }), slow: () => ({ speed: v / 2, turn: 0 }), turn: (t) => ({ speed: v * 0.9, turn: t < 8 * long ? r : -r }), spot: (t) => ({ speed: 0, turn: t < 9 * long ? r * 1.1 : 0 }), stop: (t) => ({ speed: t < 5 * long ? v : t < 10.5 * long ? 0 : v, turn: 0 }), look: (t) => ({ speed: v, turn: 0, lookYaw: Math.sin(t * 0.9), lookPitch: Math.sin(t * 0.63) * 0.4 }) };
   for (const [name, run] of Object.entries(runs)) {
     const w = walkerOf(kind, 1), creep = soles({ kind, walker: w }); let steps = 0, up = false;
@@ -79,4 +79,20 @@ it('Triceratops looks round from the base of the neck and never far enough for t
   expect(head - chest).toBeGreaterThan(0.45);
   expect(head - chest).toBeLessThan(0.62); // frill.py: clear out to 0.6
   expect(yaw(w.q[w.names.head])).toBeLessThan(0.08);
+});
+
+it("the Therizinosaurus's claws never come near its legs or the ground, whatever it does", () => {
+  const { joints: js } = NEW.therizinosaurus, tips = { fin1: [2.09, 0.77, 0.84], fin2: [2.21, 0.54, 0.93], fin3: [2.02, 0.73, 1.05] } as Record<string, V>;
+  const runs: Command[] = [{ speed: 0.8, turn: 0.15 }, { speed: 0.8, turn: -0.15, lookYaw: 0.9, lookPitch: -0.3 }, { speed: 0, turn: 0.16 }, { speed: 0, turn: 0, lookYaw: -0.9 }];
+  const w = walkerOf('therizinosaurus', 1), at = (n: string) => w.wp[w.names[n]]; let leg = Infinity, arm = Infinity, low = Infinity;
+  const near = (p: V, a: V, b: V) => { const d = sub(b, a), t = clamp(((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2), 0, 1); return Math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t, p[2] - a[2] - d[2] * t); };
+  for (let i = 0; i < 40 * 60; i++) {
+    w.step(1 / 60, runs[Math.floor(i / 600)]); if (i % 5) continue;
+    for (const s of ['L', 'R']) {
+      const bones = [['thigh', 'shin'], ['shin', 'foot'], ['foot', 'toes']].map((b) => b.map((n) => at(n + s)));
+      for (const [f, t] of Object.entries(tips)) { const k = w.names[f + s], p = js[k].pos, d = rot(w.wq[k], [t[0] - p[0], t[1] - p[1], t[2] * (s === 'L' ? -1 : 1) - p[2]]), q: V = [w.wp[k][0] + d[0], w.wp[k][1] + d[1], w.wp[k][2] + d[2]]; low = Math.min(low, q[1]); for (const [a, b] of bones) leg = Math.min(leg, near(q, a, b)); }
+      for (const [a, b] of bones) arm = Math.min(arm, near(at('fore' + s), a, b), near(at('hand' + s), a, b));
+    }
+  }
+  expect(low).toBeGreaterThan(0.3); expect(leg).toBeGreaterThan(0.7); expect(arm).toBeGreaterThan(0.45); // the leg is up to 0.3 m thick round its bones; claws.py measures the skin itself
 });
