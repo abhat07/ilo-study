@@ -56,7 +56,7 @@ export function Home() {
       </div>
       <p class="muted home-foot">{examDaysText(new Date(), exams)}</p>
       <p class="muted home-foot">{data?.stats.streak ?? 0} day streak · {data?.stats.todayXp ?? 0} of {DAILY_XP_GOAL.toLocaleString('en-GB')} XP</p>
-      {(data?.valley.pending.length ?? 0) > 0 ? <a class="muted home-foot" href="#/valley">Choose a new animal</a> : valleyNotice ? <a class="muted home-foot" href="#/valley">{valleyNotice.short}</a> : aiNeedsAttention ? <a class="muted home-foot" href="#/settings">{ai?.reason === 'cap-reached' ? 'AI spending limit reached' : ai?.cap !== null && ai && ai.spent >= ai.cap * .9 ? 'AI spending limit nearly reached' : 'Check AI settings'}</a> : null}
+      {(data?.valley.pending.length ?? 0) > 0 ? <a class="muted home-foot" href="#/valley">Choose a reward</a> : valleyNotice ? <a class="muted home-foot" href="#/valley">{valleyNotice.short}</a> : aiNeedsAttention ? <a class="muted home-foot" href="#/settings">{ai?.reason === 'cap-reached' ? 'AI spending limit reached' : ai?.cap !== null && ai && ai.spent >= ai.cap * .9 ? 'AI spending limit nearly reached' : 'Check AI settings'}</a> : null}
       {(!online || update || sync.state === 'error') && <div class="home-status">{!online && <span>Offline</span>}{update && <button onClick={() => location.reload()}>New version: reload</button>}{sync.state === 'error' && <a href="#/settings" title={sync.error}>Sync needs attention</a>}</div>}
     </main>
   </>;
