@@ -132,6 +132,12 @@ S.cycles.samples = 24; target('ao'); bpy.ops.object.bake(type='AO'); say('shadin
 for nm, i in imgs.items(): i.filepath_raw = f'{D}/{nm}.png'; i.file_format = 'PNG'; i.save()
 px = lambda i: np.array(i.pixels[:], dtype=np.float32).reshape(i.size[1], i.size[0], 4) if False else (lambda a: (i.pixels.foreach_get(a), a.reshape(i.size[1], i.size[0], 4))[1])(np.empty(i.size[0] * i.size[1] * 4, np.float32))
 
+# where the light surface caught the inside of a fold, the relief points into the body and shows as a black spot: lay it flat
+for nm in ('body', 'head'):
+    i = imgs[f'{nm}_nor']; a_ = px(i); bad = a_[..., 2] < .5
+    for _ in range(2): bad = bad | np.roll(bad, 1, 0) | np.roll(bad, -1, 0) | np.roll(bad, 1, 1) | np.roll(bad, -1, 1)
+    a_[bad, :3] = .5, .5, 1; i.pixels.foreach_set(a_.ravel()); i.save(); say(nm, 'relief laid flat', int(bad.sum()), 'pixels')
+
 # 5. tidy materials and export
 def finish(mt, col, orm, nor):
     nt = mt.node_tree; nt.nodes.clear(); o_ = nt.nodes.new('ShaderNodeOutputMaterial'); b = nt.nodes.new('ShaderNodeBsdfPrincipled'); nt.links.new(b.outputs[0], o_.inputs[0])

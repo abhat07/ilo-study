@@ -34,7 +34,7 @@ def feather(t, c, k):
 
 
 def skin(V, F, G, c):
-    W, N = c['base'].astype(float), c['N'].astype(float); P, one = PAL, np.ones((len(V), 1)); A, NA = fold_y(W, N); x, y, z = A.T; u, v = skull_uv(A); fe, ft, fc_, fr, fid = (c[k].astype(float) for k in ('fe', 'ft', 'fc', 'fr', 'fid')); bare = c['z_bare'].astype(float); fe = fe * (fid >= 0)
+    W, N = c['base'].astype(float), c['N'].astype(float); P, one = PAL, np.ones((len(V), 1)); A, NA = fold_y(W, N); x, y, z = A.T; u, v = skull_uv(A); fe, ft, fc_, fr, fid = (c[k].astype(float) for k in ('fe', 'ft', 'fc', 'fr', 'fid')); bare = c['z_bare'].astype(float); rr = np.hypot((u - EYE[0]) / 1.15, v - EYE[1]) * 1e-3 / ER; fe = fe * (fid >= 0) * np.where((y > .04) & (z > 1.8), S(1.25, 1.65, rr), 1)      # no feather markings on the bare ring round the eye: one cell there tinted half of it
     n1, n2, n3 = noise(W, .62, 61, 3), noise(W, .20, 62, 3), noise(W, .055, 63, 2); leg, arm = c['leg'].astype(float), c['arm'].astype(float); r = np.random.default_rng(4).random(int(fid.max()) + 2); jit = (r[fid.astype(int)] - .5) * fe
     top, bot = (np.interp(x, SP[::-1, 0], SP[::-1, k]) for k in (1, 2)); t = np.clip((z - bot) / (top - bot), 0, 1.1); ht = t * (1 - leg) + leg * np.interp(z, [.6, 1.0, 1.6, 2.0], [.50, .52, .55, .75]) - .16 * leg * S(.2, -.5, NA[:, 1]); ht = ht * (1 - arm) + arm * np.interp(z, [1.40, 1.62], [.84, .60]) + .07 * n1 + .05 * n2 + .15 * jit
     C = mix(P['cream'] * one, P['sand'], S(.10, .34, ht)); C = mix(C, P['rust'], .92 * S(.34, .62, ht)); C = mix(C, P['umber'], .80 * S(.66, .94, ht)); C = mix(C, P['night'], .55 * S(.90, 1.06, ht))
@@ -48,7 +48,7 @@ def skin(V, F, G, c):
     fc = np.minimum.reduce([G[k] for k in SKULLISH]); hd = S(.06, .0, fc) * S(960, 800, u + 40 * n2); jt = .2 * jit; Hc = mix(P['rust'] * one, P['umber'], .55 * S(120, 185, v + 20 * n2)); lowr = S(62, 5, v - .06 * (u - 400) + 22 * n2 + 60 * jt); Hc = mix(Hc, P['cream'], .92 * lowr)
     ey = np.interp(u, [200, 430, EYE[0], 720, 900], [50, 78, EYE[1] - 4, 92, 70]); st = S(1, .5, np.abs(v - ey + 10 * n2 + 24 * jt) / np.interp(u, [200, 430, 600, 800], [16, 26, 40, 44])); Hc = mix(Hc, P['night'], .90 * st * S(220, 380, u)); Hc = mix(Hc, (.5 * Hc + .5 * P['pale']), .40 * tip); Hc = mix(Hc, Hc * .7, fe * .5 * S(.5, .1, ft))
     sn = bare * S(490, 440, u) * (z > 1.8); Sn = mix(P['skin'] * one, P['skin2'], np.clip(.75 * S(20, 75, v + 14 * n2) + .4 * S(.5, 1, c['rnd'].astype(float)), 0, 1)); Sn = mix(Sn, P['cream'], .55 * S(10, -40, v + 10 * n2) + .35 * S(250, 420, u) * S(60, 0, v)); Hc = mix(Hc, Sn, sn); C = mix(C, Hc, hd)
-    rr = np.hypot((u - EYE[0]) / 1.15, v - EYE[1]) * 1e-3 / ER; e = y > .04; C = mix(C, P['dark'], .80 * e * hd * S(1.36, 1.08, rr + .10 * n2)); C = mix(C, P['dark'], .7 * S(26, 14, np.hypot(u - NOS[0], (v - NOS[1]) * 1.6) + 2 * n2) * (fc < .02))
+    e = y > .04; C = mix(C, P['dark'], .80 * e * hd * S(1.36, 1.08, rr + .10 * n2)); C = mix(C, P['dark'], .7 * S(26, 14, np.hypot(u - NOS[0], (v - NOS[1]) * 1.6) + 2 * n2) * (fc < .02))
     q = dict(c); q['bd'] = np.where(fe > .3, .62 + .3 * ft, c['bd']); q['rnd'] = np.where(fe > .3, fr, c['rnd']); C, wash = finish(V, F, C, q, 0 * x, .1, 1.7); line = c['line'].astype(float)
     M = mix(mix(P['mouth'] * one, P['throat'], S(360, 600, u)), P['dark'], .7 * S(60, 20, u)); C = mix(C, M, line); C = mix(C, P['throat'] * .35, S(.003, -.004, G['nostril']) * (u < 200))
     rough = np.where(fe > .3, .84, .62) + .05 * n2 + .06 * wash; return np.c_[np.clip(C, 0, 1), np.clip(rough * (1 - line) + .28 * line, .2, .95)]
