@@ -41,11 +41,19 @@ def coat(A, NA, T, L, mask, lift, wide=.42, gap=.42, hair=0., seed=5, most=15000
     d, i = near.query(A[ok], k=26, workers=-1); q = _coat(f8(A[ok]), i, f8(R), f8(t), f8(b), l, l * wide * .5 * np.where(hr > 0, .8, 1.), lf, rn, hr)
     h[ok] = q[0] * S(.15, .6, mask[ok]); tt[ok], cc[ok] = q[1], q[2]; o[ok] = np.where(q[3] < 0, -1, own[q[3]]); r1 = rn[np.maximum(o, 0)]
     barb = noise(np.c_[tt * 4 - np.abs(cc) * 2.4, o * 3.17, 0 * h], .09, 3) * (o >= 0)                         # fine lines slanting off the shaft
-    fine = np.sin(2 * np.pi * (tt - np.abs(cc) * .34) * np.maximum(L, .03) / .0125) * S(.06, .2, np.abs(cc)); return h * (1 + .16 * barb) + .045 * lift * L * fine * (o >= 0) * S(.15, .6, mask), tt, cc, o, r1
+    fine = np.sin(2 * np.pi * (tt - np.abs(cc) * .34) * np.maximum(L, .03) / .0125) * S(.06, .2, np.abs(cc))
+    if np.max(hair) > 0:                                                                                      # filaments: strands run the length of a lock instead of slanting off a shaft
+        st = noise(np.c_[tt * .55, cc * .62 + 1.3 * np.sin(3 * o + 2 * tt) * .08, o * 3.17], .085, 3); barb = np.where(hair > 0, 2.6 * st * (o >= 0), barb); fine = np.where(hair > 0, 2.2 * noise(np.c_[tt * .8, cc * .62, o * 1.71], .030, 4) * (o >= 0), fine)
+    return h * (1 + .16 * barb) + .045 * lift * L * fine * (o >= 0) * S(.15, .6, mask), tt, cc, o, r1
 
 
 def leaf(t):
     return np.clip(t / .10, .16, 1) * np.sqrt(np.clip(1 - np.clip((t - .70) / .30, 0, 1) ** 2.6, 0, 1))
+
+
+def lock(t):
+    """Width of a loose lock of filaments: full near the root, drawn out to a point."""
+    return np.clip(t / .15 + .45, 0, 1) * np.clip(1 - np.clip((t - .25) / .78, 0, 1) ** 1.5, .05, 1)
 
 
 def blades(Q, k=5, m=3, detail=False):
@@ -57,7 +65,7 @@ def blades(Q, k=5, m=3, detail=False):
         d = np.array(q['dir'], float); d /= np.linalg.norm(d); u = np.array(q['up'], float); u -= d * (u @ d); u /= np.linalg.norm(u); s = np.cross(u, d); r = np.random.default_rng(n + 11)
         a, b = np.radians(q.get('droop', 0)) * t, np.radians(q.get('sweep', 0)) * t; T = np.cos(a)[:, None] * (np.cos(b)[:, None] * d + np.sin(b)[:, None] * s) - np.sin(a)[:, None] * u
         P = np.array(q['root'], float) + np.vstack([[0, 0, 0], np.cumsum((T[1:] + T[:-1]) / 2 * np.diff(t)[:, None], 0)]) * q['L']; X = np.cross(u, T); X /= np.linalg.norm(X, axis=1)[:, None]; Nn = np.cross(T, X)
-        ld = q.get('lead', .5); w = q['w'] * (leaf(t) if detail else np.r_[np.maximum(leaf(t[:-1]), .42), .12]); side = np.where(c > 0, 2 * ld, 2 * (1 - ld)); C = np.broadcast_to(c, (k, m)).copy(); E = np.ones((k, m))
+        ld = q.get('lead', .5); w = q['w'] * (lock(t) if q.get('lock') else leaf(t) if detail else np.r_[np.maximum(leaf(t[:-1]), .42), .12]); side = np.where(c > 0, 2 * ld, 2 * (1 - ld)); C = np.broadcast_to(c, (k, m)).copy(); E = np.ones((k, m))
         if detail:
             for _ in range(3): t0 = r.uniform(.35, .95); sd = r.choice([-1, 1]); E -= .30 * r.random() * np.exp(-((t[:, None] - .06 * np.abs(C) - t0) / .008) ** 2) * (C * sd > 0) * np.abs(C)         # places where the barbs have parted
         top = P[:, None] + X[:, None] * (C * E * w[:, None] * side)[..., None] - Nn[:, None] * (q['w'] * .30 * (np.abs(C) ** 1.7) * leaf(t)[:, None])[..., None]
