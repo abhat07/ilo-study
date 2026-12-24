@@ -19,7 +19,7 @@ it("the briefing counts the reviews left now, not this morning's goal or the com
   const b = await todaysBriefing(now);
   expect(b.headline).toContain('2 due reviews first');
   expect(b.today[0]).toContain('GEN: 2 due reviews first');
-  expect(JSON.stringify(b)).not.toContain('24');
+  expect(JSON.stringify({ ...b, day: '' })).not.toMatch(/\b24\b/); // not its date, which has a 24 in it on the 24th
   // the desktop widgets subtract done from goal, so that has to come to the same 2
   const { targetJson } = await import('../src/ui/targetWidget');
   const [m] = JSON.parse((await targetJson())!).modules;
