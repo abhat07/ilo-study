@@ -9,7 +9,7 @@ import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, MOSASAURUS, PLESIOSAURUS, Sw
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
 import { Stalker } from '../../src/valley/stalk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, PARASAUROLOPHUS, PSITTACOSAURUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from '../../src/valley/gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, PSITTACOSAURUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from '../../src/valley/gaits';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
 import joints4 from '../../art/valley/triceratops/triceratops-walk-joints.json';
 import jointsS from '../../art/valley/stegosaurus/stegosaurus-walk-joints.json';
@@ -30,6 +30,7 @@ import jointsN from '../../art/valley/pteranodon/pteranodon-walk-joints.json';
 import jointsO from '../../art/valley/spinosaurus/spinosaurus-walk-joints.json';
 import jointsC from '../../art/valley/carcharodontosaurus/carcharodontosaurus-walk-joints.json';
 import jointsU from '../../art/valley/yutyrannus/yutyrannus-walk-joints.json';
+import jointsK from '../../art/valley/iguanodon/iguanodon-walk-joints.json';
 import jointsX from '../../art/valley/psittacosaurus/psittacosaurus-walk-joints.json';
 import jointsD4 from '../../art/valley/dimetrodon/dimetrodon-walk-joints.json';
 import jointsZ from '../../art/valley/therizinosaurus/therizinosaurus-walk-joints.json';
@@ -39,6 +40,7 @@ export const NEW = {
   stegosaurus: { joints: jointsS as Joint[], gait: STEGOSAURUS, speed: 0.9, turn: 0.15, tips: [['head', [3.25, 1.05, 0]], ['tail8', [-3.68, 1.2, 0.5]], ['tail8', [-3.68, 1.2, -0.5]]] as [string, V][] },
   diplodocus: { joints: jointsD as Joint[], gait: DIPLODOCUS, speed: 1.1, turn: 0.06, tips: [['head', [8.9, 4.4, 0]], ['tail14', [-15.6, 1.2, 0]]] as [string, V][] },
   parasaurolophus: { joints: jointsP as Joint[], gait: PARASAUROLOPHUS, speed: 1.2, turn: 0.18, tips: [['head', [3.8, 2, 0]], ['tail9', [-4.82, 1.95, 0]]] as [string, V][] },
+  iguanodon: { joints: jointsK as Joint[], gait: IGUANODON, speed: 1, turn: 0.17, tips: [['head', [3.96, 2.3, 0]], ['tail9', [-4.87, 1.97, 0]]] as [string, V][] },
   velociraptor: { joints: jointsV as Joint[], gait: VELOCIRAPTOR, speed: 1.2, turn: 0.45, tips: [['head', [0.75, 0.6, 0]], ['tail10', [-1.235, 0.585, 0]]] as [string, V][] },
   therizinosaurus: { joints: jointsZ as Joint[], gait: THERIZINOSAURUS, speed: 0.8, turn: 0.15, tips: [['head', [4.115, 4.425, 0]], ['tail10', [-4.21, 1.16, 0]]] as [string, V][] },
   spinosaurus: { joints: jointsO as Joint[], gait: SPINOSAURUS, speed: 0.9, turn: 0.12, tips: [['head', [6.05, 2.61, 0]], ['tail10', [-6.64, 1.59, 0]]] as [string, V][] },

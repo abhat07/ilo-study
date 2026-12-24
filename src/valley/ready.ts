@@ -6,6 +6,7 @@ export const READY: Ready[] = [
   { id: 'stegosaurus', module: 'GEN', group: 'Dinosaur, a plated plant eater', room: 1 },
   { id: 'diplodocus', module: 'GEN', group: 'Dinosaur, a sauropod', room: 3, herd: 'Here they walk as a small herd. Trackways show that some sauropods travelled side by side, though none can be tied to Diplodocus for certain.' },
   { id: 'parasaurolophus', module: 'GEN', group: 'Dinosaur, a hadrosaur', room: 6, herd: 'Here they walk as a herd. The evidence is good for its close relatives, from bone beds and from trackways of adults and young together.' },
+  { id: 'iguanodon', module: 'GEN', group: 'Dinosaur, a large beaked plant eater', room: 2 },
   { id: 'velociraptor', module: 'GEN', group: 'Dinosaur, a feathered hunter', room: 2 },
   { id: 'therizinosaurus', module: 'GEN', group: 'Dinosaur, a feathered plant eater', room: 1 },
   { id: 'carcharodontosaurus', module: 'GEN', group: 'Dinosaur, a large meat eater', room: 1 },

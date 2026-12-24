@@ -49,6 +49,15 @@ export const PARASAUROLOPHUS: Gait4 = {
   tail: { quick: [11, 8], wander: 0.05, turn: 0.09, wave: 0.010 },
 };
 
+/** Heavy in front for a plant-eater on two kinds of leg: thick arms that carry real weight, a hand kept stiff so the thumb spike stays level, and a trunk hung low between the knees. */
+export const IGUANODON: Gait4 = {
+  ...GAIT4, speed: 1.0, stride: 1.25, pivot: 0.75, crouch: 0.040, bob: 0.014, sway: [0.042, 0.040], roll: [2.4 * D, 1.9 * D], yaw: [2.8 * D, 2.0 * D], blade: 10 * D, nod: 1.4 * D,
+  hind: leg(GAIT4.hind, 0.88, { heel: -0.29, tip: 0.36, mid: -0.13, lift: 0.080 }), fore: leg(GAIT4.fore, 0.84, { heel: -0.15, tip: 0.13, mid: 0.05, lift: 0.085 }), stand: [-0.12, 0.09, 0.13, -0.10],
+  trunk: 1.62, least: 0.56, clock: 0.85, swing: [1.05, 0.28], astray: 0.15, out: 0.03, span: 1.05, arm: 0.50,
+  neck: { ...GAIT4.neck, share: [0.24, 0.24, 0.22, 0.18, 0.12] }, look: { yaw: 0.72, up: 0.12, less: 0.08 }, lid: [0.990, -0.139], jaw: 0.9 * D, flank: [0.025, 0.065, 0.025],
+  tail: { quick: [10, 7.5], wander: 0.05, turn: 0.09, wave: 0.010 },
+};
+
 /** Two-legged keys with every distance made `k` times as long. */
 const step = (t: [number, number][], k: number): [number, number][] => t.map(([a, b]) => [a * k, b]);
 
