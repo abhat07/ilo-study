@@ -1,4 +1,4 @@
-// Animals that swim near the surface and come up to breathe: the Elasmosaurus and the Plesiosaurus row with four flippers, the Mosasaurus and the Ichthyosaurus drive with the tail. The herd keeps each at one depth; the rise, tilt and breath happen here. No drawing code.
+// Animals that swim near the surface and come up to breathe: the Elasmosaurus, the Plesiosaurus and the Liopleurodon row with four flippers, the Mosasaurus and the Ichthyosaurus drive with the tail. The herd keeps each at one depth; the rise, tilt and breath happen here. No drawing code.
 import { D, Mover, RX, RY, RZ, TAU, add, clamp, qmul, smooth, sub, type Command, type Joint, type V } from './motion.ts';
 
 const { sin, cos, max, min, PI, exp } = Math;
@@ -19,6 +19,9 @@ export const ICHTHYOSAURUS: Stroke = { mid: 2 / 3, cycle: 1.5, pace: 1.4, rise: 
 
 /** Four wings again, but small and quick: a faster, deeper beat than the Elasmosaurus, and a shorter neck held almost straight. To breathe it floats up nearly level and glides, back awash and head just clear. */
 export const PLESIOSAURUS: Stroke = { mid: 2 / 3, cycle: 2.1, pace: 1.1, rise: 0.28, nose: 6.3 * D, every: 17, flap: [0.42, 0.345], droop: [0.14, 0.105], twist: 0.36, tuck: [0, 0], behind: 0.33, heave: 0.014, wave: { tail1: [0.02, 0.1], tail2: [0.03, 0.18], tail3: [0.04, 0.26], tail4: [0.05, 0.34] }, neck: [0.12, 0.12, 0.11, 0.11, 0.11, 0.12, 0.13, 0.14], steer: 1.3, arch: [-0.04, 0.08], level: 1, recoil: 0, lid: 4 * D, shut: 1.8, lean: 0.4, glide: 0.75 };
+
+/** Four wings on a heavy body: a slow, strong beat with the longer hind pair working as hard as the front. The neck is short and carries a head a quarter of the animal's length, so the head turns little and late. */
+export const LIOPLEURODON: Stroke = { mid: 2, cycle: 2.9, pace: 1.15, rise: 0.42, nose: 7.4 * D, every: 18, flap: [0.36, 0.34], droop: [0.10, 0.08], twist: 0.34, tuck: [0, 0], behind: 0.33, heave: 0.022, wave: { tail1: [0.02, 0.1], tail2: [0.03, 0.18], tail3: [0.04, 0.26], tail4: [0.05, 0.34] }, neck: [0.16, 0.18, 0.20, 0.24], steer: 1.3, arch: [-0.02, 0.06], level: 0.6, recoil: 0, lid: 2 * D, shut: 2.8, lean: 0.35, glide: 0.6 };
 
 export class Swimmer extends Mover {
   /** 0 at its usual depth, 1 with its back and head out of the water. */

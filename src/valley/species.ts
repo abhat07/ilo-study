@@ -36,7 +36,7 @@ export const SPECIES: Species[] = [
   ...make('coast', [
     ['elasmosaurus', 'Elasmosaurus', 'Late Cretaceous, about 80 Ma', 'Kansas, USA', 'Its neck had over 70 vertebrae, and its first describer famously put the head on the tail end.'],
     ['plesiosaurus', 'Plesiosaurus', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'Mary Anning found the first complete plesiosaur skeleton in the Dorset cliffs in 1823.'],
-    ['liopleurodon', 'Liopleurodon', 'Middle Jurassic, about 160 Ma', 'Oxford Clay, England', 'Often shown as a 25-metre monster on television, this short-necked pliosaur was really closer to 6–7 metres.'],
+    ['liopleurodon', 'Liopleurodon', 'Middle Jurassic, about 163 Ma', 'Oxford Clay, England', 'Television made it a 25-metre monster. A 2026 study found the best skeletons were about 5 to 6 metres long, a quarter of it head, and the largest perhaps 8.'],
     ['ichthyosaurus', 'Ichthyosaurus', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'It gave birth to live young at sea: fossils have been found with unborn babies inside.'],
     ['ophthalmosaurus', 'Ophthalmosaurus', 'Late Jurassic, about 160 Ma', 'Oxford Clay, England', 'Its eyes were over 20 cm across, among the largest of any vertebrate relative to body size.', 'n'],
     ['shonisaurus', 'Shonisaurus', 'Late Triassic, about 215 Ma', 'Nevada, USA', 'A giant ichthyosaur longer than a bus, it is the state fossil of Nevada.', 'r'],

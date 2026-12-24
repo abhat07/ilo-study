@@ -1,0 +1,4 @@
+"""What the shared bendshot.py needs to know about the Liopleurodon. Points P are x forward, y up, z right; poses are lifted 4 m clear of the floor."""
+FEET, SOLE, SPECK, SKIN, TRAVEL = [], .0, 8e-6, {}, dict(body='pelvis', head='head')
+VIEWS = {k: ((a[0], a[1], a[2] + 4), *r) for k, (a, *r) in dict(side=((.4, 0, 0), (0, 1, .10), 15.5, 85), top=((.4, 0, 0), (0, .001, 1), 15.5, 85), rear=((-.4, 0, 0), (-1, 0, .2), 11.5, 85), front=((.6, 0, 0), (1, 0, .15), 11.5, 85), fq=((.5, 0, 0), (1, .9, .4), 15, 85), rq=((.1, 0, 0), (-1, .9, .45), 14.5, 85), below=((.3, 0, 0), (.3, .6, -1), 15, 85),
+             head=((2.75, 0, .0), (.35, 1, .1), 4.4, 85), headq=((2.8, 0, .0), (1, .8, .3), 4.4, 85), eye=((2.68, .2, .05), (.4, 1, .1), 1.5, 85), pit=((.75, .45, -.12), (.5, 1, .5), 4.0, 85), pitb=((.65, .45, -.12), (-1, .9, .5), 4.0, 85), hipb=((-1.0, .45, -.12), (-1, .9, .5), 4.2, 85), fluke=((-2.3, 0, .05), (-.5, 1, .3), 3.4, 85)).items()}
