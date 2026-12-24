@@ -9,6 +9,7 @@ export const READY: Ready[] = [
   { id: 'velociraptor', module: 'GEN', group: 'Dinosaur, a feathered hunter', room: 2 },
   { id: 'therizinosaurus', module: 'GEN', group: 'Dinosaur, a feathered plant eater', room: 1 },
   { id: 'spinosaurus', module: 'AMB', group: 'Dinosaur, a spinosaurid', room: 1 },
+  { id: 'dimetrodon', module: 'AMB', group: 'Early relative of mammals, not a dinosaur', room: 2 },
   { id: 'elasmosaurus', module: 'AMB', group: 'Plesiosaur, a marine reptile and not a dinosaur', room: 1 },
   { id: 'mosasaurus', module: 'AMB', group: 'Mosasaur, a sea lizard and not a dinosaur', room: 1 },
   { id: 'tanystropheus', module: 'AMB', group: 'Long-necked reptile, not a dinosaur', room: 1 },

@@ -72,7 +72,7 @@ export const SPECIES: Species[] = [
     ['gallimimus', 'Gallimimus', 'Late Cretaceous, about 70 Ma', 'Nemegt Formation, Mongolia', 'Its name means “chicken mimic”, though it was built more like a long-legged, toothless ostrich.'],
     ['coelophysis', 'Coelophysis', 'Late Triassic, about 210 Ma', 'Ghost Ranch, New Mexico, USA', 'Hundreds of skeletons were found at Ghost Ranch, and in 1998 a Coelophysis skull flew on the Space Shuttle.'],
     ['plateosaurus', 'Plateosaurus', 'Late Triassic, about 214 Ma', 'Trossingen, Germany', 'Dozens of skeletons have been found stuck in ancient mud, making it one of the best-known early dinosaurs.'],
-    ['dimetrodon', 'Dimetrodon', 'Early Permian, about 290 Ma', 'Texas, USA', 'Not a dinosaur at all: this sail-backed animal was more closely related to mammals than to reptiles.'],
+    ['dimetrodon', 'Dimetrodon', 'Early Permian, about 275 Ma', 'Texas, USA', 'Not a dinosaur: it lived about 40 million years before them, and was more closely related to mammals than to reptiles.'],
   ]),
   ...make('highlands', [
     ['cryolophosaurus', 'Cryolophosaurus', 'Early Jurassic, about 190 Ma', 'Mount Kirkpatrick, Antarctica', 'Nicknamed Elvisaurus for its quiff-like crest, it was dug out about 4,000 metres up an Antarctic mountain.', 'r'],

@@ -66,3 +66,15 @@ export const SPINOSAURUS: typeof GAIT = {
   peel: [[-0.72, -38], [-0.52, -18], [-0.32, 0]], late: 0.74, span: 1.25,
   sole: { heel: 0.06, rise: 0.09, ball: 0.099, pad: 0.06, knuckle: 0.147, toe: 0.149, claw: 0.33 }, jaw: 12.5, lid: [0.934, -0.358], arms: 0.6, tail: 0.6,
 };
+
+/** A long flat foot that is swung round low, never hanging from the ankle. */
+const FLAT: Partial<Gait4['hind']> = { air: [[0, -36], [0.2, -34], [0.5, -16], [0.82, 1], [1, 4]], curl: [[0, 36], [0.36, 2], [0.6, -4], [0.87, 0], [1, 0]] };
+
+/** Half-sprawling: thighs and upper arms held out to the side, feet nearly under the knees, the belly off the ground. A stiff back, so the hips and shoulders swing round only a little; roll is kept low because the tall sail shows it. */
+export const DIMETRODON: Gait4 = {
+  ...GAIT4, size: 0.38, speed: 0.42, stride: 0.62, pivot: 0.42, crouch: 0.012, bob: 0.005, sway: [0.014, 0.013], roll: [1.3 * D, 1.0 * D], yaw: [4.5 * D, 3.0 * D], blade: 9 * D, nod: 1.2 * D,
+  hind: leg(GAIT4.hind, 0.34, { ...FLAT, heel: -0.135, tip: 0.13, track: 0.93, mid: -0.02, lift: 0.024 }), fore: leg(GAIT4.fore, 0.34, { ...FLAT, heel: -0.095, tip: 0.11, track: 0.95, mid: 0.0, lift: 0.026 }), stand: [-0.045, 0.035, 0.05, -0.04],
+  trunk: 0.84, least: 0.26, clock: 1.0, swing: [0.8, 0.24], astray: 0.07, out: 0.018, span: 0.46, arm: 0.24, spin: 0.3,
+  neck: { names: ['neck1', 'neck2', 'neck3', 'head'], share: [0.24, 0.28, 0.28, 0.20], steady: [0.85, 0.4, 0, -0.25], rest: [0, 0, 0, 0] }, look: { yaw: 0.60, up: 0.14, less: 0.06 }, lid: [0.974, -0.225], jaw: 1.2 * D, flank: [0.006, 0.014, 0.006],
+  tail: { quick: [9, 6.5], wander: 0.12, turn: 0.14, wave: 0.030 },
+};

@@ -101,6 +101,7 @@ def shelves(sc):
         at_.append((x, y)); x += w[0] + g_; h_ = max(h_, w[1])
     return at_ if y + h_ + g_ <= 1 else None
 while shelves(12): isl = [[f_, Q * 2, w * 2] for f_, Q, w in isl]                    # charts that arrive tiny: start from a bigger size
+while not shelves(.5): isl = [[f_, Q / 2, w / 2] for f_, Q, w in isl]                   # and ones that arrive huge: from a smaller
 sc = max(x for x in np.linspace(.5, 12, 1200) if shelves(x)); 
 for (f_, Q, w), p_ in zip(isl, shelves(sc)): uv[f_] = (Q * sc + p_).reshape(-1, 3, 2)
 me.uv_layers[0].data.foreach_set('uv', uv.astype(np.float32).ravel()); ar = np.abs(np.cross(uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0])) / 2 if False else np.abs((uv[:, 1, 0] - uv[:, 0, 0]) * (uv[:, 2, 1] - uv[:, 0, 1]) - (uv[:, 1, 1] - uv[:, 0, 1]) * (uv[:, 2, 0] - uv[:, 0, 0])) / 2

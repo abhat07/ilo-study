@@ -8,7 +8,7 @@ import { Flyer } from '../../src/valley/fly';
 import { ELASMOSAURUS, MOSASAURUS, Swimmer } from '../../src/valley/swim';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
-import { DIPLODOCUS, PARASAUROLOPHUS, SPINOSAURUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
+import { DIMETRODON, DIPLODOCUS, PARASAUROLOPHUS, SPINOSAURUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
 import joints4 from '../../art/valley/triceratops/triceratops-walk-joints.json';
 import jointsS from '../../art/valley/stegosaurus/stegosaurus-walk-joints.json';
@@ -21,6 +21,7 @@ import jointsE from '../../art/valley/elasmosaurus/elasmosaurus-walk-joints.json
 import jointsM from '../../art/valley/mosasaurus/mosasaurus-walk-joints.json';
 import jointsN from '../../art/valley/pteranodon/pteranodon-walk-joints.json';
 import jointsO from '../../art/valley/spinosaurus/spinosaurus-walk-joints.json';
+import jointsD4 from '../../art/valley/dimetrodon/dimetrodon-walk-joints.json';
 import jointsZ from '../../art/valley/therizinosaurus/therizinosaurus-walk-joints.json';
 
 /** The animals finished in stage 5: skeleton, walk, and snout and tail tips as modelled, each with the joint that carries it. */
@@ -31,6 +32,7 @@ export const NEW = {
   velociraptor: { joints: jointsV as Joint[], gait: VELOCIRAPTOR, speed: 1.2, turn: 0.45, tips: [['head', [0.75, 0.6, 0]], ['tail10', [-1.235, 0.585, 0]]] as [string, V][] },
   therizinosaurus: { joints: jointsZ as Joint[], gait: THERIZINOSAURUS, speed: 0.8, turn: 0.15, tips: [['head', [4.115, 4.425, 0]], ['tail10', [-4.21, 1.16, 0]]] as [string, V][] },
   spinosaurus: { joints: jointsO as Joint[], gait: SPINOSAURUS, speed: 0.9, turn: 0.12, tips: [['head', [6.05, 2.61, 0]], ['tail10', [-6.64, 1.59, 0]]] as [string, V][] },
+  dimetrodon: { joints: jointsD4 as Joint[], gait: DIMETRODON, speed: 0.42, turn: 0.3, tips: [['head', [1.65, 0.42, 0]], ['tail8', [-1.3, 0.21, 0]]] as [string, V][] },
 };
 /** The Tanystropheus only stands, so it is not in the list above: the walking tests would have nothing to measure. */
 export const stander = (seed: number, ground?: (x: number, z: number) => number) => new Stander(jointsT as Joint[], seed, ground);
@@ -65,7 +67,7 @@ function nearby<T extends { x: number; z: number }>(all: T[], r: number) {
 }
 /** Walk the herd and give the tightest clearances seen, in metres, measured from every joint and tip of each animal, not its middle. */
 export function walkabout(count: number, seconds: number, places: Place[] = bend.PLACES) {
-  const herd = new Herd(count, (kind, seed) => (kind === 'baryonyx' ? new Walker(joints as Joint[], seed) : new Walker4(joints4 as Joint[], seed)), places);
+  const herd = new Herd(count, (kind, seed) => (isNew(kind) ? walkerOf(kind, seed) : kind === 'baryonyx' ? new Walker(joints as Joint[], seed) : new Walker4(joints4 as Joint[], seed)), places);
   const worst = { water: Infinity, plant: Infinity, animal: Infinity, uneven: 0, reach: 0, stray: 0, slide: 0, walked: Infinity, where: {} as Record<string, string> }, green = nearby(plants(), 13), far = herd.members.map(() => 0), creep = herd.members.map(soles);
   const less = (k: 'water' | 'plant' | 'animal', v: number, text: string) => { if (v < worst[k]) { worst[k] = v; worst.where[k] = text; } };
   for (let n = 0; n < seconds * 60; n++) {
@@ -73,8 +75,8 @@ export function walkabout(count: number, seconds: number, places: Place[] = bend
     herd.members.forEach((m, i) => { far[i] += Math.hypot(m.walker.x - was[i][0], m.walker.z - was[i][1]); worst.reach = Math.max(worst.reach, (m.walker as Walker).over); const s = creep[i](); if (s > worst.slide) { worst.slide = s; worst.where.slide = `${m.kind} ${i} ${m.mood} at ${n / 60 | 0} s`; } });
     if (n % 30) continue;
     const seen = herd.members.map((m) => {
-      const w = m.walker as Walker, js = (m.kind === 'baryonyx' ? joints : joints4) as Joint[], head = js.findIndex((j) => j.name === 'head');
-      const pts = js.map((_, k) => w.toWorld(w.wp[k])); for (const t of TIPS[m.kind]) { const p = js[head].pos, d = rot(w.wq[head], [t[0] - p[0], t[1] - p[1], t[2] - p[2]]); pts.push(w.toWorld([w.wp[head][0] + d[0], w.wp[head][1] + d[1], w.wp[head][2] + d[2]])); }
+      const w = m.walker as Walker, js = isNew(m.kind) ? NEW[m.kind].joints : ((m.kind === 'baryonyx' ? joints : joints4) as Joint[]), tips = isNew(m.kind) ? NEW[m.kind].tips : TIPS[m.kind].map((t) => ['head', t] as [string, V]);
+      const pts = js.map((_, k) => w.toWorld(w.wp[k])); for (const [n, t] of tips) { const head = js.findIndex((j) => j.name === n), p = js[head].pos, d = rot(w.wq[head], [t[0] - p[0], t[1] - p[1], t[2] - p[2]]); pts.push(w.toWorld([w.wp[head][0] + d[0], w.wp[head][1] + d[1], w.wp[head][2] + d[2]])); }
       return pts;
     });
     seen.forEach((pts, i) => {

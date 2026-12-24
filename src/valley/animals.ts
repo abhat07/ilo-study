@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { DIPLODOCUS, PARASAUROLOPHUS, SPINOSAURUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
+import { DIMETRODON, DIPLODOCUS, PARASAUROLOPHUS, SPINOSAURUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
 import { Walker4 } from './walk4';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
@@ -96,6 +96,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[5, 2.9, 0], [0.6, 0.06, 1], 5, 26], feet: [[0.4, 0.4, 0], [0.15, 0.1, 1], 7, 26], hips: [[-0.1, 1.8, 0], [-1, 0.04, 0.35], 10, 26], shoulders: [[2.6, 1.9, 0], [1, 0.03, 0.75], 10, 26], sail: [[1, 3.2, 0], [-0.4, 0.2, 1], 10, 28], tail: [[-4, 1.9, 0], [-0.5, 0.3, 1], 13, 30],
     },
     moves: moves(0.9, 0.12), cases: cases(0.9, 0.12),
+  },
+  dimetrodon: {
+    title: 'Dimetrodon', file: new URL('../../art/valley/pack/dimetrodon-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, DIMETRODON), look: FINISHED.dimetrodon, circle: 0.16, radius: 2, gap: [4, 2.2], shade: [0.2, 1.5, 0.75, 0.25, 0.4],
+    views: {
+      rear: [[0, 0.6, 0], [-1, 0.08, 0], 5.6, 26], rq: [[0.1, 0.62, 0], [-1, 0.2, 0.8], 6.4, 30], side: [[0.18, 0.66, 0], [0, 0.04, 1], 6.8, 28], front: [[0.6, 0.6, 0], [1, 0.04, 0], 5.6, 26], fq: [[0.4, 0.6, 0], [1, 0.12, 0.8], 6.2, 30], top: [[0.18, 0.5, 0], [0, 1, 0.001], 6.8, 28], high: [[0.2, 0.55, 0], [0.7, 0.75, 1], 6.6, 30],
+      head: [[1.42, 0.5, 0], [0.6, 0.06, 1], 1.8, 26], feet: [[0.45, 0.12, 0], [0.15, 0.1, 1], 3.2, 26], hips: [[0, 0.4, 0], [-1, 0.04, 0.35], 3, 26], shoulders: [[0.85, 0.4, 0], [1, 0.03, 0.75], 3, 26], sail: [[0.4, 1, 0], [-0.4, 0.2, 1], 3.6, 28], tail: [[-0.8, 0.35, 0], [-0.5, 0.4, 1], 3.2, 28],
+    },
+    moves: moves(0.42, 0.3), cases: cases(0.42, 0.3),
   },
   archelon: { // a sea turtle: the first joint is the middle of the shell, not the hips
     title: 'Archelon', file: new URL('../../art/valley/pack/archelon-walk.glb', import.meta.url).href, make: (j, seed) => new Crawler(j, seed), look: FINISHED.archelon, circle: 0.03, radius: 4, gap: [8, 5], shade: [0, 2.7, 2.3, 1.1, 0.6],
