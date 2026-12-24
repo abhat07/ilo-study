@@ -8,7 +8,7 @@ import { Flyer } from '../../src/valley/fly';
 import { ELASMOSAURUS, MOSASAURUS, Swimmer } from '../../src/valley/swim';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
-import { DIMETRODON, DIPLODOCUS, PARASAUROLOPHUS, SPINOSAURUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, PARASAUROLOPHUS, SPINOSAURUS, STEGOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
 import joints4 from '../../art/valley/triceratops/triceratops-walk-joints.json';
 import jointsS from '../../art/valley/stegosaurus/stegosaurus-walk-joints.json';
@@ -21,6 +21,7 @@ import jointsE from '../../art/valley/elasmosaurus/elasmosaurus-walk-joints.json
 import jointsM from '../../art/valley/mosasaurus/mosasaurus-walk-joints.json';
 import jointsN from '../../art/valley/pteranodon/pteranodon-walk-joints.json';
 import jointsO from '../../art/valley/spinosaurus/spinosaurus-walk-joints.json';
+import jointsC from '../../art/valley/carcharodontosaurus/carcharodontosaurus-walk-joints.json';
 import jointsD4 from '../../art/valley/dimetrodon/dimetrodon-walk-joints.json';
 import jointsZ from '../../art/valley/therizinosaurus/therizinosaurus-walk-joints.json';
 
@@ -32,6 +33,7 @@ export const NEW = {
   velociraptor: { joints: jointsV as Joint[], gait: VELOCIRAPTOR, speed: 1.2, turn: 0.45, tips: [['head', [0.75, 0.6, 0]], ['tail10', [-1.235, 0.585, 0]]] as [string, V][] },
   therizinosaurus: { joints: jointsZ as Joint[], gait: THERIZINOSAURUS, speed: 0.8, turn: 0.15, tips: [['head', [4.115, 4.425, 0]], ['tail10', [-4.21, 1.16, 0]]] as [string, V][] },
   spinosaurus: { joints: jointsO as Joint[], gait: SPINOSAURUS, speed: 0.9, turn: 0.12, tips: [['head', [6.05, 2.61, 0]], ['tail10', [-6.64, 1.59, 0]]] as [string, V][] },
+  carcharodontosaurus: { joints: jointsC as Joint[], gait: CARCHARODONTOSAURUS, speed: 1.2, turn: 0.15, tips: [['head', [5.3, 2.78, 0]], ['tail10', [-6.75, 2.73, 0]]] as [string, V][] },
   dimetrodon: { joints: jointsD4 as Joint[], gait: DIMETRODON, speed: 0.42, turn: 0.3, tips: [['head', [1.65, 0.42, 0]], ['tail8', [-1.3, 0.21, 0]]] as [string, V][] },
 };
 /** The Tanystropheus only stands, so it is not in the list above: the walking tests would have nothing to measure. */
@@ -43,7 +45,7 @@ export const OTHERS: Record<string, { make: (seed: number) => Mover; tips: [stri
   mosasaurus: { make: (seed) => new Swimmer(jointsM as Joint[], seed, MOSASAURUS), tips: [['head', [4.77, 2.1, 0]], ['head', [4.33, 2.26, 0.12]], ['pelvis', [1.53, 2.79, 0]], ['tail8', [-5.76, 2.92, 0]], ['tail9', [-7.21, 1.76, 0]], ['fingersL', [1.43, 0.68, -1.5]], ['fingersR', [1.43, 0.68, 1.5]], ['toesL', [-2.26, 1.29, -1.2]], ['toesR', [-2.26, 1.29, 1.2]]] },
   pteranodon: { make: (seed) => new Flyer(jointsN as Joint[], seed, height), tips: [['head', [1.87, 1.28, 0]], ['head', [0.38, 1.85, 0]], ['wing4L', [0.16, 1.1, -2.768]], ['wing4R', [0.16, 1.1, 2.768]], ['footL', [-0.98, 1, -0.33]], ['footR', [-0.98, 1, 0.33]]] },
 };
-type Two = 'velociraptor' | 'therizinosaurus' | 'spinosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], therizinosaurus: [1, 2, 3, 4], spinosaurus: [2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
+type Two = 'velociraptor' | 'therizinosaurus' | 'spinosaurus' | 'carcharodontosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], therizinosaurus: [1, 2, 3, 4], spinosaurus: [2, 3, 4], carcharodontosaurus: [2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
 export const walkerOf = (k: keyof typeof NEW, seed: number) => (isTwo(k) ? new Walker(NEW[k].joints, seed, NEW[k].gait) : new Walker4(NEW[k].joints, seed, NEW[k].gait));
 /** The joints that carry weight in each foot, in the walker's order: every landing toe of a two-legged animal, one toe joint for each foot of a four-legged one. */
 export const landing = (k: keyof typeof NEW) => (isTwo(k) ? ['L', 'R'].map((s) => TWO[k].map((n) => `toe${n}a${s}`)) : [['toesL'], ['fingersL'], ['toesR'], ['fingersR']]);

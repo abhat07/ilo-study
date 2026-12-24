@@ -67,6 +67,13 @@ export const SPINOSAURUS: typeof GAIT = {
   sole: { heel: 0.06, rise: 0.09, ball: 0.099, pad: 0.06, knuckle: 0.147, toe: 0.149, claw: 0.33 }, jaw: 12.5, lid: [0.934, -0.358], arms: 0.6, tail: 0.6,
 };
 
+/** The biggest meat-eater here: long slow strides, feet set under the front of the belly, a steady back and arms held almost still. */
+export const CARCHARODONTOSAURUS: typeof GAIT = {
+  ...GAIT, size: 1.65, speed: 1.2, stride: 2.9, duty: 0.65, fore: 0.32, track: 0.24, stand: 0.37, crouch: 0.03, bob: 0.032, sway: 0.09, roll: 3 * D, yaw: 3.2 * D,
+  lean: step(GAIT.lean, 1.6), peel: step(GAIT.peel, 1.55), late: 1.35, span: 2.3,
+  sole: { heel: 0.08, rise: 0.12, ball: 0.14, pad: 0.08, knuckle: 0.188, toe: 0.193, claw: 0.40 }, jaw: 10, lid: [0.927, -0.375], arms: 0.5, tail: 0.7,
+};
+
 /** A long flat foot that is swung round low, never hanging from the ankle. */
 const FLAT: Partial<Gait4['hind']> = { air: [[0, -36], [0.2, -34], [0.5, -16], [0.82, 1], [1, 4]], curl: [[0, 36], [0.36, 2], [0.6, -4], [0.87, 0], [1, 0]] };
 

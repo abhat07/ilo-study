@@ -1,0 +1,9 @@
+"""What the shared measuring scripts (measure.py, feel.py, bendshot.py) need to know about the Carcharodontosaurus. Life size. Points P are x forward, y up, z right."""
+FEET = [lambda P, g=g: (P[:, 0] < 1.4) & (P[:, 0] > -.6) & (P[:, 1] < .9) & (P[:, 2] * g > 0) for g in (-1, 1)]
+LEGS = [lambda P, g=g: (P[:, 1] < 1.7) & (P[:, 0] < 1.2) & (P[:, 0] > -.5) & (P[:, 2] * g > .02) for g in (-1, 1)]
+SOLE, SPECK = .012, 2e-5                                                   # how close to the ground counts as touching; the smallest triangle worth measuring
+_z = lambda a, b, lo, hi: lambda P: (P[..., 0] > a) & (P[..., 0] < b) & (P[..., 1] > lo) & (P[..., 1] < hi)
+SKIN = dict(hip=_z(-1.4, 1.3, 1.6, 3.6), shoulder=_z(1.8, 3.2, 1.8, 3.3), neck=_z(2.5, 4.2, 2.6, 3.8))
+TRAVEL = dict(hips='pelvis', chest='spine3', head='head', **{'tail tip': 'tail10'})
+VIEWS = dict(chin=((5.05, .1, 2.6), (.6, 1, .0), 1.5, 85), snout=((4.95, .05, 2.95), (.45, 1, .05), 2.6, 85), thigh=((.3, .5, 2.4), (.3, 1, .05), 5.6, 85), side=((-.6, 0, 2.0), (0, 1, .04), 36, 85), whole=((-.6, 0, 2.0), (0, 1, .04), 36, 85), rear=((0, 0, 2.1), (-1, 0, .06), 18, 85), front=((1, 0, 2.1), (1, 0, .04), 19, 85), rq=((-.6, 0, 2.1), (-1, .75, .14), 28, 85), fq=((1.0, 0, 2.1), (1, .8, .12), 26, 85), top=((-.6, 0, 2.6), (0, .001, 1), 36, 85), low=((.6, 0, 1.7), (.7, 1, -.1), 14, 85),
+             flank=((.7, 0, 2.6), (.35, 1, .02), 12, 85), arm=((2.35, .5, 2.2), (.5, 1, .1), 6, 85), armin=((2.4, 0, 2.2), (1, .15, .05), 9, 85), head=((4.4, 0, 3.2), (.45, 1, .05), 6.4, 85), feet=((.3, 0, .5), (.4, 1, .2), 7, 85), feetr=((.2, 0, .6), (-1, .5, .3), 7, 85), eye=((4.38, .1, 3.44), (.35, 1, .15), 2.4, 85), nape=((3.4, 0, 3.4), (-.6, 1, .5), 7, 85), tail=((-4, 0, 2.7), (-.5, 1, .4), 13, 85), belly=((.8, 0, 2.0), (.4, 1, -.25), 9, 85), groin=((.1, 0, 2.0), (-1, .45, -.12), 8, 85))

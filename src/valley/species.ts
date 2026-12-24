@@ -20,6 +20,7 @@ export const SPECIES: Species[] = [
     ['yutyrannus', 'Yutyrannus', 'Early Cretaceous, about 125 Ma', 'Yixian Formation, China', 'At around 9 metres long, it is the largest known dinosaur with direct fossil evidence of feathers.', 'r'],
     ['repenomamus', 'Repenomamus', 'Early Cretaceous, about 125 Ma', 'Yixian Formation, China', 'This badger-sized mammal was found with the bones of a baby Psittacosaurus in its stomach.', 'rn'],
     ['baryonyx', 'Baryonyx', 'Early Cretaceous, about 125 Ma', 'Surrey, England', 'An amateur fossil hunter found it in a Surrey clay pit in 1983, with fish scales preserved in its stomach.'],
+    ['carcharodontosaurus', 'Carcharodontosaurus', 'Late Cretaceous, about 100–94 Ma', 'Kem Kem beds, Morocco', 'It is named after the great white shark, Carcharodon, because its teeth were flat and serrated in much the same way.', 'r'],
     ['iguanodon', 'Iguanodon', 'Early Cretaceous, about 125 Ma', 'Bernissart, Belgium', 'Around 38 skeletons were found together deep in a Belgian coal mine in 1878.'],
     ['hypsilophodon', 'Hypsilophodon', 'Early Cretaceous, about 125 Ma', 'Isle of Wight, England', 'Once wrongly pictured as a tree-climber, it was really a small, fast-running ground-dwelling plant eater.'],
     ['polacanthus', 'Polacanthus', 'Early Cretaceous, about 130–125 Ma', 'Isle of Wight, England', 'A solid shield of fused bony armour covered its hips, with rows of spikes along its sides.'],
