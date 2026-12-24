@@ -11,7 +11,7 @@ import { Stalker } from './stalk';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
 import { Flyer } from './fly';
-import { ELASMOSAURUS, ICHTHYOSAURUS, MOSASAURUS, Swimmer } from './swim';
+import { ELASMOSAURUS, ICHTHYOSAURUS, MOSASAURUS, PLESIOSAURUS, Swimmer } from './swim';
 import { FINISHED, height, WATER } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
@@ -161,6 +161,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[0.78, 0, 0], [0.6, 0.1, 1], 1.6, 24], feet: [[0.25, -0.1, 0.2], [0.5, 0.4, 1], 2, 28], hips: [[-0.7, 0, 0], [-1, 0.35, 0.6], 2.6, 28],
     },
     moves: moves(1.4, 0.3), cases: cases(1.4, 0.3),
+  },
+  plesiosaurus: { // a marine reptile, not a dinosaur; the first joint is the middle of the trunk
+    title: 'Plesiosaurus', file: new URL('../../art/valley/pack/plesiosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Swimmer(j, seed, PLESIOSAURUS), look: FINISHED.plesiosaurus, circle: 0, radius: 3, gap: [7, 4], shade: [0, 0, 0, 0, 0], sea: true,
+    views: {
+      rear: [[-0.2, 0, 0], [-1, 0.2, 0], 6, 28], rq: [[0.2, 0, 0], [-1, 0.4, 0.8], 7.5, 30], side: [[0.4, 0, 0], [0, 0.08, 1], 7.5, 28], front: [[0.5, 0, 0], [1, 0.15, 0], 6, 28], fq: [[0.4, 0, 0], [1, 0.3, 0.8], 7, 30], top: [[0.4, 0, 0], [0, 1, 0.001], 7.5, 30], high: [[0.4, 0, 0], [0.7, 0.75, 1], 7.5, 30],
+      head: [[1.8, 0.03, 0], [0.6, 0.1, 1], 1.6, 24], feet: [[0.25, -0.1, 0.3], [0.5, 0.4, 1], 2.4, 28], hips: [[-0.6, 0, 0], [-1, 0.35, 0.6], 3, 28],
+    },
+    moves: moves(1.1, 0.16), cases: cases(1.1, 0.16),
   },
   pteranodon: { // a flying reptile, not a dinosaur; the first joint is its balance point on the wing and its hips on the ground
     title: 'Pteranodon', file: new URL('../../art/valley/pack/pteranodon-walk.glb', import.meta.url).href, make: (j, seed) => new Flyer(j, seed, height), look: FINISHED.pteranodon, circle: 0, radius: 4, gap: [10, 8], shade: [0.25, 1.1, 0.7, 0.26, 0.2], thin: true,

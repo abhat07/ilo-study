@@ -59,7 +59,7 @@ export class Gaze {
   /** The direction with the least in the way, as near to straight on as it can be. Where something is always in the way, the camera comes in nearer than it. */
   private clearest(t: Seen) {
     const [x, z] = this.mid(t); let best = this.aimTurn, low = Infinity;
-    const least = STANDINS[t.kind]?.front < 2 ? this.room(t)[0] : 7.5; // a small animal may be seen from nearer
+    const s = STANDINS[t.kind], least = s?.front + s?.back < 4 ? this.room(t)[0] : 7.5; // a small animal may be seen from nearer
     for (const reach of [this.close, Math.max(least, this.close * 0.82), Math.max(least, this.close * 0.66)]) for (let a = -0.8; a <= 0.81; a += 0.1) {
       const dx = Math.sin(a), dz = Math.cos(a); let cost = (1 - reach / this.close) * 4 + Math.abs(a) * 0.5 + Math.abs(a - this.aimTurn) * 0.7;
       if (STANDINS[t.kind]) cost += 4 * Math.max(0, Math.abs(dx * Math.cos(t.walker.h) - dz * Math.sin(t.walker.h)) - 0.6); // straight from behind hides a Stegosaurus's plates

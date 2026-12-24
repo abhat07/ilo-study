@@ -1,0 +1,4 @@
+"""What the shared bendshot.py needs to know about the Plesiosaurus. Points P are x forward, y up, z right, life size; poses are lifted 4 m clear of the floor."""
+FEET, SOLE, SPECK, SKIN, TRAVEL = [], .0, 8e-6, {}, dict(body='pelvis', head='head')
+VIEWS = {k: ((a[0], a[1], a[2] + 4), *r) for k, (a, *r) in dict(side=((.4, 0, 0), (0, 1, .10), 11, 85), top=((.4, 0, 0), (0, .001, 1), 11, 85), rear=((-.4, 0, 0), (-1, 0, .2), 7.5, 85), front=((.4, 0, 0), (1, 0, .15), 8.5, 85), fq=((.5, 0, 0), (1, .9, .4), 10.5, 85), rq=((.2, 0, 0), (-1, .9, .45), 9.5, 85), below=((.3, 0, 0), (.3, .6, -1), 10, 85),
+             head=((1.86, 0, .03), (.35, 1, .1), 1.3, 85), headq=((1.88, 0, .03), (1, .8, .3), 1.3, 85), nose=((1.98, 0, .01), (.6, 1, .05), .55, 85), pit=((.3, .25, -.08), (.5, 1, .5), 2.2, 85), pitb=((.2, .25, -.08), (-1, .9, .5), 2.2, 85), hipb=((-.4, .2, -.07), (-1, .9, .5), 2.0, 85), fluke=((-1.05, 0, 0), (-.5, 1, .3), 1.9, 85)).items()}
