@@ -8,7 +8,7 @@ import { lectureOverview } from '../src/learn/overview';
 import { reviewable } from '../src/learn/points';
 import { fastSections, markRead } from '../src/learn/progress';
 import { doneDays, loadTarget, recordHit } from '../src/plan/target';
-import { fastPass, setExamDate, setFastPass } from '../src/plan/store';
+import { fastPass, fastPassOffered, setExamDate, setFastPass } from '../src/plan/store';
 import type { Attempt, Item, LearnSection } from '../src/types';
 
 const DAY = 86_400_000;
@@ -44,7 +44,14 @@ async function store(items = lesson(), sec: Partial<LearnSection> = {}) {
 }
 
 describe('fast pass', () => {
-  beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
+  beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); fastPassOffered.on = true; });
+
+  it('stays off while it is hidden, even if it was left switched on', async () => {
+    await setFastPass(true);
+    expect(await fastPass()).toBe(true);
+    fastPassOffered.on = false;
+    expect(await fastPass()).toBe(false);
+  });
 
   it('keeps the quick questions, and one written question where a subtopic has no quick one', () => {
     const items = [...lesson(), ...(['mcq', 'multi', 'order'] as const).map((type) => item({ id: type, type, pointIndex: -1 }))];

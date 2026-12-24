@@ -4,7 +4,7 @@ import { byModule } from '../db';
 import { loadPlan } from '../plan/load';
 import type { DayTask, Plan } from '../plan/plan';
 import { joinSubtopics } from '../learn/points';
-import { examDate, fastPass, learnByIso, moduleAims, setExamDate, setFastPass, setLearnBy } from '../plan/store';
+import { examDate, fastPass, fastPassOffered, learnByIso, moduleAims, setExamDate, setFastPass, setLearnBy } from '../plan/store';
 import { planWriteAhead, writeAhead, writeAheadError, writeAheadProgress } from '../learn/writeAhead';
 import { fmtMin } from '../learn/progress';
 import { sortedModules } from '../db';
@@ -109,7 +109,7 @@ function Overview({ plan }: { plan: Plan }) {
           spreads what's left over the days remaining, so there is nothing to catch up.
         </p>
       )}
-      {fast !== undefined && <div class="row spread small" style={{ margin: '8px 0 12px' }}>
+      {fastPassOffered.on && fast !== undefined && <div class="row spread small" style={{ margin: '8px 0 12px' }}>
         <span class="muted">{fast ? 'Fast pass is on: lessons ask only the quick questions. Written and calculation questions come back in review.' : 'Fast pass: lessons ask only the quick questions (fill the gap, multiple choice, select all, put in order). Written and calculation questions come back later in review.'}</span>
         <button class="btn sm" onClick={() => void setFastPass(!fast)}>{fast ? 'Turn off fast pass' : 'Turn on fast pass'}</button>
       </div>}

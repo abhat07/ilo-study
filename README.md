@@ -256,7 +256,8 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
 6. At **100%** the lecture switches to **recap**: an FSRS-scheduled session using only that lecture's questions
    (`#/m/<module>/l/<lecture>/recap`).
 
-**Fast pass** is an optional switch on the exam plan, shared by both modules and synced. Lessons keep fill-the-gap,
+**Fast pass** is switched off and hidden for now (`fastPassOffered` in `src/plan/store.ts`); a stored setting is ignored.
+When offered, it is an optional switch on the exam plan, shared by both modules and synced. Lessons keep fill-the-gap,
 multiple choice, select-all and put-in-order questions, while written and calculation questions are held for review.
 If a sub-topic has no quick question, its lesson keeps one written question. Held questions are asked in review and
 recap once their step has been read and a question in that sub-topic has been answered. Turning fast pass off restores the full lesson;
@@ -471,7 +472,7 @@ leaves the target on its exam day.
   goal straight away.
 * **Rewards:** +100 XP when hit, a short confetti burst and a notification (allow them on the card), a target streak, and
   a new valley animal for 3, 7, 14 and 21 days in a row.
-* **Fast pass:** switching it on or off restarts today's lecture goal from the progress at that moment. The review goal stays the same.
+* **Fast pass** (hidden for now): switching it on or off restarts today's lecture goal from the progress at that moment. The review goal stays the same.
 * Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
   removed by "Start again".
 
@@ -516,7 +517,7 @@ their text on wide screens and stack on phones. Question tools appear only when 
 * The write-ahead run does the module with the nearest exam first.
 * A module with no exam date and no learn-by date still ahead is spread over 30 days. Set its exam date on the plan page.
 
-The exam plan has a fast pass switch for both modules. It changes which questions lessons ask; held written and
+The exam plan's fast pass switch is hidden for now, and lessons are always full. When offered, it covers both modules and changes which questions lessons ask; held written and
 calculation questions come back in review. The setting syncs as `plan:fast:<time>`.
 
 Exam dates (AMB 12 Jan 2027, Genetics 14 Jan 2027 to start with; change them on the plan page, synced as
