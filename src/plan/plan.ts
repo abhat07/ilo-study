@@ -33,6 +33,7 @@ export interface PlanModuleIn {
   exam: string; // YYYY-MM-DD or ''
   lectures: PlanLecture[];
   due: number; // reviews due today
+  dueMinutes?: number; // the time they take at your own speed
   /** taught ILOs and their mastery (0..1) */
   weak: { id: string; text: string; mastery: number }[];
 }
@@ -181,7 +182,7 @@ export function computePlan(mods: PlanModuleIn[], now = Date.now(), learnBy?: nu
   const over = new Set(modules.filter((m) => m.phase === 'past').map((m) => m.id));
   const ahead = mods.filter((m) => !over.has(m.id));
   for (const m of ahead) {
-    if (m.due > 0) todayTasks.push({ moduleId: m.id, short: m.short, kind: 'review', due: true, label: `${m.short} recap: ${m.due} question${m.due === 1 ? '' : 's'} due`, minutes: Math.max(2, Math.round(m.due * 0.7)) });
+    if (m.due > 0) todayTasks.push({ moduleId: m.id, short: m.short, kind: 'review', due: true, label: `${m.short} recap: ${m.due} question${m.due === 1 ? '' : 's'} due`, minutes: Math.max(2, Math.round(m.dueMinutes ?? 0)) });
   }
   const weak = ahead
     .flatMap((m) => m.weak.filter((w) => w.mastery < 0.6).map((w) => ({ ...w, moduleId: m.id, short: m.short })))

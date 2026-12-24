@@ -32,8 +32,8 @@ describe('neural home numbers', () => {
   const day = (doneToday = 0, queue = [
     { path: '/a2', label: 'L2 · The toolkit', left: 77, frac: .2 }, { path: '/a3', label: 'L3 · PCR', left: 114, frac: 0 }, { path: '/a4', label: 'L4 · Cloning', left: 102, frac: 0 },
   ]) => ({ modules: [
-    { id: 'a', short: 'AMB', reviewGoal: 2, toDo: 2, goal: 1.45, doneToday, queue },
-    { id: 'g', short: 'GEN', reviewGoal: 6, toDo: 6, goal: .95, doneToday: 0, queue: [{ path: '/g2', label: 'L2 · Genetics (2)', left: 64, frac: 0 }] },
+    { id: 'a', short: 'AMB', reviewGoal: 2, toDo: 2, dueNow: 2, dueMinutes: 2, goal: 1.45, doneToday, queue },
+    { id: 'g', short: 'GEN', reviewGoal: 6, toDo: 6, dueNow: 6, dueMinutes: 6, goal: .95, doneToday: 0, queue: [{ path: '/g2', label: 'L2 · Genetics (2)', left: 64, frac: 0 }] },
   ] }) as never;
 
   it('lists every lecture in today’s goal, and the summary adds up exactly those rows', () => {

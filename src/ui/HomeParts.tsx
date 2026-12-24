@@ -32,11 +32,13 @@ export type HomeData = Awaited<ReturnType<typeof load>>;
 export interface TodayTask { key: string; short: string; label: string; minutes: number; done: boolean; path: string }
 const callIt = (m: TargetModule) => (m.name && !m.name.includes(' ') ? m.name : m.short);
 export const reviewLabel = (m: TargetModule) => (m.toDo ? `Start ${callIt(m)} review` : `${callIt(m)} reviews done`);
+/** Time for the reviews still to do today, at your own speed. */
+export const reviewMinutes = (m: TargetModule) => Math.ceil(((m.dueMinutes ?? 0) * m.toDo) / (m.dueNow || 1));
 export function targetTasks(target?: Target | null): TodayTask[] {
   if (!target) return [];
   const all = target.modules.flatMap((module) => {
     const tasks: TodayTask[] = [];
-    if (module.reviewGoal > 0 || module.dueNow) tasks.push({ key: `${module.id}-reviews`, short: module.short, label: reviewLabel(module), minutes: module.toDo, done: !module.toDo, path: `/m/${module.id}/review` });
+    if (module.reviewGoal > 0 || module.dueNow) tasks.push({ key: `${module.id}-reviews`, short: module.short, label: reviewLabel(module), minutes: reviewMinutes(module), done: !module.toDo, path: `/m/${module.id}/review` });
     const lectures = todaysLectures(module);
     for (const l of lectures) {
       const label = l.label.startsWith(module.short) ? l.label : `${module.short} ${l.label}`;

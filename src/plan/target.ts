@@ -26,20 +26,26 @@ import { endOfToday } from '../engine/scheduler';
 import { dayKey } from '../engine/streak';
 import { daysBetween, daysToExam, firstExam, learnUntil, midnight, reviseShare, revisionDay, splitLessons } from './deadline';
 import { dueKeys, pointOf, reviewable } from '../learn/points';
+import { paceFrom } from '../learn/progress';
 import type { Attempt, Item } from '../types';
 
 /**
  * Reviews for the target: questions due today, and answers today to questions you'd already answered on an
  * earlier day (so retrying one you just missed doesn't count, but recap questions inside lessons do).
  */
-export function reviewCounts(items: Item[], attempts: Attempt[], now: number): { dueNow: number; reviewsToday: number; backlog: number } {
+export function reviewCounts(items: Item[], attempts: Attempt[], now: number): { dueNow: number; dueMinutes: number; reviewsToday: number; backlog: number } {
   const start = midnight(now);
   // by point: questions on one point share a schedule, so a due point counts once (learn/points.ts)
   const key = new Map(items.map((i) => [i.id, pointOf(i)]));
   const k = (id: string) => key.get(id) ?? id;
   const before = new Set(attempts.filter((a) => a.at < start).map((a) => k(a.itemId)));
+  // time at your own speed for the question each due point asks next: its least-answered one
+  const due = dueKeys(items, endOfToday(new Date(now))), next = new Map<string, Item>();
+  for (const i of items) if (i.status === 'active' && due.has(pointOf(i)) && i.seenCount < (next.get(pointOf(i))?.seenCount ?? Infinity)) next.set(pointOf(i), i);
+  const pace = paceFrom(attempts, new Map(items.map((i) => [i.id, i])));
   return {
-    dueNow: dueKeys(items, endOfToday(new Date(now))).size,
+    dueNow: due.size,
+    dueMinutes: [...next.values()].reduce((s, i) => s + pace[i.type], 0) / 60,
     backlog: dueKeys(items, new Date(start)).size,
     reviewsToday: attempts.filter((a) => a.at >= start && !a.elaboration && !a.retry && before.has(k(a.itemId))).length,
   };
@@ -88,6 +94,8 @@ export interface TargetModuleIn {
   next?: { path: string; label: string };
   /** reviews left today (questions you've seen whose review date is today or earlier) */
   dueNow?: number;
+  /** minutes they take at your own speed */
+  dueMinutes?: number;
   /** answers today to questions you'd seen before */
   reviewsToday?: number;
   /** of dueNow, the backlog: those that fell due before today */

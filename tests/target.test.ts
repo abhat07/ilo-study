@@ -138,7 +138,7 @@ describe('due reviews first', () => {
       [a('old', yesterday), a('old', now - 3600e3), a('new', now - 7200e3), a('new', now - 3600e3)],
       now,
     );
-    expect(c).toEqual({ dueNow: 2, reviewsToday: 1, backlog: 2 }); // both fell due before today
+    expect(c).toMatchObject({ dueNow: 2, reviewsToday: 1, backlog: 2 }); // both fell due before today
   });
 });
 

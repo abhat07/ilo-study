@@ -286,7 +286,7 @@ Repeats between lectures are left alone: they are useful review.
 **Time estimates.** Each lecture shows roughly how long it takes and how much is left (lecture list, home button,
 lesson header): reading time per step plus a time per question type (fill-the-gap 30 s, multiple choice 35 s,
 put-in-order 50 s, short answer 100 s, with an allowance for repeats). After 5 answers of a type, your own median
-time is used instead. Sections not written yet are counted like the lecture's written ones; in a lecture with
+time is used instead. Due reviews on Home and the plan are timed the same way, from the question each sub-topic asks next. Sections not written yet are counted like the lecture's written ones; in a lecture with
 none written yet, like the module's written sections at your pace (9 minutes each before any exist). Done lectures show the time for the recap that is due.
 
 **Slides + the lecturer's words.** Each section is written from the whole lecture: its slides *and* the recording

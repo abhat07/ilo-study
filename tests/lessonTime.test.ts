@@ -7,6 +7,7 @@ import { recordAttempt, startSession } from '../src/engine/session';
 import { reviewable, scheduleHistory, sharePointCards } from '../src/learn/points';
 import { latestScores, lectureState, lessonSections, markRead, nextLessonStep } from '../src/learn/progress';
 import { fieldNotes } from '../src/valley/extras';
+import { reviewCounts } from '../src/plan/target';
 import type { Attempt, Confidence, Item, LearnSection, Lecture } from '../src/types';
 
 const DAY = 86_400_000;
@@ -38,6 +39,15 @@ describe('one written question per subtopic', () => {
     const secs = Array.from({ length: 10 }, (_, k) => section([`a${k}`, `b${k}`], { id: `S${k}`, readTo: 6, seenAt: 1 }));
     const attempts = secs.map((_, k) => att(`a${k}`, 1));
     expect(fieldNotes(secs, map(items), attempts, latestScores(attempts))).toHaveLength(1);
+  });
+});
+
+describe('review time', () => {
+  it('uses your own speed for the question each due subtopic asks next', () => {
+    const now = T + 10 * DAY, card = { ...newCard(new Date(T)), state: 2, reps: 1, stability: 2, last_review: new Date(T), due: new Date(T + DAY) } as Item['card'];
+    const items = [item({ id: 'c', type: 'cloze', seenCount: 5, card }), item({ id: 'w', pointIndex: 1, card }), item({ id: 'c2', type: 'cloze', pointIndex: 3, seenCount: 1, card })];
+    const slow = Array.from({ length: 5 }, (_, k) => att('c', 1, { id: 'c' + k, at: T + k, durationMs: 48_000 })); // 48 s + 12 s of feedback
+    expect(reviewCounts(items, slow, now)).toMatchObject({ dueNow: 2, dueMinutes: (100 + 60) / 60 }); // no written speed yet: the usual 100 s
   });
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAi, useLive, useSync } from './common';
-import { load, reviewLabel, targetTasks, targetStart } from './HomeParts';
+import { load, reviewLabel, reviewMinutes, targetTasks, targetStart } from './HomeParts';
 import { loadTarget, todaysLectures, DAILY_XP_GOAL } from '../plan/target';
 import { reviewsLeft } from './neural/summary';
 import { examDaysText } from '../welcome';
@@ -48,7 +48,7 @@ export function Home() {
       {start && <a class="btn primary home-start" href={`#${start.path}`}>Start</a>}
       <div class="home-columns">
         <section><h2>Today</h2>
-          {reviews.map((module) => <a class="home-row" href={`#/m/${module.id}/review`} key={module.id}><i class="module-dot" style={themeStyle(themeFor({ short: module.short }))} /><span>{module.toDo ? `${reviewLabel(module)} · ${module.toDo} to do` : `${module.short} reviews done`}</span><span>{module.toDo ? fmtMin(module.toDo) : '✓'}</span></a>)}
+          {reviews.map((module) => <a class="home-row" href={`#/m/${module.id}/review`} key={module.id}><i class="module-dot" style={themeStyle(themeFor({ short: module.short }))} /><span>{module.toDo ? `${reviewLabel(module)} · ${module.toDo} to do` : `${module.short} reviews done`}</span><span>{module.toDo ? fmtMin(reviewMinutes(module)) : '✓'}</span></a>)}
           {tasks.map((task) => <a class="home-row" href={`#${task.path}`} key={task.key}><i class="module-dot" style={themeStyle(themeFor({ short: task.short }))} /><span>{task.label}</span><span>{task.done ? '✓' : fmtMin(task.minutes)}</span></a>)}
           {!tasks.length && !reviews.length && <p class="muted">Today’s target is complete.</p>}
         </section>

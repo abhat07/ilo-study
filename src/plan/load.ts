@@ -41,13 +41,14 @@ export async function loadPlan(now = Date.now()): Promise<Plan> {
       lectureOverview(m.id), byModule('ilos', m.id), byModule('items', m.id), byModule('attempts', m.id),
     ]);
     const im = new Map(items.map((i) => [i.id, i]));
+    const { dueNow, dueMinutes } = reviewCounts(items.filter(ok), attempts, now); // the same count as Home
     const taught = new Set(attempts.flatMap((a) => a.iloIds));
     mods.push({
       id: m.id,
       short: m.short,
       exam: await examDate(m.id),
       lectures: (await plannedLectures(m.id, rows)).lectures,
-      due: reviewCounts(items.filter(ok), attempts, now).dueNow, // the same count as Home
+      due: dueNow, dueMinutes,
       weak: ilos.filter((i) => taught.has(i.id)).map((i) => ({
         id: i.id, text: i.text, mastery: estimateMastery(attempts.filter((a) => a.iloIds.includes(i.id)), im).value,
       })),
