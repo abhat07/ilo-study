@@ -4,7 +4,7 @@ import { byModule, db, kvGet, notifyChange } from '../db';
 import { BOSS_PREFIX, BOSS_SIZE, bossStatus, pickBoss, type BossRec } from '../engine/boss';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
 import { syncNow } from '../sync/sync';
-import { loadValley } from '../valley/state';
+import { GOT_PREFIX, loadValley, type Rec } from '../valley/state';
 import type { Ilo, Item, Lecture } from '../types';
 import { Spinner, TopBar, go, useLive } from './common';
 import { confetti } from './fun';
@@ -32,6 +32,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
   const [msg, setMsg] = useState('');
   const [picks, setPicks] = useState<Item[]>([]);
   const [k, setK] = useState(0);
+  const [held, setHeld] = useState(false); // won, but the valley has no room for its animal yet
   const [ilos, setIlos] = useState<Map<string, Ilo>>(new Map());
   const [lecture, setLecture] = useState<Lecture | null>(null);
   const scores = useRef<number[]>([]);
@@ -79,6 +80,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
     if (won) await loadValley().catch(console.warn); // bosses count from the day the valley starts, so it has to have started before this win is saved
     await save(won);
     if (won) await loadValley().catch(console.warn); // brings the animal
+    if (won) setHeld((await kvGet<Rec | null>(`${GOT_PREFIX}boss:${lectureId}`, null))?.id === '');
     if (ctx.current) await endSession(ctx.current);
     notifyChange();
     void syncNow('boss');
@@ -114,7 +116,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
         {phase === 'won' && (
           <div class="card center boss-card">
             <h2>Boss beaten!</h2>
-            <p>All {BOSS_SIZE} right. A new animal has joined your valley.</p>
+            <p>All {BOSS_SIZE} right. {held ? 'Your valley is full, so its animal is waiting for room.' : 'A new animal has joined your valley.'}</p>
             <button class="btn primary big" onClick={() => go('/valley')}>See your valley</button>
             <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>
           </div>

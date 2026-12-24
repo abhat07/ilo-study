@@ -5,7 +5,8 @@
  *   valley:lec:<lectureId>  {at, id, how}   a lecture reached 100%, now or in the days of the reef
  *   valley:pick:<level>     {at, id, how}   what you chose at that level-up
  *   valley:got:<event>      {at, id, how}   a streak, target, night, boss, module, season or XP reward (xp:<n>, the nth 500 XP)
- * `id` is a species, or `landmark:<id>`. "Start again" removes records from before the reset, like everything else that
+ * `id` is a species, or `landmark:<id>`, or empty while the reward waits for room; `upd` is when it was let in after waiting, at most one a day,
+ * so that the rewards saved up can't take a whole batch of new kinds at once. "Start again" removes records from before the reset, like everything else that
  * came from answering; the next load then writes a new start.
  */
 import { byModule, db, ensureModules, notifyChange, sortedModules } from '../db';
@@ -31,7 +32,7 @@ const STREAKS = [3, 7, 14, 30, 60, 100], TARGETS = [3, 7, 14, 21], NIGHTS = [20,
 /** XP earned since the valley opened that brings one animal. */
 export const XP_STEP = 500;
 
-export interface Rec { at: number; id: string; how: string }
+export interface Rec { at: number; id: string; how: string; upd?: number }
 /** Something earned that may not be saved yet. `place`: a landmark, unless you already have it; then an animal. */
 interface Due { key: string; how: string; at?: number; module?: Ready['module']; rare?: boolean; place?: string; only?: string; /** the nth 500 XP: see xpPick */ xp?: number }
 
@@ -40,8 +41,10 @@ export interface Owned { animal: Animal; count: number; how: string[] }
 export interface ValleyState {
   owned: Owned[];
   places: { place: Landmark; how: string }[];
-  /** level-ups whose choice hasn't been made yet */
+  /** level-ups whose choice hasn't been made yet, and that have something to choose from */
   pending: number[];
+  /** rewards earned that there is no room for yet, level-ups included */
+  waiting: number;
   creatures: number;
   /** XP still to earn before the next animal; nothing once the valley is full */
   toNext?: number;
@@ -68,16 +71,16 @@ export function homeOf(short: string, id = ''): Ready['module'] | undefined {
 const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const turned = <T>(list: T[], seed: string): T[] => { const k = list.length ? hash(seed) % list.length : 0; return [...list.slice(k), ...list.slice(0, k)]; };
 
-/** Best first: a new animal (of the wanted rarity if there is one), then a herd the world still has room for, then any. */
+/** Those the world has room for, best first: a new animal (of the wanted rarity if there is one), then one more of a kind you have. The module's own come before the other's. */
 export function ranked(seed: string, have: Map<string, number>, o: { module?: Ready['module']; rare?: boolean } = {}): Animal[] {
   const n = (a: Animal) => have.get(a.id) ?? 0;
-  const rank = (a: Animal) => (!n(a) ? (o.rare === undefined || o.rare === (a.rarity === 'rare') ? 0 : 1) : n(a) < a.room ? 2 : 3);
-  return turned(ANIMALS.filter((a) => !o.module || MODULE.get(a.id) === o.module), seed).sort((a, b) => rank(a) - rank(b));
+  const rank = (a: Animal) => (!n(a) ? (o.rare === undefined || o.rare === (a.rarity === 'rare') ? 0 : 1) : 2) + (o.module && MODULE.get(a.id) !== o.module ? 3 : 0);
+  return turned(ANIMALS.filter((a) => n(a) < a.room), seed).sort((a, b) => rank(a) - rank(b));
 }
 
 /**
  * What the nth 500 XP brings: a new kind when n is odd (Genetics and AMB in turn), one more for a herd you have when it is
- * even, and the other of the two when there is none. Nothing once every kind is here and every herd is full.
+ * even, and the other of the two when there is none. Nothing once every kind is here and every herd is full: `pick` then fills any other room.
  */
 export function xpPick(n: number, have: Map<string, number>): string | undefined {
   const count = (a: Animal) => have.get(a.id) ?? 0, list = turned(ANIMALS, `xp:${n}`), turn = Math.floor(n / 2) % 2 ? 'AMB' : 'GEN';
@@ -92,6 +95,13 @@ export function offersFor(level: number, have: Map<string, number>): (Animal | L
   return [...places, ...ranked(`pick:${level}`, have)].slice(0, 3);
 }
 export const offerId = (o: Animal | Landmark) => ('group' in o ? o.id : PLACE + o.id);
+
+/** What a reward brings now, or nothing if the world has no room for it. */
+function pick(e: Due, have: Map<string, number>): string | undefined {
+  if (e.place && !have.has(PLACE + e.place)) return PLACE + e.place;
+  if (e.only && (have.get(e.only) ?? 0) < (BY_ID.get(e.only)?.room ?? 0)) return e.only;
+  return (e.xp && xpPick(e.xp, have)) || ranked(e.key, have, e)[0]?.id;
+}
 
 type Kv = [string, Rec][];
 async function kvPrefix<T>(prefix: string): Promise<[string, T][]> {
@@ -115,13 +125,18 @@ async function save(due: Due[], now: number): Promise<Kv> {
   if (!had.has(START_KEY)) await store.put({ at: now }, START_KEY);
   for (const e of due) {
     if (had.has(e.key)) continue;
-    const id = e.xp ? xpPick(e.xp, have) : e.place && !have.has(PLACE + e.place) ? PLACE + e.place : e.only ?? ranked(e.key, have, e)[0].id;
-    if (!id) continue; // the valley is full: not saved, so it comes when there is a new kind or more room
-    const rec: Rec = { at: e.at ?? now, id, how: e.how };
+    const id = pick(e, have) ?? '', rec: Rec = { at: e.at ?? now, id, how: e.how }; // no room: saved as earned, and it waits
     await store.put(rec, e.key);
     have.set(id, (have.get(id) ?? 0) + 1);
     had.add(e.key);
     out.push([e.key, rec]);
+  }
+  const waits = recs.filter(([, r]) => r.id === '').sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1))[0];
+  const next = waits && !recs.some(([, r]) => r.upd && dayKey(r.upd) === dayKey(now)) && ranked(waits[0], have)[0];
+  if (next) {
+    const rec: Rec = { ...waits[1], id: next.id, upd: now }; // sync keeps the later `upd` of two copies
+    await store.put(rec, waits[0]);
+    out.push([waits[0], rec]);
   }
   await store.transaction.done;
   if (out.length) { notifyChange(); announce(out); }
@@ -131,11 +146,12 @@ async function save(due: Due[], now: number): Promise<Kv> {
 const nameOf = (id: string) => landmarkFor(id)?.name ?? animalFor(id)?.name ?? '';
 /** One message for each arrival, or a single one when several come together. */
 export function newsFor(recs: Kv): string[] {
-  const seen = recs.filter(([, r]) => nameOf(r.id));
+  const seen = recs.filter(([, r]) => nameOf(r.id)), waits = recs.filter(([, r]) => r.id === '').length;
+  const held = waits ? [`Your valley is full, so ${waits === 1 ? 'this reward is' : `${waits} rewards are`} waiting for room`] : [];
   const animals = seen.filter(([, r]) => animalFor(r.id)), lectures = animals.every(([k]) => k.startsWith(LEC_PREFIX));
   if (animals.length > 2) return [`<b>${animals.length} animals</b> have arrived in your valley${lectures ? " for the lectures you've finished" : ''}`,
-    ...seen.filter(([, r]) => landmarkFor(r.id)).map(([, r]) => `New landmark: <b>${nameOf(r.id)}</b>`)];
-  return seen.map(([, r]) => (landmarkFor(r.id) ? `New landmark: <b>${nameOf(r.id)}</b>` : `New in your valley: <b>${nameOf(r.id)}</b>`));
+    ...seen.filter(([, r]) => landmarkFor(r.id)).map(([, r]) => `New landmark: <b>${nameOf(r.id)}</b>`), ...held];
+  return [...seen.map(([, r]) => (landmarkFor(r.id) ? `New landmark: <b>${nameOf(r.id)}</b>` : `New in your valley: <b>${nameOf(r.id)}</b>`)), ...held];
 }
 function announce(recs: Kv) {
   const news = newsFor(recs);
@@ -225,12 +241,14 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
     if (o) { o.count++; if (!o.how.includes(r.how)) o.how.push(r.how); } else owned.set(r.id, { animal, count: 1, how: [r.how] });
   }
   const picked = new Set(recs.filter(([k]) => k.startsWith(PICK_PREFIX)).map(([k]) => Number(k.slice(PICK_PREFIX.length))));
-  const pending: number[] = [];
-  for (let l = before.level.level + 1; l <= g.level.level; l++) if (!picked.has(l)) pending.push(l);
+  const levels: number[] = [];
+  for (let l = before.level.level + 1; l <= g.level.level; l++) if (!picked.has(l)) levels.push(l);
   const keys = new Set(recs.map(([k]) => k)), counts = new Map([...owned].map(([id, o]) => [id, o.count]));
+  const all = new Map([...counts, ...places.map((p) => [PLACE + p.place.id, 1] as const)]), pending = levels.filter((l) => offersFor(l, all).length);
+  const waiting = recs.filter(([, r]) => r.id === '').length + levels.length - pending.length;
   let n = 1;
   while (keys.has(`${GOT_PREFIX}xp:${n}`)) n++;
-  return { owned: [...owned.values()], places, pending, toNext: xpPick(n, counts) ? Math.max(1, n * XP_STEP - xp) : undefined, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
+  return { owned: [...owned.values()], places, pending, waiting, toNext: ranked('', counts).length ? Math.max(1, n * XP_STEP - xp) : undefined, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
     weather: weatherFrom(items.filter(await reviewable()), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
     notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)) };
 }

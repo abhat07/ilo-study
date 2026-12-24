@@ -25,6 +25,9 @@ const idOf = (list: { id: string; short: string }[], what: string) => list.find(
 const home = (id: string) => READY.find((r) => r.id === id)?.module;
 const done = (n: number, tag: string) => Array.from({ length: n }, (_, i) => ({ lecture: { id: `${tag}${i}`, iloIds: ['o'] }, st: { done: true } }));
 
+const ROOM = READY.reduce((s, r) => s + r.room, 0);
+/** Every place taken, but for `free` of the first kind named. */
+const fill = async (free: Record<string, number> = {}) => { for (const r of READY) for (let i = 0; i < r.room - (free[r.id] ?? 0); i++) await put(`valley:lec:${r.id}${i}`, { at: NOW, id: r.id, how: '' }); };
 const box = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => box.set(k, v), removeItem: (k: string) => box.delete(k) };
 beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
@@ -64,18 +67,18 @@ describe('who is drawn', () => {
 });
 
 describe('arrivals', () => {
-  it('a lecture brings an animal of its own module, new ones first, every third one rare, then herds the world has room for', () => {
+  it('a lecture brings an animal of its own module, new ones first, every third one rare, then any with room, then nothing', () => {
     for (const module of ['GEN', 'AMB'] as const) {
       const have = new Map<string, number>(), mine = READY.filter((r) => r.module === module), room = mine.reduce((s, r) => s + r.room, 0);
-      for (let i = 0; i < 25; i++) {
+      for (let i = 0; i < ROOM; i++) {
         const a = ranked(`lecture ${i}`, have, { module, rare: i % 3 === 2 })[0];
-        expect(home(a.id)).toBe(module);
+        expect(home(a.id) === module).toBe(i < room);
         if (i === 2) expect(a.rarity).toBe('rare');
         if (i < mine.length) expect(have.has(a.id)).toBe(false);
-        else if (i < room) expect(have.get(a.id)!).toBeLessThan(a.room);
+        expect(have.get(a.id) ?? 0).toBeLessThan(a.room);
         have.set(a.id, (have.get(a.id) ?? 0) + 1);
       }
-      expect([...have.values()].reduce((s, n) => s + n, 0)).toBe(25); // nothing is lost once the world is full
+      expect(ranked('one more', have, { module })).toEqual([]);
     }
   });
   it('finished lectures from before arrive with their own date, in one message; past streaks, levels and bosses do not count', async () => {
@@ -180,12 +183,49 @@ describe('an arrival every 500 XP', () => {
     A.stores.kv = [row('valley:got:xp:1', { at: 90, id: 'stegosaurus', how: '' })]; B.stores.kv = [row('valley:got:xp:1', { at: 95, id: 'diplodocus', how: '' }), row('valley:got:xp:2', { at: 99, id: 'triceratops', how: '' })];
     for (const m of [mergeSnapshots(A, B), mergeSnapshots(B, A)]) expect(Object.fromEntries(m.stores.kv.map((k) => [k.key, (k.value as Rec).id]))).toEqual({ 'valley:got:xp:1': 'stegosaurus', 'valley:got:xp:2': 'triceratops' });
   });
-  it('saves nothing once the valley is full', async () => {
-    await mods(); await put(START_KEY, { at: NOW });
-    for (const r of READY) for (let i = 0; i < r.room; i++) await put(`valley:lec:${r.id}${i}`, { at: NOW, id: r.id, how: '' });
+  it('fills every place, not only the herds', async () => {
+    await mods(); await put(START_KEY, { at: NOW }); await fill({ baryonyx: 1 });
+    await answers([NOW + 60_000], 20);
+    expect((await loadValley(undefined, NOW + DAY / 24)).owned.find((o) => o.animal.id === 'baryonyx')!.count).toBe(2);
+  });
+});
+
+describe('a full valley', () => {
+  const later = NOW + DAY / 24;
+  it('saves what you earn as waiting, shows no more animals than there is room for, and offers no choice it cannot show', async () => {
+    const g = idOf(await mods(), GEN); await put(START_KEY, { at: NOW }); await fill();
     await answers([NOW + 60_000], 40);
-    const v = await loadValley(undefined, NOW + DAY / 24);
-    expect(await xpKeys()).toEqual([]); expect(v.toNext).toBeUndefined(); expect(v.creatures).toBe(READY.reduce((s, r) => s + r.room, 0));
+    await recordFinishedLectures(g, done(1, 'late'));
+    await put('reef:boss:X', { at: NOW, upd: later, won: true, used: [] });
+    const v = await loadValley(undefined, later), got = await kv('valley:got:');
+    expect(got['valley:got:boss:X'].id).toBe(''); expect(got['valley:got:bosses:1'].id).toBe('landmark:fossil-cliff');
+    expect((await kv('valley:lec:late'))['valley:lec:late0'].id).toBe('');
+    expect([v.creatures, v.toNext]).toEqual([ROOM, undefined]);
+    for (const l of v.pending) expect(offersFor(l, countsOf(v)).every((o) => !('group' in o))).toBe(true); // landmarks only
+    expect(v.waiting).toBe(Object.values({ ...got, ...(await kv('valley:lec:late')) }).filter((r) => !r.id).length + v.game.level.level - 1 - v.pending.length);
+    expect((await loadValley(undefined, later)).waiting).toBe(v.waiting);
+    expect(newsFor([['valley:got:boss:X', got['valley:got:boss:X']]])).toEqual(['Your valley is full, so this reward is waiting for room']);
+  });
+  it('lets the ones that waited in one a day, oldest first, however often it is opened', async () => {
+    await mods(); await put(START_KEY, { at: NOW }); await fill({ triceratops: 3 });
+    for (const [i, k] of ['a', 'b', 'c', 'd'].entries()) await put(`valley:got:${k}`, { at: NOW - 9 + i, id: '', how: 'x' });
+    const inside = async (now: number) => { await Promise.all([loadValley(undefined, now), loadValley(undefined, now)]); await loadValley(undefined, now + 1000); return Object.entries(await kv('valley:got:')).filter(([, r]) => r.id === 'triceratops').map(([k]) => k.slice(-1)).sort().join(''); };
+    expect(await inside(NOW)).toBe('a'); expect(await inside(NOW + DAY)).toBe('ab'); expect(await inside(NOW + 2 * DAY)).toBe('abc');
+    expect(await inside(NOW + 3 * DAY)).toBe('abc'); // full again
+    expect((await kv('valley:got:a'))['valley:got:a']).toEqual({ at: NOW - 9, id: 'triceratops', how: 'x', upd: NOW });
+  });
+  it('sync keeps an animal that has come in over the copy that still waits', () => {
+    const A = emptySnapshot(), B = emptySnapshot(), key = 'valley:got:a';
+    A.stores.kv = [{ key, value: { at: 5, id: '', how: 'x' } }]; B.stores.kv = [{ key, value: { at: 5, id: 'triceratops', how: 'x', upd: 9 } }];
+    for (const m of [mergeSnapshots(A, B), mergeSnapshots(B, A)]) expect((m.stores.kv.find((k) => k.key === key)!.value as Rec).id).toBe('triceratops');
+  });
+  it('two exam runs bring a Therizinosaurus and another animal, both with room', async () => {
+    const at = new Date(2027, 0, 11, 12).getTime(), list = await mods(); await put(START_KEY, { at: at - 30 * DAY });
+    await answers(Array.from({ length: 10 }, (_, i) => at - i * DAY), 20);
+    await loadValley(undefined, at);
+    const runs = Object.entries(await kv('valley:got:season:exam')).map(([, r]) => r.id);
+    expect(list.length).toBeGreaterThan(1); expect(runs).toHaveLength(2); expect(new Set(runs).size).toBe(2);
+    expect((await loadValley(undefined, at)).owned.every((o) => o.count <= o.animal.room)).toBe(true);
   });
 });
 

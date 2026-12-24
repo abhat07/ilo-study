@@ -96,6 +96,8 @@ function World({ state }: { state?: ValleyState }) {
           <h1>Your valley</h1>
           <p>{state.creatures ? `${state.creatures} ${state.creatures === 1 ? 'animal' : 'animals'}` : EMPTY}</p>
           {state.toNext && <p class="small">{state.toNext} XP to the next one</p>}
+          {!state.toNext && <p class="small">Your valley is full</p>}
+          {state.waiting > 0 && <p class="small">{state.waiting} {state.waiting === 1 ? 'reward' : 'rewards'} waiting{state.toNext ? ', one comes in a day' : ' for room'}</p>}
           {notice && <p class="small">{notice.short}</p>}
           {scene.missing.length > 0 && <p class="small">Some animals couldn't load. They come back when you're online.</p>}
           <button class="btn sm" aria-expanded={panel?.kind === 'list'} onClick={() => { scene.gaze.look(); setPanel(panel?.kind === 'list' ? undefined : { kind: 'list' }); }}>Who lives here</button>
@@ -170,10 +172,11 @@ function More({ state }: { state: ValleyState }) {
     {!state.notes.length && <p class="muted small">Every {SECTIONS_PER_NOTE} lesson sections you finish leave a note here.</p>}
     {state.notes.length > 0 && <ol class="valley-notes" reversed>{[...state.notes].reverse().map((n) => <li key={n.n}>{n.memory}</li>)}</ol>}
     <details class="small"><summary>How animals arrive</summary><ul>
-      <li>Every lecture you finish brings one. Every third one is rarer.</li>
+      <li>Every lecture you finish brings one. Every third one is a rare kind, while there are any you don't have.</li>
       <li>Every level-up lets you choose one of three.</li>
       <li>Every {XP_STEP} XP brings one: a new kind, then another for one of your herds, until the valley is full.</li>
-      <li>Beating a lecture boss brings a rarer one.</li>
+      <li>Rewards you earn while it is full wait, and come in one a day when there is room.</li>
+      <li>Beating a lecture boss brings one: a rare kind, while there are any you don't have.</li>
       <li>Streaks of 3, 7, 14, 21, 30, 60 and 100 days, and 3, 7, 14 and 21 days in a row on target, bring one each.</li>
       <li>So do answers at night (20, 60, 120, 200 and 300 of them) and seasonal events.</li>
       <li>Landmarks come from a 10-day streak, a week on target, your first boss, a finished module and some level-ups.</li>

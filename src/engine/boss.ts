@@ -1,5 +1,5 @@
 /**
- * Boss quiz: after you finish a lecture, its 5 hardest questions in one go. All 5 right wins a rare valley animal.
+ * Boss quiz: after you finish a lecture, its 5 hardest questions in one go. All 5 right wins a valley animal: a rare kind while there are any you don't have.
  * Miss one and the boss is back the next day with a fresh set (questions not used last time, where
  * the lecture has enough). Answers count like any other answer (schedule, mastery, XP).
  *

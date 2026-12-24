@@ -672,10 +672,14 @@ can drift. The rules reward good learning:
 A Mesozoic valley in 3D that fills with animals as you study. The land is complete from the first day; you earn who
 lives in it. There are 20 kinds of animal so far, each with one true fact. Click one to follow it and read about it.
 
-* **Lectures.** Each lecture you finish brings an animal, and every third one of a module a rarer one. Lectures finished
+* **Lectures.** Each lecture you finish brings an animal, and every third one of a module a rare kind while
+  there are any you don't have. One module's lectures use the other's places when its own are full. Lectures finished
   before the valley opened bring theirs too, announced in one message. A later wrong answer never takes one away.
 * **Every 500 XP** brings an animal: a new kind one time (Genetics and AMB in turn), another member for a herd you own the
-  next. If one of those has run out you get the other, and it stops when the valley is full. The card shows the XP left.
+  next. If one of those has run out you get the other. The card shows the XP left.
+* **When the valley is full**, a reward is saved without an animal (`id` empty) and the card counts it as waiting. When
+  there is room, one that waited comes in a day, so they can't take a batch of new kinds at once. New rewards don't wait,
+  and level-up choices come back together, as you make those yourself.
 * **Level-ups** let you choose one of three. The offers are the same on every device.
 * **Streaks** of 3, 7, 14, 21, 30, 60 and 100 days, **target streaks** of 3, 7, 14 and 21 days, a beaten **lecture boss**,
   five bosses, and **night answers** (20, 60, 120, 200 and 300 given between sunset and sunrise) each bring one.
@@ -702,7 +706,8 @@ it. Animals are never harmed or lost.
 * **Meteor shower**, nights 3–7 after the November and December full moons (3 goal days). Shooting stars after dark.
 * **Winter aurora**, 19–23 Dec (3 goal days). Green light in the night sky.
 * **New Year lights**, 31 Dec–2 Jan (2 goal days). Shooting stars.
-* **Exam run**, the 2 weeks before each exam (7 goal days). Brings a Therizinosaurus.
+* **Exam run**, the 2 weeks before each exam (7 goal days). Brings a Therizinosaurus, or another animal if you
+  already have it.
 
 **Field notes.** Every 10 lesson sections you finish leave a note under **Who lives here**: which topics, how many answers
 and how many right, and the hardest step.

@@ -59,7 +59,7 @@ export function computeWeek(attempts: Attempt[], rewards: [string, Rec][], start
     days,
     bestDay: best,
     lectures: rewards.filter(([k, r]) => k.startsWith(LEC_PREFIX) && inWeek(r.at)).length,
-    arrivals: rewards.filter(([, r]) => inWeek(r.at)).flatMap(([, r]) => { const x = animalFor(r.id) ?? landmarkFor(r.id); return x ? [{ id: r.id, name: x.name, fact: x.fact }] : []; }),
+    arrivals: rewards.filter(([, r]) => inWeek(r.upd ?? r.at)).flatMap(([, r]) => { const x = animalFor(r.id) ?? landmarkFor(r.id); return x ? [{ id: r.id, name: x.name, fact: x.fact }] : []; }),
   };
 }
 

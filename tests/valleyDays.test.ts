@@ -18,7 +18,7 @@ beforeEach(() => { box.clear(); (globalThis as any).indexedDB = new IDBFactory()
 
 const attempt = (at: number, itemId = 'i', score = 1) => ({ id: `${itemId}-${at}`, itemId, moduleId: 'm', sessionId: 's', at, score, response: 'x', confidence: 3, mark: { by: 'auto' } }) as unknown as Attempt;
 const state = (more: Record<string, unknown> = {}) => ({
-  game: { streakInfo: { repair: null } }, weather: { level: 0, due: 0, missed: 0 }, season: seasonStatus(NOW, new Map(), []), ...more,
+  game: { streakInfo: { repair: null } }, weather: { level: 0, due: 0, missed: 0 }, season: seasonStatus(NOW, new Map(), []), owned: [], toNext: 100, ...more,
 }) as unknown as ValleyState;
 
 describe('weather', () => {
@@ -52,6 +52,10 @@ describe('notices', () => {
     }
     const exams = [{ short: 'GEN', at: new Date(2026, 5, 10).getTime() }], at = new Date(2026, 5, 1, 12).getTime();
     expect(noticesFor(state({ season: seasonStatus(at, new Map(), exams) }), at)[0].text).toContain('a Therizinosaurus arrives');
+    const both = seasonStatus(at, new Map(), [...exams, { short: 'AMB', at: exams[0].at + 2 * DAY }]), texts = (more = {}) => noticesFor(state({ season: both, ...more }), at).map((n) => n.text);
+    expect(texts().map((t) => t.includes('a Therizinosaurus arrives'))).toEqual([true, false]); // room for one, so only one run promises it
+    expect(texts({ owned: [{ animal: { id: 'therizinosaurus', room: 1 }, count: 1 }] }).join()).not.toContain('Therizinosaurus');
+    expect(texts({ toNext: undefined }).every((t) => t.includes('kept until there is room'))).toBe(true);
   });
 });
 

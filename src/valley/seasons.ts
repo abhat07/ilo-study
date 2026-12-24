@@ -6,7 +6,7 @@ const FULL_MOON_REF=Date.UTC(2000,0,21,4,40);
 const SYNODIC=29.530588853*DAY;
 export type SeasonEffect='spawn'|'glow'|'bursts'|'exam';
 export interface SeasonEvent {
- id:string; name:string; desc:string; from:number; to:number; effect:SeasonEffect; /** a particular animal; otherwise any that is ready */ visitor?:string; need:number;
+ id:string; name:string; desc:string; from:number; to:number; effect:SeasonEffect; /** a particular animal, while there is room for it; otherwise any that is ready */ visitor?:string; need:number;
 }
 const midnight=(t:number)=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime();};
 const day=(y:number,m:number,d:number)=>new Date(y,m,d).getTime();
