@@ -28,6 +28,9 @@ export function groupOf(i: Keyed): string | undefined {
 /** The point a question reviews (itself when it isn't grouped). */
 export const pointOf = (i: Keyed) => groupOf(i) ?? i.id;
 
+/** The one idea a question tests: its lesson step, or its point when it has no step. */
+export const ideaOf = (i: Keyed) => (i.sectionId && (i.pointIndex ?? -1) >= 0 ? stepKey(i.sectionId, i.pointIndex!) : i.point ?? i.id);
+
 /** Each point's schedule: its most-answered question's card (a group's cards agree once they've been answered or synced). */
 export function pointCards(items: Item[]): Map<string, Item['card']> {
   const best = new Map<string, Item>();

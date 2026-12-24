@@ -2,7 +2,8 @@
  * Session engine. The app decides what comes next; the student only chose the module.
  *  - due reviews first (spaced repetition), then new questions on the weakest ILOs
  *  - interleaved: avoids the same ILO twice in a row and the same lecture back-to-back
- *  - items answered wrong come back once later in the same session
+ *  - a wrong answer comes back later in the same session, through another question on the same idea if there is one
+ *  - a missed idea is asked first at its subtopic's next review
  *  - ILOs you tend to mix up (engine/confusion.ts) are asked back to back, so you have to tell them apart
  */
 import { parseNumber } from './itemText';
@@ -10,7 +11,7 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
 import { estimateMastery } from './mastery';
 import { endOfToday, isDue, retrievability, review } from './scheduler';
-import { dueKeys, groupOf, pointCards, pointOf, joinSubtopics } from '../learn/points';
+import { dueKeys, groupOf, ideaOf, pointCards, pointOf, joinSubtopics } from '../learn/points';
 import { levelFor } from './generate';
 import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
@@ -28,6 +29,8 @@ export interface SessionCtx {
   record: SessionRecord;
   served: string[]; // item ids in order
   retry: { itemId: string; after: number }[];
+  /** the question now on screen, when it stands in for a missed one on the same idea: a retry, not a fresh answer */
+  swapped?: string;
   /** limit the session to some questions (e.g. one lecture's recap) */
   filter?: (i: Item) => boolean;
   /** questions picked to follow one on an ILO you mix up with theirs: item id -> that ILO */
@@ -99,6 +102,32 @@ export function stuckPoints(items: Item[], attempts: Attempt[]): Map<string, Map
   return out;
 }
 
+/** An answer under this leaves its idea missed: the next review of its subtopic asks about it. */
+export const MISSED_UNDER = 0.6;
+/** A missed idea is cleared by this or better on a later review. */
+export const CLEARED_AT = 0.5;
+
+/** Missed ideas not yet cleared: idea -> when it was last asked, and the question asked. */
+export function missedIdeas(items: Item[], attempts: Attempt[]): Map<string, { at: number; itemId: string }> {
+  const byItem = new Map<string, Attempt[]>();
+  for (const a of attempts) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
+  const hist = new Map<string, Map<string, { a: Attempt; itemId: string }>>();
+  for (const i of items) {
+    const h = hist.get(ideaOf(i)) ?? new Map();
+    for (const a of historyOf(i, byItem)) if (!h.has(a.id) || i.status === 'active') h.set(a.id, { a, itemId: i.id });
+    hist.set(ideaOf(i), h);
+  }
+  const out = new Map<string, { at: number; itemId: string }>();
+  for (const [k, h] of hist) {
+    for (const { a, itemId } of [...h.values()].sort((p, q) => p.a.at - q.a.at)) {
+      if (a.retry || a.elaboration || a.disputed) continue; // a same-day retry doesn't show it has stuck
+      if (a.score < (out.has(k) ? CLEARED_AT : MISSED_UNDER) || (a.hinted && out.has(k))) out.set(k, { at: a.at, itemId });
+      else out.delete(k);
+    }
+  }
+  return out;
+}
+
 /** Pure selection so it can be unit-tested. */
 export function selectNext(
   items: Item[],
@@ -108,6 +137,7 @@ export function selectNext(
   now = new Date(),
   confusable: Map<string, Set<string>> = new Map(),
   stuck: Map<string, Map<string, number>> = new Map(),
+  missed: Map<string, { at: number; itemId: string }> = new Map(),
 ): Item | null {
   const byId = new Map(items.map((i) => [i.id, i]));
   const n = ctx.served.length;
@@ -127,10 +157,10 @@ export function selectNext(
     const it = byId.get(r.itemId);
     if (it?.status !== 'active') return undefined;
     const misses = stuck.get(pointOf(it));
-    if (!misses) return it;
-    if (!ctx.review) return undefined;
-    const rank = (x: Item) => (misses.get(x.id) ?? 0) + (x.id === it.id ? 0.5 : 0); // ties go to a different question
-    return items.filter((x) => x.status === 'active' && pointOf(x) === pointOf(it)).sort((a, b) => rank(a) - rank(b))[0];
+    if (misses && !ctx.review) return undefined;
+    // another question on the same idea if there is one: the least missed when stuck, else the least practised
+    const others = items.filter((x) => x.status === 'active' && x.id !== it.id && ideaOf(x) === ideaOf(it));
+    return others.sort((a, b) => (misses?.get(a.id) ?? 0) - (misses?.get(b.id) ?? 0) || a.seenCount - b.seenCount)[0] ?? it;
   };
   const retries = ctx.retry.map((r) => ({ after: r.after, it: retryItem(r) })).filter((r) => !!r.it) as { after: number; it: Item }[];
   const ready = retries.find((r) => r.after <= n)?.it;
@@ -139,13 +169,20 @@ export function selectNext(
   // one question per point a session; a point you've answered offers only its least-answered question (they take turns)
   const served = new Set(ctx.served.map((id) => (byId.get(id) ? pointOf(byId.get(id)!) : id)));
   const answered = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
+  // a missed idea comes first, the one waiting longest, through a different question if it has one
+  const focus = new Map<string, string>();
+  for (const it of items) {
+    const k = ideaOf(it), g = pointOf(it), m = missed.get(k), f = focus.get(g);
+    if (it.status === 'active' && m && (!f || m.at < missed.get(f)!.at)) focus.set(g, k);
+  }
+  const offIdea = (x: Item) => { const f = focus.get(pointOf(x)); return !f ? 0 : ideaOf(x) !== f ? 2 : missed.get(f)!.itemId === x.id ? 1 : 0; };
   const turn = new Map<string, Item>();
   for (const it of items) {
     const g = groupOf(it);
     if (!g || it.status !== 'active') continue;
     const t = turn.get(g);
     const miss = (x: Item) => stuck.get(g)?.get(x.id) ?? 0; // a stuck point asks its least-missed question
-    if (!t || miss(it) < miss(t) || (miss(it) === miss(t) && (it.seenCount < t.seenCount || (it.seenCount === t.seenCount && hashStr(it.id + n) < hashStr(t.id + n))))) turn.set(g, it);
+    if (!t || (offIdea(it) - offIdea(t) || miss(it) - miss(t) || it.seenCount - t.seenCount || hashStr(it.id + n) - hashStr(t.id + n)) < 0) turn.set(g, it);
   }
   const cards = pointCards(items);
   const examSlot = (n + 1) % EXAM_SLOT_EVERY === 0;
@@ -202,7 +239,7 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   }
   const confusable = confusablePairs(attempts, all);
   const stuck = stuckPoints(all, attempts);
-  const it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck);
+  const it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck, missedIdeas(all, attempts));
   if (it) {
     const point = pointOf(it);
     ctx.fix = stuck.has(point) && !ctx.reread?.some((id) => pointOf(all.find((x) => x.id === id) ?? { id }) === point) ? it.id : undefined; // one fix-it round a point
@@ -210,7 +247,9 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
     const prev = all.find((x) => x.id === ctx.served[ctx.served.length - 1]);
     const partner = prev?.iloIds.find((x) => it.iloIds.some((y) => confusable.get(y)?.has(x)));
     if (partner) (ctx.paired ??= {})[it.id] = partner;
-    ctx.retry = ctx.retry.filter((r) => r.itemId !== it.id && !(ctx.review && pointOf(all.find((x) => x.id === r.itemId) ?? it) === point));
+    const missOf = (r: { itemId: string }) => all.find((x) => x.id === r.itemId) ?? it;
+    ctx.swapped = ctx.retry.some((r) => r.itemId !== it.id && ideaOf(missOf(r)) === ideaOf(it)) ? it.id : undefined;
+    ctx.retry = ctx.retry.filter((r) => ideaOf(missOf(r)) !== ideaOf(it) && !(ctx.review && pointOf(missOf(r)) === point));
     if (ctx.review) {
       const open = dueKeys(items, endOfToday());
       ctx.left = Math.min(open.size, Math.max(0, room)) + ctx.retry.length + (open.has(point) ? 0 : 1);
@@ -311,7 +350,7 @@ export async function recordAttempt(
   // (a module review re-asks by point, maybe through a different question, so it counts its own tries)
   const point = pointOf(it);
   const tries = ctx.tries?.[point] ?? 0;
-  const isRetry = ctx.review ? tries > 0 : !!prev && prev.sessionId === ctx.record.id && prev.score < 0.7 && !prev.retry;
+  const isRetry = ctx.review ? tries > 0 : ctx.swapped === it.id || !!prev && prev.sessionId === ctx.record.id && prev.score < 0.7 && !prev.retry;
   const attempt: Attempt = {
     id: uid('at_'),
     itemId: it.id,
