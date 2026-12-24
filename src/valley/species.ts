@@ -23,7 +23,7 @@ export const SPECIES: Species[] = [
     ['carcharodontosaurus', 'Carcharodontosaurus', 'Late Cretaceous, about 100–94 Ma', 'Kem Kem beds, Morocco', 'It is named after the great white shark, Carcharodon, because its teeth were flat and serrated in much the same way.', 'r'],
     ['iguanodon', 'Iguanodon', 'Early Cretaceous, about 125 Ma', 'Bernissart, Belgium', 'Coal miners in Belgium dug into about 38 skeletons in 1878. The animals probably died in several separate events, not all at once.'],
     ['hypsilophodon', 'Hypsilophodon', 'Early Cretaceous, about 125 Ma', 'Isle of Wight, England', 'Once wrongly pictured as a tree-climber, it was really a small, fast-running ground-dwelling plant eater.'],
-    ['polacanthus', 'Polacanthus', 'Early Cretaceous, about 130–125 Ma', 'Isle of Wight, England', 'A solid shield of fused bony armour covered its hips, with rows of spikes along its sides.'],
+    ['polacanthus', 'Polacanthus', 'Early Cretaceous, about 125 Ma', 'Isle of Wight, England', 'A solid sheet of fused bony armour, about a metre across, covered its hips. Pairs of tall spikes stood in front of it, and its tail had no club.'],
     ['megalosaurus', 'Megalosaurus', 'Middle Jurassic, about 166 Ma', 'Stonesfield, Oxfordshire, England', 'In 1824 it became the first dinosaur ever to be scientifically named.'],
     ['scelidosaurus', 'Scelidosaurus', 'Early Jurassic, about 190 Ma', 'Charmouth, Dorset, England', 'Found on the Jurassic Coast, it was one of the first near-complete dinosaur skeletons ever discovered.'],
     ['dilophosaurus', 'Dilophosaurus', 'Early Jurassic, about 193 Ma', 'Kayenta Formation, USA', 'Despite the films, there is no fossil evidence that it had a neck frill or spat venom.'],

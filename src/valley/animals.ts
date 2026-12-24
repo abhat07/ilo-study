@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, PSITTACOSAURUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
 import { Walker4 } from './walk4';
 import { Stalker } from './stalk';
 import { Stander } from './stand';
@@ -81,6 +81,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[3.35, 2.45, 0], [0.6, 0.06, 1], 5, 26], feet: [[0.8, 0.4, 0], [0.15, 0.1, 1], 6, 26], hips: [[-0.1, 1.5, 0], [-1, 0.04, 0.35], 7, 26], shoulders: [[1.6, 1.4, 0], [1, 0.03, 0.75], 6, 26], hands: [[1.5, 0.35, 0], [1, 0.1, 0.6], 3.2, 26], tail: [[-2.8, 2, 0], [-0.5, 0.3, 1], 9, 30],
     },
     moves: moves(1.0, 0.17), cases: cases(1.0, 0.17),
+  },
+  polacanthus: {
+    title: 'Polacanthus', file: new URL('../../art/valley/pack/polacanthus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, POLACANTHUS), look: FINISHED.polacanthus, circle: 0.12, radius: 3.4, gap: [7, 4], shade: [0.6, 2.5, 1.25, 0.55, 0.36],
+    views: {
+      rear: [[0, 0.7, 0], [-1, 0.08, 0], 6, 26], rq: [[-0.3, 0.7, 0], [-1, 0.25, 0.8], 8, 32], side: [[-0.05, 0.7, 0], [0, 0.04, 1], 10, 30], front: [[1.2, 0.7, 0], [1, 0.04, 0], 6, 26], fq: [[0.4, 0.7, 0], [1, 0.15, 0.8], 8, 30], top: [[-0.05, 0.7, 0], [0, 1, 0.001], 10, 32], high: [[0, 0.6, 0], [0.7, 0.75, 1], 10, 30],
+      head: [[2.2, 0.62, 0], [0.6, 0.06, 1], 2.2, 26], feet: [[0.6, 0.2, 0], [0.15, 0.1, 1], 4, 26], hips: [[-0.1, 0.7, 0], [-1, 0.15, 0.35], 4, 26], shoulders: [[1.2, 0.7, 0], [1, 0.05, 0.75], 3.6, 26], shield: [[0.15, 1, 0], [-0.5, 0.6, 1], 3.8, 26],
+    },
+    moves: moves(0.6, 0.25), cases: cases(0.6, 0.25),
   },
   styracosaurus: {
     title: 'Styracosaurus', file: new URL('../../art/valley/pack/styracosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, STYRACOSAURUS), look: FINISHED.styracosaurus, circle: 0.07, radius: 4, gap: [9, 5], shade: [0.7, 3.6, 1.7, 0.65, 0.5],

@@ -58,6 +58,15 @@ export const IGUANODON: Gait4 = {
   tail: { quick: [10, 7.5], wander: 0.05, turn: 0.09, wave: 0.010 },
 };
 
+/** Low and wide on four short legs: small slow steps, little roll because the fused hip shield shows every degree of it, and a stiff heavy tail with no club that is carried clear of the ground. */
+export const POLACANTHUS: Gait4 = {
+  ...GAIT4, size: 0.6, speed: 0.6, stride: 0.76, pivot: 0.62, crouch: 0.012, bob: 0.007, sway: [0.024, 0.024], roll: [2.0 * D, 1.7 * D], yaw: [3.2 * D, 2.3 * D], blade: 7 * D, nod: 1.2 * D,
+  hind: leg(GAIT4.hind, 0.46, { heel: -0.193, tip: 0.092, mid: -0.03 }), fore: leg(GAIT4.fore, 0.44, { heel: -0.148, tip: 0.086, mid: 0.015 }), stand: [-0.06, 0.05, 0.065, -0.055],
+  trunk: 1.20, least: 0.32, clock: 0.95, swing: [0.85, 0.25], astray: 0.08, out: 0.018, span: 0.58, arm: 0.28,
+  neck: { ...GAIT4.neck, share: [0.24, 0.24, 0.22, 0.18, 0.12] }, look: { yaw: 0.60, up: 0.14, less: 0.08 }, lid: [0.914, -0.407], jaw: 3.7 * D, flank: [0.010, 0.026, 0.010],
+  tail: { quick: [10, 7], wander: 0.10, turn: 0.10, wave: 0.016 },
+};
+
 /** Two-legged keys with every distance made `k` times as long. */
 const step = (t: [number, number][], k: number): [number, number][] => t.map(([a, b]) => [a * k, b]);
 
