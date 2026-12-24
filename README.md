@@ -670,7 +670,7 @@ can drift. The rules reward good learning:
 ### Your valley (`src/valley/`, `ui/ValleyPage.tsx`, `#/valley`)
 
 A Mesozoic valley in 3D that fills with animals as you study. The land is complete from the first day; you earn who
-lives in it. There are 20 kinds of animal so far, each with one true fact. Click one to follow it and read about it.
+lives in it. There are 21 kinds of animal so far, each with one true fact. Click one to follow it and read about it.
 
 * **Lectures.** Each lecture you finish brings an animal, and every third one of a module a rare kind while
   there are any you don't have. One module's lectures use the other's places when its own are full. Lectures finished
@@ -687,7 +687,7 @@ lives in it. There are 20 kinds of animal so far, each with one true fact. Click
   its name and fact. They come from the first boss, a 10-day streak, a week on target, a finished module and level-ups.
 * Everything except lectures counts from the day the valley first opened, so past streaks, levels and XP don't.
 
-**Herds** (`herd.ts`, places in `world.ts`). There is room for 49 animals. Seven kinds live in groups: Triceratops (6),
+**Herds** (`herd.ts`, places in `world.ts`). There is room for 50 animals. Seven kinds live in groups: Triceratops (6),
 Parasaurolophus (6), Gallimimus (5), Styracosaurus (4), Diplodocus (3), Ichthyosaurus (3, swimming off the beach) and a
 Pteranodon colony (5, two flying and three on the cliff). A walking herd follows a leader in a loose group, starts and
 stops at different times, and keeps clear of other animals, plants and water. Each one's fact says how good the evidence

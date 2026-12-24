@@ -91,6 +91,13 @@ export const GALLIMIMUS: typeof GAIT = {
   neck: [0.06, 0.12, 0.18, 0.20, 0.18, 0.12], head: 0.14, jaw: 2.5, lid: [0.956, -0.292], arms: 0.5, tail: 0.7,
 };
 
+/** A big hunter carried level: an easy, fairly narrow walk with the head steady and the long arms swinging a little. */
+export const YUTYRANNUS: typeof GAIT = {
+  ...GAIT, size: 0.98, speed: 1.15, stride: 1.95, duty: 0.63, fore: 0.17, track: 0.19, stand: 0.268, crouch: 0.025, bob: 0.024, sway: 0.06, roll: 3.4 * D, yaw: 3.6 * D,
+  lean: step(GAIT.lean, 0.98), peel: step(GAIT.peel, 0.96), late: 0.84, span: 1.46,
+  sole: { heel: 0.05, rise: 0.08, ball: 0.085, pad: 0.05, knuckle: 0.112, toe: 0.118, claw: 0.30 }, jaw: 9, lid: [0.956, -0.292], arms: 0.5, tail: 0.7,
+};
+
 /** A long flat foot that is swung round low, never hanging from the ankle. */
 const FLAT: Partial<Gait4['hind']> = { air: [[0, -36], [0.2, -34], [0.5, -16], [0.82, 1], [1, 4]], curl: [[0, 36], [0.36, 2], [0.6, -4], [0.87, 0], [1, 0]] };
 

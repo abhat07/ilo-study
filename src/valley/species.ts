@@ -17,7 +17,7 @@ export const SPECIES: Species[] = [
     ['microraptor', 'Microraptor', 'Early Cretaceous, about 120 Ma', 'Jiufotang Formation, China', 'It had flight feathers on all four limbs, and fossil pigment shows its plumage was glossy, iridescent black.', 'r'],
     ['anchiornis', 'Anchiornis', 'Late Jurassic, about 160 Ma', 'Liaoning, China', 'One of the first dinosaurs whose colours were reconstructed: grey body, black-and-white wings and a reddish crest.', 'r'],
     ['psittacosaurus', 'Psittacosaurus', 'Early Cretaceous, about 125 Ma', 'Liaoning, China', 'One fossil preserves its colour pattern: darker above and paler below, camouflage suited to a shady forest.'],
-    ['yutyrannus', 'Yutyrannus', 'Early Cretaceous, about 125 Ma', 'Yixian Formation, China', 'At around 9 metres long, it is the largest known dinosaur with direct fossil evidence of feathers.', 'r'],
+    ['yutyrannus', 'Yutyrannus', 'Early Cretaceous, about 125 Ma', 'Yixian Formation, China', 'Estimates of its length run from about 7.5 to 9 metres. It is the largest known dinosaur with direct fossil evidence of feathers.', 'r'],
     ['repenomamus', 'Repenomamus', 'Early Cretaceous, about 125 Ma', 'Yixian Formation, China', 'This badger-sized mammal was found with the bones of a baby Psittacosaurus in its stomach.', 'rn'],
     ['baryonyx', 'Baryonyx', 'Early Cretaceous, about 125 Ma', 'Surrey, England', 'An amateur fossil hunter found it in a Surrey clay pit in 1983, with fish scales preserved in its stomach.'],
     ['carcharodontosaurus', 'Carcharodontosaurus', 'Late Cretaceous, about 100–94 Ma', 'Kem Kem beds, Morocco', 'It is named after the great white shark, Carcharodon, because its teeth were flat and serrated in much the same way.', 'r'],
