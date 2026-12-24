@@ -83,6 +83,14 @@ export const CARCHARODONTOSAURUS: typeof GAIT = {
   sole: { heel: 0.08, rise: 0.12, ball: 0.14, pad: 0.08, knuckle: 0.188, toe: 0.193, claw: 0.40 }, jaw: 10, lid: [0.927, -0.375], arms: 0.5, tail: 0.7,
 };
 
+/** A runner at a walk: long springy strides with the shin well folded, narrow tracks, a steady head on a long neck, and wing-like arms that swing a little. */
+export const GALLIMIMUS: typeof GAIT = {
+  ...GAIT, size: 0.90, speed: 1.25, stride: 1.85, duty: 0.60, fore: 0.19, track: 0.115, stand: 0.156, crouch: 0.02, bob: 0.024, sway: 0.040, roll: 3 * D, yaw: 3.6 * D,
+  lean: step(GAIT.lean, 0.90), peel: step(GAIT.peel, 0.90), late: 0.78, span: 1.35,
+  sole: { heel: 0.05, rise: 0.053, ball: 0.056, pad: 0.05, knuckle: 0.052, toe: 0.073, claw: 0.13 },
+  neck: [0.06, 0.12, 0.18, 0.20, 0.18, 0.12], head: 0.14, jaw: 2.5, lid: [0.956, -0.292], arms: 0.5, tail: 0.7,
+};
+
 /** A long flat foot that is swung round low, never hanging from the ankle. */
 const FLAT: Partial<Gait4['hind']> = { air: [[0, -36], [0.2, -34], [0.5, -16], [0.82, 1], [1, 4]], curl: [[0, 36], [0.36, 2], [0.6, -4], [0.87, 0], [1, 0]] };
 

@@ -81,6 +81,7 @@ export const STANDINS: Record<string, { front: number; back: number; wide: numbe
   carcharodontosaurus: { front: 5.31, back: 6.76, wide: 0.72, tall: 3.95, walk: 1.2, turn: 0.15, gap: 17 },
   styracosaurus: { front: 2.94, back: 1.98, wide: 0.6, tall: 2.54, walk: 0.85, turn: 0.16, gap: 12 },
   quetzalcoatlus: { front: 4.52, back: 0.43, wide: 0.62, tall: 4.67, walk: 0.9, turn: 0.14, gap: 14, view: [12.5, 4.1] },
+  gallimimus: { front: 2.65, back: 3.48, wide: 0.37, tall: 2.56, walk: 1.25, turn: 0.24, gap: 12, view: [9.5, 2.75] },
   dimetrodon: { front: 1.66, back: 1.31, wide: 0.42, tall: 1.46, walk: 0.42, turn: 0.3, gap: 7, view: [3.9, 0.62] },
   therizinosaurus: { front: 4.13, back: 4.23, wide: 1.1, tall: 4.8, walk: 0.8, turn: 0.15, gap: 16 }, velociraptor: { front: 0.75, back: 1.24, wide: 0.13, tall: 0.66, walk: 1.2, turn: 0.45, gap: 5 }, tanystropheus: { front: 3.32, back: 1.95, wide: 0.55, tall: 0.89, walk: 0, turn: 0, gap: 9 },
   elasmosaurus: { front: 7.5, back: 2.85, wide: 2.05, tall: 0.9, walk: 1.2, turn: 0.12, gap: 20 }, ichthyosaurus: { front: 1.05, back: 1.53, wide: 0.37, tall: 0.8, walk: 1.4, turn: 0.32, gap: 8, view: [3.4, 0.5] }, mosasaurus: { front: 4.8, back: 7.25, wide: 1.5, tall: 1.6, walk: 1.6, turn: 0.14, gap: 22 }, archelon: { front: 2.4, back: 2, wide: 2.3, tall: 0.86, walk: 0.15, turn: 0.05, gap: 9 }, pteranodon: { front: 1.55, back: 1.35, wide: 2.77, tall: 1.5, walk: 7, turn: 0.4, gap: 40 },
@@ -88,7 +89,7 @@ export const STANDINS: Record<string, { front: number; back: number; wide: numbe
 /** The same for any kind; the Triceratops and Baryonyx keep their approved numbers elsewhere. */
 export const bodyOf = (kind: string) => STANDINS[kind] ?? { front: 4.8, back: 3.5, wide: 1.1 };
 /** Which of those have a real model, and how far each may look round (radians). The rest are still grey stand-ins. */
-export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 }, parasaurolophus: { yaw: 0.75, pitch: 0.2, jaw: 0.12 }, styracosaurus: { yaw: 0.6, pitch: 0.24, jaw: 0.13 }, velociraptor: { yaw: 0.9, pitch: 0.25, jaw: 0.2 }, spinosaurus: { yaw: 0.8, pitch: 0.25, jaw: 0.16 }, carcharodontosaurus: { yaw: 0.8, pitch: 0.25, jaw: 0.2 }, dimetrodon: { yaw: 0.55, pitch: 0.16, jaw: 0.2 }, therizinosaurus: { yaw: 0.9, pitch: 0.25, jaw: 0.14 }, archelon: { yaw: 0.55, pitch: 0.2, jaw: 0.25 }, tanystropheus: { yaw: 0.55, pitch: 0.14, jaw: 0.2 }, elasmosaurus: { yaw: 0.35, pitch: 0.12, jaw: 0.2 }, mosasaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.25 }, ichthyosaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.18 }, pteranodon: { yaw: 0.7, pitch: 0.25, jaw: 0.2 }, quetzalcoatlus: { yaw: 0.8, pitch: 0.24, jaw: 0.16 } };
+export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 }, parasaurolophus: { yaw: 0.75, pitch: 0.2, jaw: 0.12 }, styracosaurus: { yaw: 0.6, pitch: 0.24, jaw: 0.13 }, gallimimus: { yaw: 0.9, pitch: 0.26, jaw: 0.14 }, velociraptor: { yaw: 0.9, pitch: 0.25, jaw: 0.2 }, spinosaurus: { yaw: 0.8, pitch: 0.25, jaw: 0.16 }, carcharodontosaurus: { yaw: 0.8, pitch: 0.25, jaw: 0.2 }, dimetrodon: { yaw: 0.55, pitch: 0.16, jaw: 0.2 }, therizinosaurus: { yaw: 0.9, pitch: 0.25, jaw: 0.14 }, archelon: { yaw: 0.55, pitch: 0.2, jaw: 0.25 }, tanystropheus: { yaw: 0.55, pitch: 0.14, jaw: 0.2 }, elasmosaurus: { yaw: 0.35, pitch: 0.12, jaw: 0.2 }, mosasaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.25 }, ichthyosaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.18 }, pteranodon: { yaw: 0.7, pitch: 0.25, jaw: 0.2 }, quetzalcoatlus: { yaw: 0.8, pitch: 0.24, jaw: 0.16 } };
 export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 330, z: 88, l: 32, r: 26, a: 0, kind: 'diplodocus' }, { x: 338, z: 88, l: 14, r: 7, a: 0, kind: 'velociraptor' }, { x: 262, z: 118, l: 9, r: 9, a: PI / 2, kind: 'stegosaurus' }, { x: 322, z: 41, l: 22, r: 7, a: 0, kind: 'parasaurolophus' },
   { x: -322, z: -72, l: 12, r: 10, a: 0, kind: 'therizinosaurus' }, { x: -268, z: -76, l: 7, r: 9, a: PI / 2, kind: 'parasaurolophus' },
@@ -100,6 +101,7 @@ export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 628, z: -8.5, l: 18, r: 5, a: 0, kind: 'ichthyosaurus', y: -0.87 }, // between the Elasmosaurus and the beach, in water deep enough for the lower half of the tail
   { x: 306, z: 136, l: 14, r: 11, a: 0, kind: 'styracosaurus' },
   { x: 690, z: 81, l: 6, r: 7, a: 0, kind: 'quetzalcoatlus' }, // the low ground behind the beach
+  { x: 380, z: 136, l: 14, r: 9, a: 0, kind: 'gallimimus' },
 ];
 /** How far a straight tail swings outside a bend of this radius. */
 export const swing = (r: number, back: number) => hypot(r, back) - r;
@@ -122,6 +124,7 @@ export const PLACES: (Place & { y?: number })[] = [
   ...herd('ichthyosaurus', 19, 40, [[0, 0], [4.4, 0.6], [8.8, -0.2]]),
   ...herd('styracosaurus', 20, 40, [[0, 0], [3.6, 4.4], [9.4, 0.2], [14.2, 4.6]]),
   { kind: 'quetzalcoatlus', route: 21, at: 6, lane: 0 },
+  ...herd('gallimimus', 22, 40, [[0, -0.5], [4.2, 3.7], [10.4, -0.3], [15, 3.6], [20.8, -0.5]]),
 ];
 /** Ground kept clear for landmarks: x, z, radius. */
 export const LANDMARKS = { waterfall: [-399, -136, 13], 'fern marsh': [-326, -4, 16], 'nesting ground': [420, 90, 14], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;

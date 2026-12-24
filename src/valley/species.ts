@@ -70,7 +70,7 @@ export const SPECIES: Species[] = [
     ['tarbosaurus', 'Tarbosaurus', 'Late Cretaceous, about 70 Ma', 'Nemegt Formation, Mongolia', 'Asia’s close cousin of T. rex, it had the smallest arms for its size of any tyrannosaur.'],
     ['deinocheirus', 'Deinocheirus', 'Late Cretaceous, about 70 Ma', 'Nemegt Formation, Mongolia', 'Known for decades only from its 2.4-metre arms, it turned out to be humpbacked and duck-billed.', 'r'],
     ['therizinosaurus', 'Therizinosaurus', 'Late Cretaceous, about 70 Ma', 'Nemegt Formation, Mongolia', 'Its hand claws were up to about a metre long, yet it was probably a plant eater.', 'r'],
-    ['gallimimus', 'Gallimimus', 'Late Cretaceous, about 70 Ma', 'Nemegt Formation, Mongolia', 'Its name means “chicken mimic”, though it was built more like a long-legged, toothless ostrich.'],
+    ['gallimimus', 'Gallimimus', 'Late Cretaceous, about 70 Ma', 'Nemegt Formation, Mongolia', 'Its name means “chicken mimic”, though it was built more like a long-legged, toothless ostrich. Its feathers here follow its close relative Ornithomimus.'],
     ['coelophysis', 'Coelophysis', 'Late Triassic, about 210 Ma', 'Ghost Ranch, New Mexico, USA', 'Hundreds of skeletons were found at Ghost Ranch, and in 1998 a Coelophysis skull flew on the Space Shuttle.'],
     ['plateosaurus', 'Plateosaurus', 'Late Triassic, about 214 Ma', 'Trossingen, Germany', 'Dozens of skeletons have been found stuck in ancient mud, making it one of the best-known early dinosaurs.'],
     ['dimetrodon', 'Dimetrodon', 'Early Permian, about 275 Ma', 'Texas, USA', 'Not a dinosaur: it lived about 40 million years before them, and was more closely related to mammals than to reptiles.'],

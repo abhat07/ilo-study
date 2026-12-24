@@ -6,7 +6,7 @@ import { ROUTES } from '../src/valley/world';
 import joints4 from '../art/valley/triceratops/triceratops-walk-joints.json';
 import { walkerOf } from './helpers/valleyRoutes';
 
-const sizes: [string, number][] = [['triceratops', 2], ['triceratops', 3], ['triceratops', 6], ['parasaurolophus', 2], ['parasaurolophus', 5], ['diplodocus', 2], ['diplodocus', 3], ['styracosaurus', 2], ['styracosaurus', 4]]; // the user has part of a herd for weeks
+const sizes: [string, number][] = [['triceratops', 2], ['triceratops', 3], ['triceratops', 6], ['parasaurolophus', 2], ['parasaurolophus', 5], ['diplodocus', 2], ['diplodocus', 3], ['styracosaurus', 2], ['styracosaurus', 4], ['gallimimus', 2], ['gallimimus', 5]]; // the user has part of a herd for weeks
 describe.each(sizes)('a herd of %s, %i strong', (kind, count) => {
   it('stays together, side by side and not in single file, stops and starts at different moments, and never gets stuck', () => {
     const herd = new Herd(99, (k, seed) => (k === 'triceratops' ? new Walker4(joints4 as Joint[], seed) : walkerOf(k as 'diplodocus', seed)), homesFor((k) => (k === kind ? count : 0))), all = herd.members;

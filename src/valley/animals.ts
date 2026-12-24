@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, PARASAUROLOPHUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, PARASAUROLOPHUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
 import { Walker4 } from './walk4';
 import { Stalker } from './stalk';
 import { Stander } from './stand';
@@ -81,6 +81,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[2.2, 1.45, 0], [0.6, 0.06, 1], 4, 26], frill: [[1.8, 1.8, 0], [-1, 0.4, 0.9], 5, 26], feet: [[0.7, 0.35, 0], [0.15, 0.1, 1], 5, 26], hips: [[-0.1, 1, 0], [-1, 0.04, 0.35], 5, 26], shoulders: [[1.3, 1, 0], [1, 0.03, 0.75], 5, 26],
     },
     moves: moves(0.85, 0.16), cases: cases(0.85, 0.16),
+  },
+  gallimimus: {
+    title: 'Gallimimus', file: new URL('../../art/valley/pack/gallimimus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed, GALLIMIMUS), look: FINISHED.gallimimus, circle: 0.12, radius: 4, gap: [8, 4.5], shade: [0.3, 2.9, 1.2, 0.5, 0.3],
+    views: {
+      rear: [[0, 1.25, 0], [-1, 0.08, 0], 7.5, 26], rq: [[-0.2, 1.3, 0], [-1, 0.2, 0.8], 10, 32], side: [[-0.3, 1.3, 0], [0, 0.04, 1], 11, 30], front: [[1, 1.4, 0], [1, 0.04, 0], 7.5, 26], fq: [[0.4, 1.3, 0], [1, 0.12, 0.8], 9, 30], top: [[-0.3, 1.2, 0], [0, 1, 0.001], 11, 33], high: [[0, 1.2, 0], [0.7, 0.75, 1], 11, 30],
+      head: [[2.38, 2.4, 0], [0.6, 0.06, 1], 2.2, 26], feet: [[0.15, 0.3, 0], [0.15, 0.1, 1], 3.4, 26], hips: [[0, 1.2, 0], [-1, 0.04, 0.35], 4.6, 26], wing: [[0.9, 1.05, 0.2], [0.2, 0.1, 1], 3, 26], tail: [[-2.4, 1.45, 0], [-0.5, 0.5, 1], 4.5, 28],
+    },
+    moves: moves(1.25, 0.24), cases: cases(1.25, 0.24),
   },
   velociraptor: {
     title: 'Velociraptor', file: new URL('../../art/valley/pack/velociraptor-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed, VELOCIRAPTOR), look: FINISHED.velociraptor, circle: 0.2, radius: 1.8, gap: [3, 1.6], shade: [0.08, 0.95, 0.36, 0.16, 0.08],

@@ -9,7 +9,7 @@ import { ELASMOSAURUS, ICHTHYOSAURUS, MOSASAURUS, Swimmer } from '../../src/vall
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
 import { Stalker } from '../../src/valley/stalk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, PARASAUROLOPHUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, PARASAUROLOPHUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from '../../src/valley/gaits';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
 import joints4 from '../../art/valley/triceratops/triceratops-walk-joints.json';
 import jointsS from '../../art/valley/stegosaurus/stegosaurus-walk-joints.json';
@@ -17,6 +17,7 @@ import jointsD from '../../art/valley/diplodocus/diplodocus-walk-joints.json';
 import jointsY from '../../art/valley/styracosaurus/styracosaurus-walk-joints.json';
 import jointsQ from '../../art/valley/quetzalcoatlus/quetzalcoatlus-walk-joints.json';
 import jointsP from '../../art/valley/parasaurolophus/parasaurolophus-walk-joints.json';
+import jointsG from '../../art/valley/gallimimus/gallimimus-walk-joints.json';
 import jointsV from '../../art/valley/velociraptor/velociraptor-walk-joints.json';
 import jointsT from '../../art/valley/tanystropheus/tanystropheus-walk-joints.json';
 import jointsA from '../../art/valley/archelon/archelon-walk-joints.json';
@@ -40,6 +41,7 @@ export const NEW = {
   carcharodontosaurus: { joints: jointsC as Joint[], gait: CARCHARODONTOSAURUS, speed: 1.2, turn: 0.15, tips: [['head', [5.3, 2.78, 0]], ['tail10', [-6.75, 2.73, 0]]] as [string, V][] },
   styracosaurus: { joints: jointsY as Joint[], gait: STYRACOSAURUS, speed: 0.85, turn: 0.16, tips: [['head', [2.93, 1.35, 0]], ['head', [1.74, 2.53, 0.33]], ['head', [1.74, 2.53, -0.33]], ['head', [1.72, 2.18, 0.59]], ['head', [1.72, 2.18, -0.59]], ['tail8', [-1.98, 0.5, 0]]] as [string, V][] },
   quetzalcoatlus: { joints: jointsQ as Joint[], gait: QUETZALCOATLUS, speed: 0.9, turn: 0.14, tips: [['head', [4.52, 3.66, 0]], ['head', [2.86, 4.67, 0]], ['wingL', [0.71, 2.72, -0.6]], ['wingR', [0.71, 2.72, 0.6]], ['tail2', [-0.42, 1.82, 0]]] as [string, V][] },
+  gallimimus: { joints: jointsG as Joint[], gait: GALLIMIMUS, speed: 1.25, turn: 0.24, tips: [['head', [2.63, 2.2, 0]], ['tail10', [-3.47, 1.2, 0]]] as [string, V][] },
   dimetrodon: { joints: jointsD4 as Joint[], gait: DIMETRODON, speed: 0.42, turn: 0.3, tips: [['head', [1.65, 0.42, 0]], ['tail8', [-1.3, 0.21, 0]]] as [string, V][] },
 };
 /** The Tanystropheus only stands, so it is not in the list above: the walking tests would have nothing to measure. */
@@ -52,7 +54,7 @@ export const OTHERS: Record<string, { make: (seed: number) => Mover; tips: [stri
   ichthyosaurus: { make: (seed) => new Swimmer(jointsI as Joint[], seed, ICHTHYOSAURUS), tips: [['head', [1.05, 0.615, 0]], ['pelvis', [-0.35, 1.11, 0]], ['tail9', [-1.52, 0.99, 0]], ['tail9', [-1.53, 0.35, 0]], ['fingersL', [0.1, 0.34, -0.36]], ['fingersR', [0.1, 0.34, 0.36]], ['toesL', [-0.68, 0.4, -0.19]], ['toesR', [-0.68, 0.4, 0.19]]] },
   pteranodon: { make: (seed) => new Flyer(jointsN as Joint[], seed, height), tips: [['head', [1.87, 1.28, 0]], ['head', [0.38, 1.85, 0]], ['wing4L', [0.16, 1.1, -2.768]], ['wing4R', [0.16, 1.1, 2.768]], ['footL', [-0.98, 1, -0.33]], ['footR', [-0.98, 1, 0.33]]] },
 };
-type Two = 'velociraptor' | 'therizinosaurus' | 'spinosaurus' | 'carcharodontosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], therizinosaurus: [1, 2, 3, 4], spinosaurus: [2, 3, 4], carcharodontosaurus: [2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
+type Two = 'velociraptor' | 'gallimimus' | 'therizinosaurus' | 'spinosaurus' | 'carcharodontosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], gallimimus: [2, 3, 4], therizinosaurus: [1, 2, 3, 4], spinosaurus: [2, 3, 4], carcharodontosaurus: [2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
 export const walkerOf = (k: keyof typeof NEW, seed: number) => (isTwo(k) ? new Walker(NEW[k].joints, seed, NEW[k].gait) : new (k === 'quetzalcoatlus' ? Stalker : Walker4)(NEW[k].joints, seed, NEW[k].gait));
 /** The joints that carry weight in each foot, in the walker's order: every landing toe of a two-legged animal, one toe joint for each foot of a four-legged one. */
 export const landing = (k: keyof typeof NEW) => (isTwo(k) ? ['L', 'R'].map((s) => TWO[k].map((n) => `toe${n}a${s}`)) : [['toesL'], ['fingersL'], ['toesR'], ['fingersR']]);

@@ -10,6 +10,7 @@ export const READY: Ready[] = [
   { id: 'therizinosaurus', module: 'GEN', group: 'Dinosaur, a feathered plant eater', room: 1 },
   { id: 'carcharodontosaurus', module: 'GEN', group: 'Dinosaur, a large meat eater', room: 1 },
   { id: 'styracosaurus', module: 'GEN', group: 'Dinosaur, a horned plant eater', room: 4, herd: 'Here they walk as a small herd. One bone bed in Alberta holds many Styracosaurus together, though a drought may have gathered them at water. The biggest horned dinosaur bone beds belong to its relative Centrosaurus.' },
+  { id: 'gallimimus', module: 'GEN', group: 'Dinosaur, an ostrich mimic', room: 5, herd: 'Here they walk as a small flock. One Mongolian site may hold several that died together. The evidence is firmer for its close relatives.' },
   { id: 'spinosaurus', module: 'AMB', group: 'Dinosaur, a spinosaurid', room: 1 },
   { id: 'dimetrodon', module: 'AMB', group: 'Early relative of mammals, not a dinosaur', room: 2 },
   { id: 'elasmosaurus', module: 'AMB', group: 'Plesiosaur, a marine reptile and not a dinosaur', room: 1 },
