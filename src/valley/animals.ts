@@ -11,7 +11,7 @@ import { Stalker } from './stalk';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
 import { Flyer } from './fly';
-import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, MOSASAURUS, PLESIOSAURUS, SHONISAURUS, Swimmer } from './swim';
+import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, METRIORHYNCHUS, MOSASAURUS, PLESIOSAURUS, SHONISAURUS, Swimmer } from './swim';
 import { FINISHED, height, WATER } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
@@ -209,6 +209,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[2.7, 0.03, 0], [0.6, 0.1, 1], 4.4, 26], feet: [[0.5, -0.2, 0.6], [0.5, 0.4, 1], 5, 28], hips: [[-1.1, 0, 0], [-1, 0.35, 0.6], 6, 28],
     },
     moves: moves(1.15, 0.24), cases: cases(1.15, 0.24),
+  },
+  metriorhynchus: { // a marine crocodile relative, not a dinosaur; the first joint is the middle of the trunk
+    title: 'Metriorhynchus', file: new URL('../../art/valley/pack/metriorhynchus-walk.glb', import.meta.url).href, make: (j, seed) => new Swimmer(j, seed, METRIORHYNCHUS), look: FINISHED.metriorhynchus, circle: 0, radius: 2.7, gap: [6, 3], shade: [0, 0, 0, 0, 0], sea: true,
+    views: {
+      rear: [[-0.4, 0, 0], [-1, 0.2, 0], 5.4, 28], rq: [[-0.3, 0, 0], [-1, 0.4, 0.8], 6.8, 30], side: [[-0.27, 0, 0], [0, 0.08, 1], 7, 28], front: [[0.4, 0, 0], [1, 0.15, 0], 5, 28], fq: [[0, 0, 0], [1, 0.3, 0.8], 6, 30], top: [[-0.27, 0, 0], [0, 1, 0.001], 7, 30], high: [[-0.27, 0, 0], [0.7, 0.75, 1], 7, 30],
+      head: [[0.92, 0, 0], [0.6, 0.1, 1], 1.8, 24], feet: [[0.38, -0.1, 0.15], [0.5, 0.4, 1], 2, 28], hips: [[-0.6, 0, 0], [-1, 0.35, 0.6], 2.8, 28],
+    },
+    moves: moves(1.2, 0.34), cases: cases(1.2, 0.34),
   },
   shonisaurus: { // a marine reptile, not a dinosaur; the first joint is the middle of the trunk
     title: 'Shonisaurus', file: new URL('../../art/valley/pack/shonisaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Swimmer(j, seed, SHONISAURUS), look: FINISHED.shonisaurus, circle: 0, radius: 9, gap: [20, 10], shade: [0, 0, 0, 0, 0], sea: true,

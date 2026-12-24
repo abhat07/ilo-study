@@ -5,7 +5,7 @@ import { height, NESTS, plants, REACH, ROUTES, spot, STANDINS, stones, WATER, ty
 import { Stander } from '../../src/valley/stand';
 import { Crawler } from '../../src/valley/crawl';
 import { Flyer } from '../../src/valley/fly';
-import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, MOSASAURUS, PLESIOSAURUS, SHONISAURUS, Swimmer } from '../../src/valley/swim';
+import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, METRIORHYNCHUS, MOSASAURUS, PLESIOSAURUS, SHONISAURUS, Swimmer } from '../../src/valley/swim';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
 import { Stalker } from '../../src/valley/stalk';
@@ -33,6 +33,7 @@ import jointsC from '../../art/valley/carcharodontosaurus/carcharodontosaurus-wa
 import jointsU from '../../art/valley/yutyrannus/yutyrannus-walk-joints.json';
 import jointsK from '../../art/valley/iguanodon/iguanodon-walk-joints.json';
 import jointsQ2 from '../../art/valley/polacanthus/polacanthus-walk-joints.json';
+import jointsO2 from '../../art/valley/metriorhynchus/metriorhynchus-walk-joints.json';
 import jointsX from '../../art/valley/psittacosaurus/psittacosaurus-walk-joints.json';
 import jointsD4 from '../../art/valley/dimetrodon/dimetrodon-walk-joints.json';
 import jointsZ from '../../art/valley/therizinosaurus/therizinosaurus-walk-joints.json';
@@ -66,6 +67,7 @@ export const OTHERS: Record<string, { make: (seed: number) => Mover; tips: [stri
   plesiosaurus: { make: (seed) => new Swimmer(jointsL as Joint[], seed, PLESIOSAURUS), tips: [['head', [2.05, 0.665, 0]], ['pelvis', [0.02, 0.86, 0]], ['tail4', [-1.25, 0.67, 0]], ['tail4', [-1.13, 0.78, 0]], ['fingersL', [0.1, 0.454, -0.77]], ['fingersR', [0.1, 0.454, 0.77]], ['toesL', [-0.64, 0.487, -0.635]], ['toesR', [-0.64, 0.487, 0.635]]] },
   liopleurodon: { make: (seed) => new Swimmer(jointsB as Joint[], seed, LIOPLEURODON), tips: [['head', [3.455, 1.955, 0]], ['head', [2.36, 2.24, 0]], ['pelvis', [0, 2.434, 0]], ['tail4', [-2.76, 1.97, 0]], ['tail4', [-2.3, 2.21, 0]], ['fingersL', [0.22, 1.364, -1.488]], ['fingersR', [0.22, 1.364, 1.488]], ['toesL', [-1.9, 1.534, -1.453]], ['toesR', [-1.9, 1.534, 1.453]]] },
   shonisaurus: { make: (seed) => new Swimmer(jointsH as Joint[], seed, SHONISAURUS), tips: [['head', [5.61, 3.24, 0]], ['head', [2.54, 3.67, 0]], ['pelvis', [0, 4.01, 0]], ['tail9', [-7.6, 4.19, 0]], ['tail9', [-8.35, 2.75, 0]], ['fingersL', [0.24, 1.6, -1.78]], ['fingersR', [0.24, 1.6, 1.78]], ['toesL', [-4.88, 1.78, -1.5]], ['toesR', [-4.88, 1.78, 1.5]]] },
+  metriorhynchus: { make: (seed) => new Swimmer(jointsO2 as Joint[], seed, METRIORHYNCHUS), tips: [['head', [1.23, 0.69, 0]], ['head', [0.75, 0.756, 0]], ['pelvis', [0, 0.79, 0]], ['tail9', [-1.604, 0.88, 0]], ['tail9', [-1.77, 0.415, 0]], ['fingersL', [0.259, 0.504, -0.224]], ['fingersR', [0.259, 0.504, 0.224]], ['toesL', [-0.772, 0.368, -0.333]], ['toesR', [-0.772, 0.368, 0.333]]] },
   pteranodon: { make: (seed) => new Flyer(jointsN as Joint[], seed, height), tips: [['head', [1.87, 1.28, 0]], ['head', [0.38, 1.85, 0]], ['wing4L', [0.16, 1.1, -2.768]], ['wing4R', [0.16, 1.1, 2.768]], ['footL', [-0.98, 1, -0.33]], ['footR', [-0.98, 1, 0.33]]] },
 };
 type Two = 'velociraptor' | 'gallimimus' | 'therizinosaurus' | 'spinosaurus' | 'carcharodontosaurus' | 'yutyrannus' | 'psittacosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], gallimimus: [2, 3, 4], therizinosaurus: [1, 2, 3, 4], spinosaurus: [2, 3, 4], carcharodontosaurus: [2, 3, 4], yutyrannus: [2, 3, 4], psittacosaurus: [2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on

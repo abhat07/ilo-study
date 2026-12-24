@@ -46,7 +46,7 @@ export const SPECIES: Species[] = [
     ['dactylioceras', 'Dactylioceras', 'Early Jurassic, about 180 Ma', 'Whitby, Yorkshire, England', 'Its ribbed shells are so common at Whitby that people once carved snake heads on them and sold them as snakestones.'],
     ['tanystropheus', 'Tanystropheus', 'Middle Triassic, about 242 Ma', 'Monte San Giorgio, Switzerland', 'Its stiff neck was longer than the rest of its body put together.', 'r'],
     ['nothosaurus', 'Nothosaurus', 'Middle Triassic, about 240 Ma', 'Muschelkalk, Germany', 'A long-necked marine reptile with webbed feet that may have rested on shore like a seal.'],
-    ['metriorhynchus', 'Metriorhynchus', 'Middle Jurassic, about 160 Ma', 'Oxford Clay, England', 'A crocodile relative fully adapted to the open sea, with flippers and a shark-like tail fin.'],
+    ['metriorhynchus', 'Metriorhynchus', 'Middle to Late Jurassic, about 165 to 160 Ma', 'Oxford Clay, England', 'A crocodile relative built for the open sea: paddles, a tail fin like a shark\'s, and smooth skin with no armour. Some experts now call this one Thalattosuchus.'],
     ['dakosaurus', 'Dakosaurus', 'Late Jurassic, about 150 Ma', 'Solnhofen, Germany', 'A sea-going crocodile relative with a short, deep snout and serrated teeth for tackling large prey.'],
     ['pteranodon', 'Pteranodon', 'Late Cretaceous, about 85 Ma', 'Kansas, USA', 'Its name means “toothless wing”; like all pterosaurs, it was a flying reptile, not a dinosaur.'],
     ['spinosaurus', 'Spinosaurus', 'Late Cretaceous, about 100–94 Ma', 'Kem Kem beds, Morocco', 'Its tail was tall and flat, like a paddle.', 'r'],

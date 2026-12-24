@@ -1,4 +1,4 @@
-// Animals that swim near the surface and come up to breathe: the Elasmosaurus, the Plesiosaurus and the Liopleurodon row with four flippers, the Mosasaurus, the Ichthyosaurus and the Shonisaurus drive with the tail. The herd keeps each at one depth; the rise, tilt and breath happen here. No drawing code.
+// Animals that swim near the surface and come up to breathe: the Elasmosaurus, the Plesiosaurus and the Liopleurodon row with four flippers, the Mosasaurus, the Ichthyosaurus, the Shonisaurus and the Metriorhynchus drive with the tail. The herd keeps each at one depth; the rise, tilt and breath happen here. No drawing code.
 import { D, Mover, RX, RY, RZ, TAU, add, clamp, qmul, smooth, sub, type Command, type Joint, type V } from './motion.ts';
 
 const { sin, cos, max, min, PI, exp } = Math;
@@ -21,6 +21,11 @@ export const ICHTHYOSAURUS: Stroke = { mid: 2 / 3, cycle: 1.5, pace: 1.4, rise: 
 export const SHONISAURUS: Stroke = { mid: 3, cycle: 5.6, pace: 1.5, rise: 1, nose: 5.5 * D, every: 28, flap: [0.08, 0.06], droop: [0.04, 0.04], twist: 0.10, tuck: [0, 0], behind: 0.3, heave: 0.03,
   wave: { neck1: [0.008, 0.55], neck2: [0.010, 0.5], head: [0.014, 0.45], tail1: [0.047, 0.04], tail2: [0.068, 0.10], tail3: [0.088, 0.16], tail4: [0.108, 0.22], tail5: [0.121, 0.28], tail6: [0.128, 0.33], tail7: [0.121, 0.37], tail8: [0.095, 0.40], tail9: [0.054, 0.43] },
   neck: [0.12, 0.16, 0.24], steer: 0.7, arch: [0, 0.04], level: 0, recoil: 0.03, lid: 0, curl: 0.30, shut: 1.6, lean: 0.6 };
+
+/** A crocodile's long tail with a fluke on the end: the chest and head stay steady, the swing starts at the hips and grows all the way back. The big hind paddles do the steering. */
+export const METRIORHYNCHUS: Stroke = { mid: 2 / 3, cycle: 2, pace: 1.2, rise: 0.56, nose: 8 * D, every: 19, flap: [0.05, 0.07], droop: [0.04, 0.03], twist: 0.13, tuck: [0, 0], behind: 0.3, heave: 0.006,
+  wave: { neck1: [0.008, 0.55], neck2: [0.010, 0.5], head: [0.014, 0.45], tail1: [0.03, 0.03], tail2: [0.05, 0.08], tail3: [0.07, 0.14], tail4: [0.09, 0.20], tail5: [0.105, 0.26], tail6: [0.115, 0.32], tail7: [0.115, 0.37], tail8: [0.10, 0.42], tail9: [0.06, 0.46] },
+  neck: [0.15, 0.20, 0.35], steer: 0.7, arch: [0, 0.04], level: 0, recoil: 0.028, lid: 3 * D, curl: 0.24, shut: 2.1, lean: 0.6 };
 
 /** Four wings again, but small and quick: a faster, deeper beat than the Elasmosaurus, and a shorter neck held almost straight. To breathe it floats up nearly level and glides, back awash and head just clear. */
 export const PLESIOSAURUS: Stroke = { mid: 2 / 3, cycle: 2.1, pace: 1.1, rise: 0.28, nose: 6.3 * D, every: 17, flap: [0.42, 0.345], droop: [0.14, 0.105], twist: 0.36, tuck: [0, 0], behind: 0.33, heave: 0.014, wave: { tail1: [0.02, 0.1], tail2: [0.03, 0.18], tail3: [0.04, 0.26], tail4: [0.05, 0.34] }, neck: [0.12, 0.12, 0.11, 0.11, 0.11, 0.12, 0.13, 0.14], steer: 1.3, arch: [-0.04, 0.08], level: 1, recoil: 0, lid: 4 * D, shut: 1.8, lean: 0.4, glide: 0.75 };
