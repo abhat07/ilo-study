@@ -15,6 +15,15 @@ export const STEGOSAURUS: Gait4 = {
   tail: { quick: [10, 7], wander: 0.12, turn: 0.10, wave: 0.016 },
 };
 
+/** A lighter, quicker cousin of the Triceratops: shorter steps, a little faster. The neck stops before the frill spikes would meet the back. */
+export const STYRACOSAURUS: Gait4 = {
+  ...GAIT4, speed: 0.95, stride: 1.22, pivot: 0.66, crouch: 0.024, bob: 0.011, sway: [0.038, 0.042], roll: [3.0 * D, 2.3 * D], yaw: [3.3 * D, 2.3 * D], blade: 10 * D, nod: 1.4 * D,
+  hind: leg(GAIT4.hind, 0.74, { heel: -0.25, tip: 0.24, mid: -0.04 }), fore: leg(GAIT4.fore, 0.70, { heel: -0.16, tip: 0.15, mid: 0.02 }), stand: [-0.10, 0.08, 0.11, -0.09],
+  trunk: 1.27, least: 0.48, clock: 0.88, swing: [0.98, 0.27], astray: 0.12, out: 0.028, span: 0.92, arm: 0.45,
+  neck: { ...GAIT4.neck, share: [0.28, 0.27, 0.22, 0.14, 0.09] }, look: { yaw: 0.58, up: 0.10, less: 0.10 }, lid: [0.829, -0.559], jaw: 3.7 * D, flank: [0.022, 0.06, 0.022],
+  tail: { quick: [11, 8], wander: 0.10, turn: 0.08, wave: 0.014 },
+};
+
 /** A pillar leg: the foot stays nearly flat and the sole hardly shows behind. */
 const PILLAR: Partial<Gait4['hind']> = { peel: [[-1.05, -27], [-0.70, -12], [-0.34, 0]], air: [[0, -23], [0.2, -30], [0.5, -17], [0.82, 1], [1, 4]], curl: [[0, 23], [0.36, -3], [0.6, -7], [0.87, 0], [1, 0]] };
 
