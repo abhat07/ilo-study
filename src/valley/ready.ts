@@ -10,6 +10,7 @@ export const READY: Ready[] = [
   { id: 'therizinosaurus', module: 'GEN', group: 'Dinosaur, a feathered plant eater', room: 1 },
   { id: 'carcharodontosaurus', module: 'GEN', group: 'Dinosaur, a large meat eater', room: 1 },
   { id: 'yutyrannus', module: 'GEN', group: 'Dinosaur, a large feathered hunter', room: 1 },
+  { id: 'psittacosaurus', module: 'GEN', group: 'Dinosaur, a small beaked plant eater', room: 4, herd: 'Here they walk as a small group, which is partly a guess: the fossil groups found so far are of young animals, such as six that died together aged two and three.' },
   { id: 'styracosaurus', module: 'GEN', group: 'Dinosaur, a horned plant eater', room: 4, herd: 'Here they walk as a small herd. One bone bed in Alberta holds many Styracosaurus together, though a drought may have gathered them at water. The biggest horned dinosaur bone beds belong to its relative Centrosaurus.' },
   { id: 'gallimimus', module: 'GEN', group: 'Dinosaur, an ostrich mimic', room: 5, herd: 'Here they walk as a small flock. One Mongolian site may hold several that died together. The evidence is firmer for its close relatives.' },
   { id: 'spinosaurus', module: 'AMB', group: 'Dinosaur, a spinosaurid', room: 1 },

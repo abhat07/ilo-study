@@ -6,8 +6,9 @@ import { ROUTES } from '../src/valley/world';
 import joints4 from '../art/valley/triceratops/triceratops-walk-joints.json';
 import { walkerOf } from './helpers/valleyRoutes';
 
-const sizes: [string, number][] = [['triceratops', 2], ['triceratops', 3], ['triceratops', 6], ['parasaurolophus', 2], ['parasaurolophus', 5], ['diplodocus', 2], ['diplodocus', 3], ['styracosaurus', 2], ['styracosaurus', 4], ['gallimimus', 2], ['gallimimus', 5]]; // the user has part of a herd for weeks
+const sizes: [string, number][] = [['triceratops', 2], ['triceratops', 3], ['triceratops', 6], ['parasaurolophus', 2], ['parasaurolophus', 5], ['diplodocus', 2], ['diplodocus', 3], ['styracosaurus', 2], ['styracosaurus', 4], ['gallimimus', 2], ['gallimimus', 5], ['psittacosaurus', 2], ['psittacosaurus', 3], ['psittacosaurus', 4]]; // the user has part of a herd for weeks
 describe.each(sizes)('a herd of %s, %i strong', (kind, count) => {
+  const small = kind === 'psittacosaurus'; // 1.7 m long: a narrower group on a tighter loop, in keeping with its size
   it('stays together, side by side and not in single file, stops and starts at different moments, and never gets stuck', () => {
     const herd = new Herd(99, (k, seed) => (k === 'triceratops' ? new Walker4(joints4 as Joint[], seed) : walkerOf(k as 'diplodocus', seed)), homesFor((k) => (k === kind ? count : 0))), all = herd.members;
     expect(all).toHaveLength(count);
@@ -17,8 +18,8 @@ describe.each(sizes)('a herd of %s, %i strong', (kind, count) => {
       for (const m of all) apart = Math.max(apart, all[0].s - m.back - m.s);
       const still = all.filter((m) => m.walker.speed < 0.05).length; if (still && still < count) mixed++; idle = still === count ? idle + 1 : 0; longest = Math.max(longest, idle);
     }
-    expect(Math.max(...all.map((m) => m.lane!)) - Math.min(...all.map((m) => m.lane!))).toBeGreaterThan(4);
+    expect(Math.max(...all.map((m) => m.lane!)) - Math.min(...all.map((m) => m.lane!))).toBeGreaterThan(small ? 2 : 4);
     expect(apart).toBeLessThan(18); expect(mixed / 60).toBeGreaterThan(8); expect(longest / 60).toBeLessThan(45); expect(Math.min(...far)).toBeGreaterThan(60);
-    for (const m of all) expect(ROUTES[m.route].r - m.lane!, 'turns no tighter than it can').toBeGreaterThan(5);
+    for (const m of all) expect(ROUTES[m.route].r - m.lane!, 'turns no tighter than it can').toBeGreaterThan(small ? 2 : 5);
   }, 120000);
 });

@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, PARASAUROLOPHUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, PARASAUROLOPHUS, PSITTACOSAURUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
 import { Walker4 } from './walk4';
 import { Stalker } from './stalk';
 import { Stander } from './stand';
@@ -113,6 +113,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[2.55, 2.25, 0], [0.6, 0.06, 1], 3.6, 26], feet: [[0.2, 0.3, 0], [0.15, 0.1, 1], 4.5, 26], hips: [[0, 1.4, 0], [-1, 0.04, 0.35], 6.5, 26], arms: [[1.25, 1.3, 0.3], [0.6, 0.06, 1], 4, 26], tail: [[-3, 1.7, 0], [-0.5, 0.4, 1], 7, 28],
     },
     moves: moves(1.15, 0.18), cases: cases(1.15, 0.18),
+  },
+  psittacosaurus: {
+    title: 'Psittacosaurus', file: new URL('../../art/valley/pack/psittacosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed, PSITTACOSAURUS), look: FINISHED.psittacosaurus, circle: 0.35, radius: 1, gap: [2.4, 1.2], shade: [0.0, 0.8, 0.34, 0.13, 0.08],
+    views: {
+      rear: [[0, 0.32, 0], [-1, 0.08, 0], 2.4, 26], rq: [[-0.1, 0.32, 0], [-1, 0.2, 0.8], 3.2, 32], side: [[-0.1, 0.32, 0], [0, 0.04, 1], 3.9, 28], front: [[0.25, 0.32, 0], [1, 0.04, 0], 2.4, 26], fq: [[0.05, 0.32, 0], [1, 0.12, 0.8], 3.1, 32], top: [[-0.1, 0.3, 0], [0, 1, 0.001], 3.9, 28], high: [[-0.05, 0.3, 0], [0.7, 0.75, 1], 3.5, 30],
+      head: [[0.64, 0.5, 0], [0.6, 0.06, 1], 0.95, 26], feet: [[0.05, 0.07, 0], [0.15, 0.1, 1], 1.1, 26], hips: [[0, 0.32, 0], [-1, 0.04, 0.35], 1.6, 26], arms: [[0.4, 0.26, 0.1], [0.6, 0.06, 1], 1, 26], tail: [[-0.5, 0.5, 0], [-0.5, 0.4, 1], 1.7, 28],
+    },
+    moves: moves(0.8, 0.45), cases: cases(0.8, 0.45),
   },
   carcharodontosaurus: {
     title: 'Carcharodontosaurus', file: new URL('../../art/valley/pack/carcharodontosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed, CARCHARODONTOSAURUS), look: FINISHED.carcharodontosaurus, circle: 0.09, radius: 6.8, gap: [14, 7], shade: [0.2, 5.6, 2.1, 0.85, 0.5],

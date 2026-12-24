@@ -120,3 +120,11 @@ export const QUETZALCOATLUS: Gait4 = {
   look: { yaw: 0.85, up: 0.25, less: 0.06 }, lid: [0.966, -0.259], jaw: 3.0 * D, flank: [0.015, 0.03, 0.015],
   tail: { quick: [11, 9], wander: 0.10, turn: 0.10, wave: 0.02 },
 };
+
+/** Knee-high and unhurried: short quick steps on three toes, feet set under a round belly, the short first toe and the hands clear of the ground, and a stiff tail. */
+export const PSITTACOSAURUS: typeof GAIT = {
+  ...GAIT, size: 0.27, speed: 0.8, stride: 0.60, duty: 0.64, fore: 0.075, track: 0.062, stand: 0.080, crouch: 0.010, bob: 0.007, sway: 0.014, roll: 3.6 * D, yaw: 4 * D,
+  lean: step(GAIT.lean, 0.30), peel: step(GAIT.peel, 0.30), late: 0.26, span: 0.42,
+  sole: { heel: 0.020, rise: 0.021, ball: 0.0238, pad: 0.020, knuckle: 0.022, toe: 0.031, claw: 0.063 },
+  neck: [0.18, 0.22, 0.22, 0.18], head: 0.20, jaw: 3.4, lid: [0.988, -0.156], arms: 0.5, tail: 0.6,
+};
