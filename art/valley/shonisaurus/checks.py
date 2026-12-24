@@ -1,0 +1,4 @@
+"""What the shared bendshot.py needs to know about the Shonisaurus. Points P are x forward, y up, z right, life size; poses are lifted 4 m clear of the floor."""
+FEET, SOLE, SPECK, SKIN, TRAVEL = [], .0, 8e-6, {}, dict(body='pelvis', head='head')
+VIEWS = {k: ((a[0], a[1], a[2] + 4), *r) for k, (a, *r) in dict(side=((-1.35, 0, .1), (0, 1, .10), 50, 85), top=((-1.35, 0, 0), (0, .001, 1), 50, 85), rear=((-3, 0, 0), (-1, 0, .2), 32, 85), front=((2, 0, 0), (1, 0, .15), 30, 85), fq=((0, 0, 0), (1, .9, .4), 42, 85), rq=((-1.6, 0, 0), (-1, .9, .45), 44, 85), below=((-1, 0, 0), (.3, .6, -1), 42, 85),
+             head=((4.0, 0, .3), (.35, 1, .1), 11, 85), headq=((4.1, 0, .3), (1, .8, .3), 11, 85), nose=((5.2, 0, .2), (1, .12, .05), 3.2, 85), tip=((5.2, 0, .2), (.35, 1, .1), 3.2, 85), eye=((3.15, .3, .4), (.4, 1, .1), 3.4, 85), pit=((1.6, .9, -.4), (.5, 1, .5), 12, 85), hipb=((-3.6, .5, 0), (-1, .9, .5), 12, 85), fluke=((-7.2, 0, .4), (-.5, 1, .3), 14, 85)).items()}

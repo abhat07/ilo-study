@@ -39,7 +39,7 @@ export const SPECIES: Species[] = [
     ['liopleurodon', 'Liopleurodon', 'Middle Jurassic, about 163 Ma', 'Oxford Clay, England', 'Television made it a 25-metre monster. A 2026 study found the best skeletons were about 5 to 6 metres long, a quarter of it head, and the largest perhaps 8.'],
     ['ichthyosaurus', 'Ichthyosaurus', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'It gave birth to live young at sea: fossils have been found with unborn babies inside.'],
     ['ophthalmosaurus', 'Ophthalmosaurus', 'Late Jurassic, about 160 Ma', 'Oxford Clay, England', 'Its eyes were over 20 cm across, among the largest of any vertebrate relative to body size.', 'n'],
-    ['shonisaurus', 'Shonisaurus', 'Late Triassic, about 215 Ma', 'Nevada, USA', 'A giant ichthyosaur longer than a bus, it is the state fossil of Nevada.', 'r'],
+    ['shonisaurus', 'Shonisaurus', 'Late Triassic, about 228 Ma', 'Nevada, USA', 'It grew to about 14 metres. At least seven lie close together in Nevada, and bones of unborn or newborn young suggest it came there to give birth.', 'r'],
     ['mosasaurus', 'Mosasaurus', 'Late Cretaceous, about 70 Ma', 'Maastricht, Netherlands', 'Its jaws, found in a Dutch quarry in the 1760s, helped convince scientists that species could go extinct.', 'r'],
     ['tylosaurus', 'Tylosaurus', 'Late Cretaceous, about 85 Ma', 'Kansas, USA', 'One specimen was found with the remains of a plesiosaur in its stomach.'],
     ['archelon', 'Archelon', 'Late Cretaceous, about 75 Ma', 'South Dakota, USA', 'At about 4 metres long, it is the largest turtle ever recorded.', 'r'],

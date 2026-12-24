@@ -11,7 +11,7 @@ import { Stalker } from './stalk';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
 import { Flyer } from './fly';
-import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, MOSASAURUS, PLESIOSAURUS, Swimmer } from './swim';
+import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, MOSASAURUS, PLESIOSAURUS, SHONISAURUS, Swimmer } from './swim';
 import { FINISHED, height, WATER } from './world';
 
 /** [look at (from the animal, facing +x), direction to the camera, distance, degrees of view] */
@@ -201,6 +201,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[2.7, 0.03, 0], [0.6, 0.1, 1], 4.4, 26], feet: [[0.5, -0.2, 0.6], [0.5, 0.4, 1], 5, 28], hips: [[-1.1, 0, 0], [-1, 0.35, 0.6], 6, 28],
     },
     moves: moves(1.15, 0.24), cases: cases(1.15, 0.24),
+  },
+  shonisaurus: { // a marine reptile, not a dinosaur; the first joint is the middle of the trunk
+    title: 'Shonisaurus', file: new URL('../../art/valley/pack/shonisaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Swimmer(j, seed, SHONISAURUS), look: FINISHED.shonisaurus, circle: 0, radius: 9, gap: [20, 10], shade: [0, 0, 0, 0, 0], sea: true,
+    views: {
+      rear: [[-1, 0, 0], [-1, 0.2, 0], 22, 30], rq: [[-1.4, 0, 0], [-1, 0.4, 0.8], 27, 32], side: [[-1.4, 0, 0], [0, 0.08, 1], 29, 30], front: [[1.5, 0, 0], [1, 0.15, 0], 20, 30], fq: [[0, 0, 0], [1, 0.3, 0.8], 26, 32], top: [[-1.4, 0, 0], [0, 1, 0.001], 29, 32], high: [[-1.4, 0, 0], [0.7, 0.75, 1], 29, 32],
+      head: [[3.9, 0.3, 0], [0.6, 0.1, 1], 8, 26], feet: [[1.6, -0.6, 1.2], [0.5, 0.4, 1], 8, 30], hips: [[-3.4, 0, 0], [-1, 0.35, 0.6], 11, 28],
+    },
+    moves: moves(1.5, 0.12), cases: cases(1.5, 0.12),
   },
   pteranodon: { // a flying reptile, not a dinosaur; the first joint is its balance point on the wing and its hips on the ground
     title: 'Pteranodon', file: new URL('../../art/valley/pack/pteranodon-walk.glb', import.meta.url).href, make: (j, seed) => new Flyer(j, seed, height), look: FINISHED.pteranodon, circle: 0, radius: 4, gap: [10, 8], shade: [0.25, 1.1, 0.7, 0.26, 0.2], thin: true,

@@ -47,7 +47,7 @@ describe('what can be earned', () => {
     expect(new Set(SPECIES.map((s) => s.id)).size).toBe(70);
     for (const s of SPECIES) expect(s.fact.length).toBeGreaterThan(20);
     for (const gone of ['tyrannosaurus', 'smilodon', 'woolly-mammoth', 'meganeura']) expect(SPECIES.some((s) => s.id === gone)).toBe(false);
-    expect(ANIMALS.filter((a) => a.rarity === 'rare').map((a) => a.id).sort()).toEqual(['archelon', 'carcharodontosaurus', 'mosasaurus', 'quetzalcoatlus', 'spinosaurus', 'tanystropheus', 'therizinosaurus', 'yutyrannus']);
+    expect(ANIMALS.filter((a) => a.rarity === 'rare').map((a) => a.id).sort()).toEqual(['archelon', 'carcharodontosaurus', 'mosasaurus', 'quetzalcoatlus', 'shonisaurus', 'spinosaurus', 'tanystropheus', 'therizinosaurus', 'yutyrannus']);
   });
   it('only the land animals are called dinosaurs, not the sea and sky ones or the Tanystropheus', () => {
     for (const a of ANIMALS) expect(/^Dinosaur/.test(a.group), a.id).toBe(home(a.id) === 'GEN' || a.id === 'spinosaurus');
