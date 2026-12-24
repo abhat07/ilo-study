@@ -20,7 +20,8 @@ const SCHEMA = {
 
 export const DEDUPE_SYSTEM = `You check exam-practice questions on one learning outcome for repeats. A repeat group is 2 or more questions that test exactly the same thing: the same marking points, with only the wording different. Questions are NOT repeats if they differ in any of: the points they test, the scenario, organism, experiment, data or numbers they use, the level (L1 recall, L2 explain, L3 apply), or the format (the [type]). Return each repeat group as a list of question numbers. Most questions are not repeats; return groups: [] when there are none.`;
 
-const eligible = (i: Item) => i.status === 'active' && !i.paper && !i.evidence && !i.crossLink?.length;
+// (a second question written for a missed step tests the same idea on purpose)
+const eligible = (i: Item) => i.status === 'active' && !i.cacheKey.startsWith('sibling|') && !i.paper && !i.evidence && !i.crossLink?.length;
 
 /** Fold a group of repeats into the one answered most (ties: the oldest). Pure; returns the records to save. */
 export function fold(group: Item[], byItem: Map<string, Attempt[]>): Item[] {

@@ -16,7 +16,6 @@ import { levelFor } from './generate';
 import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
-import { isMiss } from './boss';
 import { historyOf } from '../sync/reset';
 
 export const SESSION_TARGET_MS = 15 * 60_000;
@@ -82,8 +81,12 @@ export const isNewExamStyle = (it: Item) =>
 /** Every 4th mixed-review question is one of those when any is waiting, so a backlog of due reviews can't starve them. */
 export const EXAM_SLOT_EVERY = 4;
 
-/** A point missed this many times since its last right answer is stuck. */
+/** A point answered under MISSED_UNDER this many times in a row is stuck. */
 export const STUCK_AT = 3;
+
+/** An answer under this leaves its idea missed: the next review of its subtopic asks about it. */
+export const MISSED_UNDER = 0.6;
+const low = (a: Attempt) => a.score < MISSED_UNDER && !a.disputed && !a.elaboration;
 
 /** Stuck points only: point key -> (active question id -> that question's lifetime misses). */
 export function stuckPoints(items: Item[], attempts: Attempt[]): Map<string, Map<string, number>> {
@@ -95,15 +98,13 @@ export function stuckPoints(items: Item[], attempts: Attempt[]): Map<string, Map
   for (const [k, group] of groups) {
     const hist = [...new Map(group.flatMap((i) => historyOf(i, byItem)).map((a) => [a.id, a])).values()].sort((p, q) => p.at - q.at);
     let run = 0;
-    for (const a of hist) if (isMiss(a)) run++; else if (!a.disputed && !a.elaboration) run = 0;
+    for (const a of hist) if (low(a)) run++; else if (!a.disputed && !a.elaboration) run = 0;
     if (run < STUCK_AT) continue;
-    out.set(k, new Map(group.filter((i) => i.status === 'active').map((i) => [i.id, historyOf(i, byItem).filter(isMiss).length])));
+    out.set(k, new Map(group.filter((i) => i.status === 'active').map((i) => [i.id, historyOf(i, byItem).filter(low).length])));
   }
   return out;
 }
 
-/** An answer under this leaves its idea missed: the next review of its subtopic asks about it. */
-export const MISSED_UNDER = 0.6;
 /** A missed idea is cleared by this or better on a later review. */
 export const CLEARED_AT = 0.5;
 

@@ -399,6 +399,11 @@ describe('stuck points', () => {
     expect(stuckPoints([x], [...miss(['x', 'x']), a(3, 'x', 1), ...miss(['x', 'x'], 4)]).size).toBe(0);
     expect(stuckPoints([x], [...miss(['x', 'x']), a(3, 'x', 0, { disputed: true }), a(4, 'x', 1, { elaboration: true })]).size).toBe(0);
   });
+  it('60% or better is not a miss', () => {
+    const x = item({ id: 'x' });
+    expect(stuckPoints([x], [1, 2, 3].map((n) => a(n, 'x', 0.6))).size).toBe(0);
+    expect(stuckPoints([x], [1, 2, 3].map((n) => a(n, 'x', 0.59))).size).toBe(1);
+  });
   it('counts misses on a retired older version', () => {
     const x = item({ id: 'x', mergedFrom: ['old'] });
     expect(stuckPoints([x], miss(['old', 'old', 'x'])).get('x')?.get('x')).toBe(3);

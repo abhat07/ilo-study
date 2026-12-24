@@ -25,7 +25,7 @@ import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions, auditRubrics } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
-import { writeVariants } from '../src/learn/variants';
+import { writeSiblings, writeVariants } from '../src/learn/variants';
 import { evenOptions } from '../src/learn/lengths';
 import { daysToExam } from '../src/plan/deadline';
 import { examDate } from '../src/plan/store';
@@ -209,6 +209,13 @@ export async function run({ remote, backend, device, modules = [], log = console
       const fresh = await unlessDeclined(`new versions of data questions for ${mod.name}`, () => writeVariants(mod.id, 10), 0);
       if (fresh) {
         log(`${mod.name}: ${fresh} data or context question${fresh === 1 ? '' : 's'} you got right now come back with fresh data`);
+        await syncOnce(remote, device);
+      }
+      // lesson steps you missed that have only one question: a second one, so the next review needn't repeat it
+      const second = await unlessDeclined(`second questions for missed steps in ${mod.name}`, () => writeSiblings(mod.id, 10), 0);
+      if (second) {
+        log(`${mod.name}: ${second} missed step${second === 1 ? '' : 's'} now ha${second === 1 ? 's' : 've'} a second question`);
+        report.questions += second;
         await syncOnce(remote, device);
       }
       // questions on the same point: one review schedule, taking turns (a few ILOs a run)

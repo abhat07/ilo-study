@@ -3,7 +3,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { setBackend } from '../src/ai/client';
-import { writeVariants } from '../src/learn/variants';
+import { foldRepeats } from '../src/learn/dedupe';
+import { writeSiblings, writeVariants } from '../src/learn/variants';
 import { newCard, review } from '../src/engine/scheduler';
 import type { Attempt, Item } from '../src/types';
 
@@ -73,5 +74,50 @@ describe('fresh data for data and context questions', () => {
     expect(await writeVariants('M')).toBe(0);
     expect((await d.get('items', 'q'))!.status).toBe('active');
     expect((await d.getAll('items')).length).toBe(1);
+  });
+});
+
+describe('a second question for a missed step', () => {
+  beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
+  afterEach(() => setBackend(undefined as any));
+  const setup = async (...items: Item[]) => {
+    const d = await db();
+    await d.put('chunks', { id: 'c1', moduleId: 'M', text: PASSAGE } as any);
+    for (const i of items) await d.put('items', i);
+    return d;
+  };
+  const lesson = (id: string, pointIndex: number, p: Partial<Item> = {}) => item({ id, sectionId: 'S', pointIndex, kind: 'point', lectureId: 'L', cacheKey: `learn|S|${pointIndex}|${id}`, ...p });
+
+  it('is added beside the original on its schedule, only for a missed step with one question', async () => {
+    const d = await setup(lesson('one', 0), lesson('two', 1), lesson('twoB', 1), lesson('ok', 2));
+    for (const [id, s] of [['one', 0.3], ['two', 0.3], ['ok', 0.7]] as const) await d.put('attempts', att(id, 10, s));
+    setBackend(async (c: any) => (c.purpose === 'variant check' ? { working: '', correct: true } : { question: fresh }));
+    expect(await writeSiblings('M')).toBe(1);
+    const made = (await d.getAll('items')).find((i) => i.cacheKey.startsWith('sibling|'))!;
+    expect(made).toMatchObject({ point: 'st_S_0', seenCount: 0, status: 'active', answer: '40' });
+    expect(made.sectionId).toBeUndefined(); // the finished lesson isn't reopened
+    const orig = (await d.get('items', 'one'))!;
+    expect(orig.status).toBe('active');
+    expect(String(made.card.due)).toBe(String(orig.card.due));
+    expect(await writeSiblings('M')).toBe(0); // it has two now
+    // the repeat check never sees it, whatever the model says
+    const seen: string[] = [];
+    setBackend(async (c: any) => { seen.push(c.user); return { groups: [[1, 2, 3, 4, 5]] }; });
+    await foldRepeats('M');
+    expect(seen.join()).not.toContain('5 templates');
+    expect((await d.get('items', made.id))!.status).toBe('active');
+  });
+
+  it("one that doesn't check out is not used, and isn't tried again until another miss", async () => {
+    const d = await setup(lesson('one', 0));
+    await d.put('attempts', att('one', 10, 0.3));
+    let calls = 0;
+    setBackend(async (c: any) => (c.purpose === 'variant check' ? { working: '', correct: false } : (calls++, { question: fresh })));
+    expect(await writeSiblings('M')).toBe(0);
+    expect(await writeSiblings('M')).toBe(0);
+    expect(calls).toBe(1);
+    await d.put('attempts', att('one', Date.now() + 1000, 0.3));
+    await writeSiblings('M');
+    expect(calls).toBe(2);
   });
 });

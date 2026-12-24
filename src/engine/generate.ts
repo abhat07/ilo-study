@@ -231,7 +231,7 @@ interface Target {
 
 /** Pick the next (ILO, passage, level) combinations worth generating, neediest ILO first. */
 /** Cache keys of questions that aren't extra review questions (lessons, context, evidence, links, past papers). */
-export const NOT_POOL = /^(learn|context|evidence|links|paper)\|/;
+export const NOT_POOL = /^(learn|context|evidence|links|paper|sibling)\|/;
 
 export async function pickTargets(moduleId: string, max: number): Promise<Target[]> {
   const [ilos, chunks, items, attempts, logs, sections] = await Promise.all([

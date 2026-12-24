@@ -402,6 +402,9 @@ but a miss there (or in any later review) never reopens a finished lecture: FSRS
 * **Fresh data on review** (`src/learn/variants.ts`): once you get a data, calculation or new-scenario question right,
   the computer (subscription) writes a new version testing the same idea with different numbers, data or context. It
   replaces the old one in review, keeping its answers and schedule, so review can't be passed from memory of the numbers.
+* **A second question for a missed step** (`writeSiblings`, same file): when a lesson step you missed has only one
+  question, the computer (subscription) adds another on the same idea from a different angle, up to 10 a module each
+  run, with the same answer-key check, so its next review needn't repeat the one you got wrong.
 * **Links between modules** (`src/learn/crosslinks.ts`): mark schemes reward synthesis across modules. The computer
   reads both modules' lesson outlines and writes up to 8 questions where they genuinely connect ("🔗 AMB ↔ GEN"),
   again when either module gains 3 more sections.
@@ -633,7 +636,7 @@ There is no valley widget. The old reef widget is no longer updated: it keeps sh
 
 **Study helper (💬 Ask).** A floating chat bubble on the question screen, running on the cheapest model (Haiku, about 0.03p per message). It sees only the current question, its ILO and the slide the question came from, and labels anything else as "beyond course materials". Before you answer, it gives hints but never the answer. Using it before answering marks that answer as *hinted*: a hinted answer counts half towards mastery, and a correct hinted answer is scheduled sooner (graded Hard), so retrieval practice stays honest. After you answer, it explains freely. Each question starts a fresh conversation.
 
-**Fix-it round.** A point missed 3 times in a row brings a fix-it round instead of the question straight away (once per
+**Fix-it round.** A point answered under 60% 3 times in a row brings a fix-it round instead of the question straight away (once per
 point a session, free): your last wrong answer beside the right one with a check on what went wrong, then the point in your own
 words from memory, then the lecture passage, then a question on it (a different one if the point has one). It counts as
 half evidence and the point comes back the next day.
