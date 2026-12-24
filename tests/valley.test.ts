@@ -30,12 +30,14 @@ const box = new Map<string, string>();
 beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
 
 describe('what can be earned', () => {
-  it('the ready list matches the world: same animals, same number of places, a model for each', () => {
+  it('the ready list matches the world: same animals, same number of places, a model and a small picture for each', () => {
     const room = new Map<string, number>();
     for (const p of world.PLACES) room.set(p.kind, (room.get(p.kind) ?? 0) + 1);
     expect(Object.fromEntries(READY.map((r) => [r.id, r.room]))).toEqual(Object.fromEntries(room));
     const models = Object.keys(import.meta.glob('../art/valley/pack/*.glb'));
     for (const r of READY) for (const part of ['walk', 'far']) expect(models).toContain(`../art/valley/pack/${r.id}-${part}.glb`);
+    const stills = Object.keys(import.meta.glob('../src/valley/stills/*.webp'));
+    for (const r of READY) expect(stills, 'make it with valley.still() in src/valley/viewer.ts').toContain(`../src/valley/stills/${r.id}.webp`);
     expect(LANDMARKS.map((l) => l.id.replace('-', ' ')).sort()).toEqual(Object.keys(world.LANDMARKS).sort());
   });
   it('the bank holds the 69 the plan keeps, each with a fact', () => {
