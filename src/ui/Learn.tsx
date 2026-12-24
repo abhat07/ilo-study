@@ -2,7 +2,7 @@
  * A lecture's lesson path, taught in small steps. For each ILO section:
  *   read one point (with the diagram highlighting it and its slide) → answer a question on it → answer a
  *   link-back question tying it to the step before → arrow on to the next point …
- * then end-of-section link questions and anything still wrong (it repeats until right). Spaced reviews from
+ * then end-of-section link questions and anything under 50% (once more). Spaced reviews from
  * earlier sections and the previous lecture are mixed in. The ring only reaches 100% when everything is
  * right, then the lecture moves to spaced recap.
  */
@@ -15,7 +15,7 @@ import { ensureSections, handedOver, isGeneratingLecture, isTranscript } from '.
 import { TranscriptButton } from './Transcript';
 import { HelpChat } from './HelpChat';
 import { fastPass, moduleAims } from '../plan/store';
-import { CORRECT, fastSections, fmtMin, latestScores, markRead, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState } from '../learn/progress';
+import { CORRECT, fmtMin, latestScores, lessonSections, markRead, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState } from '../learn/progress';
 import { renderStoredPdfPage } from '../ingest/extract';
 import { fmtTime, locatorLabel } from '../ingest/text';
 import { ensureBlob, syncNow } from '../sync/sync';
@@ -49,7 +49,7 @@ async function loadAll(moduleId: string, lectureId: string) {
     predictionFor(lectureId), guessFor(lectureId), fastPass(),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
-  const sections = fast ? fastSections(stored, itemMap) : stored;
+  const sections = lessonSections(stored, itemMap, fast);
   return {
     lecture,
     lectures: lectures.sort((a, b) => a.number - b.number),
@@ -370,7 +370,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
         {mode === 'sectionDone' && doneSection && (
           <div class="card center section-done">
             <h2>{doneSection.title}: complete</h2>
-            <p class="muted small">{data.fast ? 'Every step read and every quick question answered. Its written questions come back in review.' : 'Every step read and every question answered correctly. It will come back in spaced recap.'}</p>
+            <p class="muted small">{data.fast ? 'Every step read and every quick question answered. Its written questions come back in review.' : 'Every step read and every question answered. It comes back in review, with more written questions.'}</p>
             {canRebuild(doneSection.visual) && <RebuildDiagram visual={doneSection.visual} />}
             <button class="btn primary big" onClick={() => { setDoneSection(null); setMode('loading'); void askNext(); }}>Continue →</button>
           </div>
@@ -720,7 +720,7 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
     <WrappedCards lecture={lecture} sections={data.sections} items={data.items} attempts={data.attempts} prediction={data.prediction} guess={data.guess} />
     <div class="card center">
       <h2>{lecture.title}: lecture complete</h2>
-      <p class="small muted">{data.fast ? `${data.sections.length} sections · ${total} questions answered. The other written questions come back in review.` : `${data.sections.length} sections · ${total} questions, all right in the end.`}</p>
+      <p class="small muted">{data.fast ? `${data.sections.length} sections · ${total} questions answered. The other written questions come back in review.` : `${data.sections.length} sections · ${total} questions answered. More written questions come back in review.`}</p>
       <details class="small muted"><summary>How spaced recap works</summary>Questions return for review before you are likely to forget them.</details>
       {st.due > 0 && <button class="btn primary big" onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>Recap now ({st.due} due)</button>}
       {next && <button class={'btn big' + (st.due ? '' : ' primary')} style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}

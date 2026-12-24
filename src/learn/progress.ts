@@ -2,9 +2,9 @@
  * Lesson progress (pure functions).
  *
  * A section is taught in small steps: read one point, answer its question(s), answer a link-back question
- * tying it to the step before, then move on. It is complete only when every step has been read AND your
- * most recent answer to every one of its questions was correct. Wrong answers keep coming back until they are right, so the lecture ring
- * stalls rather than moving on with gaps. Once a lecture reaches 100% it switches to spaced recap (FSRS) and stays
+ * tying it to the step before, then move on. Each subtopic asks one written question here; its others are first asked in
+ * review (lessonSections). It is complete when every step has been read and every question it asks has scored 50% or had
+ * its one more try. Once a lecture reaches 100% it switches to spaced recap (FSRS) and stays
  * finished: a later miss (boss, review, recap) is rescheduled by FSRS, it doesn't reopen the lecture.
  */
 import { db, notifyChange } from '../db';
@@ -16,8 +16,8 @@ import { dueKeys, groupOf, movedLinkBack } from './points';
 export const CORRECT = 0.7;
 const EXPLAIN_SHARE = 0.1;
 
-/** Done with for this lesson: right (70%+), or already re-asked once in the same session. A missed one returns through FSRS reviews from tomorrow. */
-const settled = (l?: { score: number; retry?: boolean }) => !!l && (l.score >= CORRECT || !!l.retry);
+/** Done with for this lesson: half right or better, or already re-asked once in the same session. One under 70% returns through FSRS reviews in a day or two. */
+const settled = (l?: { score: number; retry?: boolean }) => !!l && (l.score >= 0.5 || !!l.retry);
 
 /** The latest answer per question; `once` = some answer to it was settled, so a finished lecture stays finished. */
 export type Latest = Map<string, { score: number; at: number; retry?: boolean; once?: boolean }>;
@@ -64,6 +64,26 @@ export function fastSections(sections: LearnSection[], items: Map<string, Item>)
   });
 }
 
+/**
+ * What a lesson asks: everything but the extra written questions. Each subtopic keeps one: one you've already answered (so a
+ * finished lecture stays finished if its question is retired), else the most demanding that isn't a link-back. The others
+ * are first asked in review (points.ts reviewable). For reading progress only: never save what this returns, or the
+ * held-back questions would leave the lesson. `fast`: the fast pass lesson instead.
+ */
+export function lessonSections(sections: LearnSection[], items: Map<string, Item>, fast = false): LearnSection[] {
+  if (fast) return fastSections(sections, items);
+  const rank = (i: Item) => (i.seenCount > 0 ? 100 : 0) + (i.kind === 'link' ? 0 : 10) + i.level;
+  return sections.map((s) => {
+    const best = new Map<string, Item>(), written = liveItems(s, items).filter((i) => i.type === 'short' && groupOf(i));
+    for (const i of written) {
+      const b = best.get(groupOf(i)!);
+      if (!b || rank(i) > rank(b) || (rank(i) === rank(b) && i.id < b.id)) best.set(groupOf(i)!, i);
+    }
+    const held = new Set(written.filter((i) => best.get(groupOf(i)!) !== i).map((i) => i.id));
+    return held.size ? { ...s, itemIds: s.itemIds.filter((id) => !held.has(id)) } : s;
+  });
+}
+
 export interface SectionState {
   frac: number; // 0..1
   done: boolean;
@@ -85,7 +105,7 @@ export function readToOf(section: LearnSection): number {
   return r;
 }
 
-/** Mark a section read up to step `k` (one with no steps: seen). Always edits the stored section: the lesson's own copy may be trimmed (fastSections). */
+/** Mark a section read up to step `k` (one with no steps: seen). Always edits the stored section: the lesson's own copy may be trimmed (lessonSections). */
 export async function markRead(sectionId: string, k: number): Promise<void> {
   const d = await db();
   const cur = await d.get('sections', sectionId);

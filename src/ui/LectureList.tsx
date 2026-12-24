@@ -26,7 +26,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
     <>
       <div class="row spread group-head">
         <details class="small muted group-note"><summary>How lessons work</summary>
-        Lectures use short steps from your slides and transcript, with questions as you go. {fast ? 'In fast pass, lessons ask only the quick questions (plus a written one where a topic has no quick one); the other written questions come back in review. ' : ''}Wrong answers repeat until right; at 100% the lecture moves to spaced recap. Times adjust to your pace.
+        Lectures use short steps from your slides and transcript, with questions as you go. {fast ? 'In fast pass, lessons ask only the quick questions (plus a written one where a topic has no quick one); the other written questions come back in review. ' : 'Each topic asks one written question; the others come back in review. '}An answer under 50% is asked once more; at 100% the lecture moves to spaced recap. Times adjust to your pace.
       </details>
         <a class="small" href={`#/m/${moduleId}/lectures`}>Edit lectures</a>
       </div>

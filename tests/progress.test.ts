@@ -27,8 +27,8 @@ describe('lesson progress', () => {
     const s = section(['a', 'b']);
 
     expect(sectionState(s, items, latestScores([attempt('a', 1, 1)])).done).toBe(false);
-    expect(sectionState(s, items, latestScores([attempt('a', 1, 1), attempt('b', 0.69, 2)])).done).toBe(false);
-    expect(sectionState(s, items, latestScores([attempt('a', 1, 1), attempt('b', 0.7, 2)])).done).toBe(true);
+    expect(sectionState(s, items, latestScores([attempt('a', 1, 1), attempt('b', 0.49, 2)])).done).toBe(false);
+    expect(sectionState(s, items, latestScores([attempt('a', 1, 1), attempt('b', 0.5, 2)])).done).toBe(true);
   });
 
   it('excludes moved link-back questions from progress', () => {

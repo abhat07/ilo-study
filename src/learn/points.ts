@@ -6,10 +6,10 @@
  */
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
-import { capToExam, isDue, newCard, replayCard } from '../engine/scheduler';
-import { daysToExam } from '../plan/deadline';
+import { capToExam, isDue, newCard, replayCard, review } from '../engine/scheduler';
+import { daysToExam, midnight } from '../plan/deadline';
 import { examDate, fastPass } from '../plan/store';
-import { fastSections, liveItems, readToOf } from './progress';
+import { lessonSections, liveItems, readToOf } from './progress';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item, Lecture, LearnSection } from '../types';
 
@@ -51,9 +51,35 @@ const LINKBACK_CUTOFF = Date.UTC(2026, 11, 7, 18);
 export const movedLinkBack = (i: Pick<Item, 'kind' | 'pointIndex' | 'createdAt' | 'sectionId'>) =>
   !!i.sectionId && i.kind === 'link' && (i.pointIndex ?? -1) > 0 && i.pointIndex! % 3 !== 0 && i.createdAt < LINKBACK_CUTOFF;
 
-/** A group's card, from every answer to any of its questions (a lone question: its own answers). */
+/** The answers that set a group's schedule, oldest first. With a written question in the group, its written answers set the
+ *  dates: a right quick answer doesn't count before the first written one or on the same day as one, and otherwise counts as
+ *  "Fairly sure" at most (recognising an answer says little about writing it). A missed quick one always counts. */
+export function scheduleHistory(members: Item[], byItem: Map<string, Attempt[]>): Attempt[] {
+  const rows = members.flatMap((m) => historyOf(m, byItem).map((a) => ({ a, written: m.type === 'short' }))).sort((x, y) => x.a.at - y.a.at);
+  if (!hasWritten(members)) return rows.map((r) => r.a);
+  const writtenAt = rows.filter((r) => r.written && !r.a.retry).map((r) => r.a.at);
+  const days = new Set(writtenAt.map(midnight));
+  return rows
+    .filter(({ a, written }) => written || a.score < 0.5 || !(a.at < writtenAt[0] || days.has(midnight(a.at))))
+    .map(({ a, written }) => (written || a.confidence < 4 ? a : { ...a, confidence: 3 }));
+}
+export const hasWritten = (members: Item[]) => members.some((m) => m.type === 'short' && m.status === 'active');
+
+/** The group's card after a new answer (already in `byItem`) to `it`: `base` is the card it had. */
+export function cardAfter(it: Item, members: Item[], byItem: Map<string, Attempt[]>, attempt: Attempt, base: Item['card'], exam: string): Item['card'] {
+  const counts = scheduleHistory(members, byItem);
+  const mine = counts.find((a) => a.id === attempt.id);
+  if (!mine) return base; // a right quick answer on a day with a written one
+  const without = new Map(byItem).set(it.id, (byItem.get(it.id) ?? []).filter((a) => a.id !== attempt.id));
+  const prior = counts.filter((a) => a.id !== attempt.id);
+  // a written answer sets aside the right quick ones it replaces: start again from what still counts
+  if (prior.length < scheduleHistory(members, without).length) base = replayCard(prior, Math.min(...members.map((m) => m.createdAt)), !!it.core);
+  return review(base, mine.score, mine.confidence, new Date(mine.at), !!mine.hinted, !!it.core, exam);
+}
+
+/** A group's card, from every answer that counts to any of its questions (a lone question: its own answers). */
 function groupCard(members: Item[], byItem: Map<string, Attempt[]>): Item['card'] {
-  const hist = members.flatMap((m) => historyOf(m, byItem)).sort((a, b) => a.at - b.at);
+  const hist = scheduleHistory(members, byItem);
   const from = Math.min(...members.map((m) => m.createdAt)); // not the time now: every sync would see a change and upload again
   return hist.length ? replayCard(hist, from, members.some((m) => m.core)) : newCard(new Date(from));
 }
@@ -100,7 +126,7 @@ export const unlocked = (i: Item, started: Set<string>) => {
   return i.needs.every((id) => begun.has(iloOf(id)));
 };
 
-/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet (a fast pass lesson's held-back ones are reached once their step is read and their subtopic answered), ones still waiting on other lessons, and modules whose exam is over. */
+/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet (a lesson's held-back written ones are reached once their step is read and their subtopic answered), ones still waiting on other lessons, and modules whose exam is over. */
 export async function reviewable(): Promise<(i: Item) => boolean> {
   const d = await db();
   const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
@@ -109,15 +135,13 @@ export async function reviewable(): Promise<(i: Item) => boolean> {
   // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
   const reached = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
   const held = new Set<string>();
-  if (await fastPass()) {
-    const map = new Map(items.map((i) => [i.id, i]));
-    const quick = new Set(fastSections(sections, map).flatMap((s) => s.itemIds));
-    for (const s of sections) {
-      const n = s.points.length, readTo = readToOf(s);
-      for (const i of liveItems(s, map)) {
-        const k = i.pointIndex ?? -1;
-        if (!quick.has(i.id) && (k >= 0 ? readTo > k : n ? readTo >= n : !!s.seenAt)) held.add(i.id);
-      }
+  const map = new Map(items.map((i) => [i.id, i]));
+  const asked = new Set(lessonSections(sections, map, await fastPass()).flatMap((s) => s.itemIds));
+  for (const s of sections) {
+    const n = s.points.length, readTo = readToOf(s);
+    for (const i of liveItems(s, map)) {
+      const k = i.pointIndex ?? -1;
+      if (!asked.has(i.id) && (k >= 0 ? readTo > k : n ? readTo >= n : !!s.seenAt)) held.add(i.id);
     }
   }
   const over = new Set<string>();

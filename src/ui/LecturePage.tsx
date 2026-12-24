@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { db, byModule } from '../db';
 import { sectionsOf } from '../learn/lectures';
-import { fastSections, latestScores, lectureState, readToOf, shownSteps } from '../learn/progress';
+import { latestScores, lectureState, lessonSections, readToOf, shownSteps } from '../learn/progress';
 import { fastPass } from '../plan/store';
 import { maskLabel } from '../learn/buildUp';
 import { normalise } from '../ingest/text';
@@ -14,7 +14,7 @@ export function LecturePage({ moduleId, lectureId }: { moduleId: string; lecture
     const d = await db();
     const [lecture, stored, items, attempts, fast] = await Promise.all([d.get('lectures', lectureId), byModule('sections', moduleId), byModule('items', moduleId), byModule('attempts', moduleId), fastPass()]);
     const itemMap = new Map(items.map((i) => [i.id, i]));
-    const all = fast ? fastSections(stored, itemMap) : stored;
+    const all = lessonSections(stored, itemMap, fast);
     return { lecture, sections: lecture ? sectionsOf(lecture, all) : [], all, items: itemMap, attempts };
   }, [moduleId, lectureId]);
   const [fill, setFill] = useState(false);

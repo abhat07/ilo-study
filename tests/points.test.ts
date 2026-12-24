@@ -32,7 +32,7 @@ describe('reviewing by point', () => {
     await d.put('items', item({ id: 'b', seenCount: 1, card: answered(T0 + 2), type: 'mcq' }));
     await d.put('items', item({ id: 'c', prompt: 'Something else' }));
     await d.put('attempts', att('1', 'a', T0 + 1));
-    await d.put('attempts', att('2', 'b', T0 + 2));
+    await d.put('attempts', att('2', 'b', T0 + DAY)); // another day: a quick answer doesn't count on the day of a written one
     let calls = 0;
     setBackend(async () => { calls++; return { groups: [[1, 2]] }; });
     expect(await groupPoints('M')).toBe(2);

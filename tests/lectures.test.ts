@@ -136,9 +136,9 @@ describe('step-by-step lessons', () => {
     expect(step(2, [at('d', 0.3, 1), { ...at('d', 0.3, 4), retry: true }, ...base], ['d', 'a', 'a-link'])).toEqual({ kind: 'read', index: 2 });
   });
   it('a section completes after one re-ask of a miss', () => {
-    const all = [at('d', 0.6, 1), at('a', 1, 2), at('a-link', 1, 3), at('e', 1, 4), at('end', 1, 6)];
+    const all = [at('d', 0.4, 1), at('a', 1, 2), at('a-link', 1, 3), at('e', 1, 4), at('end', 1, 6)];
     expect((step(3, all) as any).item.id).toBe('d');
-    const redone = [...all, { ...at('d', 0.6, 7), retry: true }];
+    const redone = [...all, { ...at('d', 0.4, 7), retry: true }];
     expect(step(3, redone)).toBeNull();
     expect(sectionState(s(3), items, latestScores(redone)).done).toBe(true);
   });

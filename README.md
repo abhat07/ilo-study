@@ -250,11 +250,20 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    In any review, a point you've got wrong 3 times since you last got it right first shows its lecture passage
    (**Re-read this first**), then asks its least-missed question, and a miss then isn't asked again the same session.
 5. **End of section.** Link questions to earlier sections and the previous lecture (essay building blocks), then
-   anything under 70% is asked once more. A section is complete when every step is read **and** every question is
-   either right (70%+) or has had its one more try; one still wrong then comes back in the FSRS reviews from tomorrow. The lecture's **progress ring** averages its sections, so it stalls
-   rather than skipping gaps.
+   anything under 50% is asked once more. A section is complete when every step is read **and** every question it asks
+   has scored 50% or had its one more try; one under 70% comes back in the FSRS reviews in a day or two. The lecture's
+   **progress ring** averages its sections.
 6. At **100%** the lecture switches to **recap**: an FSRS-scheduled session using only that lecture's questions
    (`#/m/<module>/l/<lecture>/recap`).
+
+**One written question per sub-topic** (`lessonSections` in `src/learn/progress.ts`). A lesson asks every quick question and
+calculation, but only one written question for each sub-topic (about 3 neighbouring steps): one you've already answered,
+else the most demanding that isn't a link-back. The others are first asked in review and recap, once their step has been
+read and a question in the sub-topic answered; a due sub-topic asks its least-answered question, so they come up first.
+
+**Written answers set the review dates** (`scheduleHistory` in `src/learn/points.ts`). In a sub-topic with a written
+question, a right quick answer counts as "Fairly sure" at most, and is set aside once the first written answer comes in,
+or if a written answer was given the same day. A missed quick question always brings the sub-topic back sooner.
 
 **Fast pass** is switched off and hidden for now (`fastPassOffered` in `src/plan/store.ts`); a stored setting is ignored.
 When offered, it is an optional switch on the exam plan, shared by both modules and synced. Lessons keep fill-the-gap,

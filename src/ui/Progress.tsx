@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { db, ensureModules } from '../db';
 import { lastDays, lecturesDone, totals, type Totals } from '../learn/tracker';
-import { fastSections } from '../learn/progress';
+import { lessonSections } from '../learn/progress';
 import { fastPass } from '../plan/store';
 import { useLive } from './common';
 import { ModTag } from './fun';
@@ -24,7 +24,7 @@ async function load(selected = '') {
     d.getAll('lectures'),
     fastPass(),
   ]);
-  const sections = fast ? fastSections(stored, new Map(items.map((i) => [i.id, i]))) : stored;
+  const sections = lessonSections(stored, new Map(items.map((i) => [i.id, i])), fast);
   const done = lecturesDone(lectures, sections, items, attempts);
   const chosen = mods.find((m) => m.id === selected);
   const subset = chosen ? attempts.filter((a) => a.moduleId === chosen.id) : attempts;

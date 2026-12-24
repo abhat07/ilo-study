@@ -9,7 +9,7 @@ import { aiStatus } from '../ai/client';
 import { topUpPool } from '../engine/generate';
 import { settings } from '../settings';
 import { daysToExam } from '../plan/deadline';
-import { examDate, fastPass } from '../plan/store';
+import { examDate } from '../plan/store';
 import { loadTarget } from '../plan/target';
 import { SESSION_TARGET_MS, endSession, nextItem, reviewLeft, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go } from './common';
@@ -82,8 +82,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
       // recap: only this lecture's questions you have already met
       const started = await startedSections();
       const inCovered = await reviewable();
-      const fast = await fastPass(); // a fast pass lesson's held-back questions are first asked in review, recap included
-      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && (i.seenCount > 0 || (fast && !!i.sectionId && inCovered(i))) : review ? inCovered : (i) => unlocked(i, started) && inCovered(i), review);
+      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && (i.seenCount > 0 || (!!i.sectionId && inCovered(i))) /* a lesson's held-back written questions are first asked in review, recap included */ : review ? inCovered : (i) => unlocked(i, started) && inCovered(i), review);
       ctxRef.current = ctx;
       const today = review ? (await loadTarget())?.modules.find((m) => m.id === moduleId) : undefined;
       if (today?.toDo && today.toDo < (today.dueNow ?? 0)) ctx.limit = today.toDo; // its part of the day, while another exam comes first

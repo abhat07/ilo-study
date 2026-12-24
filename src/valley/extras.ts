@@ -5,7 +5,7 @@
  *  - field notes: every 10 lesson sections you finish leave a note remembering them
  */
 import { dueKeys } from '../learn/points';
-import { sectionState, type Latest } from '../learn/progress';
+import { lessonSections, sectionState, type Latest } from '../learn/progress';
 import type { Attempt, Item, LearnSection } from '../types';
 import { isNightAt } from './sun';
 
@@ -33,7 +33,7 @@ export function fieldNotes(sections: LearnSection[], items: Map<string, Item>, a
   const byItem = new Map<string, Attempt[]>();
   for (const a of attempts) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
   const done = sections
-    .filter((s) => s.itemIds.length && sectionState(s, items, latest).done)
+    .filter((s) => s.itemIds.length && sectionState(lessonSections([s], items)[0], items, latest).done)
     .map((s) => {
       const mine = s.itemIds.flatMap((id) => byItem.get(id) ?? []);
       return { s, mine, at: Math.max(0, ...mine.map((a) => a.at)) };

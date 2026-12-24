@@ -17,6 +17,7 @@ import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
 import { historyOf } from '../sync/reset';
+import { cardAfter, hasWritten } from '../learn/points';
 
 export const SESSION_TARGET_MS = 15 * 60_000;
 export const SESSION_MAX_ITEMS = 24;
@@ -376,7 +377,9 @@ export async function recordAttempt(
   const siblings = g ? (await byModule('items', fresh.moduleId)).filter((i) => groupOf(i) === g && i.id !== fresh.id) : [];
   const base = [fresh, ...siblings].reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
   const exam = await examDate(fresh.moduleId); // awaited before the transaction opens
-  let card = isRetry ? base : review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam);
+  const members = [fresh, ...siblings], byItem = new Map<string, Attempt[]>();
+  if (hasWritten(members)) for (const a of [...(await byModule('attempts', fresh.moduleId)), attempt]) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
+  let card = isRetry ? base : byItem.size ? cardAfter(fresh, members, byItem, attempt, base, exam) : review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam);
   if (ctx.fix === it.id) { // after a fix-it round the point comes back tomorrow, to check it stuck
     const tomorrow = new Date(); tomorrow.setHours(24, 0, 0, 0);
     if (new Date(card.due) > tomorrow) card = { ...card, due: tomorrow };

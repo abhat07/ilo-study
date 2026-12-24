@@ -4,7 +4,7 @@ import type { Lecture } from '../types';
 import { buildLectures, sectionsOf } from './lectures';
 import { recordFinishedLectures } from '../valley/state';
 import { fastPass } from '../plan/store';
-import { fastSections, latestScores, lectureMinutes, lectureState, liveItems, paceFrom, type LectureState } from './progress';
+import { latestScores, lectureMinutes, lectureState, lessonSections, liveItems, paceFrom, type LectureState } from './progress';
 
 export interface LectureRow {
   lecture: Lecture;
@@ -21,7 +21,7 @@ export async function lectureOverview(moduleId: string, fast?: boolean): Promise
   const lectures = await buildLectures(moduleId); // cheap and idempotent; keeps your edits
   const [stored, items, attempts] = await Promise.all([byModule('sections', moduleId), byModule('items', moduleId), byModule('attempts', moduleId)]);
   const map = new Map(items.map((i) => [i.id, i]));
-  const sections = (fast ?? await fastPass()) ? fastSections(stored, map) : stored;
+  const sections = lessonSections(stored, map, fast ?? await fastPass());
   const latest = latestScores(attempts);
   const pace = paceFrom(attempts, map);
   const rows = lectures
