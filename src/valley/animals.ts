@@ -10,7 +10,7 @@ import { Walker4 } from './walk4';
 import { Stalker } from './stalk';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
-import { Flyer } from './fly';
+import { Flyer, RHAMPHORHYNCHUS } from './fly';
 import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, METRIORHYNCHUS, MOSASAURUS, PLESIOSAURUS, SHONISAURUS, Swimmer } from './swim';
 import { FINISHED, height, WATER } from './world';
 
@@ -233,6 +233,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[1, 0.6, 0], [0.6, 0.1, 1], 4, 26], feet: [[0.2, 0.2, 0], [0.5, 0.3, 1], 3, 28], hips: [[-0.2, 0.3, 0], [-1, 0.35, 0.6], 4, 28],
     },
     moves: { ...moves(7, 0.3), Stop: { speed: 0, turn: 0 } }, cases: cases(7, 0.3),
+  },
+  rhamphorhynchus: { // a small flying reptile, not a dinosaur; the first joint is its hips, and it never lands
+    title: 'Rhamphorhynchus', file: new URL('../../art/valley/pack/rhamphorhynchus-walk.glb', import.meta.url).href, make: (j, seed) => new Flyer(j, seed, height, RHAMPHORHYNCHUS), look: FINISHED.rhamphorhynchus, circle: 0, radius: 1.3, gap: [3, 2], shade: [0, 0, 0, 0, 0], thin: true,
+    views: {
+      rear: [[-0.05, 0, 0], [-1, 0.15, 0], 3.7, 30], rq: [[-0.05, 0, 0], [-1, 0.4, 0.8], 3.7, 30], side: [[-0.05, 0, 0], [0, 0.08, 1], 2.4, 30], front: [[0, 0, 0], [1, 0.1, 0], 3.7, 30], fq: [[-0.05, 0, 0], [1, 0.3, 0.8], 3.7, 30], top: [[-0.05, 0, 0], [0, 1, 0.001], 4, 30], high: [[-0.05, 0, 0], [0.7, 0.75, 1], 3.7, 30],
+      head: [[0.36, 0.05, 0], [0.6, 0.1, 1], 0.9, 26], feet: [[-0.1, 0, 0], [0.5, 0.3, 1], 1, 28], hips: [[-0.1, 0, 0], [-1, 0.35, 0.6], 1.3, 28],
+    },
+    moves: moves(5.5, 0.55), cases: cases(5.5, 0.55),
   },
   quetzalcoatlus: { // a flying reptile, not a dinosaur; here it stalks about on foot with its wings folded and never takes off
     title: 'Quetzalcoatlus', file: new URL('../../art/valley/pack/quetzalcoatlus-walk.glb', import.meta.url).href, make: (j, seed) => new Stalker(j, seed, QUETZALCOATLUS), look: FINISHED.quetzalcoatlus, circle: 0.08, radius: 5, gap: [9, 5], shade: [0.55, 1.9, 1.1, 0.3, 0.41], thin: true,

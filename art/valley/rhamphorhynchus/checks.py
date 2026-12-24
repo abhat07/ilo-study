@@ -1,0 +1,4 @@
+"""What the shared bendshot.py needs to know about the Rhamphorhynchus. Points P are x forward, y up, z right; flying poses are lifted 4 m clear of the floor. Names starting s: the standing pose."""
+FEET, SOLE, SPECK, SKIN, TRAVEL = [], .0, 2e-6, {}, dict(body='pelvis', head='head')
+A = dict(side=((-.13, 0, .0), (0, 1, .10), 3.4, 85), top=((-.1, 0, 0), (0, .001, 1), 4.8, 85), front=((0, 0, 0), (1, 0, .12), 4.6, 85), fq=((-.05, 0, 0), (1, .9, .4), 4.2, 85), rq=((-.05, 0, 0), (-1, .9, .45), 4.2, 85), below=((-.05, 0, 0), (.5, .6, -1), 4.4, 85), root=((-.05, .1, 0), (.2, .5, 1), 1.5, 85), under=((-.05, .1, 0), (.2, .5, -1), 1.5, 85), head=((.19, 0, .03), (.3, 1, .1), .85, 85), headf=((.19, 0, .03), (1, .25, .05), .85, 85), headr=((.12, 0, .03), (-.7, 1, .35), .95, 85), tail=((-.55, 0, 0), (-.3, 1, .3), 1.1, 85))
+VIEWS = {k: ((a[0], a[1], a[2] + 4), *r) for k, (a, *r) in A.items()}

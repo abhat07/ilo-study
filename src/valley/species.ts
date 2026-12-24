@@ -53,7 +53,7 @@ export const SPECIES: Species[] = [
     ['nyctosaurus', 'Nyctosaurus', 'Late Cretaceous, about 85 Ma', 'Kansas, USA', 'Some adults grew an antler-like crest far taller than their own head, and it had no claws on its hands.', 'r'],
     ['quetzalcoatlus', 'Quetzalcoatlus', 'Late Cretaceous, about 68 Ma', 'Texas, USA', 'Its wingspan was about 10 metres, and on the ground its head was about as high as a giraffe’s. The giant is known mainly from wing bones, so its body here follows a smaller species.', 'r'],
     ['dimorphodon', 'Dimorphodon', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'Found by Mary Anning in 1828, it had a big, deep head and two distinct kinds of teeth.'],
-    ['rhamphorhynchus', 'Rhamphorhynchus', 'Late Jurassic, about 150 Ma', 'Solnhofen, Germany', 'A long-tailed pterosaur with a diamond-shaped vane on the tip of its tail.'],
+    ['rhamphorhynchus', 'Rhamphorhynchus', 'Late Jurassic, about 150 Ma', 'Solnhofen, Germany', 'Its long, stiff tail ended in an upright vane of skin, triangular in the biggest animals like these. Most were about a metre across the wings; the largest known was about 1.8 metres.'],
   ]),
   ...make('plains', [
     ['triceratops', 'Triceratops', 'Late Cretaceous, about 68–66 Ma', 'Hell Creek Formation, USA', 'Healed wounds on fossil frills match the horn marks of Triceratops fighting each other.'],

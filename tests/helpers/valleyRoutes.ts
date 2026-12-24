@@ -4,7 +4,7 @@ import * as bend from '../../src/valley/river';
 import { height, NESTS, plants, REACH, ROUTES, spot, STANDINS, stones, WATER, type Place } from '../../src/valley/world';
 import { Stander } from '../../src/valley/stand';
 import { Crawler } from '../../src/valley/crawl';
-import { Flyer } from '../../src/valley/fly';
+import { Flyer, RHAMPHORHYNCHUS } from '../../src/valley/fly';
 import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, METRIORHYNCHUS, MOSASAURUS, PLESIOSAURUS, SHONISAURUS, Swimmer } from '../../src/valley/swim';
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
@@ -34,6 +34,7 @@ import jointsU from '../../art/valley/yutyrannus/yutyrannus-walk-joints.json';
 import jointsK from '../../art/valley/iguanodon/iguanodon-walk-joints.json';
 import jointsQ2 from '../../art/valley/polacanthus/polacanthus-walk-joints.json';
 import jointsO2 from '../../art/valley/metriorhynchus/metriorhynchus-walk-joints.json';
+import jointsR2 from '../../art/valley/rhamphorhynchus/rhamphorhynchus-walk-joints.json';
 import jointsX from '../../art/valley/psittacosaurus/psittacosaurus-walk-joints.json';
 import jointsD4 from '../../art/valley/dimetrodon/dimetrodon-walk-joints.json';
 import jointsZ from '../../art/valley/therizinosaurus/therizinosaurus-walk-joints.json';
@@ -69,6 +70,7 @@ export const OTHERS: Record<string, { make: (seed: number) => Mover; tips: [stri
   shonisaurus: { make: (seed) => new Swimmer(jointsH as Joint[], seed, SHONISAURUS), tips: [['head', [5.61, 3.24, 0]], ['head', [2.54, 3.67, 0]], ['pelvis', [0, 4.01, 0]], ['tail9', [-7.6, 4.19, 0]], ['tail9', [-8.35, 2.75, 0]], ['fingersL', [0.24, 1.6, -1.78]], ['fingersR', [0.24, 1.6, 1.78]], ['toesL', [-4.88, 1.78, -1.5]], ['toesR', [-4.88, 1.78, 1.5]]] },
   metriorhynchus: { make: (seed) => new Swimmer(jointsO2 as Joint[], seed, METRIORHYNCHUS), tips: [['head', [1.23, 0.69, 0]], ['head', [0.75, 0.756, 0]], ['pelvis', [0, 0.79, 0]], ['tail9', [-1.604, 0.88, 0]], ['tail9', [-1.77, 0.415, 0]], ['fingersL', [0.259, 0.504, -0.224]], ['fingersR', [0.259, 0.504, 0.224]], ['toesL', [-0.772, 0.368, -0.333]], ['toesR', [-0.772, 0.368, 0.333]]] },
   pteranodon: { make: (seed) => new Flyer(jointsN as Joint[], seed, height), tips: [['head', [1.87, 1.28, 0]], ['head', [0.38, 1.85, 0]], ['wing4L', [0.16, 1.1, -2.768]], ['wing4R', [0.16, 1.1, 2.768]], ['footL', [-0.98, 1, -0.33]], ['footR', [-0.98, 1, 0.33]]] },
+  rhamphorhynchus: { make: (seed) => new Flyer(jointsR2 as Joint[], seed, height, RHAMPHORHYNCHUS), tips: [['head', [0.401, 0.372, 0]], ['head', [0.238, 0.416, 0]], ['tail6', [-0.677, 0.325, 0]], ['wing4L', [-0.11, 0.385, -0.873]], ['wing4R', [-0.11, 0.385, 0.873]], ['footL', [-0.265, 0.328, -0.091]], ['footR', [-0.265, 0.328, 0.091]]] },
 };
 type Two = 'velociraptor' | 'gallimimus' | 'therizinosaurus' | 'spinosaurus' | 'carcharodontosaurus' | 'yutyrannus' | 'psittacosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], gallimimus: [2, 3, 4], therizinosaurus: [1, 2, 3, 4], spinosaurus: [2, 3, 4], carcharodontosaurus: [2, 3, 4], yutyrannus: [2, 3, 4], psittacosaurus: [2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
 export const walkerOf = (k: keyof typeof NEW, seed: number) => (isTwo(k) ? new Walker(NEW[k].joints, seed, NEW[k].gait) : new (k === 'quetzalcoatlus' ? Stalker : Walker4)(NEW[k].joints, seed, NEW[k].gait));
@@ -119,10 +121,10 @@ export function walkabout(count: number, seconds: number, places: Place[] = bend
   return worst;
 }
 
-/** Everyone beyond the bend. Finished animals walk for real and are measured from every joint and from snout and tail tip. Grey stand-ins are one stiff body of their full length and width: harder to fit than an animal that bends. Swimmers are checked for depth (`shoal`: one under 3 m long, which may come nearer the bed), flyers for clear air. */
+/** Everyone beyond the bend. Finished animals walk for real and are measured from every joint and from snout and tail tip. Grey stand-ins are one stiff body of their full length and width: harder to fit than an animal that bends. Swimmers are checked for depth (`shoal`: one under 3 m long, which may come nearer the bed), flyers for clear air (`low`: one under 2 m across, which skims the lagoon). */
 export function standabout(places: (Place & { y?: number })[], seconds: number) {
-  const herd = new Herd(places.length, (kind, seed) => (isNew(kind) ? walkerOf(kind, seed) : kind === 'tanystropheus' ? stander(seed, height) : OTHERS[kind]?.make(seed) ?? new Glider()), places), green = nearby([...plants().map((p) => ({ kind: p.kind as string, x: p.x, z: p.z, r: REACH[p.kind] * p.size })), ...stones().map((p) => ({ kind: 'rock', x: p.x, z: p.z, r: p.size })), ...NESTS.map(([x, z, r]) => ({ kind: 'nest', x, z, r: r * 1.75 }))], 20), worst = { water: Infinity, plant: Infinity, animal: Infinity, uneven: 0, stray: 0, bed: Infinity, shoal: Infinity, air: Infinity, slide: 0, reach: 0, where: {} as Record<string, string> }, far = herd.members.map(() => 0), creep = herd.members.map((m) => (isNew(m.kind) ? soles(m) : () => 0));
-  const less = (k: 'water' | 'plant' | 'animal' | 'bed' | 'shoal' | 'air', v: number, text: string) => { if (v < worst[k]) { worst[k] = v; worst.where[k] = text; } };
+  const herd = new Herd(places.length, (kind, seed) => (isNew(kind) ? walkerOf(kind, seed) : kind === 'tanystropheus' ? stander(seed, height) : OTHERS[kind]?.make(seed) ?? new Glider()), places), green = nearby([...plants().map((p) => ({ kind: p.kind as string, x: p.x, z: p.z, r: REACH[p.kind] * p.size })), ...stones().map((p) => ({ kind: 'rock', x: p.x, z: p.z, r: p.size })), ...NESTS.map(([x, z, r]) => ({ kind: 'nest', x, z, r: r * 1.75 }))], 20), worst = { water: Infinity, plant: Infinity, animal: Infinity, uneven: 0, stray: 0, bed: Infinity, shoal: Infinity, air: Infinity, low: Infinity, slide: 0, reach: 0, where: {} as Record<string, string> }, far = herd.members.map(() => 0), creep = herd.members.map((m) => (isNew(m.kind) ? soles(m) : () => 0));
+  const less = (k: 'water' | 'plant' | 'animal' | 'bed' | 'shoal' | 'air' | 'low', v: number, text: string) => { if (v < worst[k]) { worst[k] = v; worst.where[k] = text; } };
   const body = (m: Herd['members'][number]) => {
     if (isNew(m.kind) || OTHERS[m.kind]) { const w = m.walker as unknown as Walker4, k = isNew(m.kind) ? NEW[m.kind] : { joints: w.joints, tips: OTHERS[m.kind].tips }, at = (q: V): [number, number] => { const p = w.toWorld(q); return [p[0], p[2]]; }; return [...k.joints.map((_, i) => at(w.wp[i])), ...k.tips.map(([n, t]) => { const i = w.names[n], p = k.joints[i].pos, d = rot(w.wq[i], [t[0] - p[0], t[1] - p[1], t[2] - p[2]]); return at([w.wp[i][0] + d[0], w.wp[i][1] + d[1], w.wp[i][2] + d[2]]); })]; }
     if (m.walker instanceof Stander) return m.walker.wp.map((p) => { const q = m.walker.toWorld(p); return [q[0], q[2]]; });
@@ -131,9 +133,9 @@ export function standabout(places: (Place & { y?: number })[], seconds: number) 
     const was = herd.members.map((m) => [m.walker.x, m.walker.z]); herd.step(1 / 60); herd.members.forEach((m, i) => { far[i] += Math.hypot(m.walker.x - was[i][0], m.walker.z - was[i][1]); const s = creep[i](); if (s > worst.slide) { worst.slide = s; worst.where.slide = `${m.kind} ${i} ${m.mood} at ${n / 60 | 0} s`; } if (isNew(m.kind) || m.kind === 'archelon') worst.reach = Math.max(worst.reach, (m.walker as unknown as Walker4).over); }); if (n % 60) continue;
     const seen = herd.members.map(body);
     seen.forEach((pts, i) => {
-      const m = herd.members[i], name = `${m.kind} ${i}`, s = STANDINS[m.kind]; if (m.y <= 0 || ROUTES[m.route]) worst.stray = Math.max(worst.stray, m.kind === 'pteranodon' ? 0 : astray(m));
+      const m = herd.members[i], name = `${m.kind} ${i}`, s = STANDINS[m.kind]; if (m.y <= 0 || ROUTES[m.route]) worst.stray = Math.max(worst.stray, m.walker instanceof Flyer ? 0 : astray(m));
       const near = m.y ? [] : green(m.walker.x, m.walker.z);
-      for (const [x, z] of pts) { const p = spot(x, z), y = height(x, z, p); if (m.y < 0) less(s.front + s.back < 3 ? 'shoal' : 'bed', m.y - s.tall / 2 - y, name); else if (m.y > 0) { if (m.route >= 0) less('air', m.y - Math.max(y, WATER), name); } else { if (!(m.walker instanceof Stander)) /* on the bank with its neck over the water: valleyStand.test.ts */ { less('water', p.d, name); worst.uneven = Math.max(worst.uneven, Math.abs(y)); } for (const g of near) less('plant', Math.hypot(g.x - x, g.z - z) - g.r, `${name} and ${g.kind} at ${g.x.toFixed(0)}, ${g.z.toFixed(0)}`); } }
+      for (const [x, z] of pts) { const p = spot(x, z), y = height(x, z, p); if (m.y < 0) less(s.front + s.back < 3 ? 'shoal' : 'bed', m.y - s.tall / 2 - y, name); else if (m.y > 0) { if (m.route >= 0) less(s.wide < 1 ? 'low' : 'air', m.y - Math.max(y, WATER), name); } else { if (!(m.walker instanceof Stander)) /* on the bank with its neck over the water: valleyStand.test.ts */ { less('water', p.d, name); worst.uneven = Math.max(worst.uneven, Math.abs(y)); } for (const g of near) less('plant', Math.hypot(g.x - x, g.z - z) - g.r, `${name} and ${g.kind} at ${g.x.toFixed(0)}, ${g.z.toFixed(0)}`); } }
       for (let k = i + 1; k < seen.length; k++) if (Math.abs(m.y - herd.members[k].y) < 6 && Math.hypot(m.walker.x - herd.members[k].walker.x, m.walker.z - herd.members[k].walker.z) < 40) for (const a of pts) for (const b of seen[k]) less('animal', Math.hypot(a[0] - b[0], a[1] - b[1]), `${name} and ${herd.members[k].kind} ${k}`);
     });
   }
