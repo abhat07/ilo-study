@@ -341,7 +341,8 @@ then syncs after each lecture (`scripts/writer.ts`). Only the AI call changes (`
 reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP servers and settings switched off
 (`scripts/claudeCode.ts`). The same checks then apply to what comes back. Its last report ("wrote 2 lectures,
 stopped early: usage limit") is the synced kv record `writer:last` (newest wins), shown on the exam plan,
-in Settings and on a lecture that's waiting. A run with nothing to do pushes nothing. If the model's safety filter
+in Settings and on a lecture that's waiting. Every run also adds what it did, line by
+line, to `writer:today` (one record, holding one day's runs), shown as **Today's runs** on the exam plan and in Settings. If the model's safety filter
 refuses a lesson section, the writer tries it once more, then once on Sonnet, then carries on with the lecture's other sections; the log
 names every section that wasn't written, and the next run tries those again.
 

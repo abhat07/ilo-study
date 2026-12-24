@@ -11,7 +11,7 @@ import { sortedModules } from '../db';
 import { Bar, Spinner, go, useLive } from './common';
 import { toast } from './fun';
 import { settings } from '../settings';
-import { ComputerLine } from './Computer';
+import { ComputerLine, ComputerToday } from './Computer';
 import { Icon } from './Icon';
 import { EmptyState } from './EmptyState';
 import { load as loadHome, ReviewForecast } from './HomeParts';
@@ -66,6 +66,7 @@ export function PlanPage() {
           <p class="small muted">Saved and synced to your other devices. The exam is the hard deadline: every review lands before it, and afterwards the module stops being planned, reviewed or written for.</p>
         </div>
         <ComputerLine />
+        <ComputerToday />
         {mods?.map(({ m }) => <WriteAheadCard key={m.id} moduleId={m.id} title={`Write ${m.short} lessons ahead`} />)}
       </div>
     </>

@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { notifyChange } from '../db';
 import { settings } from '../settings';
-import { describeRun, writerReport } from '../learn/writer';
+import { describeRun, runsToday, writerReport } from '../learn/writer';
 import { useLive } from './common';
 import { Icon } from './Icon';
 
@@ -16,6 +16,25 @@ export function ComputerLine() {
       <Icon name="computer" /> Last run ({r.device.replace(/ \(Claude Code\)$/, '')}, {when}): wrote {describeRun(r)}.
       {r.error && <> <Icon name="warning" /> Stopped early: <b>{r.error.replace(/\.?$/, '.')}</b> It carries on next run.</>}
     </p>
+  );
+}
+
+/** Everything the computer did today, run by run, newest first (nothing until a run has saved one). */
+export function ComputerToday() {
+  const runs = useLive(() => runsToday(), []);
+  if (!runs) return null;
+  if (!runs.length) return <p class="small muted">No runs yet today.</p>;
+  return (
+    <details class="small">
+      <summary>Today’s runs ({runs.length})</summary>
+      {runs.map((r) => (
+        <div key={r.at} style={{ marginTop: '10px' }}>
+          <b>{new Date(r.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b>
+          {r.lines.length > 0 ? <ul style={{ margin: '2px 0 0' }}>{r.lines.map((l, k) => <li key={k}>{l}</li>)}</ul> : !r.error && <span class="muted"> Nothing to do</span>}
+          {r.error && <div class="muted"><Icon name="warning" /> Stopped early: {r.error}</div>}
+        </div>
+      ))}
+    </details>
   );
 }
 
@@ -36,6 +55,7 @@ export function ComputerCard() {
         This switch is per device.
       </p>
       <ComputerLine />
+      <ComputerToday />
     </div>
   );
 }

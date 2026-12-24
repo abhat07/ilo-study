@@ -10,7 +10,7 @@ import type { Remote } from '../src/sync/remote';
 import { buildLectures } from '../src/learn/lectures';
 import { sectionsToWrite, writeLecture } from '../src/learn/sections';
 import { topUpPool } from '../src/engine/generate';
-import { describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer';
+import { addRun, describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer';
 import { predictionFor, writePrediction } from '../src/learn/predict';
 import { needsSimple, simpleFor, writeSimple } from '../src/learn/simple';
 import { sectionsOf } from '../src/learn/lectures';
@@ -48,7 +48,10 @@ export interface RunOptions {
   log?: (m: string) => void;
 }
 
-export async function run({ remote, backend, device, modules = [], log = console.log }: RunOptions): Promise<WriterReport> {
+export async function run({ remote, backend, device, modules = [], log: print = console.log }: RunOptions): Promise<WriterReport> {
+  // what this run did, for the app's log of today's runs (not the "writing…" lines: the finished work is counted at the end)
+  const did: string[] = [];
+  const log = (m: string) => { print(m); if (!m.endsWith('…')) did.push(m); };
   // the safety filter is hit and miss on ordinary biology: a refused lesson section gets one more try,
   // then the same request goes to Sonnet
   setBackend((call) => {
@@ -199,7 +202,7 @@ export async function run({ remote, backend, device, modules = [], log = console
       // one lecture a run, earliest first: steps and questions that repeat what the lecture already taught are hidden
       const rep = await hideRepeats(mod.id);
       if (rep) {
-        log(`${mod.name} · Lecture ${rep.lecture.number}: ${rep.steps} repeated step${rep.steps === 1 ? '' : 's'} and ${rep.questions} repeated question${rep.questions === 1 ? '' : 's'} hidden`);
+        log(!rep.steps && !rep.questions ? `${mod.name} · Lecture ${rep.lecture.number}: checked for repeats, none found` : `${mod.name} · Lecture ${rep.lecture.number}: ${rep.steps} repeated step${rep.steps === 1 ? '' : 's'} and ${rep.questions} repeated question${rep.questions === 1 ? '' : 's'} hidden`);
         await syncOnce(remote, device);
       }
       // every question joins a subtopic of its ILO, which is what spaced repetition schedules (free)
@@ -269,12 +272,14 @@ export async function run({ remote, backend, device, modules = [], log = console
   } catch (e) {
     report.error = (e as Error).message;
   }
-  // only report (and push) when something happened, so a run with nothing to do leaves no trace
+  const wrote = describeRun(report);
+  await addRun({ at: Date.now(), lines: [...(wrote === 'nothing new' ? [] : [`Wrote ${wrote}`]), ...did], ...(report.error ? { error: report.error } : {}) });
+  // the last run that wrote something
   if (report.sections || report.questions || report.predictions || report.simple || report.papers || report.context || report.error) {
     report.upd = Date.now();
     await kvSet(WRITER_KEY, report);
-    await syncOnce(remote, device);
   }
+  await syncOnce(remote, device);
   log(`Done: ${describeRun(report)}${report.error ? `. Stopped early: ${report.error}` : ''}.`);
   return report;
 }

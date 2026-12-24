@@ -3,7 +3,8 @@
  * lesson and review question still missing, with Claude Code on your Claude subscription, and syncs them
  * here. Its last report is a synced kv record, so every device can show what it did.
  */
-import { kvGet } from '../db';
+import { kvGet, kvSet } from '../db';
+import { dayKey } from '../engine/streak';
 
 export const WRITER_KEY = 'writer:last';
 
@@ -30,6 +31,22 @@ export interface WriterReport {
   links?: number;
   /** why it stopped early, e.g. the Claude usage limit */
   error?: string;
+}
+
+/** What each run did on its latest day (synced; the next day's first run replaces it, so it never grows). */
+export const WRITER_LOG_KEY = 'writer:today';
+export interface WriterRun { at: number; lines: string[]; error?: string }
+export interface WriterDay { upd: number; day: string; runs: WriterRun[] }
+
+/** Today's runs, newest first; undefined if the computer has never saved any. */
+export async function runsToday(now = Date.now()): Promise<WriterRun[] | undefined> {
+  const d = await kvGet<WriterDay | undefined>(WRITER_LOG_KEY, undefined);
+  return d && (d.day === dayKey(now) ? [...d.runs].sort((a, b) => b.at - a.at) : []);
+}
+
+export async function addRun(run: WriterRun): Promise<void> {
+  const runs = (await runsToday(run.at)) ?? [];
+  await kvSet(WRITER_LOG_KEY, { upd: run.at, day: dayKey(run.at), runs: [...runs, run] } satisfies WriterDay);
 }
 
 export const writerReport = () => kvGet<WriterReport | undefined>(WRITER_KEY, undefined);

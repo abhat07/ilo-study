@@ -6,7 +6,7 @@ import { syncOnce } from '../src/sync/sync';
 import { MemoryRemote } from '../src/sync/remote';
 import { mockRespond } from '../src/ai/mock';
 import { setBackend, type JsonCall } from '../src/ai/client';
-import { WRITER_KEY, describeRun, type WriterReport } from '../src/learn/writer';
+import { WRITER_KEY, addRun, describeRun, runsToday, type WriterReport } from '../src/learn/writer';
 import { claudeArgs, parseResult, StopRun } from '../scripts/claudeCode';
 import { RefusedError } from '../src/ai/client';
 import { run } from '../scripts/writer';
@@ -66,14 +66,20 @@ describe('write-ahead on a computer', () => {
     const { simpleFor } = await import('../src/learn/simple');
     expect((await simpleFor(secs[0]))?.points).toHaveLength(secs[0].points.length);
 
-    // a second run has nothing to write and leaves no trace
+    // a second run has nothing to write
     use(new IDBFactory());
-    const before = JSON.stringify(await remote.get('sync/data.json.gz'));
     const r2 = await run({ remote, device: 'Mac (Claude Code)', backend: async (c) => fake(c), log: () => {} });
-    expect(r2.sections).toBe(0);
-    expect(r2.simple).toBe(0);
-    expect(JSON.stringify(await remote.get('sync/data.json.gz'))).toBe(before);
+    expect(describeRun(r2)).toBe('nothing new');
     setBackend(null);
+    // every run is in today's log, the idle one too; the summary of the last run that wrote something stays
+    use(phone);
+    await syncOnce(remote, 'phone');
+    const runs = (await runsToday())!;
+    expect(runs).toHaveLength(2);
+    expect(runs[1].lines[0]).toMatch(/^Wrote 1 lecture \(1 lesson section\)/);
+    expect(runs.flatMap((x) => x.lines).some((l) => l.endsWith('…'))).toBe(false);
+    expect(runs[0].lines.some((l) => l.startsWith('Wrote'))).toBe(false);
+    expect(((await (await db()).get('kv', WRITER_KEY)) as WriterReport).sections).toBe(1);
   });
 
   it('writes nothing for a module whose exam has come', async () => {
@@ -158,6 +164,18 @@ describe('Claude Code calls', () => {
     expect(() => parseResult(JSON.stringify({ is_error: true, result: "You've hit your usage limit" }))).toThrow(StopRun);
     expect(() => parseResult('garbage')).toThrow(/unreadable/);
   });
+
+  it("keeps only the latest day's runs, newest first", async () => {
+    use(new IDBFactory());
+    const day = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
+    expect(await runsToday(day(24, 9))).toBeUndefined();
+    await addRun({ at: day(23, 22), lines: ['old'] });
+    expect(await runsToday(day(24, 9))).toEqual([]);
+    await addRun({ at: day(24, 10), lines: ['a'] });
+    await addRun({ at: day(24, 12), lines: [], error: 'usage limit' });
+    expect((await runsToday(day(24, 13)))!.map((r) => r.at)).toEqual([day(24, 12), day(24, 10)]);
+  });
+
   it('describes a run', () => {
     expect(describeRun({ lectures: 2, sections: 7, questions: 0 })).toBe('2 lectures (7 lesson sections)');
     expect(describeRun({ lectures: 0, sections: 0, questions: 0 })).toBe('nothing new');
