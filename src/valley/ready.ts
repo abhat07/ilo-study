@@ -18,6 +18,7 @@ export const READY: Ready[] = [
   { id: 'tanystropheus', module: 'AMB', group: 'Long-necked reptile, not a dinosaur', room: 1 },
   { id: 'archelon', module: 'AMB', group: 'Sea turtle, not a dinosaur', room: 2 },
   { id: 'pteranodon', module: 'AMB', group: 'Pterosaur, a flying reptile and not a dinosaur', room: 5, herd: 'Here they live as a colony. That is likely rather than proven: over a thousand have been found in the same sea bed, but no nests.' },
+  { id: 'quetzalcoatlus', module: 'AMB', group: 'Pterosaur, a flying reptile and not a dinosaur', room: 1 },
 ];
 
 export interface Landmark { id: string; name: string; fact: string }

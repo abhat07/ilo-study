@@ -94,3 +94,14 @@ export const DIMETRODON: Gait4 = {
   neck: { names: ['neck1', 'neck2', 'neck3', 'head'], share: [0.24, 0.28, 0.28, 0.20], steady: [0.85, 0.4, 0, -0.25], rest: [0, 0, 0, 0] }, look: { yaw: 0.60, up: 0.14, less: 0.06 }, lid: [0.974, -0.225], jaw: 1.2 * D, flank: [0.006, 0.014, 0.006],
   tail: { quick: [9, 6.5], wander: 0.12, turn: 0.14, wave: 0.030 },
 };
+
+/** A giant flier on foot: long upright legs under a short stiff trunk, the hands outside the feet so the two never meet, and a palm bone a metre long that leans with the arm instead of flapping like a paw. Few degrees of roll and yaw, because the neck and beak magnify them. */
+export const QUETZALCOATLUS: Gait4 = {
+  ...GAIT4, speed: 0.9, stride: 1.3, duty: 0.77, pivot: 0.5, crouch: 0.05, stoop: 0.02, bob: 0.016, sway: [0.050, 0.045], roll: [1.6 * D, 1.3 * D], yaw: [2.4 * D, 1.8 * D], blade: 7 * D, nod: 1.0 * D,
+  hind: leg(GAIT4.hind, 0.9, { ...FLAT, heel: -0.24, tip: 0.17, track: 0.92, mid: -0.03, lift: 0.10 }),
+  fore: leg(GAIT4.fore, 1, { heel: -0.03, tip: 0.22, track: 1, mid: -0.02, lift: 0.13, peel: [[-0.75, -22], [-0.35, -8], [0, 0]], air: [[0, -16], [0.25, -30], [0.55, -20], [0.85, 0], [1, 0]], curl: [[0, 16], [0.3, -14], [0.6, -8], [0.87, 0], [1, 0]] }), stand: [-0.10, 0.06, 0.10, -0.08],
+  trunk: 0.93, least: 0.55, clock: 0.8, swing: [1.1, 0.3], astray: 0.12, out: 0.05, span: 1.15, arm: 0.6, spin: 0.12,
+  neck: { names: ['neck1', 'neck2', 'neck3', 'neck4', 'neck5', 'neck6', 'head'], share: [0.24, 0.14, 0.10, 0.08, 0.10, 0.14, 0.20], steady: [0.6, 0.3, 0.1, 0, 0, 0, 0], rest: [0, 0, 0, 0, 0, 0, 0] },
+  look: { yaw: 0.85, up: 0.25, less: 0.06 }, lid: [0.966, -0.259], jaw: 3.0 * D, flank: [0.015, 0.03, 0.015],
+  tail: { quick: [11, 9], wander: 0.10, turn: 0.10, wave: 0.02 },
+};

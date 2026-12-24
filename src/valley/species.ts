@@ -51,7 +51,7 @@ export const SPECIES: Species[] = [
     ['pteranodon', 'Pteranodon', 'Late Cretaceous, about 85 Ma', 'Kansas, USA', 'Its name means “toothless wing”; like all pterosaurs, it was a flying reptile, not a dinosaur.'],
     ['spinosaurus', 'Spinosaurus', 'Late Cretaceous, about 100–94 Ma', 'Kem Kem beds, Morocco', 'Its tail was tall and flat, like a paddle.', 'r'],
     ['nyctosaurus', 'Nyctosaurus', 'Late Cretaceous, about 85 Ma', 'Kansas, USA', 'Some adults grew an antler-like crest far taller than their own head, and it had no claws on its hands.', 'r'],
-    ['quetzalcoatlus', 'Quetzalcoatlus', 'Late Cretaceous, about 68 Ma', 'Texas, USA', 'With a wingspan of around 10 metres, it stood about as tall as a giraffe on the ground.', 'r'],
+    ['quetzalcoatlus', 'Quetzalcoatlus', 'Late Cretaceous, about 68 Ma', 'Texas, USA', 'Its wingspan was about 10 metres, and on the ground its head was about as high as a giraffe’s. The giant is known mainly from wing bones, so its body here follows a smaller species.', 'r'],
     ['dimorphodon', 'Dimorphodon', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'Found by Mary Anning in 1828, it had a big, deep head and two distinct kinds of teeth.'],
     ['rhamphorhynchus', 'Rhamphorhynchus', 'Late Jurassic, about 150 Ma', 'Solnhofen, Germany', 'A long-tailed pterosaur with a diamond-shaped vane on the tip of its tail.'],
   ]),

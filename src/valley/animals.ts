@@ -5,8 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, PARASAUROLOPHUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, PARASAUROLOPHUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR } from './gaits';
 import { Walker4 } from './walk4';
+import { Stalker } from './stalk';
 import { Stander } from './stand';
 import { Crawler } from './crawl';
 import { Flyer } from './fly';
@@ -160,6 +161,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[1, 0.6, 0], [0.6, 0.1, 1], 4, 26], feet: [[0.2, 0.2, 0], [0.5, 0.3, 1], 3, 28], hips: [[-0.2, 0.3, 0], [-1, 0.35, 0.6], 4, 28],
     },
     moves: { ...moves(7, 0.3), Stop: { speed: 0, turn: 0 } }, cases: cases(7, 0.3),
+  },
+  quetzalcoatlus: { // a flying reptile, not a dinosaur; here it stalks about on foot with its wings folded and never takes off
+    title: 'Quetzalcoatlus', file: new URL('../../art/valley/pack/quetzalcoatlus-walk.glb', import.meta.url).href, make: (j, seed) => new Stalker(j, seed, QUETZALCOATLUS), look: FINISHED.quetzalcoatlus, circle: 0.08, radius: 5, gap: [9, 5], shade: [0.55, 1.9, 1.1, 0.3, 0.41], thin: true,
+    views: {
+      rear: [[0.5, 2.3, 0], [-1, 0.06, 0], 13, 28], rq: [[1.6, 2.3, 0], [-1, 0.2, 0.8], 14, 30], side: [[1.95, 2.3, 0], [0, 0.04, 1], 14, 28], front: [[1.5, 2.3, 0], [1, 0.04, 0], 13, 28], fq: [[1.8, 2.3, 0], [1, 0.12, 0.8], 14, 30], top: [[1.95, 2, 0], [0, 1, 0.001], 13, 32], high: [[1.8, 2, 0], [0.7, 0.75, 1], 14, 30],
+      head: [[3.4, 4.1, 0], [0.6, 0.02, 1], 6, 28], feet: [[0.6, 0.4, 0], [0.35, 0.12, 1], 5, 26], hips: [[0, 1.7, 0], [-1, 0.04, 0.35], 5, 26], shoulders: [[1, 2, 0], [1, 0.03, 0.75], 5.5, 28],
+    },
+    moves: moves(0.9, 0.14), cases: cases(0.9, 0.14),
   },
   tanystropheus: { // only stands, on the lagoon's sloping bank
     title: 'Tanystropheus', file: new URL('../../art/valley/pack/tanystropheus-walk.glb', import.meta.url).href, make: (j, seed) => new Stander(j, seed, height), look: FINISHED.tanystropheus, circle: 0, radius: 3, gap: [7, 3], shade: [0.42, 2.1, 0.75, 0.32, 0.24],
