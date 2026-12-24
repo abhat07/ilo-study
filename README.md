@@ -539,8 +539,9 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   clean written English (never copied transcript speech); fill-the-gap blanks the conceptual part (never a filler
   word like "speculate"), with every acceptable synonym listed; rubrics list the scientific ideas, as many as the
   question needs, and only ideas the question's own wording asks for. The Mac write-ahead run checks this on written
-  questions 40 at a time per module, ones you've answered first: a point the question doesn't ask for is dropped, or the
-  question is reworded to ask for it (`auditRubrics` in `src/learn/audit.ts`). Questions with spoken filler or a filler-word blank are rejected on the device, and older ones
+  questions 40 at a time per module, ones you've answered first: a point the question doesn't ask for is dropped, but
+  only if the stronger model agrees nothing in the question asks for it, and never over half a question's points
+  (`auditRubrics` in `src/learn/audit.ts`). Questions with spoken filler or a filler-word blank are rejected on the device, and older ones
   like that are retired on start (your answers are kept).
 * **Written questions are typed only.** There is no drawing box; questions never ask you to draw or award marks for a drawing. Model diagrams already drawn still appear in feedback after you answer; no new ones are drawn. The Mac write-ahead run rewords older questions that relied on drawing so they can be answered in words.
 * **Multiple-choice options are the same length.** No option may stand out as the longest or most detailed one:

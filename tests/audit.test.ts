@@ -2,9 +2,8 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
-import { setBackend } from '../src/ai/client';
+import { RefusedError, setBackend } from '../src/ai/client';
 import { auditQuestions, auditRubrics } from '../src/learn/audit';
-import { dataText } from '../src/engine/itemText';
 import { newCard } from '../src/engine/scheduler';
 import type { Item } from '../src/types';
 
@@ -62,39 +61,62 @@ describe('marking point check', () => {
   beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
   afterEach(() => setBackend(undefined as any));
 
-  it('checks quality-checked short items, drops only valid points, and checks each once', async () => {
-    const d = await db();
-    const points = [{ point: 'State the result', marks: 1 }, { point: 'Explain the cause', marks: 1 }, { point: 'Give the consequence', marks: 1 }];
-    await d.put('items', item({ id: 'a', type: 'short', qualityChecked: true, rubric: points }));
-    setBackend(async () => ({ questions: [{ n: 1, drop: [2, 2, 99], prompt: 'Ignored rewrite' }] }));
+  const pts = (...p: string[]) => p.map((point) => ({ point, marks: 1 }));
+  /** The first check suggests; the second answers for each suggested point. */
+  const checks = (drop: number[], second: { point: number; asked_by?: string; remove?: boolean }[] | Error, extra = {}) => {
+    const tiers: string[] = [];
+    setBackend(async (c) => {
+      tiers.push(c.tier);
+      if (c.tier === 'BULK') return { questions: [{ n: 1, drop, ...extra }] };
+      if (second instanceof Error) throw second;
+      return { questions: second.map((p) => ({ n: 1, asked_by: '', remove: true, ...p })) };
+    });
+    return tiers;
+  };
+  const points = async (id = 'a') => (await (await db()).get('items', id))!.rubric.map((p) => p.point);
+
+  it('drops a point only when both checks agree, once per question', async () => {
+    await (await db()).put('items', item({ id: 'a', type: 'short', qualityChecked: true, guide: 'Consider both.', rubric: pts('Cleaves X-gal', 'Releases a blue product', 'Must be a tetramer') }));
+    const tiers = checks([3, 3, 99], [{ point: 3 }, { point: 1 }]); // point 1 was never suggested
     expect(await auditRubrics('M')).toBe(1);
-    const a = (await d.get('items', 'a'))!;
-    expect(a.rubric.map((p) => p.point)).toEqual(['State the result', 'Give the consequence']);
-    expect(a.prompt).toBe('some changes are ____ okay');
-    expect(a.rubricChecked).toBe(true);
+    expect(await points()).toEqual(['Cleaves X-gal', 'Releases a blue product']);
+    expect((await (await db()).get('items', 'a'))!.guide).toBeUndefined();
     expect(await auditRubrics('M')).toBeNull();
+    expect(tiers).toEqual(['BULK', 'MARK']);
   });
 
-  it('ignores drops that empty the rubric and applies a valid rewording', async () => {
-    const d = await db();
-    await d.put('items', item({ id: 'a', type: 'short', rubric: [{ point: 'State the cause', marks: 1 }, { point: 'Explain the effect', marks: 1 }] }));
-    setBackend(async () => ({ questions: [
-      { n: 1, drop: [1, 2, 80], prompt: 'Explain the cause and effect.' },
-    ] }));
-    expect(await auditRubrics('M')).toBe(1);
-    const a = (await d.get('items', 'a'))!;
-    expect(a.rubric).toHaveLength(2);
-    expect(a.prompt).toBe('Explain the cause and effect.');
-    expect(a.guide).toBeUndefined();
+  // the three wrong corrections of 23-24 December 2026, with what the first check answered then
+  describe('real corrections that made a question worse', () => {
+    it('keeps a point that answers a part of the question (exonuclease)', async () => {
+      const rubric = pts('Acts on the ends of the chain, not at internal positions', "Removes nucleotides from both 5' and 3' ends of both strands", 'Shortens the molecule progressively, with no internal cut');
+      await (await db()).put('items', item({ id: 'a', type: 'short', prompt: 'Describe how an exonuclease acts on a linear double-stranded DNA molecule, and state which parts of the molecule it removes.', rubric }));
+      checks([2], [{ point: 2, asked_by: 'state which parts of the molecule it removes', remove: true }]);
+      expect(await auditRubrics('M')).toBe(0);
+      expect(await points()).toHaveLength(3);
+    });
+    it('never guts a mark scheme, even if both checks would (transposon)', async () => {
+      const rubric = pts('The transposon disrupts the starch branching enzyme gene, altering starch structure', 'The amino acid substitution alters the gibberellin enzyme, reducing growth hormone activity', 'In both cases an altered gene product changes a pathway that sets a visible trait');
+      await (await db()).put('items', item({ id: 'a', type: 'short', prompt: 'Explain how an insertion of a transposable element into a gene and a single amino acid substitution in an enzyme can each disrupt a protein.', rubric }));
+      checks([1, 2], [{ point: 1 }, { point: 2 }]);
+      expect(await auditRubrics('M')).toBe(0);
+      expect(await points()).toHaveLength(3);
+    });
+    it('never rewords a question to ask for a remembered detail (GWAS)', async () => {
+      const prompt = 'Explain how a GWAS of Crohn\'s disease can identify disease-associated loci.';
+      await (await db()).put('items', item({ id: 'a', type: 'short', prompt, rubric: pts('Eight loci were identified', 'Four were new') }));
+      checks([], [], { prompt: `${prompt} State how many loci were associated.` });
+      expect(await auditRubrics('M')).toBe(0);
+      expect((await (await db()).get('items', 'a'))!.prompt).toBe(prompt);
+    });
   });
 
-  it('a rewording that copies in the data shown with the question loses the copy', async () => {
-    const d = await db();
-    const data = { kind: 'table', title: 'Indels', hypothetical: true, columns: ['Site', 'Count'], rows: [['A', '3']], xLabel: '', yLabel: '' } as any;
-    await d.put('items', item({ id: 'a', type: 'short', data, rubric: [{ point: 'State the cause', marks: 1 }] }));
-    setBackend(async () => ({ questions: [{ n: 1, drop: [], prompt: `Explain the cause.\n\n${dataText(data)}` }] }));
-    await auditRubrics('M');
-    expect((await d.get('items', 'a'))!.prompt).toBe('Explain the cause.');
+  it('keeps every point when the second check is unsure, says nothing or declines', async () => {
+    for (const second of [[{ point: 2, remove: false }], [], new RefusedError('declined')]) {
+      await (await db()).put('items', item({ id: 'a', type: 'short', rubric: pts('one', 'two') }));
+      checks([2], second);
+      expect(await auditRubrics('M')).toBe(0);
+      expect(await points()).toEqual(['one', 'two']);
+    }
   });
 
   it('leaves paper, evidence and non-short items untouched and checks answered items first', async () => {

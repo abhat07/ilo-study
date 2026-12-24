@@ -4,14 +4,14 @@
  * lecturer" or a slide, copies spoken phrasing, or blanks a word only the lecture pins down) is rewritten to stand
  * on its own with the context it needs; one that can't be saved is retired. Its answers so far still count.
  * Every question looked at is marked, so each is checked once. Past-paper questions are left as they are.
- * A second check (auditRubrics) drops marking points the question never asks for, or rewords the question to ask for them.
+ * A second check (auditRubrics) drops marking points the question never asks for. The cheap model only suggests; the
+ * stronger one must agree to each, and a question that would lose over half its points is left alone.
  */
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
 import { QUESTION_QUALITY } from '../ai/prompts';
 import type { Item } from '../types';
 import { dataText } from '../engine/itemText';
-import { DRAWING_WORDS } from '../engine/generate';
 
 export const AUDIT_BATCH = 20;
 
@@ -48,51 +48,65 @@ Return only questions that mention the passage, lecture, lecturer or a slide; co
 - action "retire": it can't be saved, e.g. it only tests the lecturer's wording or an aside (prompt "", answer "", [] for the rest).
 Most questions are fine; return questions: [] when none break the rules.`;
 
-const RUBRIC_SCHEMA = {
+const listOf = (properties: Record<string, unknown>) => ({
   type: 'object',
-  properties: {
-    questions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: { n: { type: 'integer' }, drop: { type: 'array', items: { type: 'integer' } }, prompt: { type: 'string' } },
-        required: ['n', 'drop', 'prompt'],
-        additionalProperties: false,
-      },
-    },
-  },
+  properties: { questions: { type: 'array', items: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false } } },
   required: ['questions'],
   additionalProperties: false,
-};
+});
+const RUBRIC_SCHEMA = listOf({ n: { type: 'integer' }, drop: { type: 'array', items: { type: 'integer' } } });
+// asked_by comes first, so the question is searched for the point before anything is decided
+const CONFIRM_SCHEMA = listOf({ n: { type: 'integer' }, point: { type: 'integer' }, asked_by: { type: 'string' }, remove: { type: 'boolean' } });
 
-export const RUBRIC_AUDIT_SYSTEM = `The student sees only the question and guide. For each marking point decide whether the question's wording asks for it: a well-prepared student reading only the question would know that idea is wanted. It need not be named, and a direct answer or a step needed to explain what was asked counts as asked; an extra fact, further consequence, named example, or technique detail the question never asks for does not. Return only questions with at least one point that is not asked for. Normally list those points in drop and leave prompt "". Only if dropping would leave no point, or would lose the main idea being tested, instead reword the prompt so it plainly asks for those points, without giving any answer away, keeping all data, scenario and scope, and leave drop []. Never do both. Most questions are fine: return [].`;
+const ASKED = `The student sees only the question (and its guide and data, if given). A marking point is asked for if a well-prepared student reading only the question would know that idea is wanted. It need not be named: a direct answer to any part of the question, or a step needed to explain what was asked, counts as asked. An extra fact, further consequence, named example or technique detail the question never asks for does not.`;
 
-/** Check whether short-question marking points are clearly requested by the question. */
+export const RUBRIC_AUDIT_SYSTEM = `${ASKED}
+
+Check each question part by part (each "and", "why", "how", "state", "compare" is its own part). Return only questions with at least one marking point that is not asked for, with those point numbers in drop. Most questions are fine: return [].`;
+
+export const RUBRIC_CONFIRM_SYSTEM = `You are the second check before a marking point is permanently removed from an exam-practice question. ${ASKED}
+
+A first check suggested removing the points listed under SUGGESTED. It is often wrong. For each suggested point return n (the question), point (its number) and:
+- asked_by: the exact words of the question or guide that ask for this idea, or "" if none do. Look at every part of the question. If the point answers a part that no remaining point answers, quote that part.
+- remove: true only if asked_by is "" and the remaining points still make a complete, sensible mark scheme for every part of the question. If in doubt, false.`;
+
+const rubricBlock = (it: Item, n: number) =>
+  `${n}. QUESTION: ${it.prompt}${it.data ? `\nDATA: ${dataText(it.data)}` : ''}${it.guide ? `\nGUIDE: ${it.guide}` : ''}\nMODEL ANSWER: ${it.answer}\nMARKING POINTS:\n${it.rubric.map((p, k) => `${k + 1}. ${p.point} (${p.marks})`).join('\n')}`;
+
+/** Drop marking points a written question never asks for. Returns how many questions changed (null: none left to check). */
 export async function auditRubrics(moduleId: string): Promise<number | null> {
   const items = await byModule('items', moduleId);
   const todo = items.filter((i) => i.status === 'active' && i.type === 'short' && !i.paper && !i.evidence && i.rubric.length > 0 && !i.rubricChecked)
     .sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0) || Number(!!a.sectionId) - Number(!!b.sectionId)).slice(0, AUDIT_BATCH);
   if (!todo.length) return null;
-  const out = await orSkip(callJSON<{ questions: { n: number; drop: number[]; prompt: string }[] }>({
+  const out = await orSkip(callJSON<{ questions: { n: number; drop: number[] }[] }>({
     purpose: 'marking point check', tier: 'BULK', system: RUBRIC_AUDIT_SYSTEM,
-    user: todo.map((it, k) => `${k + 1}. QUESTION: ${it.prompt}${it.data ? `\nSHOWN WITH IT (never copy into prompt): ${dataText(it.data)}` : ''}${it.guide ? `\nGUIDE: ${it.guide}` : ''}\nMODEL ANSWER: ${it.answer}\nMARKING POINTS:\n${it.rubric.map((p, n) => `${n + 1}. ${p.point} (${p.marks})`).join('\n')}`).join('\n\n'),
-    schema: RUBRIC_SCHEMA, maxTokens: 16000, expectedOutputTokens: 1500, effort: 'medium',
+    user: todo.map((it, k) => rubricBlock(it, k + 1)).join('\n\n'),
+    schema: RUBRIC_SCHEMA, maxTokens: 16_000, expectedOutputTokens: 1500, effort: 'medium',
   }), { questions: [] });
-  const verdict = new Map((out.questions ?? []).map((q) => [q.n, q]));
+  // losing over half the points means the mark scheme doesn't fit the question: thinning it out would leave a worse one
+  const suggested = new Map((out.questions ?? []).map((q): [number, number[]] => {
+    const size = todo[q.n - 1]?.rubric.length ?? 0;
+    return [q.n, [...new Set(q.drop)].filter((p) => Number.isInteger(p) && p >= 1 && p <= size)];
+  }).filter(([n, drop]) => drop.length && drop.length * 2 <= todo[n - 1].rubric.length));
+  const confirmed = suggested.size ? await orSkip(callJSON<{ questions: { n: number; point: number; asked_by: string; remove: boolean }[] }>({
+    purpose: 'marking point second check', tier: 'MARK', system: RUBRIC_CONFIRM_SYSTEM,
+    user: [...suggested].map(([n, drop]) => `${rubricBlock(todo[n - 1], n)}\nSUGGESTED: ${drop.join(', ')}`).join('\n\n'),
+    schema: CONFIRM_SCHEMA, maxTokens: 8000, expectedOutputTokens: 600, effort: 'medium',
+  }), { questions: [] }) : { questions: [] };
   const d = await db();
   let changed = 0;
   for (const [k, it] of todo.entries()) {
-    const q = verdict.get(k + 1);
-    const drops = [...new Set((q?.drop ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= it.rubric.length))];
-    const rubric = drops.length ? it.rubric.filter((_, n) => !drops.includes(n + 1)) : it.rubric;
-    const validDrops = rubric.length > 0 && rubric.length !== it.rubric.length;
-    // the data is shown separately: a rewording that copied it in loses the copy
-    const prompt = (it.data ? (q?.prompt ?? '').split(dataText(it.data).split('\n')[0])[0] : q?.prompt ?? '').trim();
-    const rewrite = !validDrops && !!prompt && !DRAWING_WORDS.test(prompt);
-    const next: Item = { ...it, rubricChecked: true, editedAt: Date.now(), ...(validDrops ? { rubric } : {}), ...(rewrite ? { prompt } : {}) };
-    if (validDrops && rubric.reduce((n, p) => n + p.marks, 0) < 3) delete next.guide; // a guide is only for 3+ marks
+    // both must agree, and the second must have found nothing in the question that asks for it
+    const agreed = new Set((confirmed.questions ?? []).filter((c) => c.n === k + 1 && c.remove && !c.asked_by.trim()).map((c) => c.point));
+    const drops = (suggested.get(k + 1) ?? []).filter((p) => agreed.has(p));
+    const next: Item = { ...it, rubricChecked: true, editedAt: Date.now() };
+    if (drops.length) {
+      next.rubric = it.rubric.filter((_, p) => !drops.includes(p + 1));
+      if (next.rubric.reduce((n, p) => n + p.marks, 0) < 3) delete next.guide; // a guide is only for 3+ marks
+      changed++;
+    }
     await d.put('items', next);
-    if (validDrops || rewrite) changed++;
   }
   notifyChange();
   return changed;
