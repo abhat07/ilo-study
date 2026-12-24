@@ -78,7 +78,7 @@ export class Gaze {
     if (this.near > 0 && this.from) {
       const now = performance.now(); if (this.target && now > this.checked) { this.checked = now + 700; const w = this.clearest(this.target); if (Math.abs(w - this.aimTurn) > 0.15) this.aimTurn = w; }
       this.turn += (this.aimTurn - this.turn) * (1 - Math.exp(-dt * 0.9)); this.reach += (this.aimReach - this.reach) * (1 - Math.exp(-dt * 1.6)); const [x, z] = this.mid(this.from), q = 1 - Math.exp(-dt * (this.from.walker.speed > 3 ? 14 : 3)); this.spot.x += (x - this.spot.x) * q; this.spot.z += (z - this.spot.z) * q;
-      const e = this.near, u = e * e * e * (e * (e * 6 - 15) + 10), lift = this.from.y ?? 0, low = new V3(this.spot.x + Math.sin(this.turn) * this.reach, Math.min(2.3, 0.75 + this.spot.y) + (this.reach - 7) * (lift < 0 ? 0.55 : 0.05) + Math.max(0, lift), this.spot.z + Math.cos(this.turn) * this.reach); // about the animal's own eye height
+      const e = this.near, u = e * e * e * (e * (e * 6 - 15) + 10), lift = this.from.y ?? 0, low = new V3(this.spot.x + Math.sin(this.turn) * this.reach, Math.min(2.3, 0.75 + this.spot.y) + (lift < 0 ? Math.max(0, this.reach - 7) * 0.55 : (this.reach - 7) * 0.05) + Math.max(0, lift), this.spot.z + Math.cos(this.turn) * this.reach); // about the animal's own eye height, and never under water
       eye.lerp(low, u); eye.y = lerp(Math.sin(t) * a.far, low.y, smooth(0, 1, 1 - (1 - u) ** 1.35)); aim.lerp(new V3(this.spot.x, this.spot.y + lift, this.spot.z), smooth(0, 0.8, u));
     }
     c.position.copy(eye); this.aim.copy(aim); c.lookAt(aim); c.updateMatrixWorld();

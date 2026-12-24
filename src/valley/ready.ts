@@ -13,6 +13,7 @@ export const READY: Ready[] = [
   { id: 'dimetrodon', module: 'AMB', group: 'Early relative of mammals, not a dinosaur', room: 2 },
   { id: 'elasmosaurus', module: 'AMB', group: 'Plesiosaur, a marine reptile and not a dinosaur', room: 1 },
   { id: 'mosasaurus', module: 'AMB', group: 'Mosasaur, a sea lizard and not a dinosaur', room: 1 },
+  { id: 'ichthyosaurus', module: 'AMB', group: 'Ichthyosaur, a marine reptile and not a dinosaur', room: 3, herd: 'Here they swim as a small group. That is a guess from living dolphins: no fossil shows how they lived together.' },
   { id: 'tanystropheus', module: 'AMB', group: 'Long-necked reptile, not a dinosaur', room: 1 },
   { id: 'archelon', module: 'AMB', group: 'Sea turtle, not a dinosaur', room: 2 },
   { id: 'pteranodon', module: 'AMB', group: 'Pterosaur, a flying reptile and not a dinosaur', room: 5, herd: 'Here they live as a colony. That is likely rather than proven: over a thousand have been found in the same sea bed, but no nests.' },

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { Gaze } from '../src/valley/gaze';
+import { WATER } from '../src/valley/world';
 
 it('a click finds the animal under the pointer when the browser is zoomed and offsetX is wrong', () => {
   const on: Record<string, (e: unknown) => void> = {}, listen = (n: string, f: (e: unknown) => void) => { on[n] = f; }, el = { ownerDocument: { addEventListener: listen, querySelector: () => null }, tabIndex: 0, style: {}, clientWidth: 1000, clientHeight: 600, addEventListener: listen, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 600 }) };
@@ -15,4 +16,9 @@ it('the five approved animals keep the camera distances they were approved with'
   const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, g = new Gaze(el as unknown as HTMLElement, () => []); g.camera.aspect = 1.6;
   const room = (kind: string) => (g as unknown as { room: (s: unknown) => number[] }).room({ kind }).map((v) => +v.toFixed(2));
   expect(Object.fromEntries(['baryonyx', 'triceratops', 'stegosaurus', 'diplodocus', 'parasaurolophus'].map((k) => [k, room(k)]))).toEqual({ baryonyx: [7.5, 17], triceratops: [7.5, 17], stegosaurus: [6.3, 11.9], diplodocus: [17, 34], parasaurolophus: [7.83, 14.79] });
+});
+
+it('a close look at a small swimmer keeps the camera above the water', () => {
+  const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, s = { kind: 'ichthyosaurus', y: -0.87, walker: { x: 628, z: -8, h: 0, speed: 1.4 } }, g = new Gaze(el as unknown as HTMLElement, () => [s as never]);
+  g.camera.aspect = 1.6; for (const close of [3, 4.5, 9]) { g.set({ target: s as never, turn: 0, close }); g.step(0); expect(g.camera.position.y).toBeGreaterThan(WATER + 0.3); }
 });

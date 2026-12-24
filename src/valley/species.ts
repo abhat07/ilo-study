@@ -37,7 +37,7 @@ export const SPECIES: Species[] = [
     ['elasmosaurus', 'Elasmosaurus', 'Late Cretaceous, about 80 Ma', 'Kansas, USA', 'Its neck had over 70 vertebrae, and its first describer famously put the head on the tail end.'],
     ['plesiosaurus', 'Plesiosaurus', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'Mary Anning found the first complete plesiosaur skeleton in the Dorset cliffs in 1823.'],
     ['liopleurodon', 'Liopleurodon', 'Middle Jurassic, about 160 Ma', 'Oxford Clay, England', 'Often shown as a 25-metre monster on television, this short-necked pliosaur was really closer to 6–7 metres.'],
-    ['ichthyosaurus', 'Ichthyosaurus', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'Mary Anning and her brother Joseph uncovered one of the first ichthyosaur skeletons at Lyme Regis.'],
+    ['ichthyosaurus', 'Ichthyosaurus', 'Early Jurassic, about 195 Ma', 'Lyme Regis, Dorset, England', 'It gave birth to live young at sea: fossils have been found with unborn babies inside.'],
     ['ophthalmosaurus', 'Ophthalmosaurus', 'Late Jurassic, about 160 Ma', 'Oxford Clay, England', 'Its eyes were over 20 cm across, among the largest of any vertebrate relative to body size.', 'n'],
     ['shonisaurus', 'Shonisaurus', 'Late Triassic, about 215 Ma', 'Nevada, USA', 'A giant ichthyosaur longer than a bus, it is the state fossil of Nevada.', 'r'],
     ['mosasaurus', 'Mosasaurus', 'Late Cretaceous, about 70 Ma', 'Maastricht, Netherlands', 'Its jaws, found in a Dutch quarry in the 1760s, helped convince scientists that species could go extinct.', 'r'],

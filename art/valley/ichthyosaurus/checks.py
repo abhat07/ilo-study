@@ -1,0 +1,4 @@
+"""What the shared bendshot.py needs to know about the Ichthyosaurus. Points P are x forward, y up, z right, life size; poses are lifted 4 m clear of the floor."""
+FEET, SOLE, SPECK, SKIN, TRAVEL = [], .0, 8e-6, {}, dict(body='pelvis', head='head')
+VIEWS = {k: ((a[0], a[1], a[2] + 4), *r) for k, (a, *r) in dict(side=((-.25, 0, 0), (0, 1, .10), 9.6, 85), top=((-.25, 0, 0), (0, .001, 1), 9.6, 85), rear=((-.5, 0, 0), (-1, 0, .2), 6, 85), front=((.3, 0, 0), (1, 0, .15), 6, 85), fq=((0, 0, 0), (1, .9, .4), 8, 85), rq=((-.3, 0, 0), (-1, .9, .45), 8.4, 85), below=((0, 0, 0), (.3, .6, -1), 8, 85),
+             head=((.78, 0, 0), (.35, 1, .1), 1.9, 85), headq=((.8, 0, 0), (1, .8, .3), 1.9, 85), nose=((.95, 0, -.03), (1, .12, .05), .55, 85), tip=((.95, 0, -.03), (.35, 1, .1), .6, 85), eye=((.69, .06, .02), (.4, 1, .1), .7, 85), pit=((.25, .2, -.1), (.5, 1, .5), 2.2, 85), hipb=((-.6, .1, -.1), (-1, .9, .5), 2.2, 85), fluke=((-1.3, 0, 0), (-.5, 1, .3), 2.6, 85)).items()}
