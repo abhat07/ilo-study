@@ -115,7 +115,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   const lie = (w: Mover, f: number, at?: V) => (w.base ? { y: w.base + 2 * w.lay[2] * f, q: w.lay } : w instanceof Stander || w instanceof Flyer ? w.lie(f, at) : undefined);
   function advance(dt: number) {
     if (still) { gaze.step(10); sky.step(10, camera.position); dt = 0; } else gaze.step(dt); // ten seconds: every glide is over at once
-    herd.watch(gaze.target as Animal | undefined); if (dt > 0) herd.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    herd.watch(gaze.target as Animal | undefined); herd.night = sky.night; if (dt > 0) herd.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y + a.walker.air, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y + a.walker.base + a.walker.air; splashes.watch(a, dt); }
     contact.start(); for (const a of animals) if (a.body.root.visible) {
       const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1) || w.act.float > 0.5) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));

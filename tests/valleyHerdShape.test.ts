@@ -16,7 +16,8 @@ describe.each(sizes)('a herd of %s, %i strong', (kind, count) => {
     for (let i = 0; i < 300 * 60; i++) {
       const was = all.map((m) => [m.walker.x, m.walker.z]); herd.step(1 / 60); all.forEach((m, k) => { far[k] += Math.hypot(m.walker.x - was[k][0], m.walker.z - was[k][1]); });
       for (const m of all) apart = Math.max(apart, all[0].s - m.back - m.s);
-      const still = all.filter((m) => m.walker.speed < 0.05).length; if (still && still < count) mixed++; idle = still === count ? idle + 1 : 0; longest = Math.max(longest, idle);
+      const still = all.filter((m) => m.walker.speed < 0.05).length; if (still && still < count) mixed++; idle = still === count && !all.some((m) => m.doing.now || m.doing.rest) ? idle + 1 : 0; // a herd may stay a minute in one place as long as somebody is doing something there
+      longest = Math.max(longest, idle);
     }
     expect(Math.max(...all.map((m) => m.lane!)) - Math.min(...all.map((m) => m.lane!))).toBeGreaterThan(small ? 2 : 4);
     expect(apart).toBeLessThan(18); expect(mixed / 60).toBeGreaterThan(8); expect(longest / 60).toBeLessThan(45); expect(Math.min(...far)).toBeGreaterThan(60);

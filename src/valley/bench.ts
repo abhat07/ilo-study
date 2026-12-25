@@ -18,6 +18,8 @@ STOPS.forEach((s, i) => button('places', s.name, () => v.gaze.go(i))); $('back')
 setInterval(() => { if (v) $('stats').textContent = `${v.fps} frames a second`; }, 500);
 
 interface Shot { x?: number; z?: number; far?: number; animal?: number; turn?: number; close?: number; w?: number; h?: number; t?: number; night?: boolean; weather?: number; aurora?: boolean; meteors?: boolean; ratio?: number }
+/** What an animal is doing, in words. */
+const doing = (m: Valley['animals'][number]) => { const d = m.doing; return d.rest ? (d.rest.asleep ? 'sleeps' : 'rests') : d.now?.habit.name ?? (d.game ? 'plays' : d.trip ? 'goes to the water' : m.walker.speed > 0.05 ? 'walks' : '-'); };
 const valley = {
   ready, save, plants, homesFor, get v() { return v; }, get animals() { return v.animals; }, get opening() { return v.opening; }, close: () => closer.abort(), start,
   /** The herd restarts and runs `t` seconds first, so the same call always gives the same picture. */
@@ -43,6 +45,13 @@ const valley = {
     const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = w * across; c.height = h * Math.ceil(count / across); v.size(w, h, 2, false);
     for (let i = 0; i < count; i++) { if (i) for (let k = 0; k < Math.round(every * 60); k++) v.advance(1 / 60); v.gaze.set(o.place ?? { target: a, turn: o.turn, close: o.close }); v.advance(1e-4); v.river.time.value += every; v.paint(0); g.drawImage(v.renderer.domElement, (i % across) * w, Math.floor(i / across) * h, w, h); }
     await save(c, path); v.size(); return `${kind}: "${want}" after ${waited.toFixed(0)} s, at ${a.walker.x.toFixed(0)}, ${a.walker.z.toFixed(0)}`;
+  },
+  /** What one animal does all day: `count` pictures over `minutes`, each with its name for what it is doing, on one sheet. Everyone who lives there is out unless `only` says otherwise. */
+  async day(kind: string, path: string, o: { minutes?: number; count?: number; across?: number; w?: number; h?: number; close?: number; turn?: number; only?: string[]; nth?: number; from?: number; night?: boolean; place?: { x: number; z: number; far: number } } = {}) {
+    await ready; v.run(false); await v.show(homesFor((k) => ((o.only ?? [kind]).includes(k) ? 99 : 0))); const a = v.animals.filter((m) => m.kind === kind)[o.nth ?? 0], watch = v.herd.watch; v.herd.watch = () => {}; /* as if nobody followed it */ const count = o.count ?? 24, across = o.across ?? 6, w = o.w ?? 400, h = o.h ?? 260, gap = ((o.minutes ?? 6.3) * 60) / count;
+    v.sky.set(o.night ? 1 : 0); v.herd.night = o.night ? 1 : 0; while (v.herd.time < (o.from ?? 20)) v.herd.step(1 / 60); const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = w * across; c.height = h * Math.ceil(count / across); v.size(w, h, 2, false); g.font = '13px system-ui';
+    for (let i = 0; i < count; i++) { for (let k = 0; k < gap * 60; k++) v.herd.step(1 / 60); v.gaze.set(o.place ?? { target: a, turn: o.turn, close: o.close }); v.advance(1e-4); v.river.time.value += gap; v.paint(0); const x = (i % across) * w, y = Math.floor(i / across) * h; g.drawImage(v.renderer.domElement, x, y, w, h); g.fillStyle = '#000a'; g.fillRect(x, y + h - 20, w, 20); g.fillStyle = '#fff'; g.fillText(`${v.herd.time.toFixed(1)} s  ${doing(a)}`, x + 6, y + h - 6); }
+    await save(c, path); v.herd.watch = watch; v.sky.set(0); v.size();
   },
   /** At 2880 x 1800. `cost`: milliseconds a frame when the graphics chip is kept busy (waiting after every frame lets it slow its clock, and the numbers wander). `gap`: real time between frames on screen, what the eye sees. */
   async perf(count: number, o: Shot = {}, seconds = 6) {
