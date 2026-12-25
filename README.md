@@ -717,7 +717,7 @@ for herds is: good for Parasaurolophus and long-necked dinosaurs, fair for Styra
 things it does, and the first is its own: the Ichthyosaurus breaches, the Diplodocus cracks its tail, the Dimetrodon does
 push-ups, the Parasaurolophus trumpets and the herd answers. Two Velociraptors play-fight and two Sinosauropteryx chase each
 other. Six kinds leave their path to visit the water (`VISITS` in `world.ts`): some drink, the Baryonyx and Spinosaurus fish,
-and the Sarcosuchus slides in, swims and climbs out again. The animal you follow does its own act within a few minutes at most.
+and the Sarcosuchus slides in, swims and climbs out again. The animal you follow usually does something within ten seconds; its own act can take longer if it must reach the water first.
 Nothing starts in the first 15 seconds. Much of this is informed guesswork from living relatives, as behaviour rarely
 fossilises. A new kind can't pass the tests (`valleyHabits.test.ts`) until it has acts of its own.
 
