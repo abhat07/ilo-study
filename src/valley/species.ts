@@ -13,7 +13,7 @@ const make = (habitat: Habitat, rows: Row[]): Species[] => rows.map(([id, name, 
 
 export const SPECIES: Species[] = [
   ...make('forest', [
-    ['sinosauropteryx', 'Sinosauropteryx', 'Early Cretaceous, about 125 Ma', 'Yixian Formation, China', 'The first non-bird dinosaur found with feathers; pigment traces show a banded ginger-and-white tail.'],
+    ['sinosauropteryx', 'Sinosauropteryx', 'Early Cretaceous, about 125 Ma', 'Yixian Formation, China', 'About a metre long, more than half of it tail. It was the first dinosaur outside the birds found with a feathery coat, and pigment traces show a ginger-and-white banded tail and a dark mask over the eyes.'],
     ['microraptor', 'Microraptor', 'Early Cretaceous, about 120 Ma', 'Jiufotang Formation, China', 'It had flight feathers on all four limbs, and fossil pigment shows its plumage was glossy, iridescent black.', 'r'],
     ['anchiornis', 'Anchiornis', 'Late Jurassic, about 160 Ma', 'Liaoning, China', 'One of the first dinosaurs whose colours were reconstructed: grey body, black-and-white wings and a reddish crest.', 'r'],
     ['psittacosaurus', 'Psittacosaurus', 'Early Cretaceous, about 125 Ma', 'Liaoning, China', 'One fossil preserves its colour pattern: darker above and paler below, camouflage suited to a shady forest.'],

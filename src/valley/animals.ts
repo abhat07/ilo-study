@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SARCOSUCHUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SARCOSUCHUS, SINOSAUROPTERYX, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
 import { Walker4 } from './walk4';
 import { Stalker } from './stalk';
 import { Stander } from './stand';
@@ -137,6 +137,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[0.64, 0.5, 0], [0.6, 0.06, 1], 0.95, 26], feet: [[0.05, 0.07, 0], [0.15, 0.1, 1], 1.1, 26], hips: [[0, 0.32, 0], [-1, 0.04, 0.35], 1.6, 26], arms: [[0.4, 0.26, 0.1], [0.6, 0.06, 1], 1, 26], tail: [[-0.5, 0.5, 0], [-0.5, 0.4, 1], 1.7, 28],
     },
     moves: moves(0.8, 0.45), cases: cases(0.8, 0.45),
+  },
+  sinosauropteryx: {
+    title: 'Sinosauropteryx', file: new URL('../../art/valley/pack/sinosauropteryx-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed, SINOSAUROPTERYX), look: FINISHED.sinosauropteryx, circle: 0.25, radius: 0.55, gap: [1.4, 0.7], shade: [0.02, 0.42, 0.17, 0.075, 0.045],
+    views: {
+      rear: [[0, 0.18, 0], [-1, 0.08, 0], 1.4, 26], rq: [[-0.1, 0.18, 0], [-1, 0.2, 0.8], 1.8, 32], side: [[-0.12, 0.18, 0], [0, 0.04, 1], 2.1, 28], front: [[0.15, 0.18, 0], [1, 0.04, 0], 1.4, 26], fq: [[0, 0.18, 0], [1, 0.12, 0.8], 1.8, 32], top: [[-0.12, 0.16, 0], [0, 1, 0.001], 2.1, 28], high: [[-0.06, 0.16, 0], [0.7, 0.75, 1], 1.9, 30],
+      head: [[0.32, 0.27, 0], [0.6, 0.06, 1], 0.48, 26], feet: [[0.02, 0.04, 0], [0.15, 0.1, 1], 0.6, 26], hips: [[0, 0.18, 0], [-1, 0.04, 0.35], 0.85, 26], arms: [[0.16, 0.17, 0.03], [0.6, 0.06, 1], 0.5, 26], tail: [[-0.4, 0.22, 0], [-0.5, 0.4, 1], 0.95, 28],
+    },
+    moves: moves(0.55, 0.45), cases: cases(0.55, 0.45),
   },
   carcharodontosaurus: {
     title: 'Carcharodontosaurus', file: new URL('../../art/valley/pack/carcharodontosaurus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker(j, seed, CARCHARODONTOSAURUS), look: FINISHED.carcharodontosaurus, circle: 0.09, radius: 6.8, gap: [14, 7], shade: [0.2, 5.6, 2.1, 0.85, 0.5],

@@ -9,7 +9,7 @@ import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, METRIORHYNCHUS, MOSASAURUS, 
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
 import { Stalker } from '../../src/valley/stalk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SARCOSUCHUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from '../../src/valley/gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SARCOSUCHUS, SINOSAUROPTERYX, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from '../../src/valley/gaits';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
 import joints4 from '../../art/valley/triceratops/triceratops-walk-joints.json';
 import jointsS from '../../art/valley/stegosaurus/stegosaurus-walk-joints.json';
@@ -35,6 +35,7 @@ import jointsK from '../../art/valley/iguanodon/iguanodon-walk-joints.json';
 import jointsQ2 from '../../art/valley/polacanthus/polacanthus-walk-joints.json';
 import jointsO2 from '../../art/valley/metriorhynchus/metriorhynchus-walk-joints.json';
 import jointsS5 from '../../art/valley/sarcosuchus/sarcosuchus-walk-joints.json';
+import jointsS6 from '../../art/valley/sinosauropteryx/sinosauropteryx-walk-joints.json';
 import jointsR2 from '../../art/valley/rhamphorhynchus/rhamphorhynchus-walk-joints.json';
 import jointsX from '../../art/valley/psittacosaurus/psittacosaurus-walk-joints.json';
 import jointsD4 from '../../art/valley/dimetrodon/dimetrodon-walk-joints.json';
@@ -56,6 +57,7 @@ export const NEW = {
   styracosaurus: { joints: jointsY as Joint[], gait: STYRACOSAURUS, speed: 0.85, turn: 0.16, tips: [['head', [2.93, 1.35, 0]], ['head', [1.74, 2.53, 0.33]], ['head', [1.74, 2.53, -0.33]], ['head', [1.72, 2.18, 0.59]], ['head', [1.72, 2.18, -0.59]], ['tail8', [-1.98, 0.5, 0]]] as [string, V][] },
   quetzalcoatlus: { joints: jointsQ as Joint[], gait: QUETZALCOATLUS, speed: 0.9, turn: 0.14, tips: [['head', [4.52, 3.66, 0]], ['head', [2.86, 4.67, 0]], ['wingL', [0.71, 2.72, -0.6]], ['wingR', [0.71, 2.72, 0.6]], ['tail2', [-0.42, 1.82, 0]]] as [string, V][] },
   gallimimus: { joints: jointsG as Joint[], gait: GALLIMIMUS, speed: 1.25, turn: 0.24, tips: [['head', [2.63, 2.2, 0]], ['tail10', [-3.47, 1.2, 0]]] as [string, V][] },
+  sinosauropteryx: { joints: jointsS6 as Joint[], gait: SINOSAUROPTERYX, speed: 0.55, turn: 0.45, tips: [['head', [0.37, 0.267, 0]], ['tail10', [-0.638, 0.234, 0]]] as [string, V][] },
   sarcosuchus: { joints: jointsS5 as Joint[], gait: SARCOSUCHUS, speed: 0.6, turn: 0.14, tips: [['head', [4.62, 0.85, 0]], ['tail9', [-4.8, 0.17, 0]]] as [string, V][] },
   dimetrodon: { joints: jointsD4 as Joint[], gait: DIMETRODON, speed: 0.42, turn: 0.3, tips: [['head', [1.65, 0.42, 0]], ['tail8', [-1.3, 0.21, 0]]] as [string, V][] },
 };
@@ -74,7 +76,7 @@ export const OTHERS: Record<string, { make: (seed: number) => Mover; tips: [stri
   pteranodon: { make: (seed) => new Flyer(jointsN as Joint[], seed, height), tips: [['head', [1.87, 1.28, 0]], ['head', [0.38, 1.85, 0]], ['wing4L', [0.16, 1.1, -2.768]], ['wing4R', [0.16, 1.1, 2.768]], ['footL', [-0.98, 1, -0.33]], ['footR', [-0.98, 1, 0.33]]] },
   rhamphorhynchus: { make: (seed) => new Flyer(jointsR2 as Joint[], seed, height, RHAMPHORHYNCHUS), tips: [['head', [0.401, 0.372, 0]], ['head', [0.238, 0.416, 0]], ['tail6', [-0.677, 0.325, 0]], ['wing4L', [-0.11, 0.385, -0.873]], ['wing4R', [-0.11, 0.385, 0.873]], ['footL', [-0.265, 0.328, -0.091]], ['footR', [-0.265, 0.328, 0.091]]] },
 };
-type Two = 'velociraptor' | 'gallimimus' | 'therizinosaurus' | 'spinosaurus' | 'carcharodontosaurus' | 'yutyrannus' | 'psittacosaurus'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], gallimimus: [2, 3, 4], therizinosaurus: [1, 2, 3, 4], spinosaurus: [2, 3, 4], carcharodontosaurus: [2, 3, 4], yutyrannus: [2, 3, 4], psittacosaurus: [2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
+type Two = 'velociraptor' | 'gallimimus' | 'therizinosaurus' | 'spinosaurus' | 'carcharodontosaurus' | 'yutyrannus' | 'psittacosaurus' | 'sinosauropteryx'; const TWO: Record<Two, number[]> = { velociraptor: [3, 4], gallimimus: [2, 3, 4], therizinosaurus: [1, 2, 3, 4], spinosaurus: [2, 3, 4], carcharodontosaurus: [2, 3, 4], yutyrannus: [2, 3, 4], psittacosaurus: [2, 3, 4], sinosauropteryx: [2, 3, 4] }, isTwo = (k: string): k is Two => k in TWO; // the two-legged ones, and the toes they stand on
 export const walkerOf = (k: keyof typeof NEW, seed: number) => (isTwo(k) ? new Walker(NEW[k].joints, seed, NEW[k].gait) : new (k === 'quetzalcoatlus' ? Stalker : Walker4)(NEW[k].joints, seed, NEW[k].gait));
 /** The joints that carry weight in each foot, in the walker's order: every landing toe of a two-legged animal, one toe joint for each foot of a four-legged one. */
 export const landing = (k: keyof typeof NEW) => (isTwo(k) ? ['L', 'R'].map((s) => TWO[k].map((n) => `toe${n}a${s}`)) : [['toesL'], ['fingersL'], ['toesR'], ['fingersR']]);

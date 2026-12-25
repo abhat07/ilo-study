@@ -66,7 +66,7 @@ it.each(Object.keys(NEW) as (keyof typeof NEW)[])('%s walks, turns, turns on the
     for (let i = 0; i < 16 * long * 60; i++) {
       w.step(1 / 60, run(i / 60)); const air = w.feet.filter((f) => f.swing).length; if (air && !up) steps++; up = air > 0;
       expect(air, name).toBeLessThan(2); expect(w.wp.flat().concat(w.wq.flat()).every(Number.isFinite)).toBe(true); expect(creep(), `${name} at ${i / 60} s`).toBeLessThan(0.01);
-      for (const n of landing(kind).flat()) expect(w.wp[w.names[n]][1], `${name} ${n}`).toBeGreaterThan(js[w.names[n]].pos[1] - (kind === 'velociraptor' || kind === 'psittacosaurus' ? 0.004 : 0.012));
+      for (const n of landing(kind).flat()) expect(w.wp[w.names[n]][1], `${name} ${n}`).toBeGreaterThan(js[w.names[n]].pos[1] - (kind === 'sinosauropteryx' ? 0.002 : kind === 'velociraptor' || kind === 'psittacosaurus' ? 0.004 : 0.012));
     }
     expect(steps, name).toBeGreaterThan(5);
   }

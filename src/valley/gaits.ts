@@ -116,6 +116,13 @@ export const YUTYRANNUS: typeof GAIT = {
   sole: { heel: 0.05, rise: 0.08, ball: 0.085, pad: 0.05, knuckle: 0.112, toe: 0.118, claw: 0.30 }, jaw: 9, lid: [0.956, -0.292], arms: 0.5, tail: 0.7,
 };
 
+/** Not much bigger than a hen: quick short steps on long shins, feet almost on one line, and the longest tail for its body of any meat-eater here, carried straight out behind. */
+export const SINOSAUROPTERYX: typeof GAIT = {
+  ...GAIT, size: 0.1245, speed: 0.55, stride: 0.36, duty: 0.60, fore: 0.012, track: 0.014, stand: 0.021, crouch: 0.004, bob: 0.004, sway: 0.006, roll: 3.6 * D, yaw: 4.2 * D,
+  lean: step(GAIT.lean, 0.165), peel: step(GAIT.peel, 0.165), late: 0.142, span: 0.25,
+  sole: { heel: 0.0062, rise: 0.0102, ball: 0.0108, pad: 0.0062, knuckle: 0.0133, toe: 0.016, claw: 0.0265 }, jaw: 10.5, lid: [0.985, -0.174], arms: 0.5, tail: 0.7,
+};
+
 /** A long flat foot that is swung round low, never hanging from the ankle. */
 const FLAT: Partial<Gait4['hind']> = { air: [[0, -36], [0.2, -34], [0.5, -16], [0.82, 1], [1, 4]], curl: [[0, 36], [0.36, 2], [0.6, -4], [0.87, 0], [1, 0]] };
 
