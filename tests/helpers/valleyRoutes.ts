@@ -104,8 +104,8 @@ const off = (m: Herd['members'][number]) => !!m.doing.trip || !!m.walker.base;
 /** A joint or tip: east, south, height, and whether it is on the neck or head. */
 type Spot = [number, number, number, boolean];
 const FACE = /^(neck|head|jaw|lid|eye)/, busy = (m: Herd['members'][number]) => !!m.doing.now || !!m.doing.game || Object.values(m.walker.act).some((v) => Math.abs(v) > 0.02);
-/** Two that play together, or have just done so, are nose to nose: valleyHabits.test.ts watches those. */
-const friends = (a: Herd['members'][number], b: Herd['members'][number]) => a.kind === b.kind && HABITS[a.kind].some((h) => h.pair);
+/** Two that play together, or did in the last ten seconds, are nose to nose: valleyHabits.test.ts watches those. */
+const games = new WeakMap<object, number>(), friends = (a: Herd['members'][number], b: Herd['members'][number], time: number) => { if (a.kind !== b.kind || !HABITS[a.kind].some((h) => h.pair)) return false; if (a.doing.game || b.doing.game) games.set(a, time); return time - (games.get(a) ?? -99) < 10; };
 /** In an act a head may go down among the ferns, which is what grazing is, and a tail or a long neck may pass over them or over reeds. */
 const clears = (busy: boolean, g: { kind: string; top: number }, up: number, face: boolean) => busy && ((face && g.kind === 'fern') || ((g.kind === 'fern' || g.kind === 'horsetail') && up > g.top));
 /** Walk the herd and give the tightest clearances seen, in metres, measured from every joint and tip of each animal, not its middle. */
@@ -150,7 +150,7 @@ export function standabout(places: (Place & { y?: number })[], seconds: number) 
       const m = herd.members[i], name = `${m.kind} ${i} ${m.doing.now?.habit.name ?? ''}`, s = STANDINS[m.kind]; if (m.y <= 0 || ROUTES[m.route]) worst.stray = Math.max(worst.stray, m.walker instanceof Flyer || off(m) ? 0 : astray(m));
       const near = m.y ? [] : green(m.walker.x, m.walker.z), act = busy(m) || off(m);
       for (const [x, z, up, face] of pts) { const p = spot(x, z), y = height(x, z, p); if (m.y < 0) less(s.front + s.back < 3 ? 'shoal' : 'bed', m.y - s.tall / 2 - y, name); else if (m.y > 0) { if (m.route >= 0) less(s.wide < 1 ? 'low' : 'air', m.y - Math.max(y, WATER), name); } else { if (!(m.walker instanceof Stander)) /* on the bank with its neck over the water: valleyStand.test.ts */ if (!off(m)) { less('water', p.d, name); worst.uneven = Math.max(worst.uneven, Math.abs(y)); } for (const g of near) if (!clears(act, g, up, face)) less('plant', Math.hypot(g.x - x, g.z - z) - g.r, `${name} and ${g.kind} at ${g.x.toFixed(0)}, ${g.z.toFixed(0)}`); } }
-      for (let k = i + 1; k < seen.length; k++) if (Math.abs(m.y - herd.members[k].y) < 6 && Math.hypot(m.walker.x - herd.members[k].walker.x, m.walker.z - herd.members[k].walker.z) < 40 && !friends(m, herd.members[k])) { const high = busy(m) || busy(herd.members[k]) ? 1 : 0; for (const a of pts) for (const b of seen[k]) less('animal', Math.hypot(a[0] - b[0], a[1] - b[1], high * (a[2] - b[2])), `${name} and ${herd.members[k].kind} ${k} ${herd.members[k].doing.now?.habit.name ?? ''}`); }
+      for (let k = i + 1; k < seen.length; k++) if (Math.abs(m.y - herd.members[k].y) < 6 && Math.hypot(m.walker.x - herd.members[k].walker.x, m.walker.z - herd.members[k].walker.z) < 40 && !friends(m, herd.members[k], herd.time)) { const high = busy(m) || busy(herd.members[k]) ? 1 : 0; for (const a of pts) for (const b of seen[k]) less('animal', Math.hypot(a[0] - b[0], a[1] - b[1], high * (a[2] - b[2])), `${name} and ${herd.members[k].kind} ${k} ${herd.members[k].doing.now?.habit.name ?? ''}`); }
     });
   }
   return { ...worst, walked: Math.min(...herd.members.map((m, i) => (m.route >= 0 ? far[i] : Infinity))) };

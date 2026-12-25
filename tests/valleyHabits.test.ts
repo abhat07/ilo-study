@@ -18,6 +18,13 @@ it('every finished animal has at least two acts, the first of them its own and n
   expect(new Set(Object.values(HABITS).map((h) => h.map((x) => x.name).sort().join())).size).toBe(own.length);
 });
 
+it('every act can really happen: one at the water has a way there, and one for two has a second animal', () => {
+  for (const [kind, hs] of Object.entries(HABITS)) for (const h of hs) {
+    if (h.water) expect(kind === 'tanystropheus' || VISITS.some((v) => ROUTES[v.route].kind === kind), `${kind} "${h.name}" needs a visit in VISITS, world.ts`).toBe(true);
+    if (h.pair) expect(homesFor((k) => (k === kind ? 99 : 0)).length, `${kind} "${h.name}" needs two of them`).toBeGreaterThan(1);
+  }
+});
+
 describe.each(READY.map((r) => r.id))('%s', (kind) => {
   it.each((HABITS[kind] ?? []).map((h) => [h.name, h] as const))('%s: no joint jumps, no planted foot slides, nothing sinks into the ground, and it ends as it began', (_, h) => {
     const swims = depth(kind) !== 0 || h.go !== undefined, wet = h.water || kind === 'tanystropheus';
