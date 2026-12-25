@@ -21,7 +21,7 @@ export function noticesFor(v: Pick<ValleyState, 'game' | 'weather' | 'season' | 
   }
   const taken = new Set(v.owned.filter((o) => o.count >= o.animal.room).map((o) => o.animal.id)); // no room for another of these
   for (const ev of season.active) {
-    const p = season.progress.find((x) => x.ev.id === ev.id), left = daysUntil(ev.to, now) + 1, can = !p?.earned && (p?.goalDays ?? 0) + left >= ev.need, who = ev.visitor && !taken.has(ev.visitor) ? animalFor(ev.visitor)?.name : undefined;
+    const p = season.progress.find((x) => x.ev.id === ev.id), left = daysUntil(ev.to, now) + 1, can = !!p?.can, who = ev.visitor && !taken.has(ev.visitor) ? animalFor(ev.visitor)?.name : undefined;
     if (can && ev.visitor) taken.add(ev.visitor); // the event that began first brings it, and a later one another animal
     const done = p?.goalDays ?? 0;
     const offer = p?.earned ? ' You earned its reward.' : !can ? '' // too late to earn it, so don't offer it

@@ -493,7 +493,7 @@ leaves the target on its exam day.
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to Plan, Progress, Valley, modules and Settings.
+Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to Plan, Progress, Valley, modules and Settings.
 
 Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and the number of animals in your valley. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
@@ -687,6 +687,7 @@ can drift. The rules reward good learning:
 
 A Mesozoic valley in 3D that fills with animals as you study. The land is complete from the first day; you earn who
 lives in it. There are 30 kinds of animal so far, each with one true fact. Click one to follow it and read about it.
+Home shows recent arrivals and the closest rewards. **Next rewards** on this page lists every unsaved reward in order, with what earns it and an estimate of the work.
 
 * **Lectures.** Each lecture you finish brings an animal, and every third one of a module a rare kind while
   there are any you don't have. One module's lectures use the other's places when its own are full. Lectures finished

@@ -11,7 +11,7 @@
  */
 import { byModule, db, ensureModules, notifyChange, sortedModules } from '../db';
 import { BOSS_PREFIX, type BossRec } from '../engine/boss';
-import { computeGame, loadGame, REST_PREFIX, type GameState } from '../engine/game';
+import { computeGame, loadGame, REST_PREFIX, xpForAttempt, type GameState } from '../engine/game';
 import { dayKey, midnight, type RestChoice } from '../engine/streak';
 import { DONE_PREFIX, doneDays, TARGET_XP, targetStreak } from '../plan/target';
 import { examDate, uploadsComplete } from '../plan/store';
@@ -28,13 +28,13 @@ export const PICK_PREFIX = 'valley:pick:';
 export const GOT_PREFIX = 'valley:got:';
 /** Lectures finished before the valley replaced the reef. Still read, never written. */
 const REEF_LEC = 'reef:lec:';
-const STREAKS = [3, 7, 14, 30, 60, 100], TARGETS = [3, 7, 14, 21], NIGHTS = [20, 60, 120, 200, 300];
+export const STREAKS = [3, 7, 14, 30, 60, 100], TARGETS = [3, 7, 14, 21], NIGHTS = [20, 60, 120, 200, 300];
 /** XP earned since the valley opened that brings one animal. */
 export const XP_STEP = 500;
 
 export interface Rec { at: number; id: string; how: string; upd?: number }
 /** Something earned that may not be saved yet. `place`: a landmark, unless you already have it; then an animal. */
-interface Due { key: string; how: string; at?: number; module?: Ready['module']; rare?: boolean; place?: string; only?: string; /** the nth 500 XP: see xpPick */ xp?: number }
+export interface Due { key: string; how: string; at?: number; module?: Ready['module']; rare?: boolean; place?: string; only?: string; /** the nth 500 XP: see xpPick */ xp?: number }
 
 export interface Animal extends Species { group: string; room: number; herd?: string }
 export interface Owned { animal: Animal; count: number; how: string[] }
@@ -52,6 +52,10 @@ export interface ValleyState {
   season: SeasonStatus;
   weather: Weather;
   notes: FieldNote[];
+  /** the last three arrivals, newest first */
+  recent: { key: string; name: string; id: string; how: string; at: number }[];
+  /** what valley/next.ts needs to say how close each reward is */
+  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; bossesWon: number; bosses: Map<string, BossRec>; xp: number; perAnswer: number };
 }
 
 export const ANIMALS: Animal[] = READY.map((r) => ({ ...SPECIES_BY_ID.get(r.id)!, group: r.group, room: r.room, herd: r.herd }));
@@ -97,7 +101,7 @@ export function offersFor(level: number, have: Map<string, number>): (Animal | L
 export const offerId = (o: Animal | Landmark) => ('group' in o ? o.id : PLACE + o.id);
 
 /** What a reward brings now, or nothing if the world has no room for it. */
-function pick(e: Due, have: Map<string, number>): string | undefined {
+export function pick(e: Due, have: Map<string, number>): string | undefined {
   if (e.place && !have.has(PLACE + e.place)) return PLACE + e.place;
   if (e.only && (have.get(e.only) ?? 0) < (BY_ID.get(e.only)?.room ?? 0)) return e.only;
   return (e.xp && xpPick(e.xp, have)) || ranked(e.key, have, e)[0]?.id;
@@ -194,7 +198,9 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   const start = saved?.at ?? now, day = midnight(start), rests = rest.map(([, v]) => v);
   // everything but lectures counts from the day the valley first opened
   const since = computeGame(attempts.filter((a) => a.at >= day), sessions.filter((s) => s.startedAt >= day), now, rests).streakInfo;
-  const best = targetStreak(new Set([...targets].filter((k) => dayOf(k) >= day)), now).best;
+  const targetDays = new Set([...targets].filter((k) => dayOf(k) >= day));
+  const targetRun = targetStreak(targetDays, now);
+  const best = targetRun.best;
   const nights = nightAnswers(attempts.filter((a) => a.at >= start));
   const won = bosses.filter(([, v]) => v.won && v.upd >= start).sort(([a, x], [b, y]) => x.upd - y.upd || (a < b ? -1 : 1));
   const exams = (await Promise.all(mods.map(async (m) => ({ short: m.short, date: await examDate(m.id) })))).filter((e) => e.date)
@@ -248,7 +254,12 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   const waiting = recs.filter(([, r]) => r.id === '').length + levels.length - pending.length;
   let n = 1;
   while (keys.has(`${GOT_PREFIX}xp:${n}`)) n++;
-  return { owned: [...owned.values()], places, pending, waiting, toNext: ranked('', counts).length ? Math.max(1, n * XP_STEP - xp) : undefined, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
+  const toNext = ranked('', counts).length ? Math.max(1, n * XP_STEP - xp) : undefined;
+  const recent = recs.filter(([, r]) => nameOf(r.id)).sort(([, a], [, b]) => (b.upd ?? b.at) - (a.upd ?? a.at)).slice(0, 3).map(([key, r]) => ({ key, name: nameOf(r.id), id: r.id, how: r.how, at: r.upd ?? r.at }));
+  const graded = attempts.filter((a) => !a.elaboration).sort((a, b) => b.at - a.at).slice(0, 50);
+  const perAnswer = graded.length ? graded.reduce((s, a) => s + xpForAttempt(a).total, 0) / graded.length : 15;
+  return { owned: [...owned.values()], places, pending, waiting, toNext, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
+    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, bossesWon: won.length, bosses: new Map(bosses.map(([k, v]) => [k.slice(BOSS_PREFIX.length), v])), xp: n, perAnswer },
     weather: weatherFrom(items.filter(await reviewable()), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
     notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)) };
 }

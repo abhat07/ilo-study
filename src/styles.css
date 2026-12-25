@@ -65,6 +65,21 @@
 .home-summary, .home-foot { color: var(--muted); margin: 0 0 12px; }
 .home-start { min-width: 120px; margin: 4px 0 20px; }
 .home-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.home-rewards { margin-top: 18px; }
+.reward-list h2 { display: flex; align-items: baseline; justify-content: space-between; }
+.reward-see-all { color: var(--muted); font-size: var(--fs-footnote); font-weight: 400; text-decoration: none; }
+.reward-see-all:hover { color: var(--brand); }
+.reward-row { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 3px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.reward-picture { width: 54px; height: 36px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 5px; background: var(--fill); color: var(--muted); }
+.reward-picture img { width: 100%; height: 100%; object-fit: cover; }
+.reward-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.reward-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-callout); font-weight: 550; }
+.reward-copy small, .reward-note { color: var(--muted); font-size: var(--fs-footnote); line-height: 1.25; }
+.reward-note { flex: none; text-align: right; }
+.reward-progress { display: block; height: 3px; margin-top: 2px; overflow: hidden; border-radius: 3px; background: var(--line); }
+.reward-progress i { display: block; height: 100%; background: var(--brand); }
+.reward-row:hover { background: var(--fill); }
+@media (max-height: 719px) { .home-rewards .reward-list > .reward-row:nth-of-type(3) { display: none; } }
 .home-columns h2 { font-size: var(--fs-headline); margin: 0 0 4px; }
 .home-row { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 10px 2px; color: var(--ink); text-decoration: none; }
 .home-row > span:last-child { white-space: nowrap; color: var(--muted); }
@@ -998,6 +1013,9 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .valley-top h1 { margin: 0; font: 400 22px/1.2 var(--font-serif); }
 .valley-top p { margin: 2px 0 0; color: var(--muted); }
 .valley-top .btn { margin-top: 10px; }
+.valley-reward-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.valley-panel:has(.valley-next-rewards) { width: 380px; max-width: calc(100% - 32px); }
+.valley-plain .valley-next-rewards { margin-top: 14px; }
 .valley-pick-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .valley-pick-line .btn { white-space: nowrap; }
 .valley-pick-line > span { color: var(--muted); font-size: var(--fs-footnote); }

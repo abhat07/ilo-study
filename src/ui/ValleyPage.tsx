@@ -3,16 +3,18 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { applyUpdate, updatePending } from '../update';
 import { SECTIONS_PER_NOTE } from '../valley/extras';
 import { noticesFor } from '../valley/notices';
-import { ANIMALS, loadValley, XP_STEP, type ValleyState } from '../valley/state';
+import { ANIMALS, XP_STEP, type ValleyState } from '../valley/state';
+import { loadNext, type NextReward } from '../valley/next';
 import { isNightAt } from '../valley/sun';
 import type { Valley } from '../valley/scene';
 import { useLive } from './common';
 import { EmptyState, PageTitle } from './EmptyState';
 import { Icon } from './Icon';
 import { stillOf, ValleyPick } from './ValleyPick';
+import { RewardRow } from './ValleyRewards';
 
 const PLACES = ['Forest', 'River bend', 'Plain', 'Coast'], EMPTY = 'No animals yet. Finish a lecture and its animal moves in.';
-type Panel = { kind: 'list' } | { kind: 'animal' | 'place'; id: string } | undefined;
+type Panel = { kind: 'list' } | { kind: 'next' } | { kind: 'animal' | 'place'; id: string } | undefined;
 const countIn = (v: ValleyState) => (id: string) => v.owned.find((o) => o.animal.id === id)?.count ?? 0;
 const seasonOf = (v: ValleyState) => { const on = v.season.active.map((e) => e.effect); return [on.includes('glow'), on.includes('spawn') || on.includes('bursts')] as const; };
 const keyOf = (v: ValleyState) => v.owned.map((o) => `${o.animal.id}:${o.count}`).join();
@@ -28,17 +30,18 @@ function has3d(): boolean {
   return can3d;
 }
 
-export function ValleyPage() {
-  const state = useLive(() => loadValley());
-  if (!has3d()) return state ? <Pictures state={state} /> : null;
-  return <World state={state} />;
+export function ValleyPage({ openNext = false }: { openNext?: boolean }) {
+  const data = useLive(loadNext), state = data?.state;
+  if (!has3d()) return state ? <Pictures state={state} next={data?.next ?? []} /> : null;
+  return <World state={state} next={data?.next ?? []} openNext={openNext} />;
 }
 
-function World({ state }: { state?: ValleyState }) {
-  const host = useRef<HTMLDivElement>(null), shown = useRef(''), next = useRef<string | undefined>(undefined);
+function World({ state, next, openNext }: { state?: ValleyState; next: NextReward[]; openNext: boolean }) {
+  const host = useRef<HTMLDivElement>(null), shown = useRef(''), nextVisit = useRef<string | undefined>(undefined);
   const [scene, setScene] = useState<Valley & { homesFor: typeof import('../valley/scene').homesFor }>();
   const [error, setError] = useState<'' | 'import' | 'open'>(''), [attempt, setAttempt] = useState(0);
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanel] = useState<Panel>(openNext ? { kind: 'next' } : undefined);
+  useEffect(() => { if (openNext) setPanel({ kind: 'next' }); }, [openNext]);
   const ready = !!state;
 
   useEffect(() => {
@@ -79,13 +82,13 @@ function World({ state }: { state?: ValleyState }) {
   useEffect(() => {
     if (!scene || !state || keyOf(state) === shown.current) return;
     shown.current = keyOf(state);
-    const go = next.current;
-    next.current = undefined;
+    const go = nextVisit.current;
+    nextVisit.current = undefined;
     scene.show(scene.homesFor(countIn(state))).then(() => { if (go) scene.visit(go); }, console.warn);
   }, [scene, state]);
 
   const place = (id: string) => { scene?.place(id); setPanel({ kind: 'place', id }); };
-  const picked = (id: string) => { if (id.startsWith('landmark:')) place(id.slice('landmark:'.length)); else next.current = id; };
+  const picked = (id: string) => { if (id.startsWith('landmark:')) place(id.slice('landmark:'.length)); else nextVisit.current = id; };
   const close = () => { scene?.gaze.look(); setPanel(undefined); };
   const notice = state && noticesFor(state)[0];
   return (
@@ -100,7 +103,7 @@ function World({ state }: { state?: ValleyState }) {
           {state.waiting > 0 && <p class="small">{state.waiting} {state.waiting === 1 ? 'reward' : 'rewards'} waiting{state.toNext ? ', one comes in a day' : ' for room'}</p>}
           {notice && <p class="small">{notice.short}</p>}
           {scene.missing.length > 0 && <p class="small">Some animals couldn't load. They come back when you're online.</p>}
-          <button class="btn sm" aria-expanded={panel?.kind === 'list'} onClick={() => { scene.gaze.look(); setPanel(panel?.kind === 'list' ? undefined : { kind: 'list' }); }}>Who lives here</button>
+          <div class="valley-reward-tabs"><button class="btn sm" aria-expanded={panel?.kind === 'list'} onClick={() => { scene.gaze.look(); setPanel(panel?.kind === 'list' ? undefined : { kind: 'list' }); }}>Who lives here</button><button class="btn sm" aria-expanded={panel?.kind === 'next'} onClick={() => { scene.gaze.look(); setPanel(panel?.kind === 'next' ? undefined : { kind: 'next' }); }}>Next rewards</button></div>
           <ValleyPick state={state} onPicked={picked} />
         </section>
         <div class="valley-card valley-controls" role="group" aria-label="Where to look">
@@ -108,7 +111,7 @@ function World({ state }: { state?: ValleyState }) {
         </div>
         {panel && <aside class="valley-card valley-panel" aria-live={panel.kind === 'list' ? undefined : 'polite'}>
           <button class="valley-close" aria-label={panel.kind === 'list' ? 'Close the list' : 'Back to the valley'} onClick={close}><Icon name="close" /></button>
-          {panel.kind === 'list' ? <Who state={state} visit={(id) => { setPanel(undefined); scene.visit(id); }} place={place} /> : <Facts state={state} panel={panel} />}
+          {panel.kind === 'list' ? <Who state={state} visit={(id) => { setPanel(undefined); scene.visit(id); }} place={place} /> : panel.kind === 'next' ? <NextPanel state={state} next={next} /> : <Facts state={state} panel={panel} />}
         </aside>}
       </>}
       <div class={'valley-cover' + (scene ? ' gone' : '')} aria-hidden={!!scene} role="status">
@@ -126,7 +129,7 @@ function World({ state }: { state?: ValleyState }) {
   );
 }
 
-function Facts({ state, panel }: { state: ValleyState; panel: { kind: string; id: string } }) {
+function Facts({ state, panel }: { state: ValleyState; panel: { kind: 'animal' | 'place'; id: string } }) {
   if (panel.kind === 'place') {
     const l = state.places.find((p) => p.place.id === panel.id);
     return l ? <><h2>{l.place.name}</h2><p>{l.place.fact}</p><p class="muted small">How it came: {l.how}</p></> : null;
@@ -186,15 +189,20 @@ function More({ state }: { state: ValleyState }) {
 }
 
 /** The same animals without 3D. */
-function Pictures({ state }: { state: ValleyState }) {
+function Pictures({ state, next }: { state: ValleyState; next: NextReward[] }) {
   return (
     <div class="wrap valley-plain">
       <PageTitle title="Your valley" sub="This browser can't show 3D, so here are your animals as pictures." />
       <ValleyPick state={state} />
+      <NextPanel state={state} next={next} />
       {!state.creatures && !state.places.length && <EmptyState icon="valley" text={EMPTY} />}
       {state.owned.map((o) => <article key={o.animal.id}><img src={stillOf(o.animal.id)} alt="" /><div><h2>{o.animal.name}</h2><AnimalFacts o={o} /></div></article>)}
       {state.places.map((p) => <article key={p.place.id}><div><h2>{p.place.name}</h2><p>{p.place.fact}</p><p class="muted small">How it came: {p.how}</p></div></article>)}
       <section class="valley-more"><More state={state} /></section>
     </div>
   );
+}
+
+function NextPanel({ state, next }: { state: ValleyState; next: NextReward[] }) {
+  return <section class="valley-next-rewards"><h2>Next rewards</h2>{state.toNext === undefined && <p class="muted small">Your valley is full, so new rewards wait until there is room</p>}{next.map(({ key, ...r }) => <RewardRow key={key} {...r} />)}{!next.length && <p class="muted small">No rewards to earn just now.</p>}</section>;
 }

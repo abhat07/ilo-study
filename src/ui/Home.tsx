@@ -10,6 +10,8 @@ import { onUpdatePending, updatePending } from '../update';
 import { themeFor, themeStyle } from './fun';
 import { fmtMin } from '../learn/progress';
 import { noticesFor } from '../valley/notices';
+import { nextRewards } from '../valley/next';
+import { ComingNext, NewArrivals } from './ValleyRewards';
 
 /** Today's plan in one line, shared by Home and the welcome. */
 export function todayLine(target: Parameters<typeof targetStart>[0]): string {
@@ -40,6 +42,7 @@ export function Home() {
   const reviews = target?.modules ?? [];
   const exams = data?.cards.filter((card) => card.exam).map((card) => ({ label: card.m.short, date: card.exam })) ?? [];
   const valleyNotice = data ? noticesFor(data.valley).find((notice) => notice.urgent) : undefined;
+  const coming = data ? nextRewards(data.valley, data.cards).slice(0, data.valley.pending.length ? 2 : 3) : [];
   const aiNeedsAttention = !!ai && ((ai.cap !== null && ai.spent >= ai.cap * .9) || (!ai.ready && ai.reason !== 'offline'));
   return <>
     <main class="home-page">
@@ -54,9 +57,10 @@ export function Home() {
         </section>
         <section><h2>Modules</h2>{data?.cards.map((card) => <a class="home-row" href={`#/m/${card.m.id}`} key={card.m.id}><i class="module-dot" style={themeStyle(themeFor({ short: card.m.short }))} /><span>{card.m.name}</span><span>{Math.round(card.mastery * 100)}%</span></a>)}<a class="phone-plan" href="#/add-module">Add a module</a></section>
       </div>
+      {data && <div class="home-columns home-rewards"><NewArrivals state={data.valley} /><ComingNext rewards={data.valley.pending.length ? [{ key: 'pending', what: 'A reward is ready to choose', need: 'Choose your level-up reward', note: 'Ready', days: 0, minutes: 0, path: '#/valley' }, ...coming] : coming} /></div>}
       <p class="muted home-foot">{examDaysText(new Date(), exams)}</p>
       <p class="muted home-foot">{data?.stats.streak ?? 0} day streak · {data?.stats.todayXp ?? 0} of {DAILY_XP_GOAL.toLocaleString('en-GB')} XP</p>
-      {(data?.valley.pending.length ?? 0) > 0 ? <a class="muted home-foot" href="#/valley">Choose a reward</a> : valleyNotice ? <a class="muted home-foot" href="#/valley">{valleyNotice.short}</a> : aiNeedsAttention ? <a class="muted home-foot" href="#/settings">{ai?.reason === 'cap-reached' ? 'AI spending limit reached' : ai?.cap !== null && ai && ai.spent >= ai.cap * .9 ? 'AI spending limit nearly reached' : 'Check AI settings'}</a> : null}
+      {valleyNotice ? <a class="muted home-foot" href="#/valley">{valleyNotice.short}</a> : aiNeedsAttention ? <a class="muted home-foot" href="#/settings">{ai?.reason === 'cap-reached' ? 'AI spending limit reached' : ai?.cap !== null && ai && ai.spent >= ai.cap * .9 ? 'AI spending limit nearly reached' : 'Check AI settings'}</a> : null}
       {(!online || update || sync.state === 'error') && <div class="home-status">{!online && <span>Offline</span>}{update && <button onClick={() => location.reload()}>New version: reload</button>}{sync.state === 'error' && <a href="#/settings" title={sync.error}>Sync needs attention</a>}</div>}
     </main>
   </>;

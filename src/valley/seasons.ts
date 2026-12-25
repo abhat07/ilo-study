@@ -49,7 +49,7 @@ export function eventsFor(year:number,exams:{short:string;at:number}[]=[]):Seaso
  return out;
 }
 
-export interface SeasonStatus { active:SeasonEvent[]; next?:SeasonEvent; progress:{ev:SeasonEvent;goalDays:number;earned:boolean}[] }
+export interface SeasonStatus { active:SeasonEvent[]; next?:SeasonEvent; progress:{ev:SeasonEvent;goalDays:number;earned:boolean;/** days that can still count: today only if its goal isn't met yet */ left:number;/** not earned, and still possible */ can:boolean}[] }
 /** `graded` maps a local midnight to graded answers for that day. */
 export function seasonStatus(now:number,graded:Map<number,number>,exams:{short:string;at:number}[]=[]):SeasonStatus {
  const y=new Date(now).getFullYear();
@@ -58,7 +58,8 @@ export function seasonStatus(now:number,graded:Map<number,number>,exams:{short:s
  const today=midnight(now);
  const progress=all.filter(e=>e.from<=today).map(ev=>{
   let goalDays=0;for(let t=ev.from;t<=Math.min(ev.to,today);t=addDays(t,1))if((graded.get(t)??0)>=DAILY_GOAL)goalDays++;
-  return{ev,goalDays,earned:goalDays>=ev.need};
+  const earned=goalDays>=ev.need,left=Math.max(0,daysUntil(ev.to,now)+((graded.get(today)??0)>=DAILY_GOAL?0:1));
+  return{ev,goalDays,earned,left,can:!earned&&goalDays+left>=ev.need};
  });
  return{active:all.filter(e=>e.from<=today&&today<=e.to),next:all.find(e=>e.from>today),progress};
 }
