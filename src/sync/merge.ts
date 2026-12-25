@@ -2,7 +2,7 @@
  * Pure merge of two snapshots of the learning data (this device + the synced copy).
  *
  * Rules, chosen so nothing you did on any device is lost:
- *  - attempts, spend, events, disputes, genlog: append-only → union by id
+ *  - attempts, spend, events, disputes, genlog: append-only → union by id (an answer marked again: its newest mark wins)
  *  - sessions: keep the version with more answers (then the one that has ended)
  *  - modules: a confirmed module beats an unconfirmed one (a new device's blank modules must never undo ILOs
  *    confirmed elsewhere), otherwise newest update wins; each module's ILO list is taken as a whole from whichever
@@ -176,6 +176,13 @@ export function kvWinner(x: KvRow, y: KvRow): KvRow {
   return JSON.stringify(x.value) >= JSON.stringify(y.value) ? x : y;
 }
 
+/** Does this copy of an answer replace the other? The newest mark wins; on the same mark, a dispute not settled yet does.
+ *  (Answers marked again before `markedAt` existed only have disputed: false, which beats a copy never marked again.) */
+export function newerMark(a: Attempt, than: Attempt): boolean {
+  const state = (t: Attempt) => (t.disputed ? 2 : t.disputed === false ? 1 : 0);
+  return ((a.markedAt ?? 0) - (than.markedAt ?? 0) || state(a) - state(than)) > 0;
+}
+
 const DUP_REASON = 'Duplicate generated on another device';
 
 export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
@@ -203,7 +210,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   const FILE_SEV = { active: 0, superseded: 1, removed: 2 } as const;
   const files = unionBy(A.files, B.files, (f) => f.id, (x, y) => (FILE_SEV[y.status] > FILE_SEV[x.status] ? y : x));
   const chunks = unionBy(A.chunks, B.chunks, (c) => c.id, (x, y) => (y.updatedAt > x.updatedAt ? y : x));
-  const attempts = unionBy(A.attempts, B.attempts, (t) => t.id, (x, y) => (y.disputed && !x.disputed ? y : x));
+  const attempts = unionBy(A.attempts, B.attempts, (t) => t.id, (x, y) => (newerMark(y, x) ? y : x));
   const disputes = unionBy(A.disputes, B.disputes, (d) => d.id, (x, y) => (y.status === 'accepted' ? y : x));
   const sessions = unionBy(A.sessions, B.sessions, (s) => s.id, (x, y) =>
     y.attemptIds.length > x.attemptIds.length || (y.attemptIds.length === x.attemptIds.length && !!y.endedAt && !x.endedAt) ? y : x,

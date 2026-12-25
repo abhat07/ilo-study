@@ -34,6 +34,13 @@ describe('one written question per subtopic', () => {
     expect(asks(items.map((i) => (i.id === 'apply' ? { ...i, status: 'retired' as const } : i)))).toContain('explain');
     expect(asks(lesson().map((i) => (i.id === 'explain' ? { ...i, seenCount: 1 } : i)))).not.toContain('apply');
   });
+  it('asks no other written question once the answered one was replaced by a fresh version', () => {
+    const items = lesson().map((i) => (i.id === 'apply' ? { ...i, seenCount: 1, status: 'retired' as const } : i));
+    const v = item({ id: 'v', level: 3, pointIndex: 2, seenCount: 1, cacheKey: 'variant|apply|1', mergedFrom: ['apply'] });
+    const ids = items.map((i) => i.id);
+    expect(lessonSections([section(ids)], map([...items, v]))[0].itemIds).not.toContain('explain');
+    expect(lessonSections([section(ids)], map([...items, { ...v, seenCount: 0 }]))[0].itemIds).toContain('explain'); // after Start again
+  });
   it('still counts finished sections for field notes', () => {
     const items = Array.from({ length: 10 }, (_, k) => [item({ id: `a${k}`, sectionId: `S${k}`, level: 3, seenCount: 1 }), item({ id: `b${k}`, sectionId: `S${k}` })]).flat();
     const secs = Array.from({ length: 10 }, (_, k) => section([`a${k}`, `b${k}`], { id: `S${k}`, readTo: 6, seenAt: 1 }));

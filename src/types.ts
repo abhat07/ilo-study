@@ -207,6 +207,8 @@ export interface Attempt {
   durationMs: number;
   mark: MarkDetail;
   disputed?: boolean;
+  /** when it was last marked again: the newest mark wins in a sync */
+  markedAt?: number;
   /** self-explanation prompt answered after the main question; logged, not used for mastery */
   elaboration?: boolean;
   /** the help chat was used before answering: counts as weaker evidence and a shorter review interval */

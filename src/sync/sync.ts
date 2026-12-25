@@ -13,7 +13,7 @@ import { db, notifyChange, onDataChange } from '../db';
 import { isDemo } from '../mode';
 import type { SlideImage, SourceFile } from '../types';
 import { ConflictError, GitHubRemote, RemoteAuthError, type Remote } from './remote';
-import { canonical, emptySnapshot, mergeSection, mergeSnapshots, moduleRank, validateSnapshot, type Snapshot } from './merge';
+import { canonical, emptySnapshot, mergeSection, mergeSnapshots, moduleRank, newerMark, validateSnapshot, type Snapshot } from './merge';
 import { enforceReset, isSyncedGameKey, RESET_KEY } from './reset';
 
 const DATA_PATH = 'sync/data.json.gz';
@@ -156,13 +156,16 @@ export async function applySnapshot(m: Snapshot): Promise<number> {
   }
   for (const a of S.attempts) {
     const cur = await tx.objectStore('attempts').get(a.id);
-    if (!cur || (a.disputed && !cur.disputed)) await put('attempts', a);
+    if (!cur || newerMark(a, cur)) await put('attempts', a);
   }
   for (const s of S.sessions) {
     const cur = await tx.objectStore('sessions').get(s.id);
     if (!cur || s.attemptIds.length > cur.attemptIds.length || (!!s.endedAt && !cur.endedAt && s.attemptIds.length >= cur.attemptIds.length)) await put('sessions', s);
   }
-  for (const x of S.disputes) if (!(await tx.objectStore('disputes').get(x.id))) await put('disputes', x);
+  for (const x of S.disputes) {
+    const cur = await tx.objectStore('disputes').get(x.id);
+    if (!cur || (x.status === 'accepted' && cur.status !== 'accepted')) await put('disputes', x);
+  }
   for (const x of S.spend) if (!(await tx.objectStore('spend').get(x.id))) await put('spend', x);
   for (const x of S.genlog) if (!(await tx.objectStore('genlog').get(x.cacheKey))) await put('genlog', x);
   for (const x of S.events) if (!(await tx.objectStore('events').get(x.id))) await put('events', x);

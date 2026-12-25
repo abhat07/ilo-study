@@ -87,6 +87,7 @@ answer, confirming ILOs), right after a session ends, every 5 minutes, and from 
 if anything changed. If another device pushed in the meantime, it merges again.
 
 * Answers, sessions, spend, upload history and disputes are only ever added, so they are combined (union).
+  An answer that was marked again keeps its newest mark on every device (`markedAt`).
 * If two devices answered the same question offline, its spaced-repetition schedule is rebuilt from the combined
   answers. Replay has no random fuzz, so every device computes the same schedule.
 * A module's ILO list is taken whole from the device that confirmed it most recently, so deletions propagate.
@@ -258,7 +259,8 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
 
 **One written question per sub-topic** (`lessonSections` in `src/learn/progress.ts`). A lesson asks every quick question and
 calculation, but only one written question for each sub-topic (about 3 neighbouring steps): one you've already answered,
-else the most demanding that isn't a link-back. The others are first asked in review and recap, once their step has been
+else the most demanding that isn't a link-back. Once the one you answered has been replaced by a version with fresh data,
+the lesson asks no other, so a finished lecture stays finished. The others are first asked in review and recap, once their step has been
 read and a question in the sub-topic answered; a due sub-topic asks its least-answered question, so they come up first.
 
 **Written answers set the review dates** (`scheduleHistory` in `src/learn/points.ts`). In a sub-topic with a written

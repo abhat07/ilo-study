@@ -66,20 +66,22 @@ export function fastSections(sections: LearnSection[], items: Map<string, Item>)
 
 /**
  * What a lesson asks: everything but the extra written questions. Each subtopic keeps one: one you've already answered (so a
- * finished lecture stays finished if its question is retired), else the most demanding that isn't a link-back. The others
+ * finished lecture stays finished if its question is retired), else the most demanding that isn't a link-back; none once the
+ * answered one has been replaced by a new version (learn/variants.ts), which is asked in review only. The others
  * are first asked in review (points.ts reviewable). For reading progress only: never save what this returns, or the
  * held-back questions would leave the lesson. `fast`: the fast pass lesson instead.
  */
 export function lessonSections(sections: LearnSection[], items: Map<string, Item>, fast = false): LearnSection[] {
   if (fast) return fastSections(sections, items);
   const rank = (i: Item) => (i.seenCount > 0 ? 100 : 0) + (i.kind === 'link' ? 0 : 10) + i.level;
+  const replaced = new Set([...items.values()].filter((i) => i.type === 'short' && i.seenCount > 0 && i.cacheKey.startsWith('variant|')).map(groupOf));
   return sections.map((s) => {
     const best = new Map<string, Item>(), written = liveItems(s, items).filter((i) => i.type === 'short' && groupOf(i));
     for (const i of written) {
       const b = best.get(groupOf(i)!);
       if (!b || rank(i) > rank(b) || (rank(i) === rank(b) && i.id < b.id)) best.set(groupOf(i)!, i);
     }
-    const held = new Set(written.filter((i) => best.get(groupOf(i)!) !== i).map((i) => i.id));
+    const held = new Set(written.filter((i) => replaced.has(groupOf(i)) || best.get(groupOf(i)!) !== i).map((i) => i.id));
     return held.size ? { ...s, itemIds: s.itemIds.filter((id) => !held.has(id)) } : s;
   });
 }

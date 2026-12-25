@@ -5,6 +5,7 @@ import { __resetDbForTests, db, ensureModules } from '../src/db';
 import { syncOnce } from '../src/sync/sync';
 import { ConflictError, MemoryRemote } from '../src/sync/remote';
 import { newCard, review } from '../src/engine/scheduler';
+import { applyRemark, disputeMark } from '../src/engine/session';
 import type { Attempt, Ilo, Item, Module } from '../src/types';
 
 /** Each "device" is its own IndexedDB. */
@@ -120,6 +121,49 @@ describe('sync across devices', () => {
     use('phone');
     await syncOnce(remote, 'phone');
     expect((await (await db()).get('modules', mod.id))?.iloStatus).toBe('confirmed');
+  });
+
+  it('an answer marked again keeps its new mark on every device', async () => {
+    const attempt = async () => (await (await db()).get('attempts', 'a1'))!;
+    use('mac');
+    await (await db()).put('modules', mod);
+    await (await db()).put('items', item('q1'));
+    await answer('q1', 'a1', T0 + 10_000, 0.2);
+    await syncOnce(remote, 'mac');
+    use('phone'); // holds the first mark
+    await syncOnce(remote, 'phone');
+
+    use('mac');
+    const first = await attempt();
+    await disputeMark(first, 'I said that');
+    await syncOnce(remote, 'mac'); // uploads while the new mark is still being worked out
+    await applyRemark(first, { by: 'ai', score: 0.9 } as Attempt['mark']);
+    for (const device of ['mac', 'phone', 'mac']) {
+      use(device);
+      await syncOnce(remote, device);
+      expect(await attempt()).toMatchObject({ score: 0.9, disputed: false });
+      expect((await (await db()).getAll('disputes')).map((x) => x.status)).toEqual(['accepted']);
+    }
+
+    // disputing the new mark still reaches the other device
+    await disputeMark(await attempt(), 'still wrong');
+    await syncOnce(remote, 'mac');
+    use('phone');
+    await syncOnce(remote, 'phone');
+    expect((await attempt()).disputed).toBe(true);
+  });
+
+  it('an answer marked again before marks were dated beats a copy with the first mark', async () => {
+    use('phone');
+    await (await db()).put('items', item('q1'));
+    await answer('q1', 'a1', T0 + 10_000, 0.2);
+    const old = (await (await db()).get('attempts', 'a1'))!;
+    use('mac');
+    await (await db()).put('attempts', { ...old, score: 0.9, disputed: false });
+    await syncOnce(remote, 'mac');
+    use('phone');
+    await syncOnce(remote, 'phone');
+    expect((await (await db()).get('attempts', 'a1'))!.score).toBe(0.9);
   });
 
   it('merges answers given offline on two devices and agrees on the schedule', async () => {

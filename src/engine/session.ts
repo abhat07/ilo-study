@@ -423,7 +423,7 @@ export async function disputeMark(attempt: Attempt, reason: string): Promise<voi
  */
 export async function applyRemark(attempt: Attempt, mark: MarkDetail): Promise<Attempt> {
   const d = await db();
-  const updated: Attempt = { ...attempt, score: mark.score, mark, disputed: false };
+  const updated: Attempt = { ...attempt, score: mark.score, mark, disputed: false, markedAt: Date.now() };
   await d.put('attempts', updated);
   const open = (await d.getAll('disputes')).filter((x) => x.attemptId === attempt.id && x.status === 'open');
   if (mark.score > attempt.score) for (const x of open) await d.put('disputes', { ...x, status: 'accepted' });
