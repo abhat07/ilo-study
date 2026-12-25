@@ -12,12 +12,13 @@ import { Contact, ground, groundMaterial, River } from './land';
 import { landNumbers, packPlants, unpackPlants, type Land } from './layout';
 import { LANDMARKS, STANDINS, STOPS, usePlants } from './world';
 export { homesFor } from './herd';
+import { hold, shrink, steps, SWAP, worn } from './pictures';
 import { Sky } from './sky';
 import { Stander } from './stand';
 import { boulders, nests, rockMaterial } from './stones';
 import { Falling } from './weather';
 
-const V3 = THREE.Vector3, SWAP = 34; // metres from the camera to the nearest part of an animal where it changes to its light copy
+const V3 = THREE.Vector3;
 const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow
 const farFile = (kind: string) => new URL(`../../art/valley/pack/${kind}-far.glb`, import.meta.url).href;
 /** One part of the layout from a worker; worked out here instead if the browser can't start one. */
@@ -31,7 +32,7 @@ async function layoutPart(job: 'land' | 'plants', signal: AbortSignal): Promise<
     });
   } catch (e) { signal.throwIfAborted(); console.warn(e); return job === 'land' ? landNumbers() : packPlants(); }
 }
-export type Animal = Member & { body: Body; full: THREE.SkinnedMesh[]; light: THREE.SkinnedMesh[] };
+export type Animal = Member & { body: Body; full: THREE.SkinnedMesh[]; light: THREE.SkinnedMesh[]; small: THREE.Material[] };
 export interface Options {
   /** Closes the valley: stops drawing, takes every listener off and gives the graphics memory back. Works while it is still opening too. */
   signal: AbortSignal;
@@ -53,16 +54,20 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   const breath = async () => { await new Promise((r) => setTimeout(r)); signal.throwIfAborted(); };
   signal.throwIfAborted();
   const renderer = painter('The valley. Drag to move, scroll to zoom, click an animal to follow it.', host), scene = new THREE.Scene(), el = renderer.domElement;
+  const models: Record<string, Model> = {}, lights: Record<string, THREE.BufferGeometry[]> = {}, /** Per kind: the light copies' materials, the full pictures, and the steps that send those. */ smalls: Record<string, THREE.Material[]> = {}, fulls: Record<string, THREE.Texture[]> = {}, sends: Record<string, (() => void)[]> = {}, coming = new Map<string, Promise<void>>();
+  /** On closing: a kind's decoded pictures, over 2 GB of ordinary memory for all of them, which the browser is slow to take back by itself. */
+  const letGo = (kind: string) => { for (const t of [...fulls[kind], ...smalls[kind].flatMap(worn)]) (t.image as Partial<ImageBitmap>).close?.(); };
   signal.addEventListener('abort', () => {
     renderer.setAnimationLoop(null); scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of m.material ? [m.material].flat() : []) { for (const t of Object.values(x)) if (t instanceof THREE.Texture) t.dispose(); x.dispose(); } });
+    for (const m of Object.values(smalls).flat()) { for (const t of worn(m)) t.dispose(); m.dispose(); } // those whose light copy wears HIDE aren't in the scene
     renderer.dispose(); renderer.forceContextLoss(); el.remove();
+    for (const k of Object.keys(fulls)) letGo(k);
   }, { once: true });
   el.addEventListener('webglcontextlost', () => { if (!signal.aborted) onLost?.(); });
   const opening = performance.now(), landed = layoutPart('land', signal), grown = layoutPart('plants', signal); landed.catch(() => {}); grown.catch(() => {}); // both awaited below
-  const models: Record<string, Model> = {}, lights: Record<string, THREE.BufferGeometry[]> = {}, coming = new Map<string, Promise<void>>();
   /** Loads a kind once. One that can't be fetched (offline, never seen here before) is left out and tried again next time, so the others still come. */
   const fetchKind = (kind: string) => {
-    if (!coming.has(kind)) coming.set(kind, Promise.all([load(KINDS[kind]), open(farFile(kind))]).then(([m, far]) => { lights[kind] = []; far.traverse((o) => { if ((o as THREE.Mesh).isMesh) lights[kind].push((o as THREE.Mesh).geometry); }); models[kind] = m; }, (e: unknown) => { coming.delete(kind); console.warn(e); }));
+    if (!coming.has(kind)) coming.set(kind, Promise.all([load(KINDS[kind]).then(async (m) => { const skin = skins(m.scene).map((p) => p.material as THREE.MeshStandardMaterial); return { m, small: await shrink(skin), full: skin.flatMap(worn) }; }), open(farFile(kind))]).then(([{ m, small, full }, far]) => { lights[kind] = []; far.traverse((o) => { if ((o as THREE.Mesh).isMesh) lights[kind].push((o as THREE.Mesh).geometry); }); smalls[kind] = small; fulls[kind] = full; sends[kind] = full.flatMap((t) => steps(renderer, t)); models[kind] = m; if (signal.aborted) letGo(kind); }, (e: unknown) => { coming.delete(kind); console.warn(e); }));
     return coming.get(kind)!;
   };
   for (const h of homes) void fetchKind(h.kind);
@@ -92,8 +97,8 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   function settle() {
     const here = homes.filter((h) => models[h.kind]); gaze.look(); for (const a of animals) { scene.remove(a.body.root); a.full[0].skeleton.dispose(); } const made: Body[] = [];
     herd = new Herd(here.length, (kind, seed) => { const b = copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }, here); animals = herd.members.map((m, i) => {
-      const full = skins(made[i].root), light = full.map((f, k) => { const l = new THREE.SkinnedMesh(lights[m.kind][k], f.material); l.bind(f.skeleton, f.bindMatrix); l.frustumCulled = false; l.receiveShadow = l.castShadow = true; f.castShadow = false; f.parent!.add(l); return l; }); // the light copy also casts the full one's shadow
-      return Object.assign(m, { body: made[i], full, light });
+      const full = skins(made[i].root), light = full.map((f, k) => { const l = new THREE.SkinnedMesh(lights[m.kind][k], smalls[m.kind][k]); l.bind(f.skeleton, f.bindMatrix); l.frustumCulled = false; l.receiveShadow = l.castShadow = true; f.castShadow = false; f.parent!.add(l); return l; }); // the light copy also casts the full one's shadow
+      return Object.assign(m, { body: made[i], full, light, small: smalls[m.kind] });
     });
   }
   const gaze = new Gaze(el, () => animals, signal), camera = gaze.camera; gaze.onTarget = (t) => onTarget?.(t);
@@ -116,10 +121,20 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
   }
   /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
-  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const f of a.full) if (f.visible) { f.visible = false; a.light[a.full.indexOf(f)].material = f.material; } if (!mirror) dress(); };
-  function dress() { for (const a of animals) { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0, near = c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y), w.z - Math.sin(w.h) * t)) < SWAP; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : f.material; } } }
+  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const [i, f] of a.full.entries()) if (f.visible) { f.visible = false; a.light[i].material = a.small[i]; } if (!mirror) dress(); };
+  function dress() { for (const a of animals) { const near = away(a) < SWAP && sent.get(a.kind) === sends[a.kind].length; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : a.small[i]; } } }
+  /** Metres from the camera to the nearest part of an animal. */
+  const away = (a: Animal) => { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0; return c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y), w.z - Math.sin(w.h) * t)); };
+  const sent = new Map<string, number>(); // how many steps of sending a kind's full pictures are done; the longest unused kind comes first
+  /** Sends the full pictures of kinds that are near or were clicked, one step a frame because a whole set at once shows as a hitch, and lets go of those not used lately. A still picture gets all it needs at once. */
+  function send(dt: number) {
+    const near = new Map<string, number>(); for (const a of animals) near.set(a.kind, Math.min(near.get(a.kind) ?? Infinity, a === gaze.target ? 0 : away(a)));
+    const { want, drop } = hold(near, [...sent.keys()]); for (const k of drop) { for (const t of fulls[k]) t.dispose(); sent.delete(k); }
+    let left = dt ? 1 : Infinity;
+    for (const k of want) { let n = sent.get(k) ?? 0; if (dt || near.get(k)! < SWAP) for (; left > 0 && n < sends[k].length; left--) sends[k][n++](); sent.delete(k); if (n) sent.set(k, n); }
+  }
   renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
-  function paint(dt: number) { if (still) dt = 0; mirrorsTurn = !mirrorsTurn; river.time.value += dt; if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
+  function paint(dt: number) { if (still) dt = 0; send(dt); mirrorsTurn = !mirrorsTurn; river.time.value += dt; if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
   let last = 0, begun = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];
   function frame(now: number) {
     const was = last, ms = Math.min(100, now - last); last = now; advance(ms / 1000); paint(ms / 1000); if (now - was < 400 && now - begun > 3000) times.push(ms); /* the first seconds are the page settling */ /* longer means the page was hidden, not that the Mac is slow */ if (times.length > 120) times.shift();
