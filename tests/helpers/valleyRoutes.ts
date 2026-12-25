@@ -9,7 +9,7 @@ import { ELASMOSAURUS, ICHTHYOSAURUS, LIOPLEURODON, METRIORHYNCHUS, MOSASAURUS, 
 import { Walker } from '../../src/valley/walk';
 import { Walker4 } from '../../src/valley/walk4';
 import { Stalker } from '../../src/valley/stalk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from '../../src/valley/gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SARCOSUCHUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from '../../src/valley/gaits';
 import joints from '../../art/valley/baryonyx/baryonyx-walk-joints.json';
 import joints4 from '../../art/valley/triceratops/triceratops-walk-joints.json';
 import jointsS from '../../art/valley/stegosaurus/stegosaurus-walk-joints.json';
@@ -34,6 +34,7 @@ import jointsU from '../../art/valley/yutyrannus/yutyrannus-walk-joints.json';
 import jointsK from '../../art/valley/iguanodon/iguanodon-walk-joints.json';
 import jointsQ2 from '../../art/valley/polacanthus/polacanthus-walk-joints.json';
 import jointsO2 from '../../art/valley/metriorhynchus/metriorhynchus-walk-joints.json';
+import jointsS5 from '../../art/valley/sarcosuchus/sarcosuchus-walk-joints.json';
 import jointsR2 from '../../art/valley/rhamphorhynchus/rhamphorhynchus-walk-joints.json';
 import jointsX from '../../art/valley/psittacosaurus/psittacosaurus-walk-joints.json';
 import jointsD4 from '../../art/valley/dimetrodon/dimetrodon-walk-joints.json';
@@ -55,6 +56,7 @@ export const NEW = {
   styracosaurus: { joints: jointsY as Joint[], gait: STYRACOSAURUS, speed: 0.85, turn: 0.16, tips: [['head', [2.93, 1.35, 0]], ['head', [1.74, 2.53, 0.33]], ['head', [1.74, 2.53, -0.33]], ['head', [1.72, 2.18, 0.59]], ['head', [1.72, 2.18, -0.59]], ['tail8', [-1.98, 0.5, 0]]] as [string, V][] },
   quetzalcoatlus: { joints: jointsQ as Joint[], gait: QUETZALCOATLUS, speed: 0.9, turn: 0.14, tips: [['head', [4.52, 3.66, 0]], ['head', [2.86, 4.67, 0]], ['wingL', [0.71, 2.72, -0.6]], ['wingR', [0.71, 2.72, 0.6]], ['tail2', [-0.42, 1.82, 0]]] as [string, V][] },
   gallimimus: { joints: jointsG as Joint[], gait: GALLIMIMUS, speed: 1.25, turn: 0.24, tips: [['head', [2.63, 2.2, 0]], ['tail10', [-3.47, 1.2, 0]]] as [string, V][] },
+  sarcosuchus: { joints: jointsS5 as Joint[], gait: SARCOSUCHUS, speed: 0.6, turn: 0.14, tips: [['head', [4.62, 0.85, 0]], ['tail9', [-4.8, 0.17, 0]]] as [string, V][] },
   dimetrodon: { joints: jointsD4 as Joint[], gait: DIMETRODON, speed: 0.42, turn: 0.3, tips: [['head', [1.65, 0.42, 0]], ['tail8', [-1.3, 0.21, 0]]] as [string, V][] },
 };
 /** The Tanystropheus only stands, so it is not in the list above: the walking tests would have nothing to measure. */

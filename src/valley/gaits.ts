@@ -128,6 +128,15 @@ export const DIMETRODON: Gait4 = {
   tail: { quick: [9, 6.5], wander: 0.12, turn: 0.14, wave: 0.030 },
 };
 
+/** A nine-metre crocodile relative on a low walk: legs out to the side, belly clear of the ground, one slow foot at a time. Little roll, because the long snout and tail magnify it, and most of the bend is in the tail, which trails off the ground. It never chews. */
+export const SARCOSUCHUS: Gait4 = {
+  ...GAIT4, size: 0.84, chew: 0, sag: 0.35, speed: 0.6, stride: 1.12, pivot: 1.15, crouch: 0.016, bob: 0.006, sway: [0.030, 0.026], roll: [1.2 * D, 0.9 * D], yaw: [3.6 * D, 2.2 * D], blade: 7 * D, nod: 0.6 * D,
+  hind: leg(GAIT4.hind, 0.66, { ...FLAT, heel: -0.29, tip: 0.27, track: 0.95, mid: -0.03, lift: 0.050 }), fore: leg(GAIT4.fore, 0.58, { ...FLAT, heel: -0.17, tip: 0.22, track: 0.96, mid: 0.0, lift: 0.052 }), stand: [-0.09, 0.06, 0.09, -0.07],
+  trunk: 2.36, least: 0.46, clock: 0.8, swing: [1.0, 0.3], astray: 0.12, out: 0.035, span: 0.85, arm: 0.42, spin: 0.12,
+  neck: { names: ['neck1', 'neck2', 'neck3', 'head'], share: [0.30, 0.28, 0.24, 0.18], steady: [0.75, 0.3, 0, -0.1], rest: [0, 0, 0, 0] }, look: { yaw: 0.40, up: 0.10, less: 0.06 }, lid: [1, -0.026], jaw: 1.5 * D, flank: [0.012, 0.030, 0.012],
+  tail: { quick: [8, 4.5], wander: 0.05, turn: 0.13, wave: 0.045 },
+};
+
 /** A giant flier on foot: long upright legs under a short stiff trunk, the hands outside the feet so the two never meet, and a palm bone a metre long that leans with the arm instead of flapping like a paw. Few degrees of roll and yaw, because the neck and beak magnify them. */
 export const QUETZALCOATLUS: Gait4 = {
   ...GAIT4, speed: 0.9, stride: 1.3, duty: 0.77, pivot: 0.5, crouch: 0.05, stoop: 0.02, bob: 0.016, sway: [0.050, 0.045], roll: [1.6 * D, 1.3 * D], yaw: [2.4 * D, 1.8 * D], blade: 7 * D, nod: 1.0 * D,

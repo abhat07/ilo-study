@@ -31,7 +31,7 @@ export const SPECIES: Species[] = [
     ['stegosaurus', 'Stegosaurus', 'Late Jurassic, about 155–150 Ma', 'Morrison Formation, USA', 'An Allosaurus tail bone with a spike-shaped hole shows its tail spikes were used for defence.'],
     ['kentrosaurus', 'Kentrosaurus', 'Late Jurassic, about 152 Ma', 'Tendaguru, Tanzania', 'A smaller African cousin of Stegosaurus, it had long spikes jutting from its shoulders.'],
     ['ornitholestes', 'Ornitholestes', 'Late Jurassic, about 150 Ma', 'Morrison Formation, USA', 'Its name means “bird robber”, though it more likely hunted lizards and small mammals.'],
-    ['sarcosuchus', 'Sarcosuchus', 'Early Cretaceous, about 112 Ma', 'Ténéré Desert, Niger', 'Nicknamed SuperCroc, this crocodile relative may have grown to about 11 metres long.'],
+    ['sarcosuchus', 'Sarcosuchus', 'Early Cretaceous, about 120 to 112 Ma', 'Ténéré Desert, Niger', 'Nicknamed SuperCroc: about 9 to 9.5 metres long, less than first thought. Bony plates ran along its back without a break, and its long snout ended in a wide bulb.'],
   ]),
   ...make('coast', [
     ['elasmosaurus', 'Elasmosaurus', 'Late Cretaceous, about 80 Ma', 'Kansas, USA', 'Its neck had over 70 vertebrae, and its first describer famously put the head on the tail end.'],

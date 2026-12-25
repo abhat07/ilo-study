@@ -31,8 +31,8 @@ export const GAIT4 = {
   look: { yaw: 0.58, up: 0.10, less: 0.13 }, lid: [0.866, -0.5], jaw: 1.1 * D, flank: [0.03, 0.085, 0.03],
   tail: { quick: [11, 7.5], wander: 0.10, turn: 0.07, wave: 0.012 },
 };
-/** `stoop`: how much lower it stands than modelled, so that a front leg left far ahead when it stops still reaches the ground. `size`: for a small animal, how much smaller the fixed distances below are (1 if left out). */
-export type Gait4 = typeof GAIT4 & { stoop?: number; size?: number };
+/** `stoop`: how much lower it stands than modelled, so that a front leg left far ahead when it stops still reaches the ground. `size`: for a small animal, how much smaller the fixed distances below are (1 if left out). `chew`: 0 for an animal that never chews; `sag`: how much a resting tail rises and sinks, less for one held near the ground (both 1 if left out). */
+export type Gait4 = typeof GAIT4 & { stoop?: number; size?: number; chew?: number; sag?: number };
 const ORDER = [0, 0.25, 0.5, 0.75]; // left hind, left front, right hind, right front
 
 interface Leg extends Limb { B: V; side: number; front: boolean; nm: string; is: typeof HIND }
@@ -120,7 +120,7 @@ export class Walker4 extends Mover {
 
     const c = this.cycle(), base = this.h + c.hips.yaw * 0.6 + this.still * 0.17 * this.drift(3) - this.turn * 0.25; let y = base, p = c.pitch * -1.2 + this.push * -0.05;
     this.tail.forEach((s, i) => { // each piece chases the one before it, a little late
-      const w = lerp(g.tail.quick[0], g.tail.quick[1], i / (this.tail.length - 1)), bend = this.still * g.tail.wander * this.drift(4 + i * 0.14) - this.turn * g.tail.turn + g.tail.wave * this.walk * sin(this.phase * TAU - 0.9 - i * 0.25), sag = 0.014 * this.still * this.drift(11 + i * 0.15) + 0.006 * this.walk * cos(2 * this.phase * TAU - 1 - i * 0.3);
+      const w = lerp(g.tail.quick[0], g.tail.quick[1], i / (this.tail.length - 1)), bend = this.still * g.tail.wander * this.drift(4 + i * 0.14) - this.turn * g.tail.turn + g.tail.wave * this.walk * sin(this.phase * TAU - 0.9 - i * 0.25), sag = (g.sag ?? 1) * 0.014 * this.still * this.drift(11 + i * 0.15) + 0.006 * this.walk * cos(2 * this.phase * TAU - 1 - i * 0.3);
       s.vy += (w * w * (y + bend - s.y) - 2 * 0.55 * w * s.vy) * dt; s.y += s.vy * dt; s.vp += (w * w * (p + sag - s.p) - 2 * 0.6 * w * s.vp) * dt; s.p += s.vp * dt; y = s.y; p = s.p;
     });
     const b = this.belly, mid = (c.hips.bob + c.chest.bob) / 2, vy = (mid - b.y) / dt, acc = clamp((vy - b.vy) / dt, -4, 4); b.y = mid; b.vy = vy; b.v += (-100 * b.o - 5 * b.v - acc) * dt; b.o = clamp(b.o + b.v * dt, -0.03 * this.k, 0.03 * this.k);
@@ -160,7 +160,7 @@ export class Walker4 extends Mover {
     g.neck.names.forEach((n, i) => this.set(n, qmul(RY(sh[i] * ly - steady[i] * y1), qmul(RZ(sh[i] * (lp - c.pitch * 0.7) + (i > sh.length - 3 ? 0.35 : 0.1) * this.nod.o + rest[i]), RX(-sh[i] * (c.chest.roll * 0.8 + ly * 0.10))))));
     this.t[N.throat] = add(sub(J[N.throat].pos, J[J[N.throat].parent].pos), [0, -0.008 * this.k * max(0, sin((this.time * TAU) / 2.3 + 1)) * lerp(1, 0.5, w), 0]);
     // chewing in bouts while it stands; the jaw is modelled 1.5 degrees open and never shuts further than that
-    const chew = id * smooth(0.05, 0.35, this.drift(13)), bite = 0.5 - 0.5 * cos(this.time * TAU * 0.95); this.set('jaw', qmul(RY(0.022 * chew * sin(this.time * TAU * 0.95)), RZ(g.jaw - max(this.look.j, chew * 0.055 * bite) - 0.4 * D * br)));
+    const chew = (g.chew ?? 1) * id * smooth(0.05, 0.35, this.drift(13)), bite = 0.5 - 0.5 * cos(this.time * TAU * 0.95); this.set('jaw', qmul(RY(0.022 * chew * sin(this.time * TAU * 0.95)), RZ(g.jaw - max(this.look.j, chew * 0.055 * bite) - 0.4 * D * br)));
     const tuck = (this.blink > 0 ? sin(PI * clamp(this.blink / 0.3, 0, 1)) : 0) * 92 * D; (['L', 'R'] as const).forEach((e, i) => { const s = sin((tuck * (i ? 1 : -1)) / 2); this.set('lid' + e, [g.lid[0] * s, g.lid[1] * s, 0, cos(tuck / 2)]); }); // swings down round the skull's long axis
     const gz = clamp((cmd.lookYaw ?? 0) - this.look.y, -0.2, 0.2); for (const e of ['L', 'R']) this.set('eye' + e, qmul(RY(gz), RZ(0.05 * id * this.drift(8))));
 

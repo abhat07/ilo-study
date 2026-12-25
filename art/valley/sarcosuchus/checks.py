@@ -1,0 +1,9 @@
+"""What the shared measuring scripts (measure.py, feel.py, bendshot.py) need to know about the Sarcosuchus, at life size. Points P are x forward, y up, z right."""
+_f = lambda g, front, top=9: lambda P: (P[:, 1] < top) & ((P[:, 0] > 1.4) == front) & (P[:, 0] < 3.0) & (P[:, 0] > -.25) & (P[:, 2] * g > .45)
+FEET = [_f(g, front, .13) for g in (-1, 1) for front in (False, True)]                  # left hind, left front, right hind, right front: the walker's order
+LEGS = [_f(g, front, .33) for g in (-1, 1) for front in (False, True)]
+_z = lambda a, b, lo, hi: lambda P: (P[..., 0] > a) & (P[..., 0] < b) & (P[..., 1] > lo) & (P[..., 1] < hi)
+SKIN = dict(hip=_z(-.5, .7, .3, .95), shoulder=_z(1.9, 2.75, .3, .95), plates=_z(-1.6, 3.0, .95, 1.4), neck=_z(2.6, 3.2, .4, .95), tail=_z(-4.5, -.5, .2, .95))
+TRAVEL = dict(hips='pelvis', chest='spine3', head='head', **{'tail tip': 'tail9'})
+VIEWS = dict(back=((1.4, 0, 1.0), (-.6, .7, .9), 4.5, 85), over=((1.4, 0, 1.0), (0, .001, 1), 4.5, 85), side=((-.1, 0, .8), (0, 1, .04), 24, 85), wide=((-.1, 0, .6), (.25, 1, .12), 20, 85), rear=((-.6, 0, .6), (-1, 0, .10), 10, 85), front=((2.6, 0, .6), (1, 0, .08), 9, 85), rq=((-.6, 0, .6), (-1, .75, .2), 15, 85), fq=((1.6, 0, .6), (1, .8, .18), 14, 85), top=((-.1, 0, .6), (0, .001, 1), 24, 85), low=((1.2, 0, .4), (.5, 1, -.12), 8, 85),
+             hips=((0, 0, .7), (-1, .45, .15), 6, 85), flank=((1.1, 0, .6), (.2, 1, .05), 6.5, 85), shoulder=((2.3, 0, .65), (.5, 1, .15), 4.5, 85), arm=((2.2, .5, .4), (1, .5, .05), 3.5, 85), head=((3.9, 0, .75), (.5, 1, .15), 5, 85), mouth=((4.1, 0, .7), (1, .6, -.05), 4, 85), hinge=((3.35, .2, .75), (.2, 1, .05), 2.0, 85), eye=((3.42, .15, 1.0), (.35, 1, .2), 1.3, 85), nape=((2.9, 0, .95), (-.4, 1, .7), 4, 85), tail=((-2.6, 0, .55), (-.4, 1, .3), 9, 85), feet=((1.1, 0, .15), (.3, 1, .25), 7.5, 85), hand=((2.4, .75, .08), (.6, 1, .6), 2, 85), foot=((.3, .78, .08), (.6, 1, .6), 2, 85))

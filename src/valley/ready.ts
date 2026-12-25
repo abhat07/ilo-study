@@ -24,6 +24,7 @@ export const READY: Ready[] = [
   { id: 'liopleurodon', module: 'AMB', group: 'Pliosaur, a marine reptile and not a dinosaur', room: 1 },
   { id: 'shonisaurus', module: 'AMB', group: 'Ichthyosaur, a marine reptile and not a dinosaur', room: 1 },
   { id: 'metriorhynchus', module: 'AMB', group: 'Sea-going crocodile relative, not a dinosaur', room: 2 },
+  { id: 'sarcosuchus', module: 'AMB', group: 'Giant crocodile relative, not a dinosaur', room: 1 },
   { id: 'tanystropheus', module: 'AMB', group: 'Long-necked reptile, not a dinosaur', room: 1 },
   { id: 'archelon', module: 'AMB', group: 'Sea turtle, not a dinosaur', room: 2 },
   { id: 'pteranodon', module: 'AMB', group: 'Pterosaur, a flying reptile and not a dinosaur', room: 5, herd: 'Here they live as a colony. That is likely rather than proven: over a thousand have been found in the same sea bed, but no nests.' },

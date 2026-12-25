@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Command, Joint, Mover } from './motion';
 import { Walker } from './walk';
-import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
+import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SARCOSUCHUS, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
 import { Walker4 } from './walk4';
 import { Stalker } from './stalk';
 import { Stander } from './stand';
@@ -161,6 +161,14 @@ export const KINDS: Record<string, Kind> = {
       head: [[1.42, 0.5, 0], [0.6, 0.06, 1], 1.8, 26], feet: [[0.45, 0.12, 0], [0.15, 0.1, 1], 3.2, 26], hips: [[0, 0.4, 0], [-1, 0.04, 0.35], 3, 26], shoulders: [[0.85, 0.4, 0], [1, 0.03, 0.75], 3, 26], sail: [[0.4, 1, 0], [-0.4, 0.2, 1], 3.6, 28], tail: [[-0.8, 0.35, 0], [-0.5, 0.4, 1], 3.2, 28],
     },
     moves: moves(0.42, 0.3), cases: cases(0.42, 0.3),
+  },
+  sarcosuchus: {
+    title: 'Sarcosuchus', file: new URL('../../art/valley/pack/sarcosuchus-walk.glb', import.meta.url).href, make: (j, seed) => new Walker4(j, seed, SARCOSUCHUS), look: FINISHED.sarcosuchus, circle: 0.08, radius: 6, gap: [11, 6], shade: [0.2, 4.7, 1.5, 0.7, 0.42],
+    views: {
+      rear: [[-0.6, 0.6, 0], [-1, 0.08, 0], 10, 26], rq: [[-0.4, 0.6, 0], [-1, 0.22, 0.8], 14, 32], side: [[-0.1, 0.6, 0], [0, 0.04, 1], 19, 30], front: [[2.4, 0.6, 0], [1, 0.04, 0], 9, 26], fq: [[1.4, 0.6, 0], [1, 0.15, 0.8], 13, 32], top: [[-0.1, 0.6, 0], [0, 1, 0.001], 19, 32], high: [[0, 0.5, 0], [0.7, 0.75, 1], 17, 30],
+      head: [[3.9, 0.75, 0], [0.6, 0.08, 1], 4.4, 28], feet: [[1.2, 0.2, 0], [0.15, 0.1, 1], 7, 28], hips: [[0, 0.65, 0], [-1, 0.15, 0.35], 6, 26], shoulders: [[2.4, 0.65, 0], [1, 0.08, 0.75], 5.5, 28], back: [[1, 1, 0], [-0.5, 0.6, 1], 7, 30], tail: [[-2.4, 0.6, 0], [-0.5, 0.4, 1], 8, 30],
+    },
+    moves: moves(0.6, 0.14), cases: cases(0.6, 0.14),
   },
   archelon: { // a sea turtle: the first joint is the middle of the shell, not the hips
     title: 'Archelon', file: new URL('../../art/valley/pack/archelon-walk.glb', import.meta.url).href, make: (j, seed) => new Crawler(j, seed), look: FINISHED.archelon, circle: 0.03, radius: 4, gap: [8, 5], shade: [0, 2.7, 2.3, 1.1, 0.6],
