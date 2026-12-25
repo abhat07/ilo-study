@@ -19,7 +19,6 @@ import { boulders, nests, rockMaterial } from './stones';
 import { Falling } from './weather';
 
 const V3 = THREE.Vector3;
-const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow
 const farFile = (kind: string) => new URL(`../../art/valley/pack/${kind}-far.glb`, import.meta.url).href;
 /** One part of the layout from a worker; worked out here instead if the browser can't start one. */
 function layoutPart(job: 'land', signal: AbortSignal): Promise<Land>; function layoutPart(job: 'plants', signal: AbortSignal): Promise<Float64Array>;
@@ -54,6 +53,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   const breath = async () => { await new Promise((r) => setTimeout(r)); signal.throwIfAborted(); };
   signal.throwIfAborted();
   const renderer = painter('The valley. Drag to move, scroll to zoom, click an animal to follow it.', host), scene = new THREE.Scene(), el = renderer.domElement;
+  const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow. One per opening: a material keeps hold of every renderer that drew it, so a shared one kept each closed valley in memory
   const models: Record<string, Model> = {}, lights: Record<string, THREE.BufferGeometry[]> = {}, /** Per kind: the light copies' materials, the full pictures, and the steps that send those. */ smalls: Record<string, THREE.Material[]> = {}, fulls: Record<string, THREE.Texture[]> = {}, sends: Record<string, (() => void)[]> = {}, coming = new Map<string, Promise<void>>();
   /** On closing: a kind's decoded pictures, over 2 GB of ordinary memory for all of them, which the browser is slow to take back by itself. */
   const letGo = (kind: string) => { for (const t of [...fulls[kind], ...smalls[kind].flatMap(worn)]) (t.image as Partial<ImageBitmap>).close?.(); };
