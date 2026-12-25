@@ -39,7 +39,7 @@ export class Stander extends Mover {
   protected pose(cmd: Command) {
     const { names: N, joints: J } = this, id = cmd.idle ?? 1, br = 0.5 + 0.5 * sin((this.time * TAU) / 5.2), off = (n: string, d: V) => { this.t[N[n]] = add(sub(J[N[n]].pos, J[J[N[n]].parent].pos), d); };
     // weight drifts slowly over the four planted feet, against the neck's swing
-    const b = this.body; this.q[N.pelvis] = b.q; this.t[N.pelvis] = add(add(rot(b.q, J[N.pelvis].pos), [0, b.y, 0]), [0.007 * id * this.drift(2), -0.004 - 0.004 * id * this.drift(3) + 0.002 * br, 0.011 * id * this.drift(1) + 0.012 * this.look.y]);
+    const b = this.body, { act } = this; this.q[N.pelvis] = qmul(b.q, RZ(act.bow)); this.t[N.pelvis] = add(add(rot(b.q, J[N.pelvis].pos), [0, b.y - act.drop, 0]), [0.007 * id * this.drift(2), -0.004 - 0.004 * id * this.drift(3) + 0.002 * br, 0.011 * id * this.drift(1) + 0.012 * this.look.y]);
     this.s[N.ribs] = [1 + 0.004 * br, 1 + 0.012 * br, 1 + 0.035 * br]; off('belly', [0, -0.004 * br, 0]); off('throat', [0, -0.003 * max(0, sin((this.time * TAU) / 2.3 + 1)), 0]);
     const y = this.look.y + 0.10 * id * this.drift(5), p = this.look.p + 0.025 * id * this.drift(7) - b.pitch * 0.9; // on a slope the neck still rises as it would on the flat
     this.neck.forEach((n, i) => this.set(n, qmul(RY(SHARE[i] * y + 0.006 * id * this.drift(20 - i * 0.12)), qmul(RZ(SHARE[i] * p * (i > 8 ? 1.6 : 0.8)), RX(-SHARE[i] * y * 0.12)))));
@@ -49,7 +49,7 @@ export class Stander extends Mover {
     for (let i = 1; N[`tail${i}`] !== undefined; i++) this.set(`tail${i}`, RY(0.050 * id * this.drift(4 - i * 0.16) - 0.03 * this.look.y));
     this.fk(); this.over = 0;
     this.legs.forEach((l, i) => {
-      const f = this.foot[i], [up, low, over] = solve(l, this.wp[N[l.n[0]]], f.A, rot(b.q, l.p0)); this.over = max(this.over, over); this.set(l.n[0], qmul(qinv(b.q), up)); this.set(l.n[1], qmul(qinv(up), low)); this.set(l.n[2], qmul(qinv(low), f.q));
+      const f = this.foot[i], [up, low, over] = solve(l, this.wp[N[l.n[0]]], f.A, rot(b.q, l.p0)); this.over = max(this.over, over); this.set(l.n[0], qmul(qinv(this.wq[J[N[l.n[0]]].parent]), up)); this.set(l.n[1], qmul(qinv(up), low)); this.set(l.n[2], qmul(qinv(low), f.q));
     });
     this.fk();
   }

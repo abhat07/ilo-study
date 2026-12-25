@@ -713,6 +713,14 @@ stops at different times, and keeps clear of other animals, plants and water. Ea
 for herds is: good for Parasaurolophus and long-necked dinosaurs, fair for Styracosaurus (one bone bed) and Gallimimus
 (mostly from its close relatives), partly a guess for Psittacosaurus (only young ones found together), weak for Triceratops, and only a guess for Ichthyosaurus.
 
+**What they do** (`habits.ts`, timing in `doings.ts`). Besides walking, swimming and flying, every kind has two or three
+things it does, and the first is its own: the Ichthyosaurus breaches, the Diplodocus cracks its tail, the Dimetrodon does
+push-ups, the Parasaurolophus trumpets and the herd answers. Two Velociraptors play-fight and two Sinosauropteryx chase each
+other. Six kinds leave their path to visit the water (`VISITS` in `world.ts`): some drink, the Baryonyx and Spinosaurus fish,
+and the Sarcosuchus slides in, swims and climbs out again. The animal you follow does its own act within a few minutes at most.
+Nothing starts in the first 15 seconds. Much of this is informed guesswork from living relatives, as behaviour rarely
+fossilises. A new kind can't pass the tests (`valleyHabits.test.ts`) until it has acts of its own.
+
 **Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open. There
 are no buttons for light or for pausing. If the computer is set to reduce motion, the valley stays still.
 

@@ -1,6 +1,7 @@
 // Test page for the valley (art/valley/scene/index.html): the scene the app opens, with everyone in it, and tools for pictures and timing. Not part of the app: nothing in src/ imports it.
 // ?bend: only the bend's ten animals, for the approved pictures and speed readings. ?herd=N: the first N. ?still: as with "reduce motion".
 import { save } from './animals';
+import { HABITS } from './habits';
 import { homesFor, numbered } from './herd';
 import * as bend from './river';
 import { openValley, type Valley } from './scene';
@@ -32,6 +33,16 @@ const valley = {
     await ready; v.run(false); await v.show(v.homes); for (let i = 0; i < 240; i++) v.herd.step(1 / 60); const w = 720, h = 450, c = document.createElement('canvas'), g = c.getContext('2d')!; v.size(w, h, 2, false); v.gaze.set({}); v.sky.set(0);
     for (let n = 0; n < seconds * 12; n++) { const k = n % 25; if (!k) { c.width = w * 5; c.height = h * 5; } cue(n / 12); for (let i = 0; i < 5; i++) v.advance(1 / 60); v.river.time.value += 5 / 60; v.paint(0); g.drawImage(v.renderer.domElement, (k % 5) * w, Math.floor(k / 5) * h, w, h); if (k === 24 || n + 1 >= seconds * 12) await save(c, `${path}-${String(Math.floor(n / 25)).padStart(2, '0')}.jpg`); }
     v.size(); v.run();
+  },
+  /** Asks one animal for an act by name (its own if left out) and takes `count` pictures of it, `every` seconds apart from `from` seconds in, on one sheet. `only`: the kinds that live there meanwhile, so that it loads quickly. `far`, `turn`: the camera; `place` keeps it on a fixed spot instead. */
+  async act(kind: string, name: string | undefined, path: string, o: { count?: number; every?: number; from?: number; across?: number; w?: number; h?: number; close?: number; turn?: number; only?: string[]; nth?: number; place?: { x: number; z: number; far: number } } = {}) {
+    await ready; v.run(false); await v.show(homesFor((k) => ((o.only ?? [kind]).includes(k) ? 99 : 0))); const a = v.animals.filter((m) => m.kind === kind)[o.nth ?? 0], every = o.every ?? 0.5, count = o.count ?? 12, across = o.across ?? 4, w = o.w ?? 480, h = o.h ?? 300;
+    v.gaze.set(o.place ?? { target: a, turn: o.turn, close: o.close }); while (v.herd.time < 16) v.herd.step(1 / 60); v.herd.watched = a; const want = name ?? HABITS[kind][0].name; let t = 0; const on = () => (want === 'visit' ? !!a.doing.trip : a.doing.now?.habit.name === want), tick = () => { if (!on() && want !== 'visit') { v.herd.perform(a, want); } v.herd.step(1 / 60); t += 1 / 60; };
+    if (a.route >= 0) for (let i = 0; i < 9000 && (Math.abs(Math.sin(a.walker.h)) > 0.45 || a.doing.now); i++) v.herd.step(1 / 60); // side on
+    if (want === 'visit') a.doing.tripped = -99; while (!on() && t < 400) tick(); if (!on()) return `${kind} never did "${want}"`; const waited = t; for (let i = 0; i < (o.from ?? 0) * 60; i++) v.herd.step(1 / 60);
+    const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = w * across; c.height = h * Math.ceil(count / across); v.size(w, h, 2, false);
+    for (let i = 0; i < count; i++) { if (i) for (let k = 0; k < Math.round(every * 60); k++) v.advance(1 / 60); v.gaze.set(o.place ?? { target: a, turn: o.turn, close: o.close }); v.advance(1e-4); v.river.time.value += every; v.paint(0); g.drawImage(v.renderer.domElement, (i % across) * w, Math.floor(i / across) * h, w, h); }
+    await save(c, path); v.size(); return `${kind}: "${want}" after ${waited.toFixed(0)} s, at ${a.walker.x.toFixed(0)}, ${a.walker.z.toFixed(0)}`;
   },
   /** At 2880 x 1800. `cost`: milliseconds a frame when the graphics chip is kept busy (waiting after every frame lets it slow its clock, and the numbers wander). `gap`: real time between frames on screen, what the eye sees. */
   async perf(count: number, o: Shot = {}, seconds = 6) {

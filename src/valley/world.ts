@@ -120,6 +120,16 @@ export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 649, z: 39.6, l: 8, r: 4.6, a: 0, kind: 'sarcosuchus' }, // the beach between the lagoon and the sea, right of the middle of the Coast view; between the Tanystropheus and the resting Archelon
   { x: -310, z: -47.6, l: 2.5, r: 2.2, a: 0, kind: 'sinosauropteryx' }, // inside the Yutyrannus's loop, on the open floor before the ferns: the nearest free ground of any fixed view, where a metre is about 42 pixels wide; everything nearer belongs to the Psittacosaurus group
 ];
+/** Where an animal leaves its loop for the water and comes back: metres round the loop, then points on the way. It stops at the last point of `out`, in or facing the water and side on to the camera. Without `back` it never stops, but swims through and is on the loop again at `to`. */
+export interface Visit { route: number; from: number; to: number; out: P[]; back?: P[] }
+export const VISITS: Visit[] = [
+  { route: 1, from: 54, out: [[4, -19.5], [0, -23.5], [-5, -25.2]], back: [[-10.5, -23.5], [-15, -18.5]], to: 88 }, { route: 17, from: 8, out: [[574, 56], [580, 52.6]], back: [[584.5, 49.5], [581, 45.5], [574, 46.5], [567.5, 50.5]], to: 25 },
+  { route: 18, from: 6, out: [[415.5, 50], [412, 40], [410.8, 32.5], [414.2, 28.2]], back: [[418.8, 28.4], [421, 33], [418, 40], [413, 46.5]], to: 26 }, { route: 21, from: 40, out: [[681, 71.5], [675.5, 69]], back: [[676, 76]], to: 57 },
+  { route: 16, from: 122, out: [[311, 29], [306, 25.5], [306.5, 21.4], [311.5, 20.6]], back: [[317, 22], [319, 26.5], [315.5, 30.4]], to: 131 }, // of a herd only the last one goes, and the others wait for it
+  { route: 32, from: 22, out: [[648, 33], [641, 28], [636, 20], [634, 10], [641, 4], [654, 3.5], [662, 8], [661, 18], [656, 26], [652, 32]], to: 40 },
+];
+/** The same ways as points a quarter of a metre apart. */
+export const WAYS = VISITS.map((v) => { const r = ROUTES[v.route], along = (p: P[]) => { const fine = curve(p.map(([x, z]) => [x, z, 0])), out: P[] = []; let left = 0; for (let i = 1; i < fine.length; i++) { const [a, b] = fine[i - 1], [c, d] = fine[i], l = hypot(c - a, d - b); for (; left < l; left += 0.25) out.push([lerp(a, c, left / l), lerp(b, d, left / l)]); left -= l; } return out; }, start = [on(r, v.from - 4), on(r, v.from)], end = [on(r, v.to), on(r, v.to + 4), on(r, v.to + 8)], last = v.out[v.out.length - 1], past = v.out[v.out.length - 2]; return v.back ? { out: along([...start, ...v.out, [2 * last[0] - past[0], 2 * last[1] - past[1]]]), back: along([past, last, ...v.back, ...end]) } : { out: along([...start, ...v.out, ...end]) }; });
 /** How far a straight tail swings outside a bend of this radius. */
 export const swing = (r: number, back: number) => hypot(r, back) - r;
 const LAID = ROUTES.slice(5, 15);
@@ -166,7 +176,7 @@ export function toAnimals(x: number, z: number) {
   return b;
 }
 
-const trodden = PLACES.filter((p) => p.lane !== undefined && p.y === undefined && ROUTES[p.route!].y === undefined).map((p) => { const r = ROUTES[p.route!], b = bodyOf(p.kind); return { clear: b.wide + swing(r.r - p.lane!, b.back), box: [r.x, r.z, r.l + r.r + 14], path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => beside(r, i * 1.5, p.lane)) }; });
+const trodden = PLACES.filter((p) => p.lane !== undefined && p.y === undefined && ROUTES[p.route!].y === undefined).map((p) => { const r = ROUTES[p.route!], b = bodyOf(p.kind); return { clear: b.wide + swing(r.r - p.lane!, b.back), box: [r.x, r.z, r.l + r.r + 14], path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => beside(r, i * 1.5, p.lane)) }; }).concat(VISITS.map((v, i) => { const b = bodyOf(ROUTES[v.route].kind), [c, d] = v.out[v.out.length - 1], [e, f] = v.out[v.out.length - 2], l = hypot(c - e, d - f), mouth: P[] = v.back ? [1, 2, 3, 4, 5, 6, 7].filter((k) => k < b.front + 1).map((k) => [c + ((c - e) * k) / l, d + ((d - f) * k) / l]) : [], path = [...WAYS[i].out, ...mouth, ...(WAYS[i].back ?? [])].filter((_, k) => k % 4 === 0 || mouth.length), xs = path.map((p) => p[0]), zs = path.map((p) => p[1]), x = (min(...xs) + max(...xs)) / 2, z = (min(...zs) + max(...zs)) / 2; return { clear: b.wide + 1.6, box: [x, z, max(max(...xs) - x, max(...zs) - z) + 14], path }; }));
 /** Metres of free ground between a point and any herd that may come by; 99 when well away. */
 export function toHerds(x: number, z: number) { let b = 99; for (const h of trodden) if (abs(x - h.box[0]) < h.box[2] && abs(z - h.box[1]) < h.box[2]) for (const [a, c] of h.path) b = min(b, hypot(x - a, z - c) - h.clear); return b; }
 const spared = (p: { x: number; z: number }, reach: number) => toHerds(p.x, p.z) > reach + 0.9;

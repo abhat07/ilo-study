@@ -32,6 +32,7 @@ interface Foot { side: number; ball: V; yaw: number; swing: boolean; u: number; 
 export class Walker extends Mover {
   feet: Foot[] = [];
   private tail: { y: number; p: number; vy: number; vp: number }[] = [];
+  protected free = true;
   private look = { y: 0, p: 0, j: 0 }; private belly = { o: 0, v: 0, y: 0, vy: 0 };
   private still = 1; private push = 0; private over1 = 0; private blink = 0; private nextBlink = 1.5; private started = false;
   private leg: (Limb & { B: V; T: V; nm: string })[] = [];
@@ -142,7 +143,7 @@ export class Walker extends Mover {
 
   protected pose(cmd: Command) {
     const { names: N, leg, walk: w, still: sl, gait: g } = this, z = g.size, c = this.cycle(), J = this.joints, breath = sin(this.time * TAU / lerp(4.6, 3.1, w)), id = (cmd.idle ?? 1) * sl;
-    this.t[N.pelvis] = [c.surge, J[N.pelvis].pos[1] + c.bob, c.sway]; this.q[N.pelvis] = qmul(RY(c.yaw), qmul(RZ(c.pitch + c.push), RX(c.roll)));
+    const { bow, drop, roll } = this.act; this.t[N.pelvis] = [c.surge, J[N.pelvis].pos[1] + c.bob - drop, c.sway]; this.q[N.pelvis] = qmul(RY(c.yaw), qmul(RZ(c.pitch + c.push + bow), RX(c.roll + roll)));
     // trunk undoes most of the hip movement by the time it reaches the chest
     const ty = -c.yaw * 1.3, tn = this.turn * 0.05, tr = -c.roll * 0.85 / 3, tp = -c.pitch / 3 - 0.004 * breath;
     ['spine1', 'spine2', 'spine3'].forEach((n, i) => this.set(n, qmul(RY(ty * [0.85, 0.15, 0][i] + tn), qmul(RZ(tp), RX(tr)))));
@@ -153,7 +154,7 @@ export class Walker extends Mover {
     const ly = this.look.y + this.turn * 0.55 + id * 0.3 * this.drift(5) + 0.03 * w * this.drift(6), lp = this.look.p + id * 0.05 * this.drift(7), sh = g.neck, hd = g.head, neck = sh.map((_, i) => `neck${i + 1}`), n4 = N[neck[sh.length - 2]], n5 = N[neck[sh.length - 1]];
     const aim = (dy: number, dp: number) => { neck.forEach((n, i) => { const e = i < 3 ? 1 / 3 : 0; this.set(n, qmul(RY(ly * sh[i] + dy * e), RZ(lp * sh[i] * 0.8 + dp * e))); }); this.set('head', qmul(RY(ly * hd), RZ(lp * 0.3))); };
     const keep: [number, V, Q][] = [N.pelvis, N.spine1, N.spine2, N.spine3].map((i) => [i, this.t[i], this.q[i]]);
-    this.t[N.pelvis] = [0, J[N.pelvis].pos[1] - g.crouch * lerp(0.35, 1, w), 0]; for (const [i] of keep) this.q[i] = [0, 0, 0, 1]; this.set('spine2', RY(this.turn * 0.15)); aim(0, 0); this.fk(); const goal = this.wp[N.head], face = this.wq[N.head];
+    this.t[N.pelvis] = [0, J[N.pelvis].pos[1] - g.crouch * lerp(0.35, 1, w) - drop, 0]; for (const [i] of keep) this.q[i] = i === N.pelvis ? RZ(bow) : [0, 0, 0, 1]; this.set('spine2', RY(this.turn * 0.15)); aim(0, 0); this.fk(); const goal = this.wp[N.head], face = this.wq[N.head];
     for (const [i, t, q] of keep) { this.t[i] = t; this.q[i] = q; }
     let dy = 0, dp = 0; for (let i = 0; i < 3; i++) { aim(dy, dp); this.fk(); const e = sub(goal, this.wp[N.head]), r = sub(this.wp[N.head], this.wp[N.neck2]); dp += (e[1] * 0.9) / max(0.4 * z, r[0]); dy -= (e[2] * 0.9) / max(0.4 * z, r[0]); }
     aim(dy, dp); this.fk();
@@ -166,9 +167,9 @@ export class Walker extends Mover {
     // legs
     this.over = 0;
     this.feet.forEach((f, i) => {
-      const l = leg[i], nm = l.nm, at = this.toRoot(f.at), yaw = f.yaw - this.h, pw = this.wq[N.pelvis], H = add(this.wp[N.pelvis], rot(pw, sub(l.H, J[N.pelvis].pos)));
-      const tilt = atan2(H[2] - at[2], H[1] - at[1]) * 0.75, met = qmul(RY(yaw), qmul(RX(tilt), RZ(f.lean - this.rest(l)))), A = add(at, rot(met, sub(l.A, l.B)));
-      const [th, shn, over] = solve(l, H, A, rot(qmul(pw, RY((yaw - c.yaw) * 0.5)), l.p0)), toe = qmul(RY(yaw), RZ(f.toe)); this.over = max(this.over, over);
+      const l = leg[i], nm = l.nm, up = i ? 0 : this.act.paw, at = add(this.toRoot(f.at), [i ? 0 : this.act.rake, up * 0.32 * z, 0]), yaw = f.yaw - this.h, pw = this.wq[N.pelvis], H = add(this.wp[N.pelvis], rot(pw, sub(l.H, J[N.pelvis].pos)));
+      const tilt = atan2(H[2] - at[2], H[1] - at[1]) * 0.75, met = qmul(RY(yaw), qmul(RX(tilt), RZ(f.lean - this.rest(l) - 0.5 * up))), A = add(at, rot(met, sub(l.A, l.B)));
+      const [th, shn, over] = solve(l, H, A, rot(qmul(pw, RY((yaw - c.yaw) * 0.5)), l.p0)), toe = qmul(RY(yaw), RZ(f.toe - 0.7 * up)); this.over = max(this.over, over);
       const lt = qmul(qinv(pw), th), ls = qmul(qinv(th), shn), lf = qmul(qinv(shn), met);
       this.set('thigh' + nm, lt); this.set('hipA' + nm, part(lt, 1 / 3)); this.set('hipB' + nm, part(lt, 2 / 3)); this.set('shin' + nm, ls); this.set('kneeH' + nm, part(ls, 0.5)); this.set('foot' + nm, lf); this.set('ankleH' + nm, part(lf, 0.5)); this.set('toes' + nm, qmul(qinv(met), toe));
       const air = f.swing ? sin(PI * clamp(f.u, 0, 1)) : 0, spread = (2 * f.load - 9 * air) * D * f.side, kn = this.knuckle(f.curl), pe = max(0, f.curl); // pe: the part of the curl that lifts the toe
@@ -179,9 +180,11 @@ export class Walker extends Mover {
       const sw = -f.side * cos(c.a - 0.5) * w, idl = id * this.drift(12 + i); this.set('arm' + nm, qmul(RX(-f.side * (0.02 + 0.02 * idl)), RZ((1 + 8 * g.arms * sw) * D + 0.035 * idl + 0.008 * breath))); const el = (13 * g.arms * w - 6 * g.arms * f.side * cos(c.a - 1.1) * w) * D + 0.04 * idl; this.set('fore' + nm, RZ(el)); this.set('elbowH' + nm, RZ(el / 2)); this.set('hand' + nm, RZ((-4 * g.arms * w - 3 * g.arms * f.side * -cos(c.a - 1.7) * w) * D + 0.05 * id * this.drift(14 + i)));
       for (const k2 of [1, 2, 3]) this.set(`fin${k2}` + nm, RZ(-(0.05 * w + 0.07 * id * (0.5 + 0.5 * this.drift(16 + i + k2 * 0.4)))));
     });
-    let up = this.wq[N.pelvis]; this.tail.forEach((s, i) => { const want = qmul(RY(s.y - this.h), qmul(RZ(s.p), RX(c.roll * 0.8 * (1 - (i + 1) / this.tail.length)))); this.set(`tail${i + 1}`, qmul(qinv(up), want)); up = want; });
+    let up = this.wq[N.pelvis]; this.tail.forEach((s, i) => { const want = qmul(RY(s.y - this.h), qmul(RZ(s.p + bow * follow(i)), RX((c.roll + roll) * 0.8 * (1 - (i + 1) / this.tail.length)))); this.set(`tail${i + 1}`, qmul(qinv(up), want)); up = want; });
     this.fk();
   }
 }
 
+/** How much of a bow each tail joint still has: the bend is shared by the first five, and the end stays level. */
+export const follow = (i: number) => 0.85 * max(0, 1 - (i + 0.5) / 5);
 const arc0 = (k: [number, number][], base: number, a: number) => lerp(base, k[0][1] * D, a);

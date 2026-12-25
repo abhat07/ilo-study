@@ -10,12 +10,14 @@ import { Flyer } from './fly';
 import { Flora, leafy, parting, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
 import { landNumbers, packPlants, unpackPlants, type Land } from './layout';
-import { LANDMARKS, STANDINS, STOPS, usePlants } from './world';
+import { LANDMARKS, plants, STANDINS, STOPS, usePlants } from './world';
 export { homesFor } from './herd';
 import { hold, shrink, steps, SWAP, worn } from './pictures';
 import { Sky } from './sky';
+import { Splashes } from './splash';
 import { Stander } from './stand';
 import { boulders, nests, rockMaterial } from './stones';
+import { Walker4 } from './walk4';
 import { Falling } from './weather';
 
 const V3 = THREE.Vector3;
@@ -86,8 +88,8 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     leaf: part(leafy(new THREE.MeshStandardMaterial({ color: new THREE.Color(1.3, 1.42, 1.0), map: leafC, normalMap: relief ? leafN : null, vertexColors: true, roughness: 0.72, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), 0.5), tall),
     wood: part(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: relief ? grain : null, normalScale: new THREE.Vector2(1.3, 1.3), vertexColors: true, roughness: 0.92 }), tall),
   }));
-  const planted = performance.now(), flies = new Fireflies(), falls = new Falls(), contact = new Contact(400), falling = new Falling(), ahead = new V3();
-  scene.add(falls.group, flora.group, flies.points, contact.mesh, falling.mesh); await breath();
+  const planted = performance.now(), flies = new Fireflies(), falls = new Falls(), contact = new Contact(400), splashes = new Splashes(), falling = new Falling(), ahead = new V3();
+  scene.add(falls.group, flora.group, flies.points, contact.mesh, splashes.group, falling.mesh); await breath();
 
   let herd = new Herd(0, () => { throw new Error('nobody'); }, []), animals: Animal[] = [];
   /** Puts these animals in the valley, each at the start of its route; whoever was there leaves. */
@@ -96,7 +98,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   }
   function settle() {
     const here = homes.filter((h) => models[h.kind]); gaze.look(); for (const a of animals) { scene.remove(a.body.root); a.full[0].skeleton.dispose(); } const made: Body[] = [];
-    herd = new Herd(here.length, (kind, seed) => { const b = copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }, here); animals = herd.members.map((m, i) => {
+    herd = new Herd(here.length, (kind, seed) => { const b = copy(models[kind], seed); made.push(b); scene.add(b.root); return b.walker; }, here); herd.green = plants(); animals = herd.members.map((m, i) => {
       const full = skins(made[i].root), light = full.map((f, k) => { const l = new THREE.SkinnedMesh(lights[m.kind][k], smalls[m.kind][k]); l.bind(f.skeleton, f.bindMatrix); l.frustumCulled = false; l.receiveShadow = l.castShadow = true; f.castShadow = false; f.parent!.add(l); return l; }); // the light copy also casts the full one's shadow
       return Object.assign(m, { body: made[i], full, light, small: smalls[m.kind] });
     });
@@ -110,21 +112,21 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   }
   const ball = new THREE.Sphere(new V3(), 9), cone = new THREE.Frustum(); // 9 m: a shadow falls into the picture before its animal does
   /** How the shade under an animal on a slope lies; on flat ground nothing changes. `f`: metres ahead of the hips. */
-  const lie = (w: Mover, f: number, at?: V) => (w instanceof Stander || w instanceof Flyer ? w.lie(f, at) : undefined);
+  const lie = (w: Mover, f: number, at?: V) => (w.base ? { y: w.base + 2 * w.lay[2] * f, q: w.lay } : w instanceof Stander || w instanceof Flyer ? w.lie(f, at) : undefined);
   function advance(dt: number) {
     if (still) { gaze.step(10); sky.step(10, camera.position); dt = 0; } else gaze.step(dt); // ten seconds: every glide is over at once
-    if (dt > 0) herd.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y; }
+    herd.watch(gaze.target as Animal | undefined); if (dt > 0) herd.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y + a.walker.air, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y + a.walker.base + a.walker.air; splashes.watch(a, dt); }
     contact.start(); for (const a of animals) if (a.body.root.visible) {
-      const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1)) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));
-      for (const t of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet) { const up = t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, 0.62 * up, lie(w, 0, t.ball)); }
-    } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
+      const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1) || w.act.float > 0.5) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));
+      for (const [i, t] of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet.entries()) { const up = w.air > 0.03 || (i % 2 && w instanceof Walker4 && w.reared > 0.5) ? 0 : t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, 0.62 * up, lie(w, 0, t.ball)); }
+    } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); splashes.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
   }
   /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
-  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const [i, f] of a.full.entries()) if (f.visible) { f.visible = false; a.light[i].material = a.small[i]; } if (!mirror) dress(); };
+  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = splashes.group.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const [i, f] of a.full.entries()) if (f.visible) { f.visible = false; a.light[i].material = a.small[i]; } if (!mirror) dress(); };
   function dress() { for (const a of animals) { const near = away(a) < SWAP && sent.get(a.kind) === sends[a.kind].length; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : a.small[i]; } } }
   /** Metres from the camera to the nearest part of an animal. */
-  const away = (a: Animal) => { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0; return c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y), w.z - Math.sin(w.h) * t)); };
+  const away = (a: Animal) => { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0; return c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y + w.air), w.z - Math.sin(w.h) * t)); };
   const sent = new Map<string, number>(); // how many steps of sending a kind's full pictures are done; the longest unused kind comes first
   /** Sends the full pictures of kinds that are near or were clicked, one step a frame because a whole set at once shows as a hitch, and lets go of those not used lately. A still picture gets all it needs at once. */
   function send(dt: number) {

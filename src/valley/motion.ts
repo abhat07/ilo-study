@@ -3,9 +3,24 @@
 export type V = [number, number, number];
 export type Q = [number, number, number, number];
 export interface Joint { name: string; parent: number; pos: V } // rest position in model space; no rest rotation
-export interface Command { speed: number; turn: number; lookYaw?: number; lookPitch?: number; jaw?: number; idle?: number }
+export interface Command { speed: number; turn: number; lookYaw?: number; lookPitch?: number; jaw?: number; idle?: number; act?: Act }
+/** What an act (habits.ts) adds to the usual pose. Radians, unless it says metres; a part left out is 0 and changes nothing. */
+export interface Act {
+  /** the whole body tips about the hips: + lifts the chest, and past a little the front feet too */ bow?: number; /** metres the body sinks on bent legs */ drop?: number; /** the trunk rolls over the feet */ roll?: number;
+  /** raises the neck, shared along it; turns it left; the head alone: up, and tipped to one side */ neck?: number; turn?: number; head?: number; tilt?: number; jaw?: number;
+  /** bends the tail left, passing down it like a wave; raises it */ wag?: number; lift?: number;
+  /** free arms only: forwards and up; out to the sides */ arms?: number; spread?: number;
+  /** the left front foot (or left foot): lifted, 0 to 1, and moved forwards, metres */ paw?: number; rake?: number;
+  /** 0 to 1: legs folded back for swimming; folded wings held half open; the hind flippers dig */ float?: number; open?: number; dig?: number;
+  /** a swimmer holds its breath and a flyer its wings, 0 to 1 */ under?: number;
+  /** metres the whole animal is off the ground, or above its usual depth or height, and metres a second it travels while there. Not eased: a leap has its own timing */ up?: number; fwd?: number;
+  /** height the mouth goes down to, metres from the ground the feet are on; `tip` is the mouth as modelled and `dip` the furthest the body bends to get there */ mouth?: number; tip?: V; dip?: Dip;
+}
+/** `pace`: how quickly it goes down, 1 for a big animal. */
+export type Dip = Partial<Record<'bow' | 'drop' | 'neck' | 'head' | 'pace', number>>;
+const PARTS = ['bow', 'drop', 'roll', 'neck', 'turn', 'head', 'tilt', 'jaw', 'wag', 'lift', 'arms', 'spread', 'paw', 'rake', 'float', 'open', 'dig', 'under'] as const;
 
-const { sin, cos, sqrt, min, max, PI, hypot } = Math;
+const { abs, sin, cos, sqrt, min, max, PI, hypot } = Math;
 export const TAU = PI * 2, D = PI / 180;
 export const clamp = (v: number, a: number, b: number) => min(b, max(a, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -26,6 +41,8 @@ export const RY = (a: number): Q => [0, sin(a / 2), 0, cos(a / 2)]; // + turns t
 export const RZ = (a: number): Q => [0, 0, sin(a / 2), cos(a / 2)]; // + lifts the nose
 /** Part of a rotation, taking the short way round. */
 export const part = (q: Q, f: number): Q => { const s = q[3] < 0 ? -1 : 1, w = clamp(q[3] * s, -1, 1), a = Math.acos(w), k = a < 1e-5 ? f : sin(a * f) / sin(a); return [q[0] * s * k, q[1] * s * k, q[2] * s * k, cos(a * f)]; };
+/** Part of the way from one turn to another. */
+export const mix = (a: Q, b: Q, f: number): Q => qmul(a, part(qmul(qinv(a), b), f));
 /** Rotation whose axes are x and z (y follows). */
 export function basis(x: V, z: V): Q {
   const y = cross(z, x), m = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]], t = m[0] + m[4] + m[8];
@@ -66,6 +83,12 @@ export abstract class Mover {
   x = 0; z = 0; h = 0; speed = 0; turn = 0; phase = 0; time = 0; walk = 0;
   over = 0; // worst leg over-reach this step, for tests
   readonly joints: Joint[]; protected seed: number;
+  /** The act now, eased so that it can begin or break off at any moment. */
+  readonly act = Object.fromEntries(PARTS.map((k) => [k, 0])) as Record<(typeof PARTS)[number], number>;
+  /** Metres off the ground; the ground's own height under it, and its tilt. Used where it is drawn. */
+  air = 0; base = 0; lay: Q = [0, 0, 0, 1];
+  /** How far down the mouth is on its way to `mouth`, 0 to 1. */
+  low = 0; private lowV = 0; private dip: Dip = {}; private acting = false; private wave: number[] = [];
 
   constructor(joints: Joint[], seed: number) {
     this.joints = joints; this.seed = seed;
@@ -80,8 +103,35 @@ export abstract class Mover {
 
   step(dt: number, cmd: Command) {
     dt = min(dt, 0.1); const n = max(1, Math.ceil(dt * 125)); for (let i = 0; i < n; i++) this.move(dt / n, cmd); // small fixed-size steps keep the springs steady at any frame rate
-    this.pose(cmd);
+    if (cmd.act?.fwd) this.carry(cmd.act.fwd * dt); this.ease(dt, cmd.act); this.pose(cmd); if (this.acting) this.gesture(dt);
   }
+  /** Moves the body and its feet together: only right while it is off the ground. */
+  private carry(d: number) {
+    const dx = cos(this.h) * d, dz = -sin(this.h) * d; this.x += dx; this.z += dz;
+    for (const f of (this as unknown as { feet?: Record<string, unknown>[] }).feet ?? []) for (const [k, v] of Object.entries(f)) if (Array.isArray(v)) f[k] = [v[0] + dx, v[1], v[2] + dz];
+  }
+  private ease(dt: number, a?: Act) {
+    this.air = a?.up ?? 0; if (!a && !this.acting) return;
+    if (a?.dip) this.dip = a.dip;
+    if (!a?.roll && abs(this.act.roll) > PI) this.act.roll -= Math.sign(this.act.roll) * TAU; // rolled right over: it is upright again, not wound up
+    const k = 1 - Math.exp(-11 * dt), d = this.low, pace = this.dip.pace ?? 1, want = a?.mouth !== undefined && a.tip && this.names.head !== undefined ? clamp((this.reach(a.tip)[1] - a.mouth) * 2.2 / max(0.25, hypot(...a.tip) * 0.5), -0.6, 0.6) * pace : -0.55 * pace; // goes down until the mouth is there, and follows it
+    this.lowV += (clamp(want, -d * 2.5, (1 - d) * 4) - this.lowV) * (1 - Math.exp(-5 * pace * dt)); this.low = clamp(d + this.lowV * dt, 0, 1);
+    let sum = this.low; for (const p of PARTS) { const to = (a?.[p] ?? 0) + (p === 'bow' || p === 'drop' || p === 'neck' || p === 'head' ? (this.dip[p] ?? 0) * this.low : 0); this.act[p] += (to - this.act[p]) * k; sum += abs(this.act[p]); }
+    this.acting = !!a || sum > 1e-4; if (!this.acting) { for (const p of PARTS) this.act[p] = 0; this.low = this.lowV = 0; this.wave = []; }
+  }
+  /** Where a point on the head, given as modelled, is now: in the root frame. */
+  reach(tip: V): V { const i = this.names.head; return add(this.wp[i], rot(this.wq[i], sub(tip, this.joints[i].pos))); }
+  /** Neck, head, jaw, tail and free arms, on top of the finished pose. The body and the feet that stand are part of each animal's own `pose`. */
+  private gesture(dt: number) {
+    const a = this.act, N = this.names, on = (n: string, q: Q) => { if (N[n] !== undefined) this.q[N[n]] = qmul(this.q[N[n]], q); }; let n = 0, m = 0; while (N[`neck${n + 1}`] !== undefined) n++; while (N[`tail${m + 1}`] !== undefined) m++;
+    for (let i = 1; i <= n; i++) on(`neck${i}`, qmul(RY((a.turn * 0.9) / n), RZ(a.neck / n)));
+    on('head', qmul(RY(a.turn * 0.1), qmul(RZ(a.head), RX(a.tilt)))); on('jaw', RZ(-a.jaw));
+    let push = a.wag; for (let i = 0; i < m; i++) { const w = this.wave[i] ?? 0; push = this.wave[i] = w + (push - w) * (1 - Math.exp(-dt * 26)); on(`tail${i + 1}`, qmul(RY(-push / m), RZ(-a.lift / m))); }
+    if (this.free) for (const [s, side] of [['L', -1], ['R', 1]] as const) { on('arm' + s, qmul(RX(-side * a.spread), RZ(a.arms))); on('fore' + s, RZ(a.arms * 0.35)); }
+    this.fk();
+  }
+  /** Its arms carry no weight, so an act may move them. */
+  protected free = false;
   toWorld(p: V): V { const c = cos(this.h), s = sin(this.h); return [this.x + p[0] * c + p[2] * s, p[1], this.z - p[0] * s + p[2] * c]; }
   protected toRoot(p: V): V { const c = cos(this.h), s = sin(this.h), a = p[0] - this.x, b = p[2] - this.z; return [a * c - b * s, p[1], a * s + b * c]; }
   /** Slow, never-repeating wander between about -1 and 1, different for each animal and k. */

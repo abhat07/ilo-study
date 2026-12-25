@@ -46,8 +46,8 @@ export class Swimmer extends Mover {
   place(x: number, z: number, h: number) { this.x = x; this.z = z; this.h = h; }
 
   protected move(dt: number, cmd: Command) {
-    const ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt)); this.time += dt; this.clock += dt;
-    this.speed = ap(this.speed, cmd.speed, 0.6); this.turn = ap(this.turn, cmd.turn, 0.9); this.bend = ap(this.bend, this.turn, 0.8);
+    const ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt)); this.time += dt; this.clock += dt * (1 - this.act.under);
+    this.speed = ap(this.speed, cmd.speed, 0.6 + 1.8 * this.act.under); this.turn = ap(this.turn, cmd.turn, 0.9); this.bend = ap(this.bend, this.turn, 0.8);
     this.h += this.turn * dt; this.x += cos(this.h) * this.speed * dt; this.z -= sin(this.h) * this.speed * dt;
     const t = this.clock % this.g.every; this.up = smooth(0, 4, t) * smooth(11, 7, t); this.phase = this.wrap(this.phase + (dt / this.g.cycle) * clamp(this.speed / this.g.pace, 0.45, 1.2) * (1 - 0.25 * this.up)); // it glides a little as it breathes
     this.look.y = ap(this.look.y, clamp(cmd.lookYaw ?? 0, -0.4, 0.4), 0.7); this.look.p = ap(this.look.p, clamp(cmd.lookPitch ?? 0, -0.12, 0.12), 0.7); this.look.j = ap(this.look.j, min(cmd.jaw ?? 0, 0.3), 4);
@@ -55,10 +55,10 @@ export class Swimmer extends Mover {
   }
 
   protected pose(cmd: Command) {
-    const { names: N, joints: J, g, phase: u, up } = this, id = cmd.idle ?? 1, off = (n: string, d: V) => { this.t[N[n]] = add(sub(J[N[n]].pos, J[J[N[n]].parent].pos), d); }, beat = (lag: number) => sin(TAU * (u - lag)), row = clamp(this.speed / g.pace, 0.35, 1) * (1 - (g.glide ?? 0.35) * up);
+    const { names: N, joints: J, g, phase: u, up, act } = this, id = cmd.idle ?? 1, off = (n: string, d: V) => { this.t[N[n]] = add(sub(J[N[n]].pos, J[J[N[n]].parent].pos), d); }, beat = (lag: number) => sin(TAU * (u - lag)), row = clamp(this.speed / g.pace, 0.35, 1 + 0.5 * act.under) * (1 - (g.glide ?? 0.35) * up);
     const rising = (this.clock % g.every < 5.5 ? 4 : -4) * up * (1 - up); // tilts up as it climbs, down as it sinks
     const pitch = g.nose * up + 1.4 * D * rising + 0.5 * D * id * this.drift(3) * (1 - up), P = J[N.pelvis].pos;
-    this.q[N.pelvis] = qmul(RZ(pitch), RX(-(g.lean ?? 1.1) * this.bend + 0.02 * id * this.drift(2))); this.q[N.pelvis] = qmul(RY(g.recoil * row * beat(0)), this.q[N.pelvis]); this.t[N.pelvis] = [P[0], P[1] - g.mid + g.rise * up - g.heave * row * beat(0.25), 0]; // it leans into a turn
+    this.q[N.pelvis] = qmul(RZ(pitch + act.bow), RX(-(g.lean ?? 1.1) * this.bend + 0.02 * id * this.drift(2) + act.roll)); this.q[N.pelvis] = qmul(RY(g.recoil * row * beat(0)), this.q[N.pelvis]); this.t[N.pelvis] = [P[0], P[1] - g.mid + g.rise * up - g.heave * row * beat(0.25), 0]; // it leans into a turn
     const y = this.look.y + g.steer * this.bend + 0.16 * id * this.drift(5), p = this.look.p * (1 - 0.5 * up) + 0.02 * id * this.drift(7), n = this.neck.length, arch = g.arch[0] + (g.arch[1] - g.arch[0]) * up;
     this.neck.forEach((k, i) => { const w = g.wave[k] ?? [0, 0], s = g.neck[i], tip = i === n - 1; this.set(k, qmul(RY(s * y + 0.30 * s * id * this.drift(12 - i * 0.22) + w[0] * row * beat(w[1])), RZ(tip ? 0.7 * p - (pitch * 0.5 + arch * 0.8) * g.level + arch * (1 - g.level) * s : s * (0.3 * p + arch)))); }); // a slow curve runs down the neck; the head stays level
     for (const k of this.spine) if (!this.neck.includes(k)) this.set(k, RY(g.wave[k][0] * row * beat(g.wave[k][1]) - (g.curl ?? (g.recoil ? 0.55 : 0.35)) * this.bend));

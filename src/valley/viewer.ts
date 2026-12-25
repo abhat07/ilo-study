@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { aim, copy, KINDS, load, painter, pose, save, type Body, type View } from './animals';
-import type { Command } from './motion';
+import type { Act, Command } from './motion';
 
 const kind = new URLSearchParams(location.search).get('animal') ?? 'baryonyx', K = KINDS[kind] ?? KINDS.baryonyx, VIEWS = K.views, MOVES = K.moves, CASES = K.cases;
 document.title = `${K.title} walking`;
@@ -93,15 +93,17 @@ size(); // the controls are in place now, and the picture sits above them
 ready.catch((e: unknown) => { $('stats').textContent = `Could not load the model: ${String(e)}`; });
 
 // ---- repeatable pictures: the same run every time, at exactly 60 steps a second
+/** What the pictured animal does besides standing or walking, by the second. */
+let doing: ((t: number) => Act) | undefined;
 async function run(name: string, start: number, every: number, count: number, px: number, each: (a: Animal, i: number, shoot: (v: string) => HTMLCanvasElement) => void | Promise<void>) {
   await ready; renderer.setAnimationLoop(null); for (const a of animals) a.root.visible = false; if (animals.length > 1) spread(6.5, 2048);
   const a = make(1), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 160); renderer.setPixelRatio(1); renderer.setSize(px, px, false); let n = 0;
   const shoot = (v: string) => { aim(cam, VIEWS[v], a.walker); if (v === 'top') { cam.up.set(0, 0, -1).applyAxisAngle(UP, a.walker.h); aim(cam, VIEWS[v], a.walker); cam.up.copy(UP); } light(a.walker.x, a.walker.z); renderer.render(scene, cam); return renderer.domElement; };
-  for (let i = 0; i < count; i++) { for (const to = Math.round((start + i * every) * 60); n < to; n++) a.walker.step(1 / 60, CASES[name](n / 60)); if (name !== 'bind') pose(a); await each(a, i, shoot); }
+  for (let i = 0; i < count; i++) { for (const to = Math.round((start + i * every) * 60); n < to; n++) a.walker.step(1 / 60, { ...CASES[name](n / 60), act: doing?.(n / 60) }); if (name !== 'bind') pose(a); await each(a, i, shoot); }
   scene.remove(a.root); size(); if (animals.length > 1) spread(30, 4096); last = performance.now(); renderer.setAnimationLoop(frame);
 }
 const valley = {
-  ready, save,
+  ready, save, do(f?: (t: number) => Act) { doing = f; },
   async strip(o: { name: string; views: string[]; from: number; step: number; count: number; size: number }) {
     const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = o.count * o.size; c.height = o.views.length * o.size;
     await run(o.name, o.from, o.step, o.count, o.size, (_, i, shoot) => o.views.forEach((v, r) => g.drawImage(shoot(v), i * o.size, r * o.size))); return c;

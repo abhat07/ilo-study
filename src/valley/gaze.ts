@@ -53,7 +53,7 @@ export class Gaze {
   /** `px`, `py`: a place in the window. An event's own offsetX is wrong when the browser is zoomed. */
   pick(px: number, py: number) {
     const box = this.el.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((px - box.left) / box.width) * 2 - 1, 1 - ((py - box.top) / box.height) * 2), this.camera); let best: Seen | undefined, d = Infinity; const c = new V3(), mid = (s: Seen) => Math.min(1.4, (STANDINS[s.kind]?.tall ?? 9) * 0.6);
-    for (const s of this.herd()) for (const f of along(s.kind)) { c.set(s.walker.x + Math.cos(s.walker.h) * f, mid(s) + (s.y ?? 0), s.walker.z - Math.sin(s.walker.h) * f); if (ray.ray.distanceSqToPoint(c) < 1.7) { const k = c.distanceTo(this.camera.position); if (k < d) { d = k; best = s; } } }
+    for (const s of this.herd()) for (const f of along(s.kind)) { c.set(s.walker.x + Math.cos(s.walker.h) * f, mid(s) + (s.y ?? 0) + s.walker.base + s.walker.air, s.walker.z - Math.sin(s.walker.h) * f); if (ray.ray.distanceSqToPoint(c) < 1.7) { const k = c.distanceTo(this.camera.position); if (k < d) { d = k; best = s; } } }
     return best;
   }
   /** The direction with the least in the way, as near to straight on as it can be. Where something is always in the way, the camera comes in nearer than it. */
@@ -78,7 +78,7 @@ export class Gaze {
     if (this.near > 0 && this.from) {
       const now = performance.now(); if (this.target && now > this.checked) { this.checked = now + 700; const w = this.clearest(this.target); if (Math.abs(w - this.aimTurn) > 0.15) this.aimTurn = w; }
       this.turn += (this.aimTurn - this.turn) * (1 - Math.exp(-dt * 0.9)); this.reach += (this.aimReach - this.reach) * (1 - Math.exp(-dt * 1.6)); const [x, z] = this.mid(this.from), q = 1 - Math.exp(-dt * (this.from.walker.speed > 3 ? 14 : 3)); this.spot.x += (x - this.spot.x) * q; this.spot.z += (z - this.spot.z) * q;
-      const e = this.near, u = e * e * e * (e * (e * 6 - 15) + 10), lift = this.from.y ?? 0, low = new V3(this.spot.x + Math.sin(this.turn) * this.reach, Math.min(2.3, 0.75 + this.spot.y) + (lift < 0 ? Math.max(0, this.reach - 7) * 0.55 : (this.reach - 7) * 0.05) + Math.max(0, lift), this.spot.z + Math.cos(this.turn) * this.reach); // about the animal's own eye height, and never under water
+      const e = this.near, u = e * e * e * (e * (e * 6 - 15) + 10), w = this.from.walker, lift = (this.from.y ?? 0) + w.base + w.air * (this.from.y! > 0 ? 1 : 0.6), /* half-way up with a leap, so that it still looks like one */ low = new V3(this.spot.x + Math.sin(this.turn) * this.reach, Math.min(2.3, 0.75 + this.spot.y) + (lift < 0 ? Math.max(0, this.reach - 7) * 0.55 : (this.reach - 7) * 0.05) + Math.max(0, lift), this.spot.z + Math.cos(this.turn) * this.reach); // about the animal's own eye height, and never under water
       eye.lerp(low, u); eye.y = lerp(Math.sin(t) * a.far, low.y, smooth(0, 1, 1 - (1 - u) ** 1.35)); aim.lerp(new V3(this.spot.x, this.spot.y + lift, this.spot.z), smooth(0, 0.8, u));
     }
     c.position.copy(eye); this.aim.copy(aim); c.lookAt(aim); c.updateMatrixWorld();

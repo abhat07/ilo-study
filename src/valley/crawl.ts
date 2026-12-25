@@ -47,7 +47,7 @@ export class Crawler extends Mover {
 
   protected pose(cmd: Command) {
     const { names: N, joints: J } = this, id = cmd.idle ?? 1, u = this.phase, live = clamp(this.stride / 0.5 + abs(this.turn) * 4, 0, 1), heave = live * (u < PUSH ? sin((PI * u) / PUSH) ** 2 : 0), br = 0.5 + 0.5 * sin((this.time * TAU) / 6.5), off = (n: string, d: V) => { this.t[N[n]] = add(sub(J[N[n]].pos, J[J[N[n]].parent].pos), d); };
-    const lift = 0.055 * heave, pitch = 2.2 * D * live * (u < PUSH ? sin((PI * u) / PUSH) * cos((PI * u) / PUSH * 0.6) : 0), P = J[N.pelvis].pos, q = RZ(pitch); this.q[N.pelvis] = q; this.t[N.pelvis] = [P[0], P[1] + lift + 0.004 * br - SINK, 0];
+    const lift = 0.055 * heave, pitch = 2.2 * D * live * (u < PUSH ? sin((PI * u) / PUSH) * cos((PI * u) / PUSH * 0.6) : 0), P = J[N.pelvis].pos, { act } = this, q = qmul(RZ(pitch + act.bow), RX(act.roll)); this.q[N.pelvis] = q; this.t[N.pelvis] = [P[0], P[1] + lift + 0.004 * br - SINK, 0];
     off('throat', [0, -0.012 * max(0, sin((this.time * TAU) / 2.6)) * id, 0]);
     // the neck reaches forward with each pull and sinks as it rests
     const y = this.look.y + 0.10 * id * this.drift(5), p = this.look.p + 0.03 * id * this.drift(7) + 0.10 * heave - pitch * 0.6 + 0.03 * br;
@@ -58,7 +58,8 @@ export class Crawler extends Mover {
     for (let i = 1; i <= 3; i++) this.set(`tail${i}`, qmul(RY(0.07 * id * this.drift(4 - i * 0.3) + 0.05 * live * sin(TAU * (u - 0.1 * i))), RZ(-pitch * 0.5)));
     this.fk(); this.over = 0;
     this.legs.forEach((l, i) => {
-      const k = this.feet[i], c = this.toRoot(k.ball), rise = k.swing ? sin(PI * smooth(0, 1, k.u)) : 0, lag = k.swing ? sin(TAU * k.u) : 0, g = l.fore ? 1 : 0.8;
+      const k = this.feet[i], c = this.toRoot(k.ball), scoop = l.fore ? 0 : act.dig, turn = this.time * 0.55 + (l.side > 0 ? 0.5 : 0), rise = k.swing ? sin(PI * smooth(0, 1, k.u)) : scoop * max(0, sin(TAU * turn)), lag = k.swing ? sin(TAU * k.u) : scoop * cos(TAU * turn), g = l.fore ? 1 : 0.8;
+      c[0] -= 0.16 * scoop * cos(TAU * turn); c[2] += l.side * 0.10 * rise * scoop; // digging: one hind flipper after the other scoops sand and flings it back
       // it turns on the spot it is pressed to: reaching forward at the start of a push, trailing at the end
       const yaw = clamp((c[0] - l.rest[0]) * (l.fore ? 1.05 : 1.4), -0.6, 0.6), swing = qmul(RY(yaw * l.side), qmul(RX(-l.side * (0.20 * rise * g)), RZ(0.16 * rise)));
       const tip: V = [c[0], l.tip[1] - SINK * 0.6 + rise * (l.fore ? 0.20 : 0.10), c[2]], w = sub(tip, rot(swing, sub(l.tip, l.A))), [up, low, over] = solve(l, this.wp[N[l.n[0]]], w, rot(q, l.p0)); this.over = max(this.over, over);

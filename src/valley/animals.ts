@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import type { Command, Joint, Mover } from './motion';
+import { qmul, RY, type Command, type Joint, type Mover } from './motion';
 import { Walker } from './walk';
 import { CARCHARODONTOSAURUS, DIMETRODON, DIPLODOCUS, GALLIMIMUS, IGUANODON, PARASAUROLOPHUS, POLACANTHUS, PSITTACOSAURUS, QUETZALCOATLUS, SARCOSUCHUS, SINOSAUROPTERYX, SPINOSAURUS, STEGOSAURUS, STYRACOSAURUS, THERIZINOSAURUS, VELOCIRAPTOR, YUTYRANNUS } from './gaits';
 import { Walker4 } from './walk4';
@@ -319,7 +319,7 @@ export function copy(model: Model, seed: number): Body {
 }
 export function pose(a: Body) {
   const w = a.walker; a.bones.forEach((b, i) => { b.quaternion.fromArray(w.q[i]); b.position.fromArray(w.t[i]); b.scale.fromArray(w.s[i]); });
-  a.root.position.set(w.x, 0, w.z); a.root.rotation.y = w.h;
+  a.root.position.set(w.x, w.air, w.z); a.root.quaternion.fromArray(qmul(RY(w.h), w.lay));
 }
 export function aim(cam: THREE.PerspectiveCamera, [at, dir, far, fov]: View, w: Mover, target = new V3()) {
   target.fromArray(at).applyAxisAngle(UP, w.h).add(new V3(w.x, 0, w.z)); cam.position.fromArray(dir).normalize().multiplyScalar(far).applyAxisAngle(UP, w.h).add(target); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(target);
