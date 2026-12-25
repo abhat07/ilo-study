@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { capToExam, newCard } from '../src/engine/scheduler';
-import { nextItem, recordAttempt, reviewLeft, startSession } from '../src/engine/session';
+import { askable, nextItem, recordAttempt, reviewLeft, startSession } from '../src/engine/session';
 import { joinSubtopics, reviewable } from '../src/learn/points';
 import { daysToExam, learnUntil, parseDay, reviseShare } from '../src/plan/deadline';
 import { loadPlan } from '../src/plan/load';
@@ -134,6 +134,21 @@ describe('the exam is a hard deadline', () => {
     expect(plan.days[2].tasks.map((x) => [x.short, x.minutes])).toEqual([['GEN', 80]]);
   });
 
+  it('counts the questions a session has left without moving it on', async () => {
+    const d = await db();
+    const past = new Date(Date.now() - 86_400_000);
+    for (const id of ['x', 'y', 'z']) await d.put('items', item({ id, iloIds: [id], seenCount: 1, card: card(new Date(Date.now() - 9 * 86_400_000), past) }));
+    const ctx = await startSession('M', () => true);
+    await nextItem(ctx);
+    const before = structuredClone({ ...ctx, filter: undefined });
+    expect(await askable(ctx, 1)).toBe(1);
+    expect(await askable(ctx, 5)).toBe(2);
+    expect({ ...ctx, filter: undefined }).toEqual(before);
+    await nextItem(ctx);
+    await nextItem(ctx);
+    expect(await askable(ctx, 3)).toBe(0);
+  });
+
   it('a held-back review stops at its part of the day', async () => {
     const d = await db();
     const past = new Date(Date.now() - 86_400_000);
@@ -142,6 +157,7 @@ describe('the exam is a hard deadline', () => {
     ctx.limit = 2;
     const asked: string[] = [];
     for (let it = await nextItem(ctx); it; it = await nextItem(ctx)) {
+      if (!asked.length) expect(await askable(ctx, 3)).toBe(1); // three are due, two are today's part
       asked.push(it.id);
       await recordAttempt(ctx, it, 'r', 3, { by: 'ai', score: asked.length === 1 ? 0.2 : 1 }, 1);
     }

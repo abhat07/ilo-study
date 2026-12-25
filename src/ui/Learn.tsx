@@ -31,6 +31,9 @@ import { ComputerLine } from './Computer';
 import { WrappedCards } from './Wrapped';
 import { BossButton } from './Boss';
 import { Icon } from './Icon';
+import { Nudge, startMilestones } from './Milestone';
+import { nudgeFor, type Milestone } from '../valley/milestone';
+import { loadValley } from '../valley/state';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
 import { simpleFor, simpleStep, splitTerms } from '../learn/simple';
 import { builtTo, canRebuild, rebuildStart } from '../learn/buildUp';
@@ -81,6 +84,9 @@ function stepFor(fresh: Data, sec: LearnSection, asked: string[]) {
 
 export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: string }) {
   const [loadErr, setLoadErr] = useState('');
+  const [nudge, setNudge] = useState<Milestone>();
+  const nudgeAsked = useRef(false);
+  const stopping = useRef(false);
   const data = useLive(() => loadAll(moduleId, lectureId).catch((e) => { console.error(e); setLoadErr(e instanceof Error ? e.message : String(e)); return undefined; }), [lectureId]);
   const [mode, setMode] = useState<Mode>('loading');
   const [error, setError] = useState('');
@@ -107,7 +113,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     started.current = true;
     // with "Let my computer write lessons" on, missing lessons wait for the computer instead of the API
     if (!settings.waitForComputer()) ensure(data.lecture);
-    void loadGame().then((g) => (gameRef.current = g));
+    void loadGame().then((g) => { gameRef.current = g; void startMilestones(); });
   }, [data?.lecture?.id]);
 
   // end the study session when leaving
@@ -279,12 +285,27 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const canBack = trail.length > 0 && (mode !== 'step' || !step || trail.some((t) => data.sections.indexOf(t.sec) < data.sections.findIndex((s) => s.id === step.secId) || (t.sec.id === step.secId && t.k < step.index)));
   const peek = peekAt !== null ? trail[peekAt] : undefined;
 
+  const endLesson = async () => {
+    if (stopping.current || nudge) return;
+    stopping.current = true;
+    if (!nudgeAsked.current && (mode === 'step' || mode === 'quiz')) {
+      try {
+        const fresh = await loadAll(moduleId, lectureId);
+        const left = fresh.sections.flatMap((s) => liveItems(s, fresh.items)).filter((i) => !fresh.latest.has(i.id)).length; // retries aren't counted, so it never promises too many
+        const m = nudgeFor(await loadValley(), { asked: false, answered: ctxRef.current?.record.attemptIds.length ?? 0, left });
+        if (m) { nudgeAsked.current = true; stopping.current = false; setNudge(m); return; }
+      } catch { /* ending the lesson still works if the valley cannot load */ }
+    }
+    go(`/m/${moduleId}`);
+  };
+
   return (
     <div class="has-doodles learn-page">
       <TopBar title={title} back={`/m/${moduleId}`} study />
       <details class="lesson-map-disclosure"><summary>Lesson map</summary><LessonRail data={data} lecture={lecture} st={st!} currentId={current?.id} onOpen={(s) => { setReread(s); setMode('reread'); }} /></details>
       <div class="wrap">
-        <LessonHeader lecture={lecture} st={st!} current={current} data={data} />
+        <LessonHeader lecture={lecture} st={st!} current={current} data={data} onEnd={() => void endLesson()} />
+        {nudge && <Nudge m={nudge} onStay={() => { setNudge(undefined); }} onEnd={() => { setNudge(undefined); go(`/m/${moduleId}`); }} />}
 
         {mode === 'loading' && <div class="center muted"><Spinner /></div>}
         {mode === 'waiting' && (
@@ -360,6 +381,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             onAnswered={onAnswered}
             onNext={() => void askNext()}
             onXp={() => {}}
+            milestone
             nextLabel={nextLabel}
             looked={looked}
           />
@@ -408,14 +430,14 @@ function RebuildDiagram({ visual }: { visual: LearnSection['visual'] }) {
   );
 }
 
-function LessonHeader({ lecture, st, current, data }: { lecture: Lecture; st: ReturnType<typeof lectureState>; current: LearnSection | null; data: Data }) {
+function LessonHeader({ lecture, st, current, data, onEnd }: { lecture: Lecture; st: ReturnType<typeof lectureState>; current: LearnSection | null; data: Data; onEnd: () => void }) {
   const idx = current ? data.sections.findIndex((s) => s.id === current.id) + 1 : data.sections.length;
   const mins = lectureMinutes(lecture, data.sections, data.items, data.latest, data.pace, data.allSections);
   return (
     <div class="session-top small muted">
       <Bar value={st.frac} thin />
       <span>{st.done ? 'Complete' : `Section ${Math.max(1, idx)} of ${st.expected} · ≈ ${fmtMin(mins.left)} left`}</span>
-      <button class="btn sm" onClick={() => go(`/m/${lecture.moduleId}`)}>End</button>
+      <button class="btn sm" onClick={onEnd}>End</button>
     </div>
   );
 }

@@ -659,6 +659,7 @@ one. It is marked as the same question; needing the mistake shown to you counts 
 
 A module review runs until everything due today is done. Mixed sessions aim for **15 minutes or 24 questions**. Both then show a summary: answered, % correct, mastery changes per
 ILO, over- and under-confidence split by question type, and the next review due.
+After each marked answer, a small bar shows progress to the next level or 500 XP animal; ending a session or lesson can offer one short nudge when it is within about three answers.
 
 ### Colour choices and study screens
 

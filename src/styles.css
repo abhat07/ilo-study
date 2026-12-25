@@ -295,6 +295,21 @@ label.field { display: block; font-weight: 600; font-size: var(--fs-callout); ma
 .bar { height: 8px; background: var(--fill); border-radius: 99px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--brand); border-radius: 99px; transition: width 0.6s cubic-bezier(.2,.8,.2,1); }
 .bar.thin { height: 5px; }
+.milestone-slot { min-height: 58px; margin: 7px 0 2px; }
+.milestone-line { display: flex; align-items: center; gap: 9px; }
+.milestone-row .milestone-answers { margin-left: auto; color: var(--muted); font-size: 11px; }
+.milestone-row .reward-picture { width: 42px; height: 28px; }
+.milestone-row .reward-copy { flex: 1; min-width: 0; }
+.milestone-row .reward-copy b { font-size: 13px; font-weight: 600; }
+.milestone-row > .bar, .milestone-earned > .bar { display: block; margin-top: 5px; }
+.milestone-then { display: block; color: var(--muted); font-size: 11px; margin: 4px 0 0 51px; }
+.milestone-earned .bar { margin-bottom: 4px; }
+.milestone-earned small { color: var(--muted); font-size: 11px; }
+dialog.milestone-dialog { width: min(400px, calc(100vw - 32px)); }
+dialog.milestone-dialog h2 { font: 400 22px var(--font-serif); margin-bottom: 14px; }
+.milestone-dialog .row { justify-content: flex-end; margin-top: 18px; }
+dialog.milestone-dialog .btn { flex: none; }
+@media (prefers-reduced-motion: reduce) { .milestone-slot .bar > span { transition: none; } }
 
 /* ============ Home ============ */
 .hero { position: relative; border-radius: var(--radius); padding: 18px 18px; color: var(--ink); margin: 6px 0 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); animation: rise 0.25s ease both; }

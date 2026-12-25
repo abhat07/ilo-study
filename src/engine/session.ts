@@ -261,6 +261,15 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   return it;
 }
 
+/** How many questions this session would ask after the one on screen, up to `max`: picked on a copy, so the session itself doesn't move. */
+export async function askable(ctx: SessionCtx, max: number): Promise<number> {
+  const copy: SessionCtx = { ...ctx, served: [...ctx.served], reread: [...(ctx.reread ?? [])], paired: { ...ctx.paired } };
+  if (ctx.review) max = Math.min(max, (ctx.left ?? 1) - 1); // left already keeps to the day's limit
+  let n = 0;
+  while (n < max && await nextItem(copy)) n++;
+  return n;
+}
+
 /** Module review: what is still to do, from what's stored now (answering a point moves it past today). */
 export async function reviewLeft(ctx: SessionCtx): Promise<number> {
   const items = (await byModule('items', ctx.record.moduleId)).filter(ctx.filter ?? (() => true));

@@ -27,6 +27,7 @@ import { HelpChat } from './HelpChat';
 import { ModContext, ModTag, praise, themeFor, themeStyle, toast } from './fun';
 import { xpForAttempt } from '../engine/game';
 import { Icon, type IconName } from './Icon';
+import { MilestoneBar } from './Milestone';
 
 export const TYPE_LABEL: Record<Item['type'], string> = {
   mcq: 'Choose one',
@@ -55,6 +56,7 @@ export function QuestionCard(props: {
   looked?: boolean;
   /** never offer "add to your last answer" (boss fights test full recall) */
   noAddOn?: boolean;
+  milestone?: boolean;
   /** look back at a question already answered: opens on its mark, records nothing */
   review?: { attempt: Attempt; mark: MarkDetail };
 }) {
@@ -229,7 +231,7 @@ export function QuestionCard(props: {
   keys.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null;
     // keys belong to the help chat, shortcuts, or the lesson steps you went back to (this card is hidden then)
-    if (el?.closest('.help-panel, .calc') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek')) return;
+    if (el?.closest('.help-panel, .calc') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek') || document.querySelector('dialog[open]')) return;
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     if (phase === 'answer') {
       if (confirming) {
@@ -348,7 +350,7 @@ export function QuestionCard(props: {
           {pending && <div class="small muted"><Spinner /> {pending === 'rest' ? 'Writing the checklist and model answer…' : 'A stronger marker is double-checking this mark…'}</div>}
           {checkedFrom && rewrites === 0 && <div class="small notice">A stronger marker checked this and changed it from {checkedFrom.exam ? examText(checkedFrom.exam) : `${Math.round(checkedFrom.score * 100)}%`} to {mark.exam ? examText(mark.exam) : `${Math.round(mark.score * 100)}%`}. The new mark is the one that counts.{mark.changeReason && <> <b>Why:</b> {mark.changeReason}</>}</div>}
           <Feedback key={rewrites} item={item} mark={mark} attempt={rewrites > 0 ? { ...attempt, response: rewriteText } : attempt} order={order} opts={opts} choice={choice} picks={picks} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
-            practice={rewrites > 0} onRewrite={item.type === 'short' && mark.by === 'ai' && !pending ? () => setRewriting(true) : undefined} />
+            practice={rewrites > 0} milestone={props.milestone && !review && !rewriting} onRewrite={item.type === 'short' && mark.by === 'ai' && !pending ? () => setRewriting(true) : undefined} />
         </>))}
       </div>
       <div class="lesson-step-tools"><HelpChat
@@ -464,7 +466,7 @@ function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: Ses
   );
 }
 
-function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; opts: number[]; choice: number | null; picks: number[]; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string; practice?: boolean; onRewrite?: () => void }) {
+function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order: string[]; opts: number[]; choice: number | null; picks: number[]; ctx: SessionCtx; onNext: () => void; onXp: () => void; nextLabel?: string; practice?: boolean; milestone?: boolean; onRewrite?: () => void }) {
   const { item, mark, attempt } = props;
   const xp = xpForAttempt(attempt);
   const [disputing, setDisputing] = useState(false);
@@ -522,6 +524,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   return (
     <div class="stack">
       <div class={'verdict ' + v.cls}>{v.txt}{item.type === 'short' && now.by === 'ai' && now.marks && ` · ${now.marks.got}/${now.marks.of} marks`}{!props.practice && <span class="xp-chip" title={xp.parts.map((p) => `${p.label} +${p.xp}`).join(' · ')}>+{xp.total} XP</span>}</div>
+      {props.milestone && !props.practice && <MilestoneBar />}
       {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You had some help before answering, so this counts as half evidence and comes back a little sooner.</div>}
 
       {!props.practice && attempt.confidence >= 3 && now.score < 0.5 && (

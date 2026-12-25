@@ -11,7 +11,7 @@ import { settings } from '../settings';
 import { daysToExam } from '../plan/deadline';
 import { examDate } from '../plan/store';
 import { loadTarget } from '../plan/target';
-import { SESSION_TARGET_MS, endSession, nextItem, reviewLeft, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
+import { SESSION_TARGET_MS, askable, endSession, nextItem, reviewLeft, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go } from './common';
 import { syncNow } from '../sync/sync';
 import { confetti, toast } from './fun';
@@ -19,6 +19,9 @@ import { achievements, loadGame, type GameState } from '../engine/game';
 import { QuestionCard } from './QuestionCard';
 import { FixIt } from './FixIt';
 import { Icon } from './Icon';
+import { Nudge, startMilestones } from './Milestone';
+import { nudgeFor, type Milestone } from '../valley/milestone';
+import { loadValley } from '../valley/state';
 
 type Phase = 'loading' | 'question' | 'empty' | 'summary';
 
@@ -42,6 +45,9 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   const lastRef = useRef<Done | null>(null);
   const [prev, setPrev] = useState<Done | null>(null);
   const [looking, setLooking] = useState<Done | null>(null);
+  const [nudge, setNudge] = useState<Milestone>();
+  const nudgeAsked = useRef(false);
+  const stopping = useRef(false);
   const [title, setTitle] = useState(lectureId ? 'Recap' : review ? 'Review' : 'Session');
   const celebrate = async () => {
     const before = gameRef.current;
@@ -78,6 +84,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
         if (lec) setTitle(`Recap · ${lec.number ? 'L' + lec.number + ' ' : ''}${lec.title}`);
       }
       gameRef.current = await loadGame();
+      void startMilestones();
       startXp.current = gameRef.current.xp;
       // recap: only this lecture's questions you have already met
       const started = await startedSections();
@@ -159,9 +166,24 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   };
 
   const stop = async () => {
+    if (stopping.current || nudge) return;
+    stopping.current = true;
     const ctx = ctxRef.current;
     if (!ctx || ctx.record.attemptIds.length === 0) return go(lectureId ? `/m/${moduleId}` : '/');
-    await finish();
+    if (!nudgeAsked.current) {
+      try {
+        const v = await loadValley(), o = { asked: false, answered: ctx.record.attemptIds.length };
+        const m = nudgeFor(v, o) && nudgeFor(v, { ...o, left: await askable(ctx, 3) + (lastRef.current ? 0 : 1) }); // plus the one on screen, if it isn't answered yet
+        if (m) { nudgeAsked.current = true; stopping.current = false; setNudge(m); return; }
+      } catch { /* ending the session still works if the valley cannot load */ }
+    }
+    try { await finish(); } finally { stopping.current = false; }
+  };
+
+  const endNudge = async (end: boolean) => {
+    setNudge(undefined);
+    if (end) { stopping.current = true; try { await finish(); } finally { stopping.current = false; } }
+    else if (lastRef.current) await next();
   };
 
   const elapsed = ctxRef.current ? now - ctxRef.current.record.startedAt : 0;
@@ -174,6 +196,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   return (
     <div class="has-doodles">
       <TopBar title={title} back={lectureId ? `/m/${moduleId}` : '/'} study />
+      {nudge && <Nudge m={nudge} onStay={() => void endNudge(false)} onEnd={() => void endNudge(true)} />}
       <div class="wrap">
         <div class="session-top small muted">
           <Bar value={left === undefined ? elapsed / SESSION_TARGET_MS : answered / Math.max(1, answered + left)} thin />
@@ -198,7 +221,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
           <FixIt key={item.id} item={item} onDone={() => setFixedFor(ctxRef.current!.served.length)} />
         )}
         {item && phase === 'question' && ctxRef.current && (!fixing || looking) && (
-          <QuestionCard key={looking ? 'mark-' + looking.item.id : `${item.id}:${ctxRef.current.served.length}`} ctx={ctxRef.current} item={looking ? looking.item : item} ilos={ilos} onAnswered={onAnswered} onNext={looking ? () => setLooking(null) : next} onXp={celebrate}
+          <QuestionCard key={looking ? 'mark-' + looking.item.id : `${item.id}:${ctxRef.current.served.length}`} ctx={ctxRef.current} item={looking ? looking.item : item} ilos={ilos} onAnswered={onAnswered} onNext={looking ? () => setLooking(null) : next} onXp={celebrate} milestone={!looking}
             review={looking ? { attempt: looking.attempt, mark: looking.mark } : undefined}
             tags={ctxRef.current?.paired?.[item.id] ? [{ icon: 'shuffle', text: `often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
         )}
