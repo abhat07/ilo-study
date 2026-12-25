@@ -10,6 +10,7 @@ import type { Attempt } from '../src/types';
 import { LANDMARKS, READY } from '../src/valley/ready';
 import { eventsFor } from '../src/valley/seasons';
 import { SPECIES } from '../src/valley/species';
+import { KINDS } from '../src/valley/animals';
 import { ANIMALS, choosePick, countsOf, loadValley, newsFor, offerId, offersFor, ranked, recordFinishedLectures, START_KEY, XP_STEP, xpPick, type Rec } from '../src/valley/state';
 import { Glider, Herd, homesFor } from '../src/valley/herd';
 import * as world from '../src/valley/world';
@@ -51,6 +52,9 @@ describe('what can be earned', () => {
   });
   it('only the land animals are called dinosaurs, not the sea and sky ones or the Tanystropheus', () => {
     for (const a of ANIMALS) expect(/^Dinosaur/.test(a.group), a.id).toBe(home(a.id) === 'GEN' || a.id === 'spinosaurus');
+  });
+  it('every animal has a still or walking pose in the fact file model', () => {
+    for (const a of ANIMALS) expect(KINDS[a.id]?.moves.Walk || KINDS[a.id]?.moves.Stop, a.id).toBeTruthy();
   });
 });
 

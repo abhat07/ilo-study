@@ -4,8 +4,9 @@ import { Icon } from './Icon';
 import { stillOf } from './ValleyPick';
 import { animalFor } from '../valley/state';
 
-export function RewardRow({ what, note, need, animal, progress, path }: NextReward) {
+export function RewardRow({ what, note, need, animal, progress, path, onOpen }: NextReward & { onOpen?: (id: string) => void }) {
   const body = <><span class="reward-picture">{animal ? <img src={stillOf(animal)} alt="" /> : <Icon name="valley" size={18} />}</span><span class="reward-copy"><b>{what}</b><small>{need}</small>{progress !== undefined && <i class="reward-progress" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%` }} /></i>}</span><small class="reward-note">{note}</small></>;
+  if (animal && onOpen) return <button type="button" class="reward-row" aria-haspopup="dialog" onClick={() => onOpen(animal)}>{body}</button>;
   return path ? <a class="reward-row" href={path}>{body}</a> : <div class="reward-row">{body}</div>;
 }
 
@@ -16,10 +17,13 @@ const arrivalDate = (at: number, now: number) => {
   return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? d.toLocaleDateString('en-GB', { weekday: 'long' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
-export function NewArrivals({ state }: { state: ValleyState }) {
-  return <section class="reward-list"><h2>New in your valley</h2>{state.recent.length ? state.recent.map((r) => <a class="reward-row" href="#/valley" key={r.key}><span class="reward-picture">{animalFor(r.id) ? <img src={stillOf(r.id)} alt="" /> : <Icon name="valley" size={18} />}</span><span class="reward-copy"><b>{r.name}</b><small>{r.how}</small></span><small class="reward-note">{arrivalDate(r.at, Date.now())}</small></a>) : <p class="muted">No animals yet. Finish a lecture and its animal moves in.</p>}</section>;
+export function NewArrivals({ state, onOpen }: { state: ValleyState; onOpen?: (id: string) => void }) {
+  return <section class="reward-list"><h2>New in your valley</h2>{state.recent.length ? state.recent.map((r) => {
+    const animal = animalFor(r.id), body = <><span class="reward-picture">{animal ? <img src={stillOf(r.id)} alt="" /> : <Icon name="valley" size={18} />}</span><span class="reward-copy"><b>{r.name}</b><small>{r.how}</small></span><small class="reward-note">{arrivalDate(r.at, Date.now())}</small></>;
+    return animal && onOpen ? <button type="button" class="reward-row" aria-haspopup="dialog" key={r.key} onClick={() => onOpen(r.id)}>{body}</button> : <a class="reward-row" href="#/valley" key={r.key}>{body}</a>;
+  }) : <p class="muted">No animals yet. Finish a lecture and its animal moves in.</p>}</section>;
 }
 
-export function ComingNext({ rewards }: { rewards: NextReward[] }) {
-  return <section class="reward-list"><h2>Coming next <a class="reward-see-all" href="#/valley/next">See all</a></h2>{rewards.length ? rewards.slice(0, 3).map(({ key, ...r }) => <RewardRow key={key} {...r} path={r.path ?? '#/valley/next'} />) : <p class="muted">No rewards to earn just now.</p>}</section>;
+export function ComingNext({ rewards, onOpen }: { rewards: NextReward[]; onOpen?: (id: string) => void }) {
+  return <section class="reward-list"><h2>Coming next <a class="reward-see-all" href="#/valley/next">See all</a></h2>{rewards.length ? rewards.slice(0, 3).map(({ key, ...r }) => <RewardRow key={key} {...r} path={r.path ?? '#/valley/next'} onOpen={onOpen} />) : <p class="muted">No rewards to earn just now.</p>}</section>;
 }

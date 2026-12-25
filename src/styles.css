@@ -70,6 +70,7 @@
 .reward-see-all { color: var(--muted); font-size: var(--fs-footnote); font-weight: 400; text-decoration: none; }
 .reward-see-all:hover { color: var(--brand); }
 .reward-row { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 3px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+button.reward-row { width: 100%; border-top: 0; border-right: 0; border-left: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .reward-picture { width: 54px; height: 36px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 5px; background: var(--fill); color: var(--muted); }
 .reward-picture img { width: 100%; height: 100%; object-fit: cover; }
 .reward-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -79,7 +80,7 @@
 .reward-progress { display: block; height: 3px; margin-top: 2px; overflow: hidden; border-radius: 3px; background: var(--line); }
 .reward-progress i { display: block; height: 100%; background: var(--brand); }
 .reward-row:hover { background: var(--fill); }
-@media (max-height: 719px) { .home-rewards .reward-list > .reward-row:nth-of-type(3) { display: none; } }
+@media (max-height: 719px) { .home-rewards .reward-list > .reward-row ~ .reward-row ~ .reward-row { display: none; } }
 .home-columns h2 { font-size: var(--fs-headline); margin: 0 0 4px; }
 .home-row { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 10px 2px; color: var(--ink); text-decoration: none; }
 .home-row > span:last-child { white-space: nowrap; color: var(--muted); }
@@ -810,6 +811,7 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .wk-days i { font-style: normal; font-size: var(--fs-caption); font-weight: 700; }
 .wk-arrivals { margin-top: 8px; }
 .wk-arrival { display: inline-flex; flex-direction: column; align-items: center; width: 64px; text-align: center; }
+button.wk-arrival { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .wk-arrival img { width: 60px; height: 40px; object-fit: cover; border-radius: 6px; }
 .wk-arrival small { font-size: var(--fs-caption); line-height: 1.1; color: var(--muted); }
 
@@ -1027,9 +1029,9 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .valley-panel h2:not(:first-of-type), .valley-more h2 { margin-top: 18px; }
 .valley-notes { margin: 6px 0 10px; padding-left: 22px; }
 .valley-notes li { margin-bottom: 8px; }
-.valley-page dl, .valley-plain dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: var(--fs-footnote); }
-.valley-page dt, .valley-plain dt { color: var(--muted); }
-.valley-page dd, .valley-plain dd { margin: 0; }
+.valley-page dl, .valley-plain dl, .valley-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: var(--fs-footnote); }
+.valley-page dt, .valley-plain dt, .valley-dialog dt { color: var(--muted); }
+.valley-page dd, .valley-plain dd, .valley-dialog dd { margin: 0; }
 .valley-close { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); cursor: pointer; }
 .valley-close:hover, .valley-row:hover { background: var(--fill); }
 .valley-row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 6px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
@@ -1038,6 +1040,17 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .valley-row small { color: var(--muted); }
 .valley-page button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .valley-dialog { width: min(860px, calc(100vw - 32px)); max-height: 90vh; margin: auto; padding: 20px; overflow: auto; color: var(--ink); background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.valley-dialog.dino-file { width: min(720px, calc(100vw - 32px)); }
+.dino-file h2 { margin: 0 40px 10px 0; }
+.dino-stage { position: relative; width: 100%; aspect-ratio: 3 / 2; max-height: 46vh; overflow: hidden; border-radius: var(--radius-control); background: #d8d2c5; }
+.dino-stage > img, .dino-model, .dino-model canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dino-stage > img { object-fit: contain; object-position: center; }
+.dino-stage > img.hidden { visibility: hidden; }
+.dino-model canvas { display: block; cursor: grab; touch-action: none; }
+.dino-model canvas:active { cursor: grabbing; }
+.dino-model canvas:focus-visible { outline: 2px solid var(--brand); outline-offset: -4px; }
+.dino-file p { margin: 6px 0; }
+.dino-file .dino-caption { min-height: 1.4em; margin: 5px 0 8px; color: var(--muted); font-size: var(--fs-footnote); }
 .valley-dialog::backdrop { background: rgba(0, 0, 0, 0.42); }
 .valley-offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 .valley-offer { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }

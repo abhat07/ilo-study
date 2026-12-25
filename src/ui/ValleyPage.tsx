@@ -12,6 +12,7 @@ import { EmptyState, PageTitle } from './EmptyState';
 import { Icon } from './Icon';
 import { stillOf, ValleyPick } from './ValleyPick';
 import { RewardRow } from './ValleyRewards';
+import { DinoFile, SpeciesFacts } from './DinoFile';
 
 const PLACES = ['Forest', 'River bend', 'Plain', 'Coast'], EMPTY = 'No animals yet. Finish a lecture and its animal moves in.';
 type Panel = { kind: 'list' } | { kind: 'next' } | { kind: 'animal' | 'place'; id: string } | undefined;
@@ -41,6 +42,7 @@ function World({ state, next, openNext }: { state?: ValleyState; next: NextRewar
   const [scene, setScene] = useState<Valley & { homesFor: typeof import('../valley/scene').homesFor }>();
   const [error, setError] = useState<'' | 'import' | 'open'>(''), [attempt, setAttempt] = useState(0);
   const [panel, setPanel] = useState<Panel>(openNext ? { kind: 'next' } : undefined);
+  const [openDino, setOpenDino] = useState<string>();
   useEffect(() => { if (openNext) setPanel({ kind: 'next' }); }, [openNext]);
   const ready = !!state;
 
@@ -111,8 +113,9 @@ function World({ state, next, openNext }: { state?: ValleyState; next: NextRewar
         </div>
         {panel && <aside class="valley-card valley-panel" aria-live={panel.kind === 'list' ? undefined : 'polite'}>
           <button class="valley-close" aria-label={panel.kind === 'list' ? 'Close the list' : 'Back to the valley'} onClick={close}><Icon name="close" /></button>
-          {panel.kind === 'list' ? <Who state={state} visit={(id) => { setPanel(undefined); scene.visit(id); }} place={place} /> : panel.kind === 'next' ? <NextPanel state={state} next={next} /> : <Facts state={state} panel={panel} />}
+          {panel.kind === 'list' ? <Who state={state} visit={(id) => { setPanel(undefined); scene.visit(id); }} place={place} /> : panel.kind === 'next' ? <NextPanel state={state} next={next} onOpen={(id) => { scene.run(false); setOpenDino(id); }} /> : <Facts state={state} panel={panel} />}
         </aside>}
+        {openDino && <DinoFile id={openDino} count={countIn(state)(openDino)} onClose={() => { setOpenDino(undefined); scene.run(); }} />}
       </>}
       <div class={'valley-cover' + (scene ? ' gone' : '')} aria-hidden={!!scene} role="status">
         {error ? (
@@ -139,12 +142,8 @@ function Facts({ state, panel }: { state: ValleyState; panel: { kind: 'animal' |
 }
 
 function AnimalFacts({ o, drawn }: { o: ValleyState['owned'][number]; drawn?: boolean }) {
-  const a = o.animal;
   return <>
-    <p class="muted">{a.group}</p>
-    <p>{a.fact}</p>
-    {a.herd && <p>{a.herd}</p>}
-    <dl><dt>Lived</dt><dd>{a.era}</dd><dt>Found</dt><dd>{a.found}</dd><dt>In your valley</dt><dd>{o.count}{drawn && o.count > a.room ? ` (${a.room} shown)` : ''}</dd></dl>
+    <SpeciesFacts a={o.animal}><dt>In your valley</dt><dd>{o.count}{drawn && o.count > o.animal.room ? ` (${o.animal.room} shown)` : ''}</dd></SpeciesFacts>
     <p class="muted small">How it came: {o.how.join(', ')}</p>
   </>;
 }
@@ -190,19 +189,21 @@ function More({ state }: { state: ValleyState }) {
 
 /** The same animals without 3D. */
 function Pictures({ state, next }: { state: ValleyState; next: NextReward[] }) {
+  const [openDino, setOpenDino] = useState<string>();
   return (
     <div class="wrap valley-plain">
       <PageTitle title="Your valley" sub="This browser can't show 3D, so here are your animals as pictures." />
       <ValleyPick state={state} />
-      <NextPanel state={state} next={next} />
+      <NextPanel state={state} next={next} onOpen={setOpenDino} />
       {!state.creatures && !state.places.length && <EmptyState icon="valley" text={EMPTY} />}
       {state.owned.map((o) => <article key={o.animal.id}><img src={stillOf(o.animal.id)} alt="" /><div><h2>{o.animal.name}</h2><AnimalFacts o={o} /></div></article>)}
       {state.places.map((p) => <article key={p.place.id}><div><h2>{p.place.name}</h2><p>{p.place.fact}</p><p class="muted small">How it came: {p.how}</p></div></article>)}
       <section class="valley-more"><More state={state} /></section>
+      {openDino && <DinoFile id={openDino} count={countIn(state)(openDino)} onClose={() => setOpenDino(undefined)} />}
     </div>
   );
 }
 
-function NextPanel({ state, next }: { state: ValleyState; next: NextReward[] }) {
-  return <section class="valley-next-rewards"><h2>Next rewards</h2>{state.toNext === undefined && <p class="muted small">Your valley is full, so new rewards wait until there is room</p>}{next.map(({ key, ...r }) => <RewardRow key={key} {...r} />)}{!next.length && <p class="muted small">No rewards to earn just now.</p>}</section>;
+function NextPanel({ state, next, onOpen }: { state: ValleyState; next: NextReward[]; onOpen: (id: string) => void }) {
+  return <section class="valley-next-rewards"><h2>Next rewards</h2>{state.toNext === undefined && <p class="muted small">Your valley is full, so new rewards wait until there is room</p>}{next.map(({ key, ...r }) => <RewardRow key={key} {...r} onOpen={onOpen} />)}{!next.length && <p class="muted small">No rewards to earn just now.</p>}</section>;
 }

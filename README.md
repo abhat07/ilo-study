@@ -688,6 +688,7 @@ can drift. The rules reward good learning:
 A Mesozoic valley in 3D that fills with animals as you study. The land is complete from the first day; you earn who
 lives in it. There are 30 kinds of animal so far, each with one true fact. Click one to follow it and read about it.
 Home shows recent arrivals and the closest rewards. **Next rewards** on this page lists every unsaved reward in order, with what earns it and an estimate of the work.
+Click a named animal in Home's reward lists, the week report or **Next rewards** to open its fact file, with a 3D model you can turn. The model needs a connection the first time you open each animal.
 
 * **Lectures.** Each lecture you finish brings an animal, and every third one of a module a rare kind while
   there are any you don't have. One module's lectures use the other's places when its own are full. Lectures finished

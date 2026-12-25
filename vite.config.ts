@@ -32,7 +32,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,mjs,wasm,webp}'],
         // The valley's 3D code, textures and models (about 20 MB) stay out of the install; they are kept the first time it opens.
-        globIgnores: ['**/{scene,layout.worker}-*.js', '**/*-{colour,normal}-*.webp'],
+        // `pictures` is the build's name for what the valley and the fact file share, three.js included: check dist/sw.js if either gains an import.
+        globIgnores: ['**/{scene,look,pictures,layout.worker}-*.js', '**/*-{colour,normal}-*.webp'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         // OCR engine and language data are fetched from jsDelivr on first OCR use; keep a copy for offline.
         clientsClaim: true, // the very first visit is kept for offline too, without needing a reload; new versions still apply only on Home (main.tsx)
@@ -43,7 +44,7 @@ export default defineConfig({
             options: { cacheName: 'ocr-assets', expiration: { maxEntries: 20 } },
           },
           {
-            urlPattern: /\/assets\/((scene|layout\.worker)-[^/]+\.js|[^/]+\.(glb|webp))$/,
+            urlPattern: /\/assets\/((scene|look|pictures|layout\.worker)-[^/]+\.js|[^/]+\.(glb|webp))$/,
             handler: 'CacheFirst',
             // names carry a hash, so a kept file is never out of date; a release adds only the files it changed
             options: { cacheName: 'valley', expiration: { maxEntries: 120, purgeOnQuotaError: true } },
