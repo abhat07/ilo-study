@@ -17,7 +17,8 @@ const factorial = (n: number) => {
  *  and brackets left open at the end are closed. Throws on anything else. */
 export function calc(src: string, ans = 0): number {
   if (/[\d.]\s+[\d.]/.test(src)) throw new Error('missing sign between numbers'); // "2 3" is a typo, not 23
-  const s = src.replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/√/g, 'sqrt').replace(/π/g, 'pi').replace(/\s+/g, '');
+  const s = src.replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/√/g, 'sqrt').replace(/π/g, 'pi').replace(/\s+/g, '')
+    .replace(/x(?!p\()/gi, '*'); // the letter x multiplies, except in "exp("
   let i = 0;
   const eat = (c: string) => (s[i] === c ? (i++, true) : false);
   let pct = false; // the term just read was a bare "10%"
@@ -159,6 +160,7 @@ export function Calc() {
       : e.key === 'Escape' ? clear
       : e.key === 'Backspace' ? back
       : e.key === '*' ? () => put('×')
+      : /^x$/i.test(e.key) && !/e$/i.test(box.current!.value.slice(0, box.current!.selectionStart!)) ? () => put('×') // after an e it may be "exp(": calc() decides
       : e.key === '/' ? () => put('÷')
       : e.key.length === 1 ? () => put(e.key) : null;
     if (act) { e.preventDefault(); act(); }

@@ -40,6 +40,13 @@ describe('side calculator', () => {
     expect(calc('2*(1+3')).toBe(8);
     expect(calc('√(4')).toBe(2);
   });
+  it('reads the letter x as multiply, but not the one in exp(', () => {
+    expect(calc('2x3')).toBe(6);
+    expect(calc('2 X 3')).toBe(6);
+    expect(calc('ex2')).toBeCloseTo(2 * Math.E);
+    expect(calc('expi')).toBeCloseTo(Math.E * Math.PI);
+    expect(calc('2xexp(1)')).toBeCloseTo(2 * Math.E);
+  });
   it('rejects anything else', () => {
     for (const bad of ['', '2+', '(', '()', '1)', 'alert(1)', '2 3', '1.2.3', 'sqrt 4', '2E', 'E3', '(-1)!', '1.5!']) expect(() => calc(bad), bad).toThrow();
   });
