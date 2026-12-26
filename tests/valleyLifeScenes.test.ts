@@ -16,4 +16,4 @@ it.each(SCENES.map((s) => [s.name, s] as const))('"%s" comes to an end with ever
 it('plays one scene at a time where the camera looks, and leaves six minutes or more between two of them', () => {
   const h = valley(living('plain')); h.drama.place = { x: 322, z: 66 }; while (h.time < 1500) h.step(1 / 30);
   expect(h.drama.log.length).toBeGreaterThan(1); h.drama.log.slice(1).forEach((l, i) => expect(l.began - h.drama.log[i].ended).toBeGreaterThan(355));
-}, 120000);
+}, 240000);

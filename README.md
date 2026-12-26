@@ -728,13 +728,26 @@ stops at different times, and keeps clear of other animals, plants and water. Ea
 for herds is: good for Parasaurolophus and long-necked dinosaurs, fair for Styracosaurus (one bone bed) and Gallimimus
 (mostly from its close relatives), partly a guess for Psittacosaurus (only young ones found together), weak for Triceratops, and only a guess for Ichthyosaurus.
 
-**What they do** (`habits.ts`, timing in `doings.ts`). Besides walking, swimming and flying, every kind has two or three
-things it does, and the first is its own: the Ichthyosaurus breaches, the Diplodocus cracks its tail, the Dimetrodon does
-push-ups, the Parasaurolophus trumpets and the herd answers. Two Velociraptors play-fight and two Sinosauropteryx chase each
-other. Six kinds leave their path to visit the water (`VISITS` in `world.ts`): some drink, the Baryonyx and Spinosaurus fish,
-and the Sarcosuchus slides in, swims and climbs out again. The animal you follow usually does something within ten seconds; its own act can take longer if it must reach the water first.
-Nothing starts in the first 15 seconds. Much of this is informed guesswork from living relatives, as behaviour rarely
-fossilises. A new kind can't pass the tests (`valleyHabits.test.ts`) until it has acts of its own.
+**What they do.** Every animal has a day of its own: it feeds, walks, stops to look about, grooms, calls, keeps company and
+rests. `life.ts` gives each kind a way of life (grazer, browser, hunter, wader, swimmer, flyer and so on) and what is
+different about it; a note there says why, and whether that is known, likely or a guess. `habits.ts` holds the acts,
+`doings.ts` chooses the next one, and `quiet.ts` adds the small things underneath, such as a tail flick or a shift of weight.
+Each kind still has two or more acts that are its own: the Ichthyosaurus breaches, the Diplodocus cracks its tail, the
+Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
+
+* **Stops** (`stays.ts`). They keep to their paths, but stop a little inside them, somewhere different each time and facing
+  their own way. Some lie down to rest, though never a whole group of three or more at once, nor with a hunter in sight.
+* **Water.** Some kinds leave their path to visit it (`VISITS` in `world.ts`): to drink, to fish or, for the Sarcosuchus, to
+  slide in and swim.
+* **Each other** (`scenes.ts`). Animals look up at a hunter or at something big going by. Now and then a larger scene plays:
+  a hunter comes to drink or walks past and the herd bunches up, or two Triceratops lock horns. One scene at a time, and
+  nothing is ever hurt.
+* **Small life** (`small.ts`, `splash.ts`). Insects over the water, flocks far off, a fish that leaps, dust and falling leaves.
+* **At night** those that sleep rest a little more, but the valley is never still.
+
+The animal you follow does something within five seconds. Nothing starts in the first 15 seconds. Much of this is informed
+guesswork from living relatives, as behaviour rarely fossilises. A new kind needs an entry in `LIFE` and two acts of its own;
+the tests (`valleyLife.test.ts`, `valleyHabits.test.ts`) fail until it has them.
 
 **Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open. There
 are no buttons for light or for pausing. If the computer is set to reduce motion, the valley stays still.
