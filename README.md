@@ -762,6 +762,9 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
   further it travels through the water (`brine.ts`), the same for the sea bed, the rocks and the animals, though animals are kept a little
   clearer. Five shoals of small fish circle there (`shoals.ts`); they are scenery, not animals to earn. Each sea animal has
   its own stretch of water and depth (`dive` on its route in `world.ts`), and comes up to breathe.
+  The river, marsh and lagoon are clear to the bed too: brown like tea in the river and marsh, pale green in the lagoon
+  (`stained` in `brine.ts`). The river runs out over a fan of sand with bars and one deeper channel (`mouth` in `world.ts`), and fades
+  into the sea in drifting wisps. Trees more than 250 m away are left out of the reflection, for speed.
 * **Stops** (`stays.ts`). They keep to their paths, but stop a little inside them, somewhere different each time and facing
   their own way. Some lie down to rest, though never a whole group of three or more at once, nor with a hunter in sight.
 * **Spread out.** In the forest each kind has its own long trail (`trail` in `world.ts`) that passes the clearing and goes off
