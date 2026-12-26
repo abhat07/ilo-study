@@ -1,6 +1,6 @@
 /** Every valley reward still to earn, closest first. Worked out from the same rules that save them (state.ts); nothing here is stored. */
 import { ensureModules } from '../db';
-import { DAILY_GOAL, dayKey } from '../engine/streak';
+import { DAILY_GOAL } from '../engine/streak';
 import { lectureOverview, nextLecture, type LectureRow } from '../learn/overview';
 import { fmtMin } from '../learn/progress';
 import { uploadsComplete } from '../plan/store';
@@ -30,7 +30,7 @@ export function nextRewards(v: ValleyState, mods: NextModule[], now = Date.now()
     const id = pick({ key, how: '', xp: v.toward.xp }, countsOf(v)); const a = id ? animalFor(id) : undefined;
     add({ key, what: a?.name ?? reward(key, { xp: v.toward.xp }), ...(a ? { animal: a.id } : {}), need: `Earn ${v.toNext} more XP`, note: `About ${plural(n, 'answer')}`, progress: (XP_STEP - v.toNext) / XP_STEP, days: 0, minutes: n });
   }
-  if (v.toward.paper === 'ready') add({ key: `valley:got:paper:${dayKey(now)}`, what: v.toNext === undefined ? 'Kept until there is room' : 'An animal, better the higher you score', need: `Get ${TIERS[0]}% or more in today’s MCQ practice`, note: `${PAPER_SIZE} questions`, days: 0, minutes: 15, path: '#/mcq' });
+  for (const p of v.toward.papers) add({ key: `valley:got:paper:${p.id}`, what: v.toNext === undefined ? 'Kept until there is room' : 'An animal, better the higher you score', need: `Get ${TIERS[0]}% or more in today’s ${p.short} MCQ paper`, note: `${PAPER_SIZE} questions`, days: 0, minutes: 15, path: `#/mcq/${p.moduleId}` });
   const level = v.game.level.level + 1, offers = offersFor(level, countsOf(v));
   if (offers.length) add({ key: `valley:pick:${level}`, what: offers.length < 3 ? 'Your choice' : 'Your choice of three', need: `Reach level ${level}`, note: `${Math.max(0, v.game.level.next - v.game.xp)} XP to go`, progress: v.game.level.progress, days: 0, minutes: answers(Math.max(0, v.game.level.next - v.game.xp)) });
   for (const mod of mods) {

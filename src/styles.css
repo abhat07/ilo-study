@@ -373,8 +373,9 @@ dialog.milestone-dialog .btn { flex: none; }
 .practice-review-row[open] .practice-review-q { white-space: normal; }
 .practice-review-body { padding: 10px 8px; }
 .practice-perfect { color: var(--warn); display: inline-flex; align-items: center; gap: 6px; }
-.practice-past { margin: 22px 0; }
 .practice-head { margin-bottom: 10px; }
+.practice-list { max-width: 640px; }
+.practice-list h2 { margin: 24px 0 4px; }
 .prompt { font: 400 var(--fs-question)/1.45 var(--font-serif); margin: 12px 0 8px; white-space: pre-wrap; max-width: 65ch; }
 .ilo-line { color: var(--muted); font-size: var(--fs-footnote); margin: 0 0 8px; }
 .opt {

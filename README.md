@@ -492,7 +492,7 @@ leaves the target on its exam day.
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. MCQ practice has a separate optional row in Today and does not change the target. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to MCQ practice, Plan, Progress, Valley, modules and Settings.
+Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Each module's MCQ paper has its own optional row in Today and does not change the target. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to MCQ practice, Plan, Progress, Valley, modules and Settings.
 
 Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and the number of animals in your valley. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
@@ -599,23 +599,26 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 
 ### MCQ practice (`src/ui/Practice.tsx`, `src/engine/daily.ts`, `#/mcq`)
 
-One paper a day, like Section 1 of the exam: 20 five-option tick-box questions on both modules, about 8 with ONE right answer,
-8 with TWO and 4 with THREE. Never-seen exam questions come first, then other five-option questions not yet in a paper, then
-the rest of the review pool (typed and ordering questions only if there is nothing else). There is one per subtopic while there
-are enough. You can leave and come back the same day, and nothing is marked until you finish. A paper left unfinished at the
-end of the day is dropped.
+A paper a day for each module, like Section 1 of its exam: 20 five-option tick-box questions, about 8 with ONE right answer,
+8 with TWO and 4 with THREE. `#/mcq` lists today's papers and the finished ones; `#/mcq/<module>` is the paper. Unused questions
+come first, one per subtopic while there are enough, and one that has been in a paper rests for 7 days. Easier review questions
+are never used to fill a gap: until 20 exam questions are ready, that module says "Being written". You can leave and come back the
+same day, and nothing is marked until you finish. A paper left unfinished at the end of the day is dropped, and a module's papers
+stop after its exam. The first day (26 December 2026) had one mixed paper.
 
 * **Where the questions come from** (`src/learn/examStock.ts`). The write-ahead computer (subscription, no API cost) keeps about
-  24 unseen ones per module, on lesson steps whose subtopic you've answered, in the style of the module's past papers and never
-  with their content. Wrong options are nearly true. A second reading answers each question without seeing the key, and one it
-  disagrees with, or finds debatable or a giveaway in, is dropped. They have the status `exam`, so review and lessons never use them.
+  40 unused ones per module, two days' worth, on lesson steps whose subtopic you've answered in lectures you've started, in the
+  style of the module's past papers and never with their content. Options are short, bare claims, and wrong ones are nearly true.
+  A second reading answers each question without seeing the key, and one it disagrees with, or finds too easy, debatable, a repeat
+  or a giveaway, is dropped. So a module with few lectures started runs out of new questions, and has no paper on some days. They
+  have the status `exam`, so review and lessons never use them.
 * **Marks** (`tickScore`). Each question says how many answers are right and what a tick is worth, and the start page has the
   table. Of five options: ONE right, +1 and −0.25; TWO, +0.5 and −0.33; THREE, +0.33 and −0.5. Ticking everything or nothing is
   0. A question can go below zero, but the total can't go below 0%. The real papers say only that wrong choices lose marks; the
-  amounts come from the student. An older four-option question takes −0.33.
+  amounts come from the student.
 * **AI** is asked only when a fill-the-gap word isn't one the app knows, when you finish (the same saved Haiku check as review).
   If it is off, offline or over the limit, the app's own mark stands.
-* **Reward**, from the mark: 60% another of a kind you have; 70% the same, your choice of three; 80% a new kind; 90% a new
+* **Reward**, for each paper, from its mark: 60% another of a kind you have; 70% the same, your choice of three; 80% a new kind; 90% a new
   kind, your choice of three with one rare; 100% a rare kind, one more you choose, and a gold mark on the paper. With no new
   kinds left, 80% and above are filled from the herds. No XP.
 * **Review.** Answers are recorded when you finish. One on a subtopic with a written question never clears or delays its
@@ -722,7 +725,7 @@ Click a named animal in Home's reward lists, the week report or **Next rewards**
   before the valley opened bring theirs too, announced in one message. A later wrong answer never takes one away.
 * **Every 500 XP** brings an animal: a new kind one time (Genetics and AMB in turn), another member for a herd you own the
   next. If one of those has run out you get the other. The card shows the XP left.
-* **MCQ practice** brings an animal a day from 60%, better the higher the mark (see MCQ practice). Animals from Quick, which it replaced, stay.
+* **MCQ practice** brings an animal for each module's paper from 60%, better the higher the mark (see MCQ practice). Animals from Quick, which it replaced, stay.
 * **When the valley is full**, a reward is saved without an animal (`id` empty) and the card counts it as waiting. When
   there is room, one that waited comes in a day, so they can't take a batch of new kinds at once. New rewards don't wait,
   and level-up choices come back together, as you make those yourself.

@@ -13,8 +13,8 @@ import { noticesFor } from '../valley/notices';
 import { nextRewards } from '../valley/next';
 import { ComingNext, NewArrivals } from './ValleyRewards';
 import { DinoFile } from './DinoFile';
-import { paperFor } from '../engine/daily';
-import { dayKey } from '../engine/streak';
+import { todaysPapers } from '../engine/daily';
+import { paperStatus } from './Practice';
 
 /** Today's plan in one line, shared by Home and the welcome. */
 export function todayLine(target: Parameters<typeof targetStart>[0]): string {
@@ -30,7 +30,7 @@ export function todayLine(target: Parameters<typeof targetStart>[0]): string {
 export function Home() {
   const data = useLive(load);
   const target = useLive(loadTarget);
-  const paper = useLive(() => paperFor(dayKey(Date.now())));
+  const papers = useLive(() => todaysPapers());
   const ai = useAi();
   const sync = useSync();
   const [update, setUpdate] = useState(updatePending());
@@ -58,7 +58,7 @@ export function Home() {
       <div class="home-columns">
         <section><h2>Today</h2>
           {reviews.map((module) => <a class="home-row" href={`#/m/${module.id}/review`} key={module.id}><i class="module-dot" style={themeStyle(themeFor({ short: module.short }))} /><span>{module.toDo ? `${reviewLabel(module)} · ${module.toDo} to do` : `${module.short} reviews done`}</span><span>{module.toDo ? fmtMin(reviewMinutes(module)) : '✓'}</span></a>)}
-          <a class="home-row" href="#/mcq"><i class="module-dot" style={{ background: 'var(--muted)' }} /><span>MCQ practice · 20 questions</span><span>{!paper ? 'Not started' : paper.done ? `${paper.pct}%` : `${Object.keys(paper.ans).length} of 20`}</span></a>
+          {papers?.map((x) => <a class="home-row" href={`#/mcq/${x.m.id}`} key={x.id}><i class="module-dot" style={themeStyle(themeFor(x.m))} /><span>{x.m.short} MCQ paper</span><span>{paperStatus(x)}</span></a>)}
           {tasks.map((task) => <a class="home-row" href={`#${task.path}`} key={task.key}><i class="module-dot" style={themeStyle(themeFor({ short: task.short }))} /><span>{task.label}</span><span>{task.done ? '✓' : fmtMin(task.minutes)}</span></a>)}
           {!tasks.length && !reviews.length && <p class="muted">Today’s target is complete.</p>}
         </section>

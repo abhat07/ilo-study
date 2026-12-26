@@ -3,11 +3,10 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { computeGame } from '../src/engine/game';
-import { finishPaper, logPaper, markAnswer, paperFor, paperPool, percent, pickPaper, saveAnswers, startPaper, tierOf, type DailyPaper, PAPER_PREFIX } from '../src/engine/daily';
+import { finishPaper, logPaper, markAnswer, paperFor, paperPool, percent, paperId, pickPaper, saveAnswers, startPaper, tierOf, todaysPapers, type DailyPaper, PAPER_PREFIX } from '../src/engine/daily';
 import { endOfToday, isDue, newCard } from '../src/engine/scheduler';
 import { recordAttempt, selectNext, startSession } from '../src/engine/session';
 import { reviewCounts } from '../src/plan/target';
-import { dayKey } from '../src/engine/streak';
 import { animalFor, ANIMALS, choosePaper, countsOf, loadValley, paperOffers, savedRewards, START_KEY } from '../src/valley/state';
 import type { Attempt, Item } from '../src/types';
 
@@ -100,57 +99,47 @@ describe('exam marking', () => {
   });
 });
 
+const exam = (id: string, right = 1, over: Partial<Item> = {}) => mk(id, { status: 'exam', type: right === 1 ? 'mcq' : 'multi', options: ['a', 'b', 'c', 'd', 'e'], correctIndex: 0, correctIndices: [0, 1, 2].slice(0, right), distractorWhy: [], iloIds: [], point: 'P', ...over });
+/** Something answered on the exam questions' subtopic. */
+const known = (over: Partial<Item> = {}) => mk('known', { point: 'P', seenCount: 1, iloIds: [], ...over });
+
 describe("the day's questions", () => {
-  const pool = [...Array.from({ length: 60 }, (_, k) => mk('t' + k)), ...Array.from({ length: 60 }, (_, k) => mk('c' + k, { type: 'cloze' }))];
+  const stock = [1, 2, 3].flatMap((n) => Array.from({ length: 14 }, (_, k) => exam(`e${n}-${k}`, n, { point: undefined })));
   const paper = (ids: string[], at = Date.now() - DAY): DailyPaper => ({ at, upd: at, ids, ans: {}, ms: {} });
 
-  const exam = (id: string, right: number, over: Partial<Item> = {}) => mk(id, { status: 'exam', type: right === 1 ? 'mcq' : 'multi', options: ['a', 'b', 'c', 'd', 'e'], correctIndex: 0, correctIndices: [0, 1, 2].slice(0, right), ...over });
-
-  it('20 different ones, all with ticks while there are enough', () => {
-    const p = pickPaper(pool, [], []);
-    expect(new Set(p.map((i) => i.id)).size).toBe(20);
-    expect(p.every((i) => i.type === 'mcq')).toBe(true);
-  });
-
-  it('exam questions come first, in the exam mix; one already used gives way to new ones', () => {
-    const stock = [1, 2, 3].flatMap((n) => Array.from({ length: 12 }, (_, k) => exam(`e${n}-${k}`, n)));
-    const p = pickPaper([...pool, ...stock], [], []), count = (n: number) => p.filter((i) => i.id.startsWith(`e${n}-`)).length;
+  it('20 different ones in the exam mix, unused ones first', () => {
+    const p = pickPaper(stock, []), count = (n: number) => p.filter((i) => i.id.startsWith(`e${n}-`)).length;
+    expect(new Set(p).size).toBe(20);
     expect([count(1), count(2), count(3)]).toEqual([8, 8, 4]);
-    const next = pickPaper([...pool, ...stock], [paper(p.map((i) => i.id))], []);
-    expect(next.filter((i) => i.status === 'exam').length).toBe(16); // all that were left
-    expect(next.some((i) => p.includes(i))).toBe(false);
-  });
-
-  it('exam questions wait until their subtopic has been answered, and review never asks them', () => {
-    const lesson = mk('l', { sectionId: 'S', pointIndex: 1, seenCount: 1 }), on = exam('on', 1, { point: 'st_S_2' }), off = exam('off', 1, { point: 'st_S_5' });
-    expect(paperPool([lesson, on, off], () => true).map((i) => i.id)).toEqual(['l', 'on']);
-    expect(selectNext([on], { served: [], retry: [] }, {}, () => '')).toBeNull();
-  });
-
-  it('leaves out those from recent papers while there are others', () => {
-    const first = pickPaper(pool, [], []).map((i) => i.id), next = pickPaper(pool, [paper(first)], []).map((i) => i.id);
-    expect(next.filter((id) => first.includes(id))).toEqual([]);
+    expect(pickPaper(stock, [paper(p.map((i) => i.id))]).some((i) => p.includes(i))).toBe(false);
   });
 
   it('one per subtopic while there are enough', () => {
-    const twins = pool.map((i, k) => ({ ...i, point: 'P' + (k >> 1) }));
-    expect(new Set(pickPaper(twins, [], []).map((i) => i.point)).size).toBe(20);
+    const twins = stock.map((i, k) => ({ ...i, point: 'P' + (k >> 1) }));
+    expect(new Set(pickPaper(twins, []).map((i) => i.point)).size).toBe(20);
+  });
+
+  it("only that module's exam questions, on subtopics you've answered, rested for a week; review never asks them", () => {
+    const items = [known(), mk('easy', { options: ['a', 'b', 'c', 'd'], seenCount: 1 }), exam('on'), exam('off', 1, { point: 'Q' }), exam('other', 1, { moduleId: 'N' }), exam('recent'), exam('rested')];
+    expect(paperPool(items, () => true, [paper(['recent']), paper(['rested'], Date.now() - 8 * DAY)], 'M').map((i) => i.id)).toEqual(['on', 'rested']);
+    expect(selectNext([exam('on')], { served: [], retry: [] }, {}, () => '')).toBeNull();
   });
 });
 
 describe('a paper from start to reward', () => {
   beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
-  const day = dayKey(Date.now());
+  const day = paperId(Date.now(), 'M');
+  const modules = async () => { const d = await db(); for (const id of ['M', 'N']) await d.put('modules', { id, name: id, short: id, createdAt: 1 } as any); };
 
   it('keeps the same questions, is marked once and records each answer once, with no XP', async () => {
-    await put(Array.from({ length: 30 }, (_, k) => mk('q' + k, { iloIds: [], options: ['a', 'b', 'c', 'd'], distractorWhy: [], correctIndex: 1, seenCount: 1, card: card(5) })));
-    const p = (await startPaper())!;
-    expect((await startPaper())!.ids).toEqual(p.ids);
-    await saveAnswers(day, Object.fromEntries(p.ids.slice(0, 19).map((id, k) => [id, [k < 16 ? 1 : 0]])), {});
+    await put([known(), ...Array.from({ length: 30 }, (_, k) => exam('q' + k))]);
+    const p = (await startPaper('M'))!;
+    expect((await startPaper('M'))!.ids).toEqual(p.ids);
+    await saveAnswers(day, Object.fromEntries(p.ids.slice(0, 19).map((id, k) => [id, [k < 16 ? 0 : 1]])), {});
     const done = await finishPaper(day);
-    expect(done.pct).toBe(75); // 16 right, 3 wrong at -1/3, 1 blank
+    expect(done.pct).toBe(76.3); // 16 right, 3 wrong at -1/4, 1 blank
     await saveAnswers(day, {}, {});
-    expect((await finishPaper(day)).pct).toBe(75);
+    expect((await finishPaper(day)).pct).toBe(76.3);
     await Promise.all([logPaper(day), logPaper(day)]); await logPaper(day);
     const rows = await (await db()).getAll('attempts');
     expect(rows).toHaveLength(20);
@@ -161,7 +150,24 @@ describe('a paper from start to reward', () => {
 
   it('leaving before you start saves nothing', async () => { await saveAnswers(day, {}, {}); expect(await paperFor(day)).toBeUndefined(); });
 
-  it('too few questions open: no paper', async () => { await put([mk('a')]); expect(await startPaper()).toBeUndefined(); });
+  it('each module has its own paper and reward, and today counts what is left', async () => {
+    await modules();
+    await put([known(), known({ id: 'k2', moduleId: 'N' }), ...['M', 'N'].flatMap((m) => Array.from({ length: 22 }, (_, k) => exam(m + k, 1, { moduleId: m })))]);
+    const d = await db(), now = Date.now();
+    await d.put('kv', { at: now - DAY }, START_KEY);
+    await d.put('kv', { at: now - DAY, id: 'triceratops', how: '' }, 'valley:lec:x');
+    for (const m of ['M', 'N']) expect((await startPaper(m))!.ids.every((id) => id.startsWith(m))).toBe(true);
+    expect((await todaysPapers()).map((x) => [x.m.id, !!x.p])).toEqual([['M', true], ['N', true]]);
+    for (const m of ['M', 'N']) {
+      const id = paperId(now, m), p = (await paperFor(id))!;
+      await saveAnswers(id, Object.fromEntries(p.ids.slice(0, 13).map((q) => [q, [0]])), {});
+      expect((await finishPaper(id)).pct).toBe(65);
+      expect((await loadValley()).toward.papers.map((x) => x.moduleId)).toEqual(m === 'M' ? ['N'] : []);
+    }
+    expect((await savedRewards()).filter(([k]) => k.startsWith('valley:got:paper:')).map(([k]) => k).sort()).toEqual(['M', 'N'].map((m) => `valley:got:paper:${paperId(now, m)}`));
+  });
+
+  it('too few exam questions: no paper, however many easy ones there are', async () => { await put([known(), exam('a'), ...Array.from({ length: 40 }, (_, k) => mk('e' + k, { seenCount: 1, iloIds: [] }))]); expect(await startPaper('M')).toBeUndefined(); });
 
   const HAVE = ['triceratops', 'pteranodon'];
   /** The valley with two kinds in it, after one finished paper. */
@@ -175,7 +181,7 @@ describe('a paper from start to reward', () => {
   };
   const rare = (id: string) => animalFor(id)!.rarity === 'rare';
 
-  it('below 60% brings nothing', async () => { const { v, ids } = await after(59.9); expect([ids, v.choices, v.toward.paper]).toEqual([[], [], 'done']); });
+  it('below 60% brings nothing', async () => { const { v, ids } = await after(59.9); expect([ids, v.choices]).toEqual([[], []]); });
   it('60% brings another of a kind you have, once', async () => {
     const { ids, got } = await after(60);
     expect(HAVE).toContain(ids[0]);

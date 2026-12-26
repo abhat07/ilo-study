@@ -27,12 +27,13 @@ describe('exam questions for MCQ practice', () => {
 
   it('keeps only those whose key a blind second reading agrees with, held out of review', async () => {
     const asked: string[] = [];
-    const v = (n: number, over = {}) => ({ n, working: '', right: [1, 0], clear: true, giveaway: false, ...over });
+    const v = (n: number, over = {}) => ({ n, working: '', right: [1, 0], clear: true, giveaway: false, easy: false, repeat: false, ...over });
     setBackend(async (c: any) => {
       asked.push(c.user);
+      if (asked.length > 2) return { questions: [] };
       return c.purpose === 'exam questions'
-        ? { questions: [q(), q({ prompt: 'B: which TWO?' }), q({ prompt: 'C: which TWO?' }), q({ prompt: 'D: which TWO?' }), q({ prompt: 'E: which TWO?', step: 5 })] }
-        : { questions: [v(1), v(2, { right: [0, 2] }), v(3, { clear: false }), v(4, { giveaway: true })] };
+        ? { questions: [q(), q({ prompt: 'B: which TWO?' }), q({ prompt: 'C: which TWO?' }), q({ prompt: 'D: which TWO?' }), q({ prompt: 'E: which TWO?', step: 5 }), q({ prompt: 'F: which TWO?' }), q({ prompt: 'G: which TWO?' })] }
+        : { questions: [v(1), v(2, { right: [0, 2] }), v(3, { clear: false }), v(4, { giveaway: true }), v(5, { repeat: true }), v(6, { easy: true })] };
     });
     expect(await writeExamStock('M')).toBe(1);
     const made = (await (await db()).getAll('items')).filter((i) => i.id !== 'seen');
@@ -55,6 +56,9 @@ describe('exam questions for MCQ practice', () => {
     expect(examProblem(q({ right: [0] }), PASSAGE)).toMatch(/different number/);
     expect(examProblem(q({ options: ['a', 'b', 'c', 'd'] }), PASSAGE)).toMatch(/5 different/);
     expect(examProblem(q({ options: ['adds one adenine to every 3 prime end', 'cannot proofread the strand it makes', 'no primer', 'reads RNA', 'at 37'] }), PASSAGE)).toMatch(/longer/);
+    const reasons = { options: ['adds A, so it fits', 'adds T, so it fits', 'needs no primer', 'reads RNA only', 'stops at 37 °C'] };
+    expect(examProblem(q(reasons), PASSAGE)).toMatch(/explain themselves/);
+    expect(examProblem(q({ ...reasons, prompt: 'Which TWO give the result and the reason for it?' }), PASSAGE)).toBeNull();
     expect(examProblem(q({ source_quote: 'never said in the lecture at all by anyone' }), PASSAGE)).toMatch(/quote/);
   });
 });

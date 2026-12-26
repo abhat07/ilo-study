@@ -5,7 +5,7 @@
  *   valley:lec:<lectureId>  {at, id, how}   a lecture reached 100%, now or in the days of the reef
  *   valley:pick:<level>     {at, id, how}   what you chose at that level-up
  *   valley:got:<event>      {at, id, how}   a streak, target, night, essay, module, season or XP reward (xp:<n>, the nth 500 XP),
- *                                           or an MCQ paper's (paper:<day>, and paper:<day>:2 for the second one 100% brings)
+ *                                           or an MCQ paper's (paper:<paper id>, and paper:<paper id>:2 for the second one 100% brings)
  * `id` is a species, or `landmark:<id>`, or empty while the reward waits for room; `upd` is when it was let in after waiting, at most one a day,
  * so that the rewards saved up can't take a whole batch of new kinds at once. "Start again" removes records from before the reset, like everything else that
  * came from answering; the next load then writes a new start.
@@ -19,7 +19,7 @@ import { examDate, uploadsComplete } from '../plan/store';
 import { latestScores } from '../learn/progress';
 import { reviewable } from '../learn/points';
 import { fieldNotes, nightAnswers, weatherFrom, type FieldNote, type Weather } from './extras';
-import { paperPool, PAPER_SIZE, papers, tierOf } from '../engine/daily';
+import { PAPER_SIZE, papers, tierOf, todaysPapers } from '../engine/daily';
 import { LANDMARKS, READY, type Landmark, type Ready } from './ready';
 import { seasonStatus, type SeasonStatus } from './seasons';
 import { SPECIES_BY_ID, type Species } from './species';
@@ -63,7 +63,7 @@ export interface ValleyState {
   /** the last three arrivals, newest first */
   recent: { key: string; name: string; id: string; how: string; at: number }[];
   /** what valley/next.ts needs to say how close each reward is */
-  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; essays: EssayState; essaysPassed: number; /** today's MCQ paper; 'none' while too few questions are open */ paper: 'ready' | 'done' | 'none'; xp: number; perAnswer: number };
+  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; essays: EssayState; essaysPassed: number; /** today's MCQ papers you could still finish */ papers: { id: string; moduleId: string; short: string }[]; xp: number; perAnswer: number };
 }
 
 export const ANIMALS: Animal[] = READY.map((r) => ({ ...SPECIES_BY_ID.get(r.id)!, group: r.group, room: r.room, herd: r.herd }));
@@ -258,8 +258,8 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
 
   // MCQ papers: 60 and 80% bring one, 70 and 90% a choice, 100% one of each. With no new kind left, 80% is a choice too
   const daily = await papers(), choices: PaperChoice[] = [], had = new Set((await savedRewards()).map(([k]) => k));
-  for (const { day, p } of daily.filter((x) => x.p.done && x.p.done >= start).sort((a, b) => a.p.done! - b.p.done!)) {
-    const tier = tierOf(p.pct ?? 0), one = got(`paper:${day}`, paperHow(p.pct ?? 0), { again: tier === 60, rare: tier === 100 });
+  for (const { id, p } of daily.filter((x) => x.p.done && x.p.done >= start).sort((a, b) => a.p.done! - b.p.done!)) {
+    const tier = tierOf(p.pct ?? 0), one = got(`paper:${id}`, paperHow(p.pct ?? 0), { again: tier === 60, rare: tier === 100 });
     if (!tier) continue;
     const auto = tier === 60 || tier === 100 || (tier === 80 && (had.has(one.key) || anyNew(tally(await savedRewards()))));
     if (auto && !had.has(one.key)) await save([one], now);
@@ -299,7 +299,7 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   const perAnswer = graded.length ? graded.reduce((s, a) => s + xpForAttempt(a).total, 0) / graded.length : 15;
   const canAsk = await reviewable();
   return { owned: [...owned.values()], places, pending, choices: room ? unchosen : [], waiting, toNext, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
-    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, essays: essayState, essaysPassed: passed.length, paper: daily.some((x) => x.day === dayKey(now) && x.p.done) ? 'done' : paperPool(items, canAsk).length < PAPER_SIZE ? 'none' : 'ready', xp: n, perAnswer },
+    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, essays: essayState, essaysPassed: passed.length, papers: (await todaysPapers(now)).filter((x) => !x.p?.done && (x.p || x.ready >= PAPER_SIZE)).map((x) => ({ id: x.id, moduleId: x.m.id, short: x.m.short })), xp: n, perAnswer },
     weather: weatherFrom(items.filter(canAsk), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
     notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)) };
 }

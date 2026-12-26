@@ -37,7 +37,7 @@ import { sortedModules } from './db';
 import { useLive } from './ui/common';
 import { Sidebar } from './ui/Sidebar';
 import { AddModule } from './ui/HomeParts';
-import { Practice } from './ui/Practice';
+import { Practice, PracticeList } from './ui/Practice';
 // on Home and not mid-typing (e.g. the Add module form)
 const safeToReload = () => isHomeRoute(location.hash) && !document.activeElement?.matches('input, textarea');
 
@@ -109,7 +109,8 @@ function Screen() {
   }, []);
   const parts = route.split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'settings') return <Settings />;
-  if (parts[0] === 'mcq' || parts[0] === 'quick') return <Practice />;
+  if (parts[0] === 'mcq' && parts[1]) return <Practice key={parts[1]} at={parts[1]} />;
+  if (parts[0] === 'mcq' || parts[0] === 'quick') return <PracticeList />;
   if (parts[0] === 'reef') { location.replace('#/valley'); return null; }
   if (parts[0] === 'valley') return <ValleyPage openNext={parts[1] === 'next'} />;
   if (parts[0] === 'plan') return <PlanPage />;

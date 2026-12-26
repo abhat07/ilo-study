@@ -6,7 +6,7 @@ import { themeFor, themeStyle } from './fun';
 /** Study routes that take the whole window (the back button is how you leave): no sidebar there. */
 export const hidesSidebar = (route: string): boolean => {
   if (/^\/m\/[^/]+\/(review|study)(?:\/|$)/.test(route)) return true;
-  if (route === '/mcq' || route.startsWith('/mcq/') || route === '/quick' || route.startsWith('/quick/')) return true;
+  if (route.startsWith('/mcq/')) return true;
   const lesson = route.match(/^\/m\/[^/]+\/l\/[^/]+(?:\/([^/]+))?/);
   return !!lesson && lesson[1] !== 'page';
 };
