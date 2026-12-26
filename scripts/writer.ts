@@ -27,6 +27,7 @@ import { auditQuestions, auditRubrics } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
 import { writeSiblings, writeVariants } from '../src/learn/variants';
 import { evenOptions } from '../src/learn/lengths';
+import { writeHints } from '../src/learn/hints';
 import { daysToExam } from '../src/plan/deadline';
 import { examDate } from '../src/plan/store';
 
@@ -38,6 +39,8 @@ const CONTEXT_PER_RUN = 12;
 const EVIDENCE_PER_RUN = 6;
 /** Lesson sections given simple lines and key-term meanings per run. */
 const SIMPLE_PER_RUN = 20;
+/** Hints written for up to three batches per module each run. */
+const HINT_BATCHES = 3;
 
 export interface RunOptions {
   remote: Remote;
@@ -266,6 +269,18 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         log(`${mods[i].short} ↔ ${mods[j].short}: ${n} link question${n === 1 ? '' : 's'}`);
         report.links! += n;
         report.questions += n;
+        await syncOnce(remote, device);
+      }
+    }
+    for (const mod of mods) {
+      let written = 0, batches = 0;
+      for (; batches < HINT_BATCHES; batches++) {
+        const n = await unlessDeclined(`question hints for ${mod.name}`, () => writeHints(mod.id), null);
+        if (n === null) break;
+        written += n;
+      }
+      if (batches) {
+        if (written) log(`${mod.name}: hints written for ${written} question${written === 1 ? '' : 's'}`);
         await syncOnce(remote, device);
       }
     }

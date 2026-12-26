@@ -106,6 +106,7 @@ export async function writeVariants(moduleId: string, max = 10): Promise<number>
     }
     const v: Item = {
       ...it, id: uid('it_'), transfer: !!g.transfer || it.transfer, prompt: g.prompt.trim(), ...itemFields(g),
+      hint: undefined,
       answer: g.answer.trim(), acceptedAnswers: g.accepted_answers ?? [], explanation: g.explanation,
       elaborationPrompt: g.elaboration_prompt, elaborationAnswer: g.elaboration_answer, beyondMaterials: g.beyond_materials ?? '',
       source: { ...it.source, quote: g.source_quote }, cacheKey: `variant|${it.id}|${now}`, model: MODELS.BULK, createdAt: now, editedAt: now,

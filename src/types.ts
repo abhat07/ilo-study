@@ -142,6 +142,8 @@ export interface Item {
   editedAt?: number;
   /** a longer written question: a light steer on what to cover, like a past-paper essay's "consider..." */
   guide?: string;
+  /** a nudge written ahead by the write-ahead computer, shown on request before answering ('' = tried, none usable) */
+  hint?: string;
   distractorWhy: string[]; // mcq: why each option is right/wrong
   answer: string; // model answer / cloze answer
   acceptedAnswers: string[]; // cloze alternatives

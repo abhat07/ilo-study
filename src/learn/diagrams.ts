@@ -82,6 +82,7 @@ export async function rewordDrawingQuestions(moduleId: string): Promise<number |
     }
     await store.put('items', {
       ...item,
+      hint: undefined,
       prompt: result.prompt.trim(),
       answer: result.answer.trim(),
       guide: result.guide.trim(),

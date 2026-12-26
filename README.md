@@ -595,6 +595,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   per question and answer so it's never paid for twice); multiple choice, select-all and ordering show the stored
   explanation, with an "Explain more" button for a fuller one.
 * **Study helper on every lesson step**, not just questions.
+* **Question hints** are written ahead by the Mac run, answered questions first and then lecture by lecture, up to 60 per module a run. Using one counts as half evidence like the helper; one that contains the answer is thrown away. A question without a hint still has the helper.
 * **Keyboard, start to finish:** type your answer (or pick an option with A–D / 1–4), press **Enter**, then
   **1–4** for how sure you are (1 Guessing, 2 Unsure, 3 Fairly sure, 4 Certain). **Esc** goes back to the answer;
   Shift+Enter is a new line in a written answer. Enter moves on after the feedback and from a lesson step.

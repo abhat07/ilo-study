@@ -138,6 +138,7 @@ export async function auditQuestions(moduleId: string): Promise<number | null> {
     } else if (q?.action === 'fix' && q.prompt.trim() && (it.type !== 'cloze' || q.prompt.split('____').length === 2)) {
       next = {
         ...next,
+        hint: undefined,
         prompt: q.prompt.trim(),
         ...(q.answer.trim() ? { answer: q.answer.trim() } : {}),
         ...(q.accepted_answers.length ? { acceptedAnswers: q.accepted_answers } : {}),

@@ -91,6 +91,7 @@ export function QuestionCard(props: {
   const [ticks, setTicks] = useState<boolean[]>(item.rubric.map(() => false));
   const shownAt = useRef(Date.now());
   const hintedRef = useRef(false);
+  const [hintOpen, setHintOpen] = useState(false);
   // add to your last answer: a recent AI-marked essay that wasn't a First is shown, and you write only what was missing
   const [base, setBase] = useState<Attempt | null>(null);
   const [fresh, setFresh] = useState(false);
@@ -321,6 +322,7 @@ export function QuestionCard(props: {
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
             {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} order={opts} />}
             {item.type === 'number' && <NumberInput value={text} onChange={setText} />}
+            {hintOpen && item.hint && <div class="q-guide" role="status">Hint: {item.hint}</div>}
             <div class="conf-label" aria-live="polite">{confirming ? <>How sure are you? <kbd>1</kbd>–<kbd>4</kbd> · <kbd>Esc</kbd> to edit</> : <>How sure are you? <kbd>Enter</kbd>, then <kbd>1</kbd>–<kbd>4</kbd>{item.type === 'short' ? ' · Shift+Enter for a new line' : item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</>}</div>
             <div class={'conf' + (confirming ? ' confirming' : '')} ref={confRef} tabIndex={-1} role="group" aria-label="How sure are you?">
               {([1, 2, 3, 4] as Confidence[]).map((c) => (
@@ -331,7 +333,10 @@ export function QuestionCard(props: {
                 </button>
               ))}
             </div>
-            {!addOn && <button class="btn ghost sm" style={{ marginTop: '6px' }} onClick={() => submit(1, true)}>I don't know — show me</button>}
+            <div class="row" style={{ marginTop: '6px' }}>
+              {!addOn && <button class="btn ghost sm" onClick={() => submit(1, true)}>I don't know — show me</button>}
+              {!!item.hint && !hintOpen && <button class="btn ghost sm" title="Counts as half evidence, and the question comes back a little sooner." onClick={() => { setHintOpen(true); hintedRef.current = true; }}>Hint</button>}
+            </div>
           </>
         )}
 

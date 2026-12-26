@@ -274,6 +274,7 @@ export function mockRespond(call: JsonCall): unknown {
   if (call.purpose === 'point groups') return { groups: [] };
   if (call.purpose === 'step repeats' || call.purpose === 'question repeats') return { repeats: [], checks: [] };
   if (call.purpose === 'question audit') return { questions: [] };
+  if (call.purpose === 'question hints') return { questions: [] };
   if (call.purpose === 'reword drawing questions') return { questions: [] };
   if (call.purpose === 'core concepts') return { core: [] };
   if (call.purpose === 'variant check') return { working: '', correct: true };

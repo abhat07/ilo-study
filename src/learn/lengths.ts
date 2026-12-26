@@ -52,7 +52,7 @@ export function applyEvenOptions(it: Item, options: string[]): Item | null {
   if (new Set(options.map((o) => o.trim().toLowerCase())).size !== 4) return null;
   if (uneven(options)) return null;
   const { flagReason: _dropped, ...rest } = it;
-  return { ...rest, options: options.map((o) => o.trim()), answer: options[it.correctIndex].trim(), status: 'active', editedAt: Date.now() };
+  return { ...rest, hint: undefined, options: options.map((o) => o.trim()), answer: options[it.correctIndex].trim(), status: 'active', editedAt: Date.now() };
 }
 
 /** Retires uneven multiple choice still in use, then rewrites the options of a batch of retired ones. Null when none are left to rewrite. */
