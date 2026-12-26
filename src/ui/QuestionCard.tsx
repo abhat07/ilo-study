@@ -17,7 +17,7 @@ import { isSpotTurn, spotFiller } from '../engine/spot';
 import { SpotMistake } from './SpotMistake';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, ShortInput, initialOrder, optionOrder } from './answers';
 import { DataView } from './DataView';
-import { Calc } from './Calc';
+import { Calc, needsCalc } from './Calc';
 import { Visual } from './Visual';
 import { toVisual } from '../ai/prompts';
 import { PaperFigure } from './Papers';
@@ -302,7 +302,7 @@ export function QuestionCard(props: {
         </div>
         {item.guide && <div class="q-guide">{item.guide}</div>}
         {item.data && <DataView d={item.data} />}
-        {(item.data || item.type === 'number') && <Calc key={item.id} />}
+        {needsCalc(item) && <Calc key={item.id} />}
         {item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
 
         {phase === 'answer' && (

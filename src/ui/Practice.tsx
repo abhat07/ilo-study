@@ -6,7 +6,7 @@ import { loadValley, animalFor, GOT_PREFIX, type Rec, type ValleyState } from '.
 import { Bar, Spinner, TopBar, go, useLive } from './common';
 import { MultiInput, ClozeInput, NumberInput, OrderInput, initialOrder, seededOrder } from './answers';
 import { DataView } from './DataView';
-import { Calc } from './Calc';
+import { Calc, needsCalc } from './Calc';
 import { PaperFigure } from './Papers';
 import { TYPE_LABEL } from './QuestionCard';
 import { ModTag, confetti, themeFor, themeStyle, toast } from './fun';
@@ -137,7 +137,7 @@ export function Practice({ at }: { at: string }) {
       <div class="card q-card paper mod-edge" style={modules.get(item.moduleId) ? themeStyle(themeFor(modules.get(item.moduleId)!)) : undefined}>
         <div class="row spread"><span class="small muted">{isTick(item) ? <TickRule item={item} /> : TYPE_LABEL[item.type]}</span>{modules.get(item.moduleId) && <ModTag short={modules.get(item.moduleId)!.short} />}</div>
         <div class="prompt" id="practice-prompt">{item.prompt}</div>{item.guide && <div class="q-guide">{item.guide}</div>}
-        {item.data && <DataView d={item.data} />}{(item.data || item.type === 'number') && <Calc key={item.id} />}{item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
+        {item.data && <DataView d={item.data} />}{needsCalc(item) && <Calc key={item.id} />}{item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
         {isTick(item) && <div role="group" aria-labelledby="practice-prompt"><MultiInput item={item} value={tickValue} onChange={(x) => change(x)} order={seededOrder(item.options.length, item.id + id.current)} /></div>}
         {item.type === 'cloze' && <ClozeInput value={value} onChange={(x) => change(x)} onEnter={() => {}} />}
         {item.type === 'number' && <NumberInput value={value} onChange={(x) => change(x)} />}

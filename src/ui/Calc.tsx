@@ -2,6 +2,12 @@
 import { useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { Icon } from './Icon';
+import type { Item } from '../types';
+
+/** A number on its own or with a unit: "3 × 10^-8", "16-fold", "50ng". Not 5' or 3' ends, or names like T4 and 16S. */
+const QUANTITY = /(?<![\w.])\d[\d.,]*(?!['′’\d])(?![A-Z])/;
+/** Data, a number to type, or a choice between numbers. */
+export const needsCalc = (i: Pick<Item, 'type' | 'data' | 'options'>) => !!i.data || i.type === 'number' || i.options.filter((o) => QUANTITY.test(o)).length >= 3;
 
 const FN: Record<string, (x: number) => number> = { sqrt: Math.sqrt, ln: Math.log, log: Math.log10, exp: Math.exp };
 

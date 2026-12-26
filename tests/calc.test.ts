@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backAt, calc, insertAt } from '../src/ui/Calc';
+import { backAt, calc, insertAt, needsCalc } from '../src/ui/Calc';
 
 describe('side calculator', () => {
   it('follows the usual order of operations and functions', () => {
@@ -58,4 +58,12 @@ describe('side calculator', () => {
     expect(backAt('2+3', 0, 2)).toEqual({ text: '3', caret: 0 });
     expect(backAt('2', 0, 0)).toEqual({ text: '2', caret: 0 });
   });
+});
+
+it('shows for a choice between numbers, not for names and ends that contain one', () => {
+  const q = (...options: string[]) => needsCalc({ type: 'mcq', options });
+  expect(q('50 ng', '150 ng', '200 ng', '300 ng', '450 ng')).toBe(true);
+  expect(q('3 × 10^-8', '3 × 10^-7', '12', '4-fold', '0.5%')).toBe(true);
+  expect(q("5'-ATG-3'", "a 3' overhang", 'T4 ligase', '16S rRNA', 'pUC19')).toBe(false);
+  expect(needsCalc({ type: 'number', options: [] })).toBe(true);
 });
