@@ -79,9 +79,19 @@ describe('next valley rewards', () => {
   it('shows the first written essay with its animal and landmark, then the five-essay row', async () => {
     await put(START_KEY, { at: NOW }); await put('essay:q:A:0', { at: NOW });
     const rows = nextRewards(await loadValley(undefined, NOW), mod([row('A', 1, true)]), NOW);
-    expect(rows.find((r) => r.key === 'valley:got:essay:A')).toMatchObject({ need: 'Write: the GEN lecture 1 essay', note: '10–15 minutes · 2:1 or better', minutes: 15, path: '#/m/LIFE50011/l/A/essay' });
+    expect(rows.find((r) => r.key === 'valley:got:essay:A')).toMatchObject({ need: 'Write: the GEN lecture 1 essay', note: 'Today’s essay · 2:1 or better', minutes: 15, path: '#/m/LIFE50011/l/A/essay' });
     expect(rows.find((r) => r.key === 'valley:got:essay:A')?.what).toContain('Fossil cliff');
     expect(rows.find((r) => r.key === 'valley:got:bosses:5')?.need).toBe('Get a 2:2 or better in 5 more essays');
+  });
+
+  it('leads with one essay a day for lectures already done, earliest first', async () => {
+    await put(START_KEY, { at: NOW }); await put('valley:lec:A', { at: NOW, id: '', how: '' });
+    const v = await loadValley(undefined, NOW), lectures = mod([row('C', 3, true), row('B', 2, true), row('A', 1, false)]);
+    const essays = (recs: [string, any][]) => nextRewards(stub(v, { essays: { recs: new Map(recs), written: new Set(['essay:q:A:0', 'essay:q:B:0', 'essay:q:C:0']) }, essaysPassed: 0 }), lectures, NOW);
+    const done = (at: number) => ({ at, upd: at, best: 72, tries: 1 });
+    expect(essays([])[0].key).toBe('valley:got:essay:A'); // finished before, though questions were added since
+    expect(essays([['A', done(NOW - DAY)]])[0].key).toBe('valley:got:essay:B');
+    expect(essays([['A', done(NOW)]]).some((r) => r.key.startsWith('valley:got:essay'))).toBe(false); // one a day
   });
 
   it('puts today’s retry first, keeps it until completed and never shows unwritten questions', async () => {
