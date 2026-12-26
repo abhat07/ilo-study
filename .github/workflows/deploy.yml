@@ -29,7 +29,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # The ten-minute walking tests take minutes, so they run only if something they use has changed since the last
+      # The long valley tests take minutes, so they run only if something they use has changed since the last
       # deploy that succeeded (not the last push, which may have been cancelled). If that can't be worked out, they run.
       - name: Tests
         env:
@@ -39,8 +39,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$base" ] \
             && changed=$(git diff --name-only --no-renames "$base" HEAD -- src/valley art/valley 'tests/valley*' tests/helpers package.json package-lock.json 'vite.config.*' 'tsconfig*' .github) \
             && [ -z "$changed" ]; then
-            echo "No valley changes since $base: skipping the walking tests"
-            npm test -- --exclude 'tests/valleyHerd*' --exclude 'tests/valleyRiver*' --exclude 'tests/valleyWorldWalk*'
+            echo "No valley changes since $base: skipping the long valley tests"
+            npm test -- --exclude 'tests/valleyHerd*' --exclude 'tests/valleyRiver*' --exclude 'tests/valleyWorldWalk*' --exclude 'tests/valleyLife*' --exclude 'tests/valleyFooting*'
           else
             echo "Running every test. Changed: ${changed:-unknown}"
             npm test
