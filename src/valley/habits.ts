@@ -16,9 +16,18 @@ export type Pastime = 'feed' | 'rest' | 'watch' | 'groom' | 'social';
 export interface Habit {
   name: string; /** left out, social */ is?: Pastime; /** seconds */ for: number; act: (t: number, c: Stage) => Act;
   /** while it swims or flies on: its pace over the act, 1 as usual. Left out, the animal stands still for it */ go?: (t: number) => number; /** can also be done walking */ any?: boolean;
+  /** `land`: needs dry ground under its feet and its mouth all through, `water`: water under its mouth. Left out, it follows from where the act puts the mouth (`footing`) */ on?: 'land' | 'water';
   /** only at the water's edge, on a visit there (VISITS in world.ts) */ water?: boolean; /** seconds of flying that must be over water, from and to */ over?: [number, number];
   /** others of its kind this near answer it, metres */ answer?: number; /** needs a second one, who comes up to it; alone it is done to nobody */ pair?: boolean; /** only when one of these is near: kinds, metres */ near?: [string[], number];
   /** only with one of its own kind this near, in its own lengths */ mate?: number; /** done while swimming or flying through bends too */ bends?: boolean; /** needs this much open water below it, metres */ deep?: number; /** can also be done while it comes up for air */ breath?: boolean; /** changes its depth, so two side by side don't do it together */ solo?: boolean;
+}
+
+const known = new WeakMap<Habit, Habit['on'] | 'any'>();
+/** What it must have under it. A mouth brought to a fixed height is on the ground; one that follows the surface is in the water. */
+export function footing(h: Habit): 'land' | 'water' | 'any' {
+  let on = h.on ?? known.get(h); if (on) return on; on = 'any'; const c: Stage = { side: 1, toward: 0, water: -1, v: 1, first: true };
+  if (!h.go) for (let t = 0; t < h.for; t += 0.1) { const a = h.act(t, c).mouth, b = h.act(t, { ...c, water: -3 }).mouth; if (a !== undefined) on = a === b ? 'land' : 'water'; }
+  known.set(h, on); return on;
 }
 
 /** 1 from `a` seconds in until `b` before the end. */
@@ -78,13 +87,13 @@ export const HABITS: Record<string, Habit[]> = {
     { name: 'shows its thumb claws', for: 6, act: (t, c) => { const e = hold(t, 6); return { bow: 0.16 * e, neck: 0.12 * e, turn: c.toward * 0.6 * e, jaw: 0.30 * once(t, 2, 2.4), arms: 0.8 * e + 0.12 * e * wave(t, 0.8), spread: 0.35 * e, wag: 0.5 * e * wave(t, 0.4) }; } },
   ],
   triceratops: [
-    { name: 'paws the ground and tosses its horns', for: 9.5, answer: 12, act: (t, c) => {
+    { name: 'paws the ground and tosses its horns', on: 'land', for: 9.5, answer: 12, act: (t, c) => {
       const p = t % 1.5, dig = t < 4.5 ? 1 : 0, e = span(t, 4.6, 9.2, 0.9); return { paw: dig * once(p, 0.1, 1.2), rake: dig * (0.22 * once(p, 0, 0.7) - 0.34 * once(p, 0.55, 0.85)), neck: -0.28 * smooth(0, 1, t) * smooth(5, 4.4, t) + 0.20 * e * max(0, wave(t, 0.55)), turn: (0.10 * dig + 0.5 * e * wave(t - 4.6, 0.42)) * c.side, tilt: 0.24 * e * wave(t - 4.4, 0.42) * c.side, bow: -0.05 * dig, wag: 0.7 * wave(t, 0.5) * hold(t, 9.5) };
     } }, graze(13),
     { name: 'rubs its horns in the ferns', is: 'groom', for: 8, act: (t, c) => (t > 6.6 ? {} : { mouth: 0.42, turn: 0.32 * wave(t, 0.4) * c.side * hold(t, 8), tilt: 0.34 * wave(t + 0.4, 0.4) * hold(t, 8) }) }, shake(2.8, 2.2, 0.6),
   ],
   therizinosaurus: [
-    { name: 'hooks a branch down with its claws', is: 'feed', for: 14, act: (t, c) => { // reaches up, draws the branch in, eats, and lets it spring back
+    { name: 'hooks a branch down with its claws', on: 'land', is: 'feed', for: 14, act: (t, c) => { // reaches up, draws the branch in, eats, and lets it spring back
       const e = hold(t, 14, 2.4, 1.8), pull = span(t, 3.4, 11.5, 1.6); return { bow: 0.30 * e - 0.08 * pull, neck: 0.30 * e - 0.30 * pull, arms: 1.55 * e - 0.45 * pull, spread: 0.12 * e, turn: 0.22 * c.side * e, jaw: pull * 0.12 * (0.5 - 0.5 * wave(t, 1)), head: 0.12 * e + 0.1 * pull * wave(t, 0.5) };
     } }, graze(12, 3.4, 'eats ferns'), preen(10, 1.5, -0.7),
     { name: 'spreads its claws wide', for: 6, act: (t, c) => { const e = hold(t, 6, 1, 1.4); return { bow: 0.22 * e, arms: 1.0 * e, spread: 0.85 * e, neck: 0.2 * e, jaw: 0.25 * once(t, 1.4, 2.4), turn: c.toward * 0.7 * e, wag: 0.4 * e * wave(t, 0.5) }; } },
@@ -94,7 +103,7 @@ export const HABITS: Record<string, Habit[]> = {
     graze(13, 2.4), drink(14), { name: 'stands up on two legs to look round', is: 'watch', for: 10, act: (t, c) => { const e = hold(t, 10, 2.4, 2.2); return { bow: 0.50 * e, neck: -0.12 * e, head: -0.25 * e, turn: 0.55 * c.side * e * wave(t - 1.5, 0.13) }; } }, shake(),
   ],
   iguanodon: [
-    { name: 'rears up to strip high leaves', is: 'feed', for: 13, act: (t, c) => { const e = hold(t, 13, 2.6, 2.3), bite = once(t % 1.9, 0.9, 0.8) * span(t, 3, 10.6); return { bow: 0.62 * e, neck: 0.18 * e - 0.12 * bite, head: -0.12 * e, jaw: 0.14 * bite + 0.05 * e * max(0, wave(t, 1.3)), turn: 0.25 * c.side * e * wave(t, 0.11) }; } },
+    { name: 'rears up to strip high leaves', on: 'land', is: 'feed', for: 13, act: (t, c) => { const e = hold(t, 13, 2.6, 2.3), bite = once(t % 1.9, 0.9, 0.8) * span(t, 3, 10.6); return { bow: 0.62 * e, neck: 0.18 * e - 0.12 * bite, head: -0.12 * e, jaw: 0.14 * bite + 0.05 * e * max(0, wave(t, 1.3)), turn: 0.25 * c.side * e * wave(t, 0.11) }; } },
     graze(12, 3.1), { name: 'jabs with its thumb spike', for: 5, act: (t, c) => { const e = hold(t, 5, 0.8, 1); return { paw: e * (0.75 + 0.25 * wave(t, 1.1)), rake: 0.45 * e * max(0, wave(t, 1.1)), neck: 0.12 * e, turn: 0.35 * c.side * e, drop: 0.03 * e }; } }, shake(2.6, 2.6, 0.7),
   ],
   polacanthus: [
@@ -135,7 +144,7 @@ export const HABITS: Record<string, Habit[]> = {
   ],
   styracosaurus: [
     { name: 'bobs its frill at the others', for: 7, answer: 14, act: (t, c) => { const e = hold(t, 7, 0.9, 1.1), b = max(0, wave(t, 0.75)); return { neck: (-0.34 + 0.40 * b) * e, tilt: 0.22 * e * wave(t, 0.375), turn: 0.6 * c.toward * e, bow: -0.05 * e, wag: 0.8 * e * wave(t, 0.6) }; } },
-    graze(12, 2.5), { name: 'stamps', for: 4.4, any: false, act: (t) => ({ paw: once(t % 1.1, 0.1, 0.7) * span(t, 0, 3.8, 0.3), neck: -0.15 * hold(t, 4.4) }) }, shake(2.6, 2.4, 0.6),
+    graze(12, 2.5), { name: 'stamps', on: 'land', for: 4.4, any: false, act: (t) => ({ paw: once(t % 1.1, 0.1, 0.7) * span(t, 0, 3.8, 0.3), neck: -0.15 * hold(t, 4.4) }) }, shake(2.6, 2.4, 0.6),
   ],
   carcharodontosaurus: [
     { name: 'yawns and snaps its jaws', is: 'groom', for: 7.5, act: (t, c) => { const y = span(t, 0.8, 4.2, 1.2); return { jaw: 0.78 * y + 0.30 * once(t, 5.1, 0.5), neck: 0.34 * y - 0.10 * once(t, 5, 0.8), head: 0.20 * y, bow: 0.07 * y, tilt: 0.2 * c.side * y, wag: 0.35 * wave(t, 0.3) * hold(t, 7.5) }; } },
@@ -152,14 +161,14 @@ export const HABITS: Record<string, Habit[]> = {
   ],
   dimetrodon: [
     { name: 'does push-ups like a lizard', for: 6.5, answer: 12, act: (t, c) => { const e = hold(t, 6.5, 0.5, 0.9); return { drop: 0.13 * e * (0.5 - 0.5 * wave(t, 0.9)), bow: 0.045 * e * wave(t, 0.9), neck: 0.25 * e, jaw: 0.12 * e, turn: 0.4 * c.toward * e }; } },
-    { name: 'lies down to warm its sail', is: 'rest', for: 18, act: (t, c) => { const e = hold(t, 18, 2.6, 2.4); return { drop: 0.17 * e, lift: 0.2 * e, roll: 0.07 * c.side * e, neck: -0.05 * e, turn: 0.25 * c.side * e }; } }, { name: 'gapes a warning', for: 5, act: (t, c) => { const e = hold(t, 5, 0.6, 1); return { jaw: 0.6 * e, neck: 0.2 * e, head: 0.15 * e, turn: c.toward * e, wag: 0.9 * e * wave(t, 0.5) }; } }, sniff(7, 0.4),
+    { name: 'lies down to warm its sail', on: 'land', is: 'rest', for: 18, act: (t, c) => { const e = hold(t, 18, 2.6, 2.4); return { drop: 0.17 * e, lift: 0.2 * e, roll: 0.07 * c.side * e, neck: -0.05 * e, turn: 0.25 * c.side * e }; } }, { name: 'gapes a warning', for: 5, act: (t, c) => { const e = hold(t, 5, 0.6, 1); return { jaw: 0.6 * e, neck: 0.2 * e, head: 0.15 * e, turn: c.toward * e, wag: 0.9 * e * wave(t, 0.5) }; } }, sniff(7, 0.4),
   ],
   sarcosuchus: [
     { name: 'bellows with its head and tail raised', for: 9, act: (t) => { const e = hold(t, 9, 1.5, 1.6), b = span(t, 2.2, 6.6, 0.7); return { bow: 0.04 * e, neck: 0.42 * e, head: 0.10 * e, lift: 0.85 * e, jaw: 0.22 * b, drop: 0.12 * e, roll: 0.012 * b * wave(t, 5), wag: 0.3 * e * wave(t, 0.4) }; } },
-    { name: 'basks with its jaws open', is: 'rest', for: 20, act: (t) => { const e = hold(t, 20, 3, 2.6); return { drop: 0.32 * e, lift: 0.30 * e, jaw: 0.48 * e, neck: 0.10 * e, head: 0.08 * e }; } }, { name: 'snaps sideways', is: 'feed', for: 4, act: (t, c) => ({ turn: 0.75 * c.side * once(t, 1.2, 0.9) - 0.25 * c.side * span(t, 0.2, 1.3, 0.4), jaw: 0.5 * span(t, 0.4, 1.75, 0.3), wag: -1.2 * c.side * once(t, 1.2, 1) }) },
+    { name: 'basks with its jaws open', on: 'land', is: 'rest', for: 20, act: (t) => { const e = hold(t, 20, 3, 2.6); return { drop: 0.32 * e, lift: 0.30 * e, jaw: 0.48 * e, neck: 0.10 * e, head: 0.08 * e }; } }, { name: 'snaps sideways', is: 'feed', for: 4, act: (t, c) => ({ turn: 0.75 * c.side * once(t, 1.2, 0.9) - 0.25 * c.side * span(t, 0.2, 1.3, 0.4), jaw: 0.5 * span(t, 0.4, 1.75, 0.3), wag: -1.2 * c.side * once(t, 1.2, 1) }) },
   ],
   archelon: [
-    { name: 'digs in the sand with its hind flippers', is: 'groom', for: 15, act: (t, c) => { const e = hold(t, 15, 1.4, 1.6); return { dig: e, bow: 0.05 * e, roll: 0.02 * e * wave(t, 0.55), neck: 0.1 * e, turn: 0.2 * c.side * e * wave(t, 0.08), jaw: 0.14 * once(t % 5, 3, 1.4) }; } },
+    { name: 'digs in the sand with its hind flippers', on: 'land', is: 'groom', for: 15, act: (t, c) => { const e = hold(t, 15, 1.4, 1.6); return { dig: e, bow: 0.05 * e, roll: 0.02 * e * wave(t, 0.55), neck: 0.1 * e, turn: 0.2 * c.side * e * wave(t, 0.08), jaw: 0.14 * once(t % 5, 3, 1.4) }; } },
     { name: 'stretches up and gulps air', is: 'groom', for: 7, act: (t, c) => { const e = hold(t, 7, 1.6, 1.6); return { neck: 0.5 * e, head: 0.12 * e, bow: 0.03 * e, jaw: 0.35 * once(t, 2.4, 2.2), turn: 0.2 * c.side * e }; } }, { name: 'noses the sand', is: 'feed', for: 8, act: (t, c) => (t > 6 ? {} : { mouth: 0.04, turn: 0.35 * c.side * wave(t, 0.16), jaw: 0.08 * max(0, wave(t, 0.7)) }) },
   ],
   tanystropheus: [

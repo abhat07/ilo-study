@@ -1,5 +1,5 @@
 // When each animal does what habits.ts lists: picks the next act, holds the animal still for it, lets others answer, brings two together to play, and sends some to the water and back. No drawing code. herd.ts asks it each step.
-import { MOUTH, type Habit, type Pastime, type Stage } from './habits';
+import { footing, MOUTH, type Habit, type Pastime, type Stage } from './habits';
 import { actsOf, fears, lifeOf, wayOf, type Build } from './life';
 import { clamp, qmul, RX, RZ, smooth, type Act, type Command, type Q } from './motion';
 import { beside, bodyOf, height, lengthOf, random, REACH, ROUTES, VISITS, WATER, WAYS, type P, type Plant } from './world';
@@ -67,13 +67,20 @@ function able(p: Party, m: Member, h: Habit, water = false) {
 }
 /** Seconds it will still stand here: the first of a herd decides for all, or the others would for ever be waiting for somebody. */
 const stays = (p: Party, m: Member) => { if (m.route < 0) return 999; if (m.doing.trip) return 0; const lead = leading(p, m); return lead.mood === 'stand' ? lead.until - p.time : 0; };
+/** Has it the ground or the water this needs, where it is and all along the way it goes meanwhile? */
+function grounded(m: Member, h: Habit) {
+  const on = footing(h), w = m.walker, t = m.doing.trip; if (on === 'any' || h.go) return true; const tip = MOUTH[m.kind]?.tip[0] ?? 2, wet = ([x, z]: P) => height(x, z) < WATER;
+  const under: P[] = [[w.x + cos(w.h) * tip, w.z - sin(w.h) * tip]]; if (on === 'land') under.push([w.x, w.z]);
+  if (t && h.any) { const way = t.back ? WAYS[t.v].back! : WAYS[t.v].out, n = way.length - 1, [a, b] = way[n], [c, e] = way[n - 1], pace = 1.5 * ((bodyOf(m.kind) as { walk?: number }).walk ?? 1.3); for (let i = floor((t.d + (on === 'water' ? tip : 0)) * 4), end = (t.d + tip + pace * h.for) * 4; i <= min(end, n + tip * 4); i += 2) under.push(way[i] ?? [a + (i - n) * (a - c), b + (i - n) * (b - e)]); } // its mouth reaches past the end of the way
+  return under.every((p) => wet(p) === (on === 'water'));
+}
 /** Is this the moment? Swimmers and flyers need a straight way ahead for the bold ones, a swimmer that isn't breathing, and some flyers the water below them. */
 function ready(p: Party, m: Member, h: Habit) {
-  const w = m.walker, d = m.doing, group = `${m.kind}${m.route}${h.name}`; if (p.time - (p.begun.get(group) ?? -9) < 0.45) return false;
+  const w = m.walker, d = m.doing, group = `${m.kind}${m.route}${h.name}`; if (p.time - (p.begun.get(group) ?? -9) < 0.45 || !grounded(m, h)) return false;
   if (!h.go) return h.any ? !d.trip?.stop : d.still > 0.6 && (!!d.trip || p.watched === m || stays(p, m) > h.for - 4);
-  if ((w as unknown as { up?: number }).up && !h.breath) return false; if (h.solo && nearest(p, m, (o) => !!o.doing.now?.habit.solo && o.y < 0, 3 * long(m) + 4)) return false; if (h.bends) return true;
-  let far = 0; for (let t = 0; t < h.for; t += 0.25) far += h.go(t) * w.speed * 0.25; if (straight(m) < min(far * 0.6, ROUTES[m.route].l * 1.5)) return false;
+  if ((w as unknown as { up?: number }).up && !h.breath) return false; if (h.solo && nearest(p, m, (o) => !!o.doing.now?.habit.solo && o.y < 0, 3 * long(m) + 4)) return false;
   if (h.over) for (let t = h.over[0]; t <= h.over[1]; t += 0.4) { const [x, z] = beside(ROUTES[m.route], m.s + w.speed * t, laneOf(m)); if (height(x, z) > WATER - 0.12) return false; }
+  if (h.bends) return true; let far = 0; for (let t = 0; t < h.for; t += 0.25) far += h.go(t) * w.speed * 0.25; if (straight(m) < min(far * 0.6, ROUTES[m.route].l * 1.5)) return false;
   return true;
 }
 /** Room round its tail and its head where they are now: how freely the tail may swing and the head turn, 0 to 1, and whether this is a place to stop. Measured from the joints to the plants and to every joint of those near by. */
