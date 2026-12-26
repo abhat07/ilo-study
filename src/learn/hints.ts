@@ -1,6 +1,6 @@
 /** Hints written ahead for active questions, shown only when the student asks. */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON, RefusedError } from '../ai/client';
 import type { Item } from '../types';
 import { dataText } from '../engine/itemText';
 
@@ -46,6 +46,25 @@ function block(it: Item, n: number): string {
   return `${n}. [${it.type}] ${it.prompt}${it.data ? `\nDATA: ${dataText(it.data)}` : ''}${it.options.length ? `\nOPTIONS: ${it.options.join(' | ')}` : ''}\nANSWER: ${answer}${it.type === 'number' ? `\nMETHOD: ${it.explanation}` : ''}${it.type === 'short' && it.rubric.length ? `\nMARKING POINTS: ${it.rubric.map((p) => p.point).join(' | ')}` : ''}`;
 }
 
+/** Hints by question id. A declined batch is halved until only the question that caused it goes without; any left out of a reply are asked for again. */
+async function ask(items: Item[]): Promise<Map<string, string>> {
+  let out: { questions: { n: number; hint: string }[] };
+  try {
+    out = await callJSON<{ questions: { n: number; hint: string }[] }>({
+      purpose: 'question hints', tier: 'BULK', system: HINT_SYSTEM,
+      user: items.map((it, i) => block(it, i + 1)).join('\n\n'), schema: SCHEMA, maxTokens: 16_000, expectedOutputTokens: 1500, effort: 'medium',
+    });
+  } catch (e) {
+    if (!(e instanceof RefusedError)) throw e;
+    if (items.length === 1) return new Map();
+    const half = Math.ceil(items.length / 2);
+    return new Map([...(await ask(items.slice(0, half))), ...(await ask(items.slice(half)))]);
+  }
+  const got = new Map((out.questions ?? []).filter((q) => items[q.n - 1]).map((q) => [items[q.n - 1].id, q.hint]));
+  const missing = items.filter((it) => !got.has(it.id));
+  return got.size && missing.length ? new Map([...got, ...(await ask(missing))]) : got;
+}
+
 /** Write one batch of hints for a module. Null means there are none left to write. */
 export async function writeHints(moduleId: string): Promise<number | null> {
   const todo = (await byModule('items', moduleId)).filter((it) => it.status === 'active' && it.hint === undefined)
@@ -53,18 +72,14 @@ export async function writeHints(moduleId: string): Promise<number | null> {
       || (a.lectureId ? b.lectureId ? a.lectureId.localeCompare(b.lectureId, undefined, { numeric: true }) : -1 : b.lectureId ? 1 : 0))
     .slice(0, HINT_BATCH);
   if (!todo.length) return null;
-  const out = await orSkip(callJSON<{ questions: { n: number; hint: string }[] }>({
-    purpose: 'question hints', tier: 'BULK', system: HINT_SYSTEM,
-    user: todo.map((it, i) => block(it, i + 1)).join('\n\n'), schema: SCHEMA, maxTokens: 16_000, expectedOutputTokens: 1500, effort: 'medium',
-  }), { questions: [] });
-  const replies = new Map((out.questions ?? []).map((q) => [q.n, q.hint]));
+  const replies = await ask(todo);
   const d = await db();
   let written = 0;
   for (let i = 0; i < todo.length; i++) {
     const tx = d.transaction('items', 'readwrite');
     const current = await tx.store.get(todo[i].id);
     if (current) {
-      const reply = (replies.get(i + 1) ?? '').trim();
+      const reply = (replies.get(todo[i].id) ?? '').trim();
       const hint = reply && !givesAway(current, reply) ? reply : '';
       await tx.store.put({ ...current, hint, editedAt: Date.now() });
       if (hint) written++;

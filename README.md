@@ -340,7 +340,7 @@ requests that come straight from a web page ("Disallowed CORS origin"), and this
 questions can be written by Claude Code on your Mac or PC, paid by your Claude subscription instead of the API.
 `scripts/write-ahead.mjs` runs the app's own code in Node with a throwaway database: it pulls the synced copy,
 writes every lesson section still missing, predictions for any lecture
-without them, and tops up any module with fewer than 10 unseen review questions,
+without them, and tops up any module with fewer than 10 unseen questions of any kind (lesson ones count),
 then syncs after each lecture (`scripts/writer.ts`). Only the AI call changes (`setBackend` in
 `src/ai/client.ts`): each one is a `claude -p` run with the same model (Haiku 5.5), effort, instructions and
 reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP servers and settings switched off

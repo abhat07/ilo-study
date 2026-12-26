@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
-import { setBackend } from '../src/ai/client';
+import { RefusedError, setBackend } from '../src/ai/client';
 import { writeHints } from '../src/learn/hints';
 import { newCard } from '../src/engine/scheduler';
 import type { Item } from '../src/types';
@@ -34,5 +34,16 @@ describe('question hints', () => {
     expect((await d.get('items', 'new'))!.hint).toBe('');
     expect((await d.get('items', 'retired'))!.hint).toBeUndefined();
     expect(await writeHints('M')).toBeNull();
+  });
+
+  it('a declined or missing question does not cost the rest of the batch their hints', async () => {
+    const d = await db();
+    for (let i = 0; i < 6; i++) await d.put('items', item({ id: `q${i}`, prompt: i === 3 ? 'BAD ____' : `fine ${i} ____` }));
+    setBackend(async (call) => {
+      if (call.user.includes('BAD')) throw new RefusedError('declined');
+      return { questions: [{ n: 1, hint: 'Think about the mechanism.' }] }; // only ever answers the first
+    });
+    expect(await writeHints('M')).toBe(5);
+    expect((await d.get('items', 'q3'))!.hint).toBe('');
   });
 });

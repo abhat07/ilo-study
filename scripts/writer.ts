@@ -31,7 +31,7 @@ import { writeHints } from '../src/learn/hints';
 import { daysToExam } from '../src/plan/deadline';
 import { examDate } from '../src/plan/store';
 
-/** Fewer unseen mixed-review questions than this in a module: write some more. */
+/** Fewer unseen questions than this in a module, lesson ones included: write some more review questions. */
 const POOL_LOW = 10;
 /** Older sections given context questions per run (spreads the subscription use over a few runs). */
 const CONTEXT_PER_RUN = 12;
@@ -254,7 +254,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         if (even) log(`${mod.name}: ${even} multiple-choice question${even === 1 ? '' : 's'} given options of similar length`);
         await syncOnce(remote, device);
       }
-      const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.sectionId && !i.needs && !i.paper && i.seenCount === 0).length;
+      const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.paper && i.seenCount === 0).length;
       if (unseen < POOL_LOW) {
         log(`${mod.name}: writing review questions…`);
         const before = await activeItems(mod.id);
