@@ -116,7 +116,7 @@ describe('confusable ILOs', () => {
   });
 });
 
-import { bossStatus, pickBoss } from '../src/engine/boss';
+import { bossStatus, pickBoss, pickRematch } from '../src/engine/boss';
 
 describe('boss', () => {
   const it2 = (id: string, extra: Partial<Item> = {}): Item => ({
@@ -125,6 +125,8 @@ describe('boss', () => {
     source: { chunkId: 'c', fileName: 'f', locator: { kind: 'page', page: 1 }, quote: '', chunkHash: '' }, cacheKey: id, model: 'm', createdAt: 0,
     status: 'active', card: newCard(), seenCount: 1, lectureId: 'L', ...extra,
   });
+  const lec = (id: string): Lecture => ({ id, moduleId: 'M', number: 1, title: id, fileIds: [], iloIds: ['A'], updatedAt: 0 });
+  const lost = (at: number, upd = at) => ({ at, upd, won: false, used: [] });
   it('picks the most-missed questions you have met, and a fresh set next time', () => {
     const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => it2(id));
     items.push(it2('unseen', { seenCount: 0 }));
@@ -137,12 +139,44 @@ describe('boss', () => {
     expect(second.slice(0, 2).every((id) => !first.includes(id))).toBe(true); // the 2 not used last time come first
     expect(second).toHaveLength(5); // topped up from last time's set
   });
-  it('is back the next day after a loss', () => {
+  it('allows only the chosen rematch, and keeps it until fought', () => {
     const t = new Date(2026, 11, 4, 15).getTime();
-    expect(bossStatus(undefined, t)).toBe('ready');
-    expect(bossStatus({ at: t - 1e9, upd: t - 3600e3, won: false, used: [] }, t)).toBe('wait');
-    expect(bossStatus({ at: t - 1e9, upd: t - 24 * 3600e3, won: false, used: [] }, t)).toBe('ready');
-    expect(bossStatus({ at: t, upd: t, won: true, used: [] }, t)).toBe('won');
+    const day = 86_400_000, map = new Map([['A', lost(t - 3 * day)], ['B', lost(t - 2 * day)], ['C', lost(t - day)]]);
+    const items = ['A', 'B', 'C'].flatMap((id) => Array.from({ length: 5 }, (_, n) => it2(`${id}${n}`, { lectureId: id })));
+    const lectures = ['A', 'B', 'C'].map(lec), chosen = pickRematch(map, items, lectures, t)!;
+    expect(['A', 'B', 'C']).toContain(chosen);
+    expect(pickRematch(map, items, lectures, t + day)).toBe(chosen);
+    expect(['A', 'B', 'C'].filter((id) => bossStatus(map.get(id), id === chosen) === 'ready')).toEqual([chosen]);
+    map.set(chosen, { ...map.get(chosen)!, upd: t });
+    expect(pickRematch(map, items, lectures, t)).toBeUndefined();
+    expect(pickRematch(map, items, lectures, t + day)).not.toBeUndefined();
+    map.set(chosen, { ...map.get(chosen)!, upd: t, won: true });
+    expect(bossStatus(map.get(chosen), false)).toBe('won');
+    expect(pickRematch(map, items, lectures, t)).toBeUndefined();
+    expect(pickRematch(map, items, lectures, t + day)).not.toBe(chosen);
+  });
+  it('does not let a first try use or change today’s rematch slot', () => {
+    const t = new Date(2026, 11, 4, 15).getTime(), day = 86_400_000;
+    const map = new Map([['A', lost(t - day)]]), items = ['A', 'B'].flatMap((id) => Array.from({ length: 5 }, (_, n) => it2(`${id}${n}`, { lectureId: id })));
+    const lectures = ['A', 'B'].map(lec), chosen = pickRematch(map, items, lectures, t);
+    map.set('B', lost(t));
+    expect(bossStatus(map.get('B'), false)).toBe('wait');
+    expect(pickRematch(map, items, lectures, t)).toBe(chosen);
+  });
+  it('does not displace a pending pick with a later loss', () => {
+    const t = new Date(2026, 11, 4, 15).getTime(), day = 86_400_000;
+    const map = new Map([['A', lost(t - day)]]), items = ['A', 'B'].flatMap((id) => Array.from({ length: 5 }, (_, n) => it2(`${id}${n}`, { lectureId: id })));
+    const lectures = ['A', 'B'].map(lec), chosen = pickRematch(map, items, lectures, t);
+    map.set('B', lost(t + 1));
+    expect(pickRematch(map, items, lectures, t + day)).toBe(chosen);
+  });
+  it('skips deleted lectures and lectures with fewer than five met questions', () => {
+    const t = new Date(2026, 11, 4, 15).getTime(), map = new Map([['gone', lost(t - 86_400_000)], ['few', lost(t - 86_400_000)]]);
+    const items = Array.from({ length: 4 }, (_, n) => it2(`few${n}`, { lectureId: 'few' }));
+    expect(pickRematch(map, items, [lec('few')], t)).toBeUndefined();
+  });
+  it('has no rematch without records', () => {
+    expect(pickRematch(new Map(), [], [], new Date(2026, 11, 4, 15).getTime())).toBeUndefined();
   });
 });
 

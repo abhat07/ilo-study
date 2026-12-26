@@ -1,7 +1,7 @@
 /** Boss quiz for a finished lecture (engine/boss.ts): 5 hardest questions, all right in one go wins a new animal. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db, kvGet, notifyChange } from '../db';
-import { BOSS_PREFIX, BOSS_SIZE, bossStatus, pickBoss, type BossRec } from '../engine/boss';
+import { BOSS_PREFIX, BOSS_SIZE, bossStatus, loadRematch, pickBoss, type BossRec } from '../engine/boss';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
 import { syncNow } from '../sync/sync';
 import { GOT_PREFIX, loadValley, type Rec } from '../valley/state';
@@ -13,11 +13,12 @@ import { Icon } from './Icon';
 
 /** The boss button on a finished lecture: what state the boss is in. */
 export function BossButton({ lecture }: { lecture: Lecture }) {
-  const rec = useLive(() => kvGet<BossRec | null>(BOSS_PREFIX + lecture.id, null), [lecture.id]);
-  if (rec === undefined) return null; // still loading
-  const st = bossStatus(rec ?? undefined);
+  const state = useLive(async () => { const rec = await kvGet<BossRec | null>(BOSS_PREFIX + lecture.id, null), rematch = rec && !rec.won ? await loadRematch() : undefined; return { rec, rematch }; }, [lecture.id]);
+  if (state === undefined) return null;
+  const { rec, rematch } = state;
+  const st = bossStatus(rec ?? undefined, rematch === lecture.id);
   if (st === 'won') return <p class="small center"><Icon name="shield" size={14} /> Boss beaten.</p>;
-  if (st === 'wait') return <p class="small center muted"><Icon name="shield" size={14} /> The boss got away today. It's back tomorrow with a fresh set.</p>;
+  if (st === 'wait') return <p class="small center muted"><Icon name="shield" size={14} /> The boss got away. You get one rematch a day, picked at random: look in Coming next on Home.</p>;
   return (
     <button class="btn big boss-btn" style={{ marginTop: '8px' }} onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/boss`)}>
       <Icon name="shield" size={16} /> Fight the boss: {BOSS_SIZE} hardest questions, all right wins a new animal
@@ -49,8 +50,9 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
       const [items, attempts, iloList] = await Promise.all([byModule('items', moduleId), byModule('attempts', moduleId), byModule('ilos', moduleId)]);
       setIlos(new Map(iloList.map((i) => [i.id, i])));
       rec.current = await kvGet<BossRec | undefined>(BOSS_PREFIX + lectureId, undefined);
-      const st = bossStatus(rec.current);
-      if (st !== 'ready') { setMsg(st === 'won' ? 'You already beat this boss.' : 'The boss got away today. Come back tomorrow for a fresh set.'); return setPhase('blocked'); }
+      const rematch = rec.current && !rec.current.won ? await loadRematch() : undefined;
+      const st = bossStatus(rec.current, rematch === lectureId);
+      if (st !== 'ready') { setMsg(st === 'won' ? 'You already beat this boss.' : 'The boss got away. You get one rematch a day, picked at random: look in Coming next on Home.'); return setPhase('blocked'); }
       const p = pickBoss(items.filter((i) => i.lectureId === lectureId), attempts, rec.current?.used);
       if (p.length < BOSS_SIZE) { setMsg(`The boss needs ${BOSS_SIZE} questions you've already met in this lecture. Finish the lesson first.`); return setPhase('blocked'); }
       setPicks(p);
@@ -99,7 +101,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
           <div class="card center boss-card">
             <h2>The {lecture?.title} boss</h2>
             <p>{BOSS_SIZE} hard questions from this lecture.</p>
-            <details class="small muted"><summary>How the boss works</summary>Get all {BOSS_SIZE} right to win a new animal. A missed question returns tomorrow. Your answers count like any others.</details>
+            <details class="small muted"><summary>How the boss works</summary>Get all {BOSS_SIZE} right to win a new animal. If it gets away, it may come back as your one random rematch a day, shown in Coming next on Home. Your answers count like any others.</details>
             <button class="btn primary big" onClick={() => void start()}>Fight</button>
           </div>
         )}
@@ -124,7 +126,7 @@ export function Boss({ moduleId, lectureId }: { moduleId: string; lectureId: str
         {phase === 'lost' && (
           <div class="card center boss-card">
             <h2>The boss got away</h2>
-            <p>{scores.current.filter((s) => s >= 0.7).length} of {BOSS_SIZE} right. The ones you missed come back in your recaps, and the boss returns tomorrow with a fresh set.</p>
+            <p>{scores.current.filter((s) => s >= 0.7).length} of {BOSS_SIZE} right. The ones you missed come back in your recaps. You get one rematch a day, picked at random: look in Coming next on Home.</p>
             <button class="btn primary big" onClick={() => go(`/m/${moduleId}`)}>Back to the module</button>
           </div>
         )}

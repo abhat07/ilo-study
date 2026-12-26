@@ -82,4 +82,18 @@ describe('next valley rewards', () => {
     expect(rows.map((r) => r.what)[0]).toBe('Rare animal and Fossil cliff');
     expect(rows).toHaveLength(2); // and the five bosses
   });
+
+  it('puts the chosen rematch first, ignores other lost bosses and shows its landmark once', async () => {
+    await put(START_KEY, { at: NOW });
+    const v = await loadValley(undefined, NOW), rec = { at: NOW - DAY, upd: NOW - DAY, won: false, used: [] };
+    const toward = { ...v.toward, bosses: new Map([['A', rec], ['B', rec]]), rematch: 'A', saved: new Set([...v.toward.saved, 'valley:got:boss:A']) };
+    const state = stub(v, toward);
+    state.toward.streak = 2;
+    state.game.streakInfo.studiedToday = false;
+    const rewards = nextRewards(state, mod([row('A', 1, false), row('B', 2, true), row('C', 3, true)]), NOW);
+    expect(rewards[0]).toMatchObject({ key: 'valley:got:boss:A', need: 'Rematch: beat the GEN lecture 1 boss', note: 'Today’s rematch', days: 0 });
+    expect(rewards.some((r) => r.key === 'valley:got:boss:B')).toBe(false);
+    expect(rewards.some((r) => r.key === 'valley:got:boss:C')).toBe(true); // a first fight still shows
+    expect(rewards.filter((r) => r.what.includes('Fossil cliff'))).toHaveLength(1);
+  });
 });

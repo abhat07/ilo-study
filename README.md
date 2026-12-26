@@ -403,8 +403,8 @@ got right; your prediction against the answer; and how sure you felt against how
 
 **Boss** (`src/engine/boss.ts`, `ui/Boss.tsx`, `#/m/<module>/l/<lecture>/boss`). A finished lecture offers its boss:
 the 5 hardest questions you've met in it (most missed, then closest to forgotten, written and ordering questions
-first). All 5 right in one go brings a rarer animal to your valley. A miss is saved straight away, and the boss returns the next day
-with a fresh set. Answers count like any others,
+first). All 5 right in one go brings a rarer animal to your valley. First tries are unlimited; after a loss, one lost boss across all
+modules is picked at random for a daily rematch and stays picked until fought. Today’s rematch appears in Coming next on Home. Answers count like any others,
 but a miss there (or in any later review) never reopens a finished lecture: FSRS brings the question back instead. Record: kv `reef:boss:<lectureId>` `{at, upd, won, used}`;
 `at` never changes and `upd` grows, so sync keeps the latest try everywhere.
 

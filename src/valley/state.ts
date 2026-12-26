@@ -10,7 +10,7 @@
  * came from answering; the next load then writes a new start.
  */
 import { byModule, db, ensureModules, notifyChange, sortedModules } from '../db';
-import { BOSS_PREFIX, type BossRec } from '../engine/boss';
+import { BOSS_PREFIX, hash, pickRematch, type BossRec } from '../engine/boss';
 import { computeGame, loadGame, REST_PREFIX, xpForAttempt, type GameState } from '../engine/game';
 import { dayKey, midnight, type RestChoice } from '../engine/streak';
 import { DONE_PREFIX, doneDays, TARGET_XP, targetStreak } from '../plan/target';
@@ -55,7 +55,7 @@ export interface ValleyState {
   /** the last three arrivals, newest first */
   recent: { key: string; name: string; id: string; how: string; at: number }[];
   /** what valley/next.ts needs to say how close each reward is */
-  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; bossesWon: number; bosses: Map<string, BossRec>; xp: number; perAnswer: number };
+  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; bossesWon: number; bosses: Map<string, BossRec>; rematch?: string; xp: number; perAnswer: number };
 }
 
 export const ANIMALS: Animal[] = READY.map((r) => ({ ...SPECIES_BY_ID.get(r.id)!, group: r.group, room: r.room, herd: r.herd }));
@@ -72,7 +72,6 @@ export function homeOf(short: string, id = ''): Ready['module'] | undefined {
   return undefined;
 }
 
-const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const turned = <T>(list: T[], seed: string): T[] => { const k = list.length ? hash(seed) % list.length : 0; return [...list.slice(k), ...list.slice(0, k)]; };
 
 /** Those the world has room for, best first: a new animal (of the wanted rarity if there is one), then one more of a kind you have. The module's own come before the other's. */
@@ -191,8 +190,8 @@ export async function savedRewards(): Promise<Kv> {
 export async function loadValley(game?: GameState, now = Date.now()): Promise<ValleyState> {
   await ensureModules();
   const d = await db();
-  const [mods, attempts, sessions, items, sections, rest, bosses, targets, g, saved] = await Promise.all([
-    sortedModules(), d.getAll('attempts'), d.getAll('sessions'), d.getAll('items'), d.getAll('sections'), kvPrefix<RestChoice>(REST_PREFIX), kvPrefix<BossRec>(BOSS_PREFIX), doneDays(),
+  const [mods, attempts, sessions, items, sections, rest, bosses, lectures, targets, g, saved] = await Promise.all([
+    sortedModules(), d.getAll('attempts'), d.getAll('sessions'), d.getAll('items'), d.getAll('sections'), kvPrefix<RestChoice>(REST_PREFIX), kvPrefix<BossRec>(BOSS_PREFIX), d.getAll('lectures'), doneDays(),
     game ? Promise.resolve(game) : loadGame(), d.get('kv', START_KEY) as Promise<{ at: number } | undefined>,
   ]);
   const start = saved?.at ?? now, day = midnight(start), rests = rest.map(([, v]) => v);
@@ -258,8 +257,9 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   const recent = recs.filter(([, r]) => nameOf(r.id)).sort(([, a], [, b]) => (b.upd ?? b.at) - (a.upd ?? a.at)).slice(0, 3).map(([key, r]) => ({ key, name: nameOf(r.id), id: r.id, how: r.how, at: r.upd ?? r.at }));
   const graded = attempts.filter((a) => !a.elaboration).sort((a, b) => b.at - a.at).slice(0, 50);
   const perAnswer = graded.length ? graded.reduce((s, a) => s + xpForAttempt(a).total, 0) / graded.length : 15;
+  const bossMap = new Map(bosses.map(([k, v]) => [k.slice(BOSS_PREFIX.length), v]));
   return { owned: [...owned.values()], places, pending, waiting, toNext, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
-    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, bossesWon: won.length, bosses: new Map(bosses.map(([k, v]) => [k.slice(BOSS_PREFIX.length), v])), xp: n, perAnswer },
+    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, bossesWon: won.length, bosses: bossMap, rematch: pickRematch(bossMap, items, lectures, now), xp: n, perAnswer },
     weather: weatherFrom(items.filter(await reviewable()), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
     notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)) };
 }
