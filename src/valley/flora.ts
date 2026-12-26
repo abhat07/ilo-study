@@ -144,7 +144,7 @@ export class Flora {
     }
   }
   /** Pick the detailed or the light shape for each patch. */
-  update(eye: THREE.Vector3, aim: THREE.Vector3) { sight.value.set(eye.x, eye.z, aim.x, aim.z); giving.value = thinning(aim.x); for (const c of this.cells) { const d = c.at.distanceTo(eye); c.close = c.swap > 900 || d < c.swap; c.gone = d > c.end; c.distant = d > 250; if (c.small) for (const o of c.far) o.castShadow = d < 42; /* further off, a fern's own shadow is too small to see */ } this.show(false); }
-  /** The mirror in the river needs only what stands near it, in light shapes. Trees over 250 m off are lost in the ripples, and drawing them took 1 to 2 ms a frame looking west. */
+  update(eye: THREE.Vector3, aim: THREE.Vector3) { sight.value.set(eye.x, eye.z, aim.x, aim.z); giving.value = thinning(aim.x); for (const c of this.cells) { const d = c.at.distanceTo(eye); c.close = c.swap > 900 || d < c.swap; c.gone = d > c.end; c.distant = d > 600; if (c.small) for (const o of c.far) o.castShadow = d < 42; /* further off, a fern's own shadow is too small to see */ } this.show(false); }
+  /** The mirror in the river needs only what stands near it, in light shapes. Trees over 600 m off are lost in the haze and ripples, and drawing them took about 1 ms a frame looking west. */
   show(mirror: boolean) { for (const c of this.cells) { const near = c.swap > 900 || (c.close && !mirror), on = !c.gone && (!mirror || (c.mirrored && !c.distant)); for (const o of c.near) o.visible = near && on; for (const o of c.far) o.visible = !near && on; } }
 }

@@ -311,14 +311,14 @@ function wet(m: THREE.Material) {
 function waded(m: THREE.Material) {
   m.onBeforeCompile = (s) => {
     s.uniforms.seaLight = seaLight; s.vertexShader = `varying vec3 vSea;\n${s.vertexShader}`.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = `varying vec3 vSea;${BRINE}\n${s.fragmentShader}`.replace('#include <opaque_fragment>', `float sunk = ${WATER.toFixed(2)} - vSea.y; if (sunk > -.03) { outgoingLight = stained(outgoingLight, vSea - vec3(0., .7 * smoothstep(0., .03, sunk), 0.), 1.); outgoingLight = mix(outgoingLight, vec3(.42, .42, .38) * seaLight, .3 * smoothstep(.03, .0, abs(sunk))); }
+    s.fragmentShader = `varying vec3 vSea;${BRINE}\n${s.fragmentShader}`.replace('#include <opaque_fragment>', `float sunk = ${WATER.toFixed(2)} - vSea.y; if (sunk > -.03) { outgoingLight = stained(outgoingLight, vSea - vec3(0., .7 * smoothstep(0., .03, sunk), 0.), 1.); outgoingLight = mix(outgoingLight, vec3(.42, .42, .38) * seaLight, .3 * smoothstep(.016, .0, abs(sunk)) * smoothstep(-.4, .7, sin(vSea.x * 9. + sin(vSea.z * 7.) * 2.) + .5 * sin(vSea.z * 23.))); }
       #include <opaque_fragment>`);
   };
 }
 export async function load(kind: Kind): Promise<Model> {
   const scene = await open(kind.file); scene.updateMatrixWorld(true);
   const parts = skins(scene), bones = parts[0].skeleton.bones;
-  for (const m of parts) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; (kind.sea ? wet : waded)(m.material as THREE.Material); if (kind.thin) (m.material as THREE.Material).side = THREE.FrontSide; for (const t of Object.values(m.material)) if (t instanceof THREE.Texture) t.anisotropy = 8; }
+  for (const m of parts) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (kind.sea !== false) (kind.sea ? wet : waded)(m.material as THREE.Material); /* false: the fact file, where there is no water */ if (kind.thin) (m.material as THREE.Material).side = THREE.FrontSide; for (const t of Object.values(m.material)) if (t instanceof THREE.Texture) t.anisotropy = 8; }
   return { kind, scene, joints: bones.map((b) => ({ name: b.name, parent: bones.indexOf(b.parent as THREE.Bone), pos: b.getWorldPosition(new V3()).toArray() })) };
 }
 export function copy(model: Model, seed: number): Body {
