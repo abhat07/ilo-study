@@ -25,7 +25,7 @@ export interface XpBreakdown {
 /** XP for one stored attempt. */
 export function xpForAttempt(a: Attempt): XpBreakdown {
   const parts: { label: string; xp: number }[] = [];
-  if (a.quick) return { total: 0, parts }; // Quick earns animals instead (valley/state.ts)
+  if (a.quick) return { total: 0, parts }; // MCQ practice earns animals instead (valley/state.ts)
   if (a.elaboration) {
     if (a.response.trim()) parts.push({ label: 'Thought it through', xp: 5 });
     return { total: parts.reduce((s, p) => s + p.xp, 0), parts };

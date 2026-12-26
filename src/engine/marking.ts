@@ -195,7 +195,7 @@ export function explainMode(type: ItemType, score: number): 'auto' | 'button' | 
 }
 
 /**
- * Quick's fill-the-gap check: asks the AI only about a typed word the app couldn't match, and only when AI is ready.
+ * MCQ practice's fill-the-gap check: asks the AI only about a typed word the app couldn't match, and only when AI is ready.
  * Null means no AI answer (not needed, off, offline, over the limit or failed), so the app's own mark stands.
  */
 export async function checkWord(it: Item, response: string, local: MarkDetail): Promise<{ mark: MarkDetail; why: string } | null> {

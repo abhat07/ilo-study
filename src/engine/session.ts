@@ -41,7 +41,7 @@ export interface SessionCtx {
   fix?: string;
   /** a module review: only what's due today, with no time or question limit; it ends when all of it is done */
   review?: boolean;
-  /** Quick (engine/quick.ts) */
+  /** MCQ practice (engine/daily.ts) */
   quick?: boolean;
   /** module review: answers so far per point */
   tries?: Record<string, number>;
@@ -312,18 +312,25 @@ export function markOrder(it: Item, order: string[]): MarkDetail {
 }
 
 /**
- * Select all that apply, marked like the exam's Section 1: a mark for each right pick, minus one for each wrong
- * pick, nothing for leaving one out (never below zero).
+ * The exam's rule for tick boxes: a right tick adds 1 ÷ the number of right options, a wrong one takes off 1 ÷ the number
+ * of wrong options. So ticking everything is 0, like a blank, and only wrong ticks go below zero.
  */
+export function tickScore(right: number[], options: number, picks: number[]): number {
+  if (!right.length) return 0;
+  const hits = picks.filter((p) => right.includes(p)).length;
+  return hits / right.length - (picks.length > hits ? (picks.length - hits) / (options - right.length) : 0);
+}
+
+/** Select all that apply, by the exam's rule but never below zero, which the review schedule has no use for. */
 export function markMulti(it: Item, picks: number[]): MarkDetail {
-  const right = new Set(it.correctIndices ?? []);
-  const hits = picks.filter((p) => right.has(p)).length;
+  const right = it.correctIndices ?? [];
+  const hits = picks.filter((p) => right.includes(p)).length;
   const wrong = picks.length - hits;
-  const score = right.size ? Math.max(0, (hits - wrong) / right.size) : 0;
+  const score = Math.max(0, tickScore(right, it.options.length, picks));
   return {
     by: 'auto',
     score: Math.round(score * 100) / 100,
-    reasoning: `${hits} of ${right.size} right${wrong ? `, ${wrong} wrong (each wrong pick cancels a right one, like the exam)` : ''}.`,
+    reasoning: `${hits} of ${right.length} right${wrong ? `, ${wrong} wrong (each wrong tick costs ${(1 / (it.options.length - right.length)).toFixed(2)} of a mark, like the exam)` : ''}.`,
   };
 }
 
@@ -348,7 +355,7 @@ export function markMcq(it: Item, choice: number): MarkDetail {
 // ---------------- recording ----------------
 
 /**
- * Whether a Quick answer leaves its point's schedule alone (stored as a retry, so syncs and the review target skip it too).
+ * Whether an MCQ practice answer leaves its point's schedule alone (stored as a retry, so syncs and the review target skip it too).
  * A right one only clears a due point that has no written question: picking an answer doesn't show you can write it.
  * A miss brings the point back sooner, once a day, unless its written review is due today anyway.
  */

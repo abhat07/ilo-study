@@ -4,7 +4,8 @@
  *   valley:start            {at}            when the valley first opened; streaks, levels, bosses and so on count from here
  *   valley:lec:<lectureId>  {at, id, how}   a lecture reached 100%, now or in the days of the reef
  *   valley:pick:<level>     {at, id, how}   what you chose at that level-up
- *   valley:got:<event>      {at, id, how}   a streak, target, night, boss, module, season or XP reward (xp:<n>, the nth 500 XP)
+ *   valley:got:<event>      {at, id, how}   a streak, target, night, boss, module, season or XP reward (xp:<n>, the nth 500 XP),
+ *                                           or an MCQ paper's (paper:<day>, and paper:<day>:2 for the second one 100% brings)
  * `id` is a species, or `landmark:<id>`, or empty while the reward waits for room; `upd` is when it was let in after waiting, at most one a day,
  * so that the rewards saved up can't take a whole batch of new kinds at once. "Start again" removes records from before the reset, like everything else that
  * came from answering; the next load then writes a new start.
@@ -18,7 +19,7 @@ import { examDate, uploadsComplete } from '../plan/store';
 import { latestScores } from '../learn/progress';
 import { reviewable } from '../learn/points';
 import { fieldNotes, nightAnswers, weatherFrom, type FieldNote, type Weather } from './extras';
-import { QUICK_STEP, quickCount } from '../engine/quick';
+import { paperPool, PAPER_SIZE, papers, tierOf } from '../engine/daily';
 import { LANDMARKS, READY, type Landmark, type Ready } from './ready';
 import { seasonStatus, type SeasonStatus } from './seasons';
 import { SPECIES_BY_ID, type Species } from './species';
@@ -35,7 +36,11 @@ export const XP_STEP = 500;
 
 export interface Rec { at: number; id: string; how: string; upd?: number }
 /** Something earned that may not be saved yet. `place`: a landmark, unless you already have it; then an animal. */
-export interface Due { key: string; how: string; at?: number; module?: Ready['module']; rare?: boolean; place?: string; only?: string; /** the nth 500 XP: see xpPick */ xp?: number }
+export interface Due { key: string; how: string; at?: number; module?: Ready['module']; rare?: boolean; place?: string; only?: string; /** another of a kind you have, if there is room */ again?: boolean; /** the nth 500 XP: see xpPick */ xp?: number }
+
+/** `key` is where the choice is saved */
+export interface PaperChoice { key: string; tier: number; pct: number }
+export const paperHow = (pct: number) => `${pct}% in MCQ practice`;
 
 export interface Animal extends Species { group: string; room: number; herd?: string }
 export interface Owned { animal: Animal; count: number; how: string[] }
@@ -44,11 +49,11 @@ export interface ValleyState {
   places: { place: Landmark; how: string }[];
   /** level-ups whose choice hasn't been made yet, and that have something to choose from */
   pending: number[];
-  /** rewards earned that there is no room for yet, level-ups included */
+  /** MCQ papers whose reward is yours to choose, oldest first */
+  choices: PaperChoice[];
+  /** rewards earned that there is no room for yet, choices included */
   waiting: number;
   creatures: number;
-  /** Quick questions got right since the valley opened */
-  quick: number;
   /** XP still to earn before the next animal; nothing once the valley is full */
   toNext?: number;
   game: GameState;
@@ -58,7 +63,7 @@ export interface ValleyState {
   /** the last three arrivals, newest first */
   recent: { key: string; name: string; id: string; how: string; at: number }[];
   /** what valley/next.ts needs to say how close each reward is */
-  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; bossesWon: number; bosses: Map<string, BossRec>; rematch?: string; xp: number; perAnswer: number };
+  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; bossesWon: number; bosses: Map<string, BossRec>; rematch?: string; /** today's MCQ paper; 'none' while too few questions are open */ paper: 'ready' | 'done' | 'none'; xp: number; perAnswer: number };
 }
 
 export const ANIMALS: Animal[] = READY.map((r) => ({ ...SPECIES_BY_ID.get(r.id)!, group: r.group, room: r.room, herd: r.herd }));
@@ -95,6 +100,17 @@ export function xpPick(n: number, have: Map<string, number>): string | undefined
   return (n % 2 ? kind ?? herd : herd ?? kind)?.id;
 }
 
+/** Kinds you have with room for another, the emptiest herds first. */
+const more = (seed: string, have: Map<string, number>) => { const n = (a: Animal) => have.get(a.id) ?? 0; return turned(ANIMALS.filter((a) => n(a) && n(a) < a.room), seed).sort((a, b) => n(a) / a.room - n(b) / b.room); };
+const anyNew = (have: Map<string, number>) => ANIMALS.some((a) => !have.get(a.id));
+
+/** The three an MCQ paper offers: at 70% more of what you have, above that new kinds, one of them rare. Filled up with whatever has room. */
+export function paperOffers(c: Pick<PaperChoice, 'key' | 'tier'>, have: Map<string, number>): Animal[] {
+  const all = ranked(c.key, have), fresh = all.filter((a) => !have.get(a.id));
+  const best = c.tier === 70 ? more(c.key, have) : [...fresh.filter((a) => a.rarity === 'rare').slice(0, 1), ...fresh.filter((a) => a.rarity !== 'rare')];
+  return [...new Set([...best, ...all])].slice(0, 3);
+}
+
 /** The three things offered at a level-up. Every fourth one offers landmarks you don't have, made up to three with animals. */
 export function offersFor(level: number, have: Map<string, number>): (Animal | Landmark)[] {
   const places = level % 4 === 2 ? turned(LANDMARKS.filter((l) => !have.has(PLACE + l.id)), `landmark:${level}`) : [];
@@ -106,6 +122,7 @@ export const offerId = (o: Animal | Landmark) => ('group' in o ? o.id : PLACE + 
 export function pick(e: Due, have: Map<string, number>): string | undefined {
   if (e.place && !have.has(PLACE + e.place)) return PLACE + e.place;
   if (e.only && (have.get(e.only) ?? 0) < (BY_ID.get(e.only)?.room ?? 0)) return e.only;
+  if (e.again && more(e.key, have).length) return more(e.key, have)[0].id;
   return (e.xp && xpPick(e.xp, have)) || ranked(e.key, have, e)[0]?.id;
 }
 
@@ -185,13 +202,6 @@ async function reefLectures(mods: { id: string; short: string }[]): Promise<Due[
   return old.sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1)).flatMap(([k, v]) => forLecture({ lectureId: k.slice(REEF_LEC.length), moduleId: v.moduleId, index: v.index, at: v.at }, mods));
 }
 
-/** Quick questions got right: since the valley opened (what the animals count) and today. */
-export async function quickTally(now = Date.now()): Promise<{ total: number; today: number }> {
-  const d = await db(), start = ((await d.get('kv', START_KEY)) as { at: number } | undefined)?.at ?? now;
-  const attempts = await d.getAll('attempts');
-  return { total: quickCount(attempts.filter((a) => a.at >= start)), today: quickCount(attempts.filter((a) => a.at >= midnight(now))) };
-}
-
 /** Everything earned and saved so far, oldest first. */
 export async function savedRewards(): Promise<Kv> {
   return (await kvPrefix<Rec>('valley:')).filter(([k]) => k !== START_KEY).sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1));
@@ -211,7 +221,6 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   const targetRun = targetStreak(targetDays, now);
   const best = targetRun.best;
   const nights = nightAnswers(attempts.filter((a) => a.at >= start));
-  const quick = quickCount(attempts.filter((a) => a.at >= start));
   const won = bosses.filter(([, v]) => v.won && v.upd >= start).sort(([a, x], [b, y]) => x.upd - y.upd || (a < b ? -1 : 1));
   const exams = (await Promise.all(mods.map(async (m) => ({ short: m.short, date: await examDate(m.id) })))).filter((e) => e.date)
     .map((e) => { const [y, mo, dd] = e.date.split('-').map(Number); return { short: e.short, at: new Date(y, mo - 1, dd).getTime() }; });
@@ -235,9 +244,18 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
     ...(best >= 7 ? [got('target-week', '7 days in a row on target', { place: 'fern-marsh' })] : []),
     ...season.progress.filter((p) => p.earned).map((p) => got(`season:${p.ev.id}`, `${p.ev.name} ${new Date(p.ev.from).getFullYear()}`, { only: p.ev.visitor })),
     ...Array.from({ length: Math.floor(xp / XP_STEP) }, (_, i) => got(`xp:${i + 1}`, `Every ${XP_STEP} XP`, { xp: i + 1 })),
-    ...Array.from({ length: Math.floor(quick / QUICK_STEP) }, (_, i) => got(`quick:${i + 1}`, `Every ${QUICK_STEP} right answers in Quick`)),
   ];
   await save(due, now);
+
+  // MCQ papers: 60 and 80% bring one, 70 and 90% a choice, 100% one of each. With no new kind left, 80% is a choice too
+  const daily = await papers(), choices: PaperChoice[] = [], had = new Set((await savedRewards()).map(([k]) => k));
+  for (const { day, p } of daily.filter((x) => x.p.done && x.p.done >= start).sort((a, b) => a.p.done! - b.p.done!)) {
+    const tier = tierOf(p.pct ?? 0), one = got(`paper:${day}`, paperHow(p.pct ?? 0), { again: tier === 60, rare: tier === 100 });
+    if (!tier) continue;
+    const auto = tier === 60 || tier === 100 || (tier === 80 && (had.has(one.key) || anyNew(tally(await savedRewards()))));
+    if (auto && !had.has(one.key)) await save([one], now);
+    if (!auto || tier === 100) choices.push({ key: auto ? `${one.key}:2` : one.key, tier, pct: p.pct ?? 0 });
+  }
 
   // a finished module needs its lectures saved first; one finished entirely before the valley opened doesn't count
   const lecs = new Map(await kvPrefix<Rec>(LEC_PREFIX)), finished: Due[] = [];
@@ -262,27 +280,31 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   for (let l = before.level.level + 1; l <= g.level.level; l++) if (!picked.has(l)) levels.push(l);
   const keys = new Set(recs.map(([k]) => k)), counts = new Map([...owned].map(([id, o]) => [id, o.count]));
   const all = new Map([...counts, ...places.map((p) => [PLACE + p.place.id, 1] as const)]), pending = levels.filter((l) => offersFor(l, all).length);
-  const waiting = recs.filter(([, r]) => r.id === '').length + levels.length - pending.length;
+  const unchosen = choices.filter((c) => !keys.has(c.key)), room = ranked('', counts).length > 0;
+  const waiting = recs.filter(([, r]) => r.id === '').length + levels.length - pending.length + (room ? 0 : unchosen.length);
   let n = 1;
   while (keys.has(`${GOT_PREFIX}xp:${n}`)) n++;
-  const toNext = ranked('', counts).length ? Math.max(1, n * XP_STEP - xp) : undefined;
+  const toNext = room ? Math.max(1, n * XP_STEP - xp) : undefined;
   const recent = recs.filter(([, r]) => nameOf(r.id)).sort(([, a], [, b]) => (b.upd ?? b.at) - (a.upd ?? a.at)).slice(0, 3).map(([key, r]) => ({ key, name: nameOf(r.id), id: r.id, how: r.how, at: r.upd ?? r.at }));
   const graded = attempts.filter((a) => !a.elaboration && !a.quick).sort((a, b) => b.at - a.at).slice(0, 50);
   const perAnswer = graded.length ? graded.reduce((s, a) => s + xpForAttempt(a).total, 0) / graded.length : 15;
   const bossMap = new Map(bosses.map(([k, v]) => [k.slice(BOSS_PREFIX.length), v]));
-  return { owned: [...owned.values()], places, pending, waiting, toNext, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
-    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, bossesWon: won.length, bosses: bossMap, rematch: pickRematch(bossMap, items, lectures, now), xp: n, perAnswer },
-    weather: weatherFrom(items.filter(await reviewable()), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
-    notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)), quick };
+  const canAsk = await reviewable();
+  return { owned: [...owned.values()], places, pending, choices: room ? unchosen : [], waiting, toNext, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
+    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, bossesWon: won.length, bosses: bossMap, rematch: pickRematch(bossMap, items, lectures, now), paper: daily.some((x) => x.day === dayKey(now) && x.p.done) ? 'done' : paperPool(items, canAsk).length < PAPER_SIZE ? 'none' : 'ready', xp: n, perAnswer },
+    weather: weatherFrom(items.filter(canAsk), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
+    notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)) };
 }
 
 /** How many of everything you have, for offersFor. */
 export const countsOf = (v: Pick<ValleyState, 'owned' | 'places'>) => new Map([...v.owned.map((o) => [o.animal.id, o.count] as const), ...v.places.map((p) => [PLACE + p.place.id, 1] as const)]);
 
-export async function choosePick(level: number, id: string): Promise<void> {
+export const choosePick = (level: number, id: string) => choose(PICK_PREFIX + level, id, `Chosen at level ${level}`);
+export const choosePaper = (c: PaperChoice, id: string) => choose(c.key, id, paperHow(c.pct));
+async function choose(key: string, id: string, how: string): Promise<void> {
   const tx = (await db()).transaction('kv', 'readwrite');
-  const fresh = !(await tx.store.get(PICK_PREFIX + level));
-  if (fresh) await tx.store.put({ id, at: Date.now(), how: `Chosen at level ${level}` } satisfies Rec, PICK_PREFIX + level);
+  const fresh = !(await tx.store.get(key));
+  if (fresh) await tx.store.put({ id, at: Date.now(), how } satisfies Rec, key);
   await tx.done;
   if (fresh) notifyChange();
 }

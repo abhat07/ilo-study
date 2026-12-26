@@ -226,8 +226,9 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    **Exam-style questions** (modelled on the Genetics 2026 paper; lessons and review questions written from then on):
    about one question in three puts the idea in context: data to interpret, a calculation, a new scenario
    (tagged "new scenario"), or the experiment behind the idea.
-   * **Select all that apply** (`multi`), like Section 1: "Which TWO…", marked like the exam, a mark per right
-     tick minus one per wrong tick, nothing for a blank, never below zero. Single-answer multiple choice is kept for
+   * **Select all that apply** (`multi`), like Section 1: "Which TWO…", marked like the exam: each right
+     tick adds 1 ÷ the number of right options, each wrong one takes off 1 ÷ the number of wrong options, and a blank or
+     ticking everything is 0. In lessons and review a question never goes below zero. Single-answer multiple choice is kept for
      questions with exactly one right answer.
    * **Calculate** (`number`): type a number ("0.109", "1.2 × 10^-5", "3,200" all work). Checked on the device,
      free: right within the question's tolerance or half the last decimal place given. The worked method is shown after.
@@ -467,7 +468,7 @@ leaves the target on its exam day.
   you haven't met yet are offered once the reviews are finished (the mixed session, `#/m/<id>/study`).
   The target itself asks for up to 30 due reviews a day (split between the modules by how many each has due), fixed
   for the day when you first open the app, so a backlog clears over a few days. The day before a module's exam it asks for
-  all of that module's reviews. A Quick answer counts here only if it cleared or moved a due subtopic (see Quick). An answer today to a question you'd already
+  all of that module's reviews. An MCQ practice answer counts here only if it cleared or moved a due subtopic. An answer today to a question you'd already
   answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
 * **Forecast.** The Plan page charts reviews newly due over the next 7 days, split by module. It counts questions
@@ -496,7 +497,7 @@ leaves the target on its exam day.
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Quick questions have a separate optional row in Today and do not change the target. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to Quick, Plan, Progress, Valley, modules and Settings.
+Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. MCQ practice has a separate optional row in Today and does not change the target. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to MCQ practice, Plan, Progress, Valley, modules and Settings.
 
 Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and the number of animals in your valley. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
@@ -601,18 +602,24 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   Shift+Enter is a new line in a written answer. Enter moves on after the feedback and from a lesson step.
   The confidence buttons still work by tap or click.
 
-### Quick (`src/ui/Quick.tsx`, `#/quick`)
+### MCQ practice (`src/ui/Practice.tsx`, `src/engine/daily.ts`, `#/mcq`)
 
-Quick gives you endless instant questions across started lectures, marked on the device, with no XP. The AI is asked
-only when a fill-the-gap word isn't one the app knows: it accepts a word that means the same, or explains why not (the
-same saved, Haiku check as review). Multiple choice, select-all, ordering and calculations never use it, and if AI is
-off, offline or over the limit the app's own mark stands. Quick assumes
-you were **Fairly sure**, unless you tap **I guessed**; Quick confidence is left out of calibration. A Quick answer on
-a subtopic that has a written question never clears or delays its written review. It clears a due subtopic only when
-there is no written question; a miss brings it back sooner. The answer is saved when you leave its feedback, so **I was
-right** (a synonym) and **I guessed** can still change it. Every 50 right answers bring an animal; partly right
-ones don't count, each question counts once a day, and progress carries over midnight. Quick answers still count for streaks, night animals and season
-visitors, but not quests.
+One paper a day, like Section 1 of the exam: 20 questions from started lectures in both modules, at least 14 of them tick-box.
+Questions from recent papers wait until the others have been used, and there is one per subtopic while there are enough. You
+can leave and come back the same day, and nothing is marked until you finish. A paper left unfinished at the end of the day is dropped.
+
+* **Marks.** Tick-box questions never say how many are right unless the question does. They use the exam's rule
+  (`tickScore`), so a question can go below zero: with 2 right out of 5, both right is 1, both and one wrong is 0.67, one
+  wrong alone is −0.33. Other types have no penalty, and ordering gives part marks. The total can't go below 0%.
+* **AI** is asked only when a fill-the-gap word isn't one the app knows, when you finish (the same saved Haiku check as review).
+  If it is off, offline or over the limit, the app's own mark stands.
+* **Reward**, from the mark: 60% another of a kind you have; 70% the same, your choice of three; 80% a new kind; 90% a new
+  kind, your choice of three with one rare; 100% a rare kind, one more you choose, and a gold mark on the paper. With no new
+  kinds left, 80% and above are filled from the herds. No XP.
+* **Review.** Answers are recorded when you finish. One on a subtopic with a written question never clears or delays its
+  written review. It clears a due subtopic only when there is no written question; a miss or a blank brings it back sooner.
+  The app assumes you were fairly sure, so these answers are left out of calibration. They count for streaks, night animals and
+  season visitors, but not quests.
 
 ## Costs
 
@@ -713,7 +720,7 @@ Click a named animal in Home's reward lists, the week report or **Next rewards**
   before the valley opened bring theirs too, announced in one message. A later wrong answer never takes one away.
 * **Every 500 XP** brings an animal: a new kind one time (Genetics and AMB in turn), another member for a herd you own the
   next. If one of those has run out you get the other. The card shows the XP left.
-* **Every 50 right answers in Quick** bring an animal too. Partly right answers don't count. Each question counts once a day, and progress carries over midnight.
+* **MCQ practice** brings an animal a day from 60%, better the higher the mark (see MCQ practice). Animals from Quick, which it replaced, stay.
 * **When the valley is full**, a reward is saved without an animal (`id` empty) and the card counts it as waiting. When
   there is room, one that waited comes in a day, so they can't take a batch of new kinds at once. New rewards don't wait,
   and level-up choices come back together, as you make those yourself.

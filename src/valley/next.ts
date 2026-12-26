@@ -1,12 +1,12 @@
 /** Every valley reward still to earn, closest first. Worked out from the same rules that save them (state.ts); nothing here is stored. */
 import { ensureModules } from '../db';
-import { DAILY_GOAL } from '../engine/streak';
+import { DAILY_GOAL, dayKey } from '../engine/streak';
 import { lectureOverview, nextLecture, type LectureRow } from '../learn/overview';
 import { fmtMin } from '../learn/progress';
 import { uploadsComplete } from '../plan/store';
 import { animalFor, countsOf, homeOf, landmarkFor, LEC_PREFIX, loadValley, offersFor, pick, STREAKS, TARGETS, NIGHTS, XP_STEP, type Due, type ValleyState } from './state';
 import { daysUntil, type SeasonEvent } from './seasons';
-import { QUICK_STEP } from '../engine/quick';
+import { PAPER_SIZE, TIERS } from '../engine/daily';
 
 export interface NextReward { key: string; what: string; animal?: string; need: string; note: string; progress?: number; days: number; minutes: number; /** `days`: fewest days until it can be earned (0: today); `minutes`: rough work, only for the order */ path?: string }
 export type NextModule = { m: { id: string; short: string; name: string }; lectures: LectureRow[]; complete: boolean };
@@ -30,8 +30,7 @@ export function nextRewards(v: ValleyState, mods: NextModule[], now = Date.now()
     const id = pick({ key, how: '', xp: v.toward.xp }, countsOf(v)); const a = id ? animalFor(id) : undefined;
     add({ key, what: a?.name ?? reward(key, { xp: v.toward.xp }), ...(a ? { animal: a.id } : {}), need: `Earn ${v.toNext} more XP`, note: `About ${plural(n, 'answer')}`, progress: (XP_STEP - v.toNext) / XP_STEP, days: 0, minutes: n });
   }
-  const quick = v.quick % QUICK_STEP, quickKey = `valley:got:quick:${Math.floor(v.quick / QUICK_STEP) + 1}`;
-  if (v.toNext !== undefined) add({ key: quickKey, what: reward(quickKey, {}), need: `Get ${plural(QUICK_STEP - quick, 'more Quick question')} right`, note: `${quick} of ${QUICK_STEP}`, progress: quick / QUICK_STEP, days: 0, minutes: Math.ceil((QUICK_STEP - quick) / 3), path: '#/quick' });
+  if (v.toward.paper === 'ready') add({ key: `valley:got:paper:${dayKey(now)}`, what: v.toNext === undefined ? 'Kept until there is room' : 'An animal, better the higher you score', need: `Get ${TIERS[0]}% or more in today’s MCQ practice`, note: `${PAPER_SIZE} questions`, days: 0, minutes: 15, path: '#/mcq' });
   const level = v.game.level.level + 1, offers = offersFor(level, countsOf(v));
   if (offers.length) add({ key: `valley:pick:${level}`, what: offers.length < 3 ? 'Your choice' : 'Your choice of three', need: `Reach level ${level}`, note: `${Math.max(0, v.game.level.next - v.game.xp)} XP to go`, progress: v.game.level.progress, days: 0, minutes: answers(Math.max(0, v.game.level.next - v.game.xp)) });
   for (const mod of mods) {

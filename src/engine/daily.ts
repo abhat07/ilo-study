@@ -1,0 +1,141 @@
+/**
+ * MCQ practice: one paper a day, like Section 1 of the exam. 20 questions the app can mark, from everything review may
+ * ask, with nothing marked until you finish. No XP: the mark brings an animal instead (valley/state.ts paperRewards).
+ *
+ * Record per day, synced: mcq:<YYYY-MM-DD> DailyPaper. (`at` never changes and `upd` grows, so sync keeps the latest copy.)
+ * What an answer does to the review schedule is in quickHolds (session.ts).
+ */
+import type { Attempt, Item, MarkDetail } from '../types';
+import { db } from '../db';
+import { pointOf, reviewable } from '../learn/points';
+import { checkWord } from './marking';
+import { endSession, markCloze, markNumber, markOrder, recordAttempt, startSession, tickScore, type SessionCtx } from './session';
+import { dayKey } from './streak';
+
+export const PAPER_PREFIX = 'mcq:';
+export const PAPER_SIZE = 20;
+/** At least this many are tick-box questions, as the exam's all are. */
+export const PAPER_TICKS = 14;
+/** The marks that bring a better reward. */
+export const TIERS = [60, 70, 80, 90, 100];
+/** How long finishing waits for the AI to check a typed word before the app's own mark stands. */
+const WORD_WAIT_MS = 8000;
+
+/** Ticks (option indexes), a typed word or number, or steps in order. */
+export type Answer = number[] | string | string[];
+/** `exam`: what it adds to the paper, below zero for wrong ticks. `mark.score` is the same but never below zero, for the review schedule. */
+export interface PaperMark { exam: number; mark: MarkDetail; why?: string }
+export interface DailyPaper { at: number; upd: number; ids: string[]; ans: Record<string, Answer>; ms: Record<string, number>; done?: number; marks?: Record<string, PaperMark>; pct?: number }
+
+export const isTick = (i: Item) => i.type === 'mcq' || i.type === 'multi';
+export const rightOf = (i: Item): number[] => (i.type === 'mcq' ? [i.correctIndex] : i.correctIndices ?? []);
+export const answered = (a?: Answer) => !!a && a.length > 0 && (typeof a !== 'string' || !!a.trim());
+export const tierOf = (pct: number) => TIERS.filter((t) => pct >= t).at(-1) ?? 0;
+/** What a question can be asked from: the same pool review uses, without written questions. */
+export const paperPool = (items: Item[], canAsk: (i: Item) => boolean) => items.filter((i) => i.status === 'active' && i.type !== 'short' && canAsk(i));
+
+/**
+ * Today's questions: at random, but the ones longest out of these papers first, then ones not answered today, and one per
+ * subtopic while there are enough. Fewer than PAPER_SIZE means there is no paper yet.
+ */
+export function pickPaper(pool: Item[], past: DailyPaper[], attempts: Attempt[], now = Date.now(), random = Math.random): Item[] {
+  const used = new Map<string, number>(), day = new Date(now).setHours(0, 0, 0, 0);
+  for (const p of past) for (const id of p.ids) used.set(id, Math.max(used.get(id) ?? 0, p.at));
+  const today = new Set(attempts.filter((a) => a.at >= day).map((a) => a.itemId));
+  const ranked = pool.map((i) => ({ i, used: used.get(i.id) ?? 0, today: Number(today.has(i.id)), mix: random() })).sort((a, b) => a.used - b.used || a.today - b.today || a.mix - b.mix).map((r) => r.i);
+  const out = new Set<Item>(), points = new Set<string>();
+  const take = (list: Item[], upTo: number, repeats: boolean) => {
+    for (const i of list) if (out.size < upTo && !out.has(i) && (repeats || !points.has(pointOf(i)))) { out.add(i); points.add(pointOf(i)); }
+  };
+  const ticks = ranked.filter(isTick);
+  take(ticks, PAPER_TICKS, false); take(ticks, PAPER_TICKS, true);
+  take(ranked, PAPER_SIZE, false); take(ranked, PAPER_SIZE, true);
+  return [...out].map((i) => ({ i, mix: random() })).sort((a, b) => a.mix - b.mix).map((r) => r.i);
+}
+
+/** A question's mark. A blank is 0; only ticks can lose marks. */
+export function markAnswer(i: Item, a?: Answer): PaperMark {
+  if (!answered(a)) return { exam: 0, mark: { by: 'auto', score: 0, reasoning: 'Left blank.' } };
+  if (isTick(i)) {
+    const picks = a as number[], right = rightOf(i), exam = tickScore(right, i.options.length, picks), hits = picks.filter((p) => right.includes(p)).length;
+    return { exam, mark: { by: 'auto', score: Math.max(0, Math.round(exam * 100) / 100), reasoning: `${hits} of ${right.length} right${picks.length > hits ? `, ${picks.length - hits} wrong` : ''}.` } };
+  }
+  const mark = i.type === 'order' ? markOrder(i, a as string[]) : i.type === 'number' ? markNumber(i, a as string) : markCloze(i, a as string);
+  return { exam: mark.score, mark };
+}
+
+/** The final mark, to one decimal place and never below 0. */
+export const percent = (marks: PaperMark[]) => (marks.length ? Math.max(0, Math.round(marks.reduce((s, m) => s + m.exam, 0) / marks.length * 1000) / 10) : 0);
+
+/** The answer in words, as review stores it. */
+export const answerText = (i: Item, a?: Answer): string =>
+  !answered(a) ? '' : isTick(i) ? (a as number[]).map((p) => i.options[p]).join('; ') : i.type === 'order' ? JSON.stringify(a) : (a as string).trim();
+
+export async function papers(): Promise<{ day: string; p: DailyPaper }[]> {
+  const d = await db(), range = IDBKeyRange.bound(PAPER_PREFIX, PAPER_PREFIX + '\uffff');
+  const [keys, recs] = await Promise.all([d.getAllKeys('kv', range), d.getAll('kv', range)]);
+  return keys.map((k, i) => ({ day: String(k).slice(PAPER_PREFIX.length), p: recs[i] as DailyPaper }));
+}
+export const paperFor = async (day: string) => (await (await db()).get('kv', PAPER_PREFIX + day)) as DailyPaper | undefined;
+
+/** Changes a paper unless it is finished, in one transaction so two tabs can't undo each other's. Returns what is saved. */
+async function change<T extends DailyPaper | undefined>(day: string, fn: (p?: DailyPaper) => T): Promise<DailyPaper | T> {
+  const tx = (await db()).transaction('kv', 'readwrite'), old = (await tx.store.get(PAPER_PREFIX + day)) as DailyPaper | undefined;
+  const p = old?.done ? old : fn(old);
+  if (p && p !== old) await tx.store.put(p, PAPER_PREFIX + day);
+  await tx.done;
+  return p;
+}
+
+/** Today's paper, chosen the first time you start it. Nothing if too few questions are open. */
+export async function startPaper(now = Date.now()): Promise<DailyPaper | undefined> {
+  const day = dayKey(now), d = await db(), saved = await paperFor(day);
+  if (saved) return saved;
+  const [canAsk, items, attempts, past] = await Promise.all([reviewable(), d.getAll('items'), d.getAll('attempts'), papers()]);
+  const picked = pickPaper(paperPool(items, canAsk), past.map((x) => x.p), attempts, now);
+  if (picked.length < PAPER_SIZE) return undefined;
+  return change(day, (old) => old ?? { at: now, upd: now, ids: picked.map((i) => i.id), ans: {}, ms: {} });
+}
+
+/** Nothing is saved for a paper that hasn't been started. */
+export const saveAnswers = (day: string, ans: DailyPaper['ans'], ms: DailyPaper['ms']) => change(day, (old) => old && { ...old, ans, ms, upd: Date.now() });
+
+export async function paperItems(p: DailyPaper): Promise<Item[]> {
+  const d = await db();
+  return (await Promise.all(p.ids.map((id) => d.get('items', id)))).filter((i): i is Item => !!i);
+}
+
+/** Marks the whole paper once. A typed word the app doesn't know goes to the AI, if it is on. Call logPaper after it. */
+export async function finishPaper(day: string): Promise<DailyPaper> {
+  const p = (await paperFor(day))!;
+  if (p.done) return p;
+  const items = await paperItems(p);
+  const rows = await Promise.all(items.map(async (i): Promise<[string, PaperMark]> => {
+    const m = markAnswer(i, p.ans[i.id]), text = answerText(i, p.ans[i.id]);
+    const ai = await Promise.race([checkWord(i, text, m.mark), new Promise<null>((r) => { if (i.type === 'cloze') setTimeout(r, WORD_WAIT_MS, null); })]);
+    return [i.id, ai ? { exam: ai.mark.score, mark: ai.mark, ...(ai.why ? { why: ai.why } : {}) } : m];
+  }));
+  const now = Date.now();
+  return change(day, () => ({ ...p, upd: now, done: now, marks: Object.fromEntries(rows), pct: percent(rows.map(([, m]) => m)) }));
+}
+
+const logging = new Map<string, Promise<void>>();
+/** Records a finished paper's answers for review. Skips those already recorded, so one cut short is completed next time it is opened. */
+export function logPaper(day: string): Promise<void> {
+  const run = logging.get(day) ?? (async () => {
+    const p = await paperFor(day);
+    if (!p?.done || !p.marks) return;
+    const had = new Set((await (await db()).getAll('attempts')).filter((a) => a.quick && a.at >= p.done!).map((a) => a.itemId));
+    const ctxs = new Map<string, SessionCtx>();
+    for (const i of await paperItems(p)) {
+      if (had.has(i.id) || !p.marks[i.id]) continue;
+      let ctx = ctxs.get(i.moduleId);
+      if (!ctx) { ctx = { ...await startSession(i.moduleId), quick: true }; ctxs.set(i.moduleId, ctx); }
+      const text = answerText(i, p.ans[i.id]);
+      await recordAttempt(ctx, i, text, text ? 3 : 1, p.marks[i.id].mark, p.ms[i.id] ?? 0);
+    }
+    for (const ctx of ctxs.values()) await endSession(ctx);
+  })().finally(() => logging.delete(day));
+  logging.set(day, run);
+  return run;
+}

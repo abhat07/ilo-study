@@ -177,7 +177,7 @@ function More({ state }: { state: ValleyState }) {
       <li>Every lecture you finish brings one. Every third one is a rare kind, while there are any you don't have.</li>
       <li>Every level-up lets you choose one of three.</li>
       <li>Every {XP_STEP} XP brings one: a new kind, then another for one of your herds, until the valley is full.</li>
-      <li>Every 50 right answers in Quick bring one too. Each question counts once a day.</li>
+      <li>The daily MCQ practice brings one from 60%: another of a kind you have, your choice of those from 70%, a new kind from 80%, your choice of new kinds from 90%, and a rare kind and one you choose at 100%.</li>
       <li>Rewards you earn while it is full wait, and come in one a day when there is room.</li>
       <li>Beating a lecture boss brings one: a rare kind, while there are any you don't have.</li>
       <li>Streaks of 3, 7, 14, 21, 30, 60 and 100 days, and 3, 7, 14 and 21 days in a row on target, bring one each.</li>

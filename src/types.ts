@@ -217,7 +217,7 @@ export interface Attempt {
   hinted?: boolean;
   /** the same-session re-ask of a miss: counted as an answer, but it doesn't move the FSRS schedule (replayCard skips it) */
   retry?: boolean;
-  /** answered in Quick: earns no XP, and its confidence was assumed, not given */
+  /** answered in MCQ practice (or Quick, before it): earns no XP, and its confidence was assumed, not given */
   quick?: boolean;
 }
 

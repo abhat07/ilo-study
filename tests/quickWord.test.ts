@@ -10,7 +10,7 @@ import type { Item, MarkDetail } from '../src/types';
 const item = (type: Item['type']) => ({ id: 'q', type, prompt: 'The ____ makes ATP.', answer: 'mitochondrion', acceptedAnswers: [], iloIds: [], options: [], steps: [], source: { chunkId: 'c', quote: 'q' } }) as unknown as Item;
 const miss: MarkDetail = { by: 'auto', score: 0, reasoning: '' };
 
-describe('the AI check of a typed word in Quick', () => {
+describe('the AI check of a typed word in MCQ practice', () => {
   const ask = vi.fn();
   const ready = (on: boolean) => vi.spyOn(client, 'aiStatus').mockResolvedValue({ ready: on, spent: 0, cap: 5 });
   beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); ask.mockReset(); setBackend(ask); ready(true); });

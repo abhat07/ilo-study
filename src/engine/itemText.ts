@@ -54,7 +54,7 @@ export function tipFor(it: Item): string {
   if (it.type === 'short' && marks >= 3) return `${cmd ?? 'Say why, not just what.'} Worth ${marks} marks, so aim for ${marks} distinct points.`;
   if (it.transfer) return 'A new scenario: first work out which lecture idea it is testing, then apply that idea step by step.';
   if (it.crossLink?.length) return `This links ${it.crossLink.join(' and ')}: use an idea from each module.`;
-  if (it.type === 'multi') return 'Judge each option on its own: tick only the ones you are sure of, as a wrong tick cancels a right one.';
+  if (it.type === 'multi') return 'Judge each option on its own: tick only the ones you are sure of, as a wrong tick costs marks.';
   if (it.type === 'mcq') return 'Answer in your head before reading the options, then pick the one that matches.';
   if (it.type === 'order') return 'Find the first and last steps, then fill in the middle.';
   if (it.type === 'cloze') return 'One key term from the lecture. Spelling slips are accepted.';

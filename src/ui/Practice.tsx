@@ -1,0 +1,171 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Item, Module } from '../types';
+import { ensureModules, kvGet, notifyChange } from '../db';
+import { dayKey } from '../engine/streak';
+import { answered, finishPaper, isTick, logPaper, paperFor, paperItems, papers, rightOf, saveAnswers, startPaper, tierOf, type Answer, type DailyPaper, type PaperMark } from '../engine/daily';
+import { loadValley, animalFor, GOT_PREFIX, type Rec, type ValleyState } from '../valley/state';
+import { Bar, Spinner, TopBar, go } from './common';
+import { MultiInput, ClozeInput, NumberInput, OrderInput, initialOrder, seededOrder } from './answers';
+import { DataView } from './DataView';
+import { Calc } from './Calc';
+import { PaperFigure } from './Papers';
+import { TYPE_LABEL } from './QuestionCard';
+import { ModTag, confetti, themeFor, themeStyle, toast } from './fun';
+import { EmptyState } from './EmptyState';
+import { Icon } from './Icon';
+import { ask } from './Confirm';
+import { syncNow } from '../sync/sync';
+import { ValleyPick } from './ValleyPick';
+
+type Phase = 'loading' | 'error' | 'empty' | 'intro' | 'paper' | 'marking' | 'result';
+
+export function Practice() {
+  const day = useRef(dayKey(Date.now()));
+  const [phase, setPhase] = useState<Phase>('loading'), [paper, setPaper] = useState<DailyPaper>(), [items, setItems] = useState<Item[]>([]);
+  const [modules, setModules] = useState<Map<string, Module>>(new Map()), [index, setIndex] = useState(0), [ans, setAns] = useState<Record<string, Answer>>({}), [showAll, setShowAll] = useState(false);
+  const [valley, setValley] = useState<ValleyState>();
+  const ansRef = useRef<Record<string, Answer>>({}), msRef = useRef<Record<string, number>>({}), chain = useRef<Promise<unknown>>(Promise.resolve()), started = useRef(Date.now()), finishing = useRef(false), mounted = useRef(true);
+  const load = async () => {
+    try {
+      const [p, mods] = await Promise.all([paperFor(day.current), ensureModules()]);
+      setModules(new Map(mods.map((m) => [m.id, m])));
+      if (p?.done) { setPaper(p); setPhase('result'); void logPaper(day.current).catch(console.warn); return; }
+      if (p) { const is = await paperItems(p); setPaper(p); setItems(is); ansRef.current = p.ans ?? {}; msRef.current = p.ms ?? {}; setAns(ansRef.current); setIndex(Math.max(0, is.findIndex((i) => !answered(ansRef.current[i.id])))); started.current = Date.now(); setPhase('paper'); }
+      else setPhase('intro');
+    } catch (e) { console.warn(e); setPhase('error'); }
+  };
+  useEffect(() => { document.body.dataset.stage = 'retrieve'; void load(); return () => { mounted.current = false; document.body.dataset.stage = 'home'; void persist(); }; }, []);
+  const accountTime = () => { const now = Date.now(), elapsed = Math.min(180_000, Math.max(0, now - started.current)); if (items[index]) msRef.current[items[index].id] = (msRef.current[items[index].id] ?? 0) + elapsed; started.current = now; };
+  const persist = () => {
+    accountTime();
+    const a = { ...ansRef.current }, m = { ...msRef.current };
+    chain.current = chain.current.then(async () => {
+      const saved = await saveAnswers(day.current, a, m);
+      if (saved?.done && mounted.current && !finishing.current) { setPaper(saved); setPhase('result'); void logPaper(day.current).catch(console.warn); }
+    }).catch((e) => { console.warn(e); toast("Couldn't save that answer."); });
+    return chain.current;
+  };
+  useEffect(() => { const hide = () => { void persist(); }; addEventListener('pagehide', hide); return () => removeEventListener('pagehide', hide); });
+  const item = items[index];
+  const change = (value?: Answer) => {
+    if (!item) return;
+    const next = { ...ansRef.current };
+    if (answered(value)) next[item.id] = value!; else delete next[item.id];
+    ansRef.current = next; setAns(next); void persist();
+  };
+  const jump = (n: number) => { accountTime(); setIndex(Math.max(0, Math.min(items.length - 1, n))); started.current = Date.now(); document.querySelector('.practice-main')?.scrollIntoView({ block: 'start' }); };
+  const start = async () => {
+    const now = Date.now(); day.current = dayKey(now); // the intro may have been open since yesterday
+    try { const p = await startPaper(now); if (!p) { setPhase('empty'); return; } const is = await paperItems(p); setPaper(p); setItems(is); ansRef.current = p.ans ?? {}; msRef.current = p.ms ?? {}; setAns(ansRef.current); setIndex(0); started.current = Date.now(); setPhase('paper'); }
+    catch (e) { console.warn(e); setPhase('error'); }
+  };
+  const end = () => { void persist().finally(() => go('/')); };
+  const finish = async () => {
+    if (finishing.current) return;
+    finishing.current = true;
+    const blanks = items.filter((i) => !answered(ansRef.current[i.id])).length;
+    if (!await ask({ title: 'Finish the paper?', body: blanks ? `${blanks === 1 ? '1 question is' : `${blanks} questions are`} blank. Blanks score 0 but never lose marks.` : 'You can’t change your answers after this.', confirm: 'Finish' })) { finishing.current = false; return; }
+    setPhase('marking');
+    try {
+      await persist(); await loadValley().catch(console.warn);
+      const p = await finishPaper(day.current); setPaper(p);
+      await loadValley().then(setValley).catch(console.warn); notifyChange();
+      if (tierOf(p.pct ?? 0) >= 90) confetti(window.innerWidth / 2, 120, 90);
+      setPhase('result'); void logPaper(day.current).catch(console.warn); void syncNow('mcq practice').catch(console.warn);
+    } catch (e) { console.warn(e); setPhase('paper'); toast("Couldn't finish your paper. Your answers are saved."); }
+    finally { finishing.current = false; }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || el?.closest('.calc') || document.querySelector('dialog[open]')) return;
+      const typing = !!el?.matches('input, textarea, [contenteditable="true"]');
+      if (e.key === 'Enter' && !e.shiftKey) {
+        if (el?.matches('a, button:not(.opt)')) return;
+        if (phase === 'paper') { e.preventDefault(); if (index === items.length - 1) void finish(); else jump(index + 1); }
+        return;
+      }
+      if (phase !== 'paper' || !item || typing) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (el?.closest('.order-list, ol')) return; e.preventDefault(); jump(index + (e.key === 'ArrowRight' ? 1 : -1)); return; }
+      if (!isTick(item)) return;
+      const n = /^[1-6]$/.test(e.key) ? Number(e.key) - 1 : /^[a-f]$/i.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1, oi = seededOrder(item.options.length, item.id + day.current)[n];
+      if (oi === undefined) return; e.preventDefault(); const old = (ansRef.current[item.id] as number[] | undefined) ?? []; change(old.includes(oi) ? old.filter((x) => x !== oi) : [...old, oi]);
+    };
+    addEventListener('keydown', onKey); return () => removeEventListener('keydown', onKey);
+  });
+  const tickValue = item ? (ans[item.id] as number[] | undefined) ?? [] : [];
+  const value = item ? (ans[item.id] as string | undefined) ?? '' : '';
+  const order = item?.type === 'order' ? (ans[item.id] as string[] | undefined) ?? initialOrder(item, Number(day.current.replaceAll('-', ''))) : [];
+  const answeredCount = items.filter((i) => answered(ans[i.id])).length, last = items.length - 1, all = answeredCount === items.length;
+  const done = paper?.done ? paper : undefined;
+  const pct = done?.pct ?? 0, sum = Math.max(0, Object.values(done?.marks ?? {}).reduce((s, m) => s + m.exam, 0));
+  const resultReview = async () => { const [is, v] = await Promise.all([paperItems(done!), valley ? Promise.resolve(valley) : loadValley()]); setItems(is); setValley(v); };
+  useEffect(() => { if (phase === 'result' && done) void resultReview().catch(console.warn); }, [phase, done?.done]);
+  const tier = tierOf(pct), todayChoices = valley?.choices.filter((c) => c.key.startsWith(`${GOT_PREFIX}paper:${day.current}`)) ?? [];
+  return <div><TopBar title="MCQ practice" back="/" study /><div class="wrap practice-main">
+    {phase === 'loading' && <div class="center"><Spinner /></div>}
+    {phase === 'error' && <div class="card"><p>MCQ practice couldn’t load.</p><button class="btn primary" onClick={() => { setPhase('loading'); void load(); }}>Try again</button></div>}
+    {phase === 'empty' && <EmptyState icon="bolt" text="MCQ practice needs 20 questions from lectures you've started. Start a lesson and its questions will appear here." action={<a class="btn" href="#/">Go home</a>} />}
+    {phase === 'intro' && <section class="card practice-intro"><h1>Today’s paper</h1><p>20 questions from lectures you’ve covered. Nothing is marked until the end, and you get one go a day.</p><p>Wrong ticks cost marks, like the exam. If 2 of 5 options are right, each right tick is +0.5 and each wrong one −0.33. A blank, or ticking everything, is 0.</p><ul><li>60%: another of a kind you have</li><li>70%: another, your choice of three</li><li>80%: a new kind</li><li>90%: a new kind, your choice of three</li><li>100%: a rare kind, one more you choose and a gold mark</li></ul><button class="btn primary" onClick={() => void start()}>Start</button></section>}
+    {phase === 'marking' && <div class="center practice-marking"><Spinner /><p>Marking your paper…</p></div>}
+    {phase === 'paper' && item && <>
+      <div class="session-top small muted practice-head"><Bar thin value={answeredCount / items.length} /><b>Question {index + 1} of {items.length}</b><span>{answeredCount} answered</span><button class="btn sm" onClick={end}>End</button></div>
+      <nav class="practice-jump" aria-label="Jump to a question">{items.map((i, n) => <button key={i.id} class={(answered(ans[i.id]) ? 'answered' : '') + (n === index ? ' current' : '')} aria-label={`Question ${n + 1}${answered(ans[i.id]) ? ', answered' : ''}`} aria-current={n === index ? 'step' : undefined} onClick={() => jump(n)}>{n + 1}</button>)}</nav>
+      <div class="card q-card paper mod-edge" style={modules.get(item.moduleId) ? themeStyle(themeFor(modules.get(item.moduleId)!)) : undefined}>
+        <div class="row spread"><span class="small muted">{isTick(item) ? 'Tick all that apply' : TYPE_LABEL[item.type]}</span>{modules.get(item.moduleId) && <ModTag short={modules.get(item.moduleId)!.short} />}</div>
+        <div class="prompt" id="practice-prompt">{item.prompt}</div>{item.guide && <div class="q-guide">{item.guide}</div>}
+        {item.data && <DataView d={item.data} />}{(item.data || item.type === 'number') && <Calc key={item.id} />}{item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
+        {isTick(item) && <div role="group" aria-labelledby="practice-prompt"><MultiInput item={item} value={tickValue} onChange={(x) => change(x)} order={seededOrder(item.options.length, item.id + day.current)} /></div>}
+        {item.type === 'cloze' && <ClozeInput value={value} onChange={(x) => change(x)} onEnter={() => {}} />}
+        {item.type === 'number' && <NumberInput value={value} onChange={(x) => change(x)} />}
+        {item.type === 'order' && <><OrderInput order={order} onChange={(x) => change(x)} />{!answered(ans[item.id]) && <p class="small muted">Not answered until you move a step.</p>}</>}
+        <div class="row practice-controls"><button class="btn ghost" disabled={index === 0} onClick={() => jump(index - 1)}>Previous</button><span class="practice-spacer" />{answered(ans[item.id]) && <button class="btn ghost" onClick={() => change(undefined)}>Clear answer</button>}
+          {index < last && <button class={all ? 'btn' : 'btn primary'} onClick={() => jump(index + 1)}>Next</button>}
+          {(index === last || all) && <button class="btn primary" onClick={() => void finish()}>Finish</button>}</div>
+      </div>
+    </>}
+    {phase === 'result' && done && <>
+      <section class="card practice-result"><h1>{Math.round(sum * 100) / 100} out of 20 · {pct}%</h1>{pct === 100 && <p class="practice-perfect"><Icon name="star" /> Perfect paper</p>}
+        {tier === 0 && <p>No animal this time: 60% brings one. Today still counts towards your streak.</p>}
+        {tier > 0 && valley && <RewardForToday key={todayChoices.length} day={day.current} />}
+        {todayChoices.length > 0 && valley && <ValleyPick state={{ ...valley, pending: [], choices: todayChoices }} onPicked={() => { void loadValley().then(setValley); }} />}
+        <p class="small muted">A new paper is ready tomorrow.</p>
+      </section>
+      <section class="practice-review"><div class="row spread"><h2>Review</h2><label class="small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.currentTarget.checked)} /> Show all questions</label></div>
+        {items.map((i, n) => (showAll || (done.marks?.[i.id]?.exam ?? 0) < 0.995) && <ReviewRow key={i.id} n={n + 1} item={i} mark={done.marks?.[i.id]} ans={done.ans[i.id]} day={day.current} />)}
+        {!showAll && pct === 100 && <p class="small muted">Full marks on every question.</p>}
+      </section>
+      <PastPapers current={day.current} />
+    </>}
+  </div></div>;
+}
+
+/** +0.67, −0.33 or 0. */
+const signed = (x: number) => { const v = Math.round(x * 100) / 100; return v < 0 ? `−${-v}` : v > 0 ? `+${v}` : '0'; };
+
+function ReviewRow({ n, item: i, mark, ans, day }: { n: number; item: Item; mark?: PaperMark; ans?: Answer; day: string }) {
+  const picked = isTick(i) ? (ans as number[] | undefined) ?? [] : [];
+  return <details class="practice-review-row"><summary><b>{n}.</b><span class="practice-review-q">{i.prompt}</span><b>{signed(mark?.exam ?? 0)}</b></summary><div class="practice-review-body">
+    {i.data && <DataView d={i.data} />}{i.paper?.figs.map((f) => <PaperFigure key={f} paperId={i.paper!.id} ref_={f} />)}
+    {!answered(ans) && <p class="small muted">You left this blank.</p>}
+    {isTick(i) ? seededOrder(i.options.length, i.id + day).map((oi, k) => { const right = rightOf(i).includes(oi), ticked = picked.includes(oi); return <div class={'opt' + (right ? ' right' : ticked ? ' wrong' : '')} key={oi}><span class="letter">{right ? <Icon name="check" size={15} /> : ticked ? <Icon name="close" size={15} /> : String.fromCharCode(65 + k)}</span>{i.options[oi]}{ticked && <span class="small muted"> · You ticked this</span>}{ticked && !right && i.distractorWhy[oi] && <span class="why">{i.distractorWhy[oi]}</span>}</div>; })
+      : i.type === 'order' ? <>{answered(ans) && <OrderInput order={ans as string[]} onChange={() => {}} result={i.steps} />}<div class="small"><b>Correct order:</b></div><ol class="small">{i.steps.map((s) => <li key={s}>{s}</li>)}</ol></>
+      : <p class="small">{answered(ans) && <>You wrote: <b>{ans as string}</b> · </>}Answer: <b>{i.answer}</b></p>}
+    {mark?.mark.by === 'ai' && <p class="small muted">{mark.mark.reasoning}</p>}
+    {(mark?.why || i.explanation) && <p class="small">{mark?.why || i.explanation}</p>}
+  </div></details>;
+}
+
+/** The animal today's paper brought without a choice, if it did. */
+function RewardForToday({ day }: { day: string }) {
+  const [rec, setRec] = useState<Rec | null>(null);
+  useEffect(() => { void kvGet<Rec | null>(`${GOT_PREFIX}paper:${day}`, null).then(setRec); }, [day]);
+  return rec && <p>{rec.id ? <><b>{animalFor(rec.id)?.name}</b> has joined your valley.</> : 'Your valley is full, so this reward is waiting for room.'}</p>;
+}
+
+function PastPapers({ current }: { current: string }) {
+  const [list, setList] = useState<{ day: string; p: DailyPaper }[]>([]);
+  useEffect(() => { void papers().then((ps) => setList(ps.filter((x) => x.day !== current && x.p.done).sort((a, b) => b.day.localeCompare(a.day)))); }, [current]);
+  if (!list.length) return null;
+  return <section class="practice-past"><h2>Past papers</h2>{list.map(({ day, p }) => <p key={day}>{new Date(`${day}T12:00:00`).toLocaleDateString('en-GB')} · {p.pct}% {p.pct === 100 && <span class="practice-perfect"><Icon name="star" size={14} /> Perfect</span>}</p>)}</section>;
+}

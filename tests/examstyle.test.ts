@@ -11,9 +11,10 @@ describe('select all that apply (exam Section 1 marking)', () => {
   const q = it0({ options: ['a', 'b', 'c', 'd', 'e'], correctIndices: [0, 3] });
   it('full marks for exactly the right ones', () => expect(markMulti(q, [3, 0]).score).toBe(1));
   it('a blank costs nothing, so one of two right is half', () => expect(markMulti(q, [0]).score).toBe(0.5));
-  it('a wrong pick cancels a right one, never below zero', () => {
-    expect(markMulti(q, [0, 1]).score).toBe(0);
-    expect(markMulti(q, [0, 3, 1]).score).toBe(0.5);
+  it('a wrong pick costs 1 ÷ the number of wrong options, never below zero', () => {
+    expect(markMulti(q, [0, 1]).score).toBe(0.17);
+    expect(markMulti(q, [0, 3, 1]).score).toBe(0.67);
+    expect(markMulti(q, [0, 1, 2, 3, 4]).score).toBe(0);
     expect(markMulti(q, [1, 2]).score).toBe(0);
   });
 });
