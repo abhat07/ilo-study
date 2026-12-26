@@ -32,5 +32,6 @@ it('on open land the view goes to where the animals are, inside the limits, and 
   const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, at = (kind: string, x: number, z: number) => ({ kind, walker: { x, z, h: 0, base: 0, air: 0 } }), view = (who: unknown[], stop: number) => { const g = new Gaze(el as unknown as HTMLElement, () => who as never); g.camera.aspect = 1.6; return g.liveliest(STOPS[stop]); };
   const herd = [0, 6, 12].map((d) => at('gallimimus', 370 + d, 136 + d / 3)), v = view([at('parasaurolophus', 300, 43), ...herd], 2), l = limits(v.x);
   expect(v.x).toBeGreaterThan(360); expect(v.z).toBeLessThanOrEqual(l.z1); expect(v.z).toBeGreaterThanOrEqual(l.z0); expect(v.far).toBeLessThanOrEqual(l.far);
+  const turtle = at('archelon', 700, 60), sea = { ...at('elasmosaurus', 640, -35), y: -1.07 }; expect(Math.abs(view([sea, turtle], 3).x - 700)).toBeLessThan(20); // one on the sand before one under water
   expect(view([], 2)).toMatchObject({ x: STOPS[2].x, far: STOPS[2].far }); expect(view([at('triceratops', -30, 15)], 1)).toBe(STOPS[1]);
 });
