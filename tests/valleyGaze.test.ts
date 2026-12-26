@@ -38,17 +38,18 @@ it('on open land the view goes to where the animals are, inside the limits, and 
 
 /** A page that only passes events on, and a camera on it. */
 function page(who: unknown[] = []) {
-  const on: Record<string, (e: unknown) => void> = {}, listen = (n: string, f: (e: unknown) => void) => { on[n] = f; }, doc = { addEventListener: listen, querySelector: () => null, pointerLockElement: undefined as unknown, exitPointerLock() { doc.pointerLockElement = undefined; } };
-  const el = { ownerDocument: doc, style: {}, clientWidth: 1000, clientHeight: 600, addEventListener: listen, setPointerCapture() {}, requestPointerLock() { doc.pointerLockElement = el; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 600 }) }, g = new Gaze(el as unknown as HTMLElement, () => who as never); g.camera.aspect = 1000 / 600; g.camera.updateProjectionMatrix();
+  const on: Record<string, (e: unknown) => void> = {}, listen = (n: string, f: (e: unknown) => void) => { on[n] = f; }, doc = { addEventListener: listen, querySelector: () => null, pointerLockElement: undefined as unknown, exitPointerLock() { doc.pointerLockElement = undefined; on.pointerlockchange?.({}); } }, shown: Record<string, boolean> = {};
+  const el = { ownerDocument: doc, style: {}, clientWidth: 1000, clientHeight: 600, addEventListener: listen, setPointerCapture() {}, parentElement: { classList: { toggle: (n: string, v: boolean) => { shown[n] = v; } } }, requestPointerLock() { doc.pointerLockElement = el; on.pointerlockchange?.({}); }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 600 }) }, g = new Gaze(el as unknown as HTMLElement, () => who as never); g.camera.aspect = 1000 / 600; g.camera.updateProjectionMatrix();
   const key = (key: string, more = {}) => { const e = { key, code: key, target: {}, preventDefault() {}, ...more }; on.keydown(e); return () => on.keyup(e); }, run = (s: number) => { for (let i = 0; i < s * 60; i++) g.step(1 / 60); };
-  return { on, doc, el, g, key, run, at: () => g.camera.position.clone(), click: (x: number, y: number) => { const e = { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' }; on.pointerdown(e); on.pointerup(e); }, mouse: (movementX: number, movementY: number) => on.pointermove({ movementX, movementY }) };
+  return { on, shown, doc, el, g, key, run, at: () => g.camera.position.clone(), click: (x: number, y: number) => { const e = { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' }; on.pointerdown(e); on.pointerup(e); }, mouse: (movementX: number, movementY: number) => on.pointermove({ movementX, movementY }) };
 }
 
 it('a click takes the pointer, then moving the mouse looks round from where the camera stands; a click on an animal gives it back', () => {
-  const s = { kind: 'triceratops', walker: { x: 12, z: -10, h: 0, speed: 0, base: 0, air: 0 } }, { g, doc, el, click, mouse, run, at } = page([s]); g.set({}); g.step(0); const was = at();
+  const s = { kind: 'triceratops', walker: { x: 12, z: -10, h: 0, speed: 0, base: 0, air: 0 } }, { g, shown, doc, el, click, mouse, run, at } = page([s]); g.set({}); g.step(0); const was = at();
   mouse(100, 0); expect(g.face).toBe(0); click(20, 20); expect(doc.pointerLockElement).toBe(el);
   mouse(200, 0); expect(g.face).toBeLessThan(-0.2); const { dip } = g; mouse(0, 100); expect(g.dip).toBeGreaterThan(dip); mouse(0, -300); mouse(0, -300); mouse(0, -300); expect(g.dip).toBeLessThan(0); run(1); expect(at().distanceTo(was)).toBeLessThan(0.01);
-  g.set({ x: 12, z: -10, far: 60 }); g.step(0); click(1, 1); expect(g.target).toBe(s); expect(doc.pointerLockElement).toBeUndefined(); // it follows what is in the middle, not where the hidden pointer is
+  click(20, 20); expect(doc.pointerLockElement).toBeUndefined(); click(20, 20); expect(doc.pointerLockElement).toBe(el); // again to stop, again to go on
+  g.set({ x: 12, z: -10, far: 60 }); g.step(0); expect(shown['on-animal']).toBe(true); s.walker.x = 40; g.step(0); expect(shown['on-animal']).toBe(false); s.walker.x = 12; g.step(0); /* the dot keeps up with an animal that walks off */ click(1, 1); expect(g.target).toBe(s); expect(doc.pointerLockElement).toBeUndefined(); // it follows what is in the middle, not where the hidden pointer is
 }, 600_000);
 
 it('W, A, S and D move the way the view faces, E and Q up and down, Shift is faster, and a place button faces north again', () => {

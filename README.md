@@ -786,10 +786,11 @@ guesswork from living relatives, as behaviour rarely fossilises. A new kind need
 the tests (`valleyLife.test.ts`, `valleyHomes.test.ts`, `valleyHabits.test.ts`) fail until it has them.
 
 **Looking round** (`gaze.ts`) works as in most games. Click the valley and the mouse or trackpad looks round, up and down, from where
-you stand; Esc gives the pointer back. Dragging does the same without a click, also where the browser keeps the pointer. W, A, S and D
+you stand; another click gives the pointer back (Esc does too, but may also leave full screen). Dragging does the same without a click, also where the browser keeps the pointer. W, A, S and D
 move you the way you face, E and Q take you up and down, and Shift is faster; you also move faster from higher up. Scroll or press + and -
 to go nearer or further. The arrow keys turn, and move forward and back. Low down you walk at a person's height, among the trees; the
-ground lifts you over hills and rock, and you can't leave the valley (`ROOM`). Click an animal, or the one under the dot, to follow it:
+ground lifts you over hills and rock, and you can't leave the valley (`ROOM`). Mountains (`range` in `world.ts`) close it to the south, west and
+north, higher than you can go; the sea is open. Click an animal, or the one under the dot, to follow it:
 its card opens, the mouse circles it, and moving walks on from there. Enter looks at the nearest animal, then the next; Escape stops
 following. 1 to 4 and the place buttons go to a place and face north again.
 

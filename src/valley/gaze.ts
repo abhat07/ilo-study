@@ -25,22 +25,21 @@ export class Gaze {
   /** Where the camera is to be; `at` follows it smoothly. */
   readonly eye = new V3(); private at = new V3();
   /** Which way it is turned, in radians: 0 looks north, as every place was laid out to be seen; less is to the right. `dip`: how far down it looks. */
-  face = 0; dip = 0; private held = new Map<string, NonNullable<(typeof KEYS)[string]>>(); private fast = false; private spin = 0; private rise?: number;
+  face = 0; dip = 0; private held = new Map<string, NonNullable<(typeof KEYS)[string]>>(); private fast = false; /** the pointer is hidden and a dot shows the middle */ private dot = false; private spin = 0; private rise?: number;
   target?: Seen; onTarget: (t?: Seen) => void = () => {};
   private near = 0; private turn = 0; private over = 0; /* how far above a followed animal it has been raised, in radians */ private aimTurn = 0; private checked = 0; private spot = new V3(); private close = 11.5; private reach = 11.5; private aimReach = 11.5; // metres: wished, now, and the most there is room for
   constructor(private el: HTMLElement, private herd: () => Seen[], signal?: AbortSignal) {
     el.tabIndex = 0; const doc = el.ownerDocument, locked = () => doc.pointerLockElement === el, free = () => { if (locked()) doc.exitPointerLock(); }; let down: { x: number; y: number; moved: boolean } | undefined;
-    const centre = () => { const b = el.getBoundingClientRect(); return this.pick(b.left + b.width / 2, b.top + b.height / 2); };
     el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, moved: false }; if (!locked()) el.setPointerCapture(e.pointerId); });
     el.addEventListener('pointermove', (e) => {
-      if (locked()) { this.turnBy(clamp(e.movementX, -300, 300) * 0.0018, clamp(e.movementY, -300, 300) * 0.0018); /* browsers now and then report one huge jump */ el.parentElement?.classList.toggle('on-animal', !!centre()); return; }
+      if (locked()) { this.turnBy(clamp(e.movementX, -300, 300) * 0.0018, clamp(e.movementY, -300, 300) * 0.0018); /* browsers now and then report one huge jump */ return; }
       if (!down) { el.style.cursor = this.pick(e.clientX, e.clientY) ? 'pointer' : ''; return; }
       const dx = e.clientX - down.x, dy = e.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < 5) return; down = { x: e.clientX, y: e.clientY, moved: true }; this.turnBy(dx * 0.0028, dy * 0.0028);
     });
-    // a click on an animal follows it, and gives the pointer back for its card; on anything else it takes the pointer, so that moving the mouse is enough to look round
-    el.addEventListener('pointerup', (e) => { if (down && !down.moved) { const hit = locked() ? centre() : this.pick(e.clientX, e.clientY); if (hit) { this.look(hit); free(); } else if (!locked() && e.pointerType === 'mouse') void Promise.resolve(el.requestPointerLock?.()).catch(() => {}); /* refused: dragging still looks round */ } down = undefined; });
+    // a click on an animal follows it, and gives the pointer back for its card; on anything else it takes the pointer, so that moving the mouse is enough to look round, or gives it back
+    el.addEventListener('pointerup', (e) => { if (down && !down.moved) { const hit = locked() ? this.centre() : this.pick(e.clientX, e.clientY); if (hit) { this.look(hit); free(); } else if (locked()) free(); /* Esc does too, but may also leave full screen */ else if (e.pointerType === 'mouse') void Promise.resolve(el.requestPointerLock?.()).catch(() => {}); /* refused: dragging still looks round */ } down = undefined; });
     el.addEventListener('pointercancel', () => { down = undefined; });
-    doc.addEventListener('pointerlockchange', () => { down = undefined; el.parentElement?.classList.toggle('looking', locked()); }, { signal });
+    doc.addEventListener('pointerlockchange', () => { down = undefined; this.dot = locked(); el.parentElement?.classList.toggle('looking', this.dot); }, { signal });
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -80, 80) * 0.0025)); }, { passive: false });
     doc.addEventListener('keydown', (e) => { // the whole page, so keys still work after a button has been clicked
       const on = e.target as Element; this.fast = e.shiftKey; if (e.metaKey) { this.held.clear(); free(); } /* a Mac sends no key-up for a letter let go while Command is down */ if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || on.closest?.('input, textarea, select, [contenteditable]') || doc.querySelector('[role=dialog]') || (e.key === 'Enter' && on.closest?.('button, a, summary'))) return;
@@ -94,6 +93,8 @@ export class Gaze {
     for (const s of this.herd()) for (const f of along(s.kind)) { c.set(s.walker.x + Math.cos(s.walker.h) * f, mid(s) + (s.y ?? 0) + s.walker.base + s.walker.air, s.walker.z - Math.sin(s.walker.h) * f); if (ray.ray.distanceSqToPoint(c) < 1.7) { const k = c.distanceTo(this.camera.position); if (k < d) { d = k; best = s; } } }
     return best;
   }
+  /** The animal in the middle of the picture, under the dot. */
+  private centre() { const b = this.el.getBoundingClientRect(); return this.pick(b.left + b.width / 2, b.top + b.height / 2); }
   /** The direction with the least in the way, as near to the way the view is turned as it can be. Where something is always in the way, the camera comes in nearer than it. */
   private clearest(t: Seen) {
     const [x, z] = this.mid(t); let best = this.aimTurn, low = Infinity;
@@ -122,6 +123,7 @@ export class Gaze {
       eye.lerp(by, u); eye.y = lerp(y, by.y, smooth(0, 1, 1 - (1 - u) ** 1.35)); aim.lerp(new V3(this.spot.x, this.spot.y + lift, this.spot.z), smooth(0, 0.8, u)); eye.y = Math.max(eye.y, height(eye.x, eye.z) + 0.5);
     }
     c.position.copy(eye); this.aim.copy(aim); c.lookAt(aim); c.updateMatrixWorld();
+    if (this.dot) this.el.parentElement?.classList.toggle('on-animal', !!this.centre()); // every frame, as animals walk off
   }
   /** Jump, no glide: for pictures. */
   set(o: { x?: number; z?: number; far?: number; target?: Seen; turn?: number; close?: number }) { this.rise = undefined; if (o.target) { this.look(o.target); this.close = o.close ?? (STANDINS[o.target.kind] ? this.close : 11.5); this.reach = this.aimReach = this.close; this.near = 1; const [x, z] = this.mid(o.target); this.spot.set(x, this.level(o.target), z); if (o.turn !== undefined) { this.turn = this.aimTurn = o.turn; this.reach = this.aimReach = this.close; this.checked = Infinity; } } else { this.look(); this.trip = undefined; this.face = o.turn ?? 0; this.spin = 0; const { eye, dip } = this.from({ x: o.x ?? 6, z: o.z ?? -4, far: o.far ?? 74 }, this.face); this.eye.copy(eye); this.at.copy(eye); this.dip = dip; } }
