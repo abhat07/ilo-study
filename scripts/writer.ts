@@ -10,7 +10,7 @@ import type { Remote } from '../src/sync/remote';
 import { buildLectures } from '../src/learn/lectures';
 import { sectionsToWrite, writeLecture } from '../src/learn/sections';
 import { lowLectures, topUpPool } from '../src/engine/generate';
-import { addRun, describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer';
+import { addRun, describeRun, essayBatch, ESSAYS_PER_RUN, WRITER_KEY, type WriterReport } from '../src/learn/writer';
 import { predictionFor, writePrediction } from '../src/learn/predict';
 import { needsSimple, simpleFor, writeSimple } from '../src/learn/simple';
 import { sectionsOf } from '../src/learn/lectures';
@@ -30,6 +30,7 @@ import { evenOptions } from '../src/learn/lengths';
 import { writeHints } from '../src/learn/hints';
 import { daysToExam } from '../src/plan/deadline';
 import { examDate } from '../src/plan/store';
+import { essaysToWrite, writeEssay } from '../src/learn/essays';
 
 /** Older sections given context questions per run (spreads the subscription use over a few runs). */
 const CONTEXT_PER_RUN = 12;
@@ -83,7 +84,8 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   for (const m of all) left.set(m.id, daysToExam(await examDate(m.id)));
   const mods = all.filter((m) => left.get(m.id)! > 0).sort((a, b) => (left.get(a.id)! < left.get(b.id)! ? -1 : left.get(a.id)! > left.get(b.id)! ? 1 : 0));
 
-  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, simple: 0, papers: 0, context: 0, evidence: 0, links: 0 };
+  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, essays: 0, simple: 0, papers: 0, context: 0, evidence: 0, links: 0 };
+  let essaysLeft = ESSAYS_PER_RUN;
   let contextLeft = CONTEXT_PER_RUN;
   let evidenceLeft = EVIDENCE_PER_RUN;
   let simpleLeft = SIMPLE_PER_RUN;
@@ -105,6 +107,16 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         report.sections += written;
         if (written) report.lectures++;
         if (error) throw new Error(error);
+        await syncOnce(remote, device);
+      }
+      // from every module, so that one module's new essays can't keep a missed one elsewhere waiting
+      for (const { lecture, n } of essayBatch(await essaysToWrite(mods.map((m) => m.id)), essaysLeft)) {
+        const name = mods.find((m) => m.id === lecture.moduleId)!.name;
+        essaysLeft--;
+        log(`${name} · Lecture ${lecture.number}: writing lecture essay…`);
+        const wrote = await unlessDeclined(`lecture essay for ${name} · Lecture ${lecture.number}`, () => writeEssay(lecture, n), false);
+        if (wrote) { report.essays!++; log(`${name} · Lecture ${lecture.number}: lecture essay written`); }
+        else log(`${name} · Lecture ${lecture.number}: lecture essay not written`);
         await syncOnce(remote, device);
       }
       // "predict before you learn" questions, for every lecture that has material and none yet
@@ -286,7 +298,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   const wrote = describeRun(report);
   await addRun({ at: Date.now(), lines: [...(wrote === 'nothing new' ? [] : [`Wrote ${wrote}`]), ...did], ...(report.error ? { error: report.error } : {}) });
   // the last run that wrote something
-  if (report.sections || report.questions || report.predictions || report.simple || report.papers || report.context || report.error) {
+  if (report.sections || report.questions || report.predictions || report.essays || report.simple || report.papers || report.context || report.error) {
     report.upd = Date.now();
     await kvSet(WRITER_KEY, report);
   }

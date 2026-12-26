@@ -402,12 +402,7 @@ Lecture Wrapped.
 (← → also work): sections, questions, answers, time and first-try accuracy; your toughest step; a mistake you later
 got right; your prediction against the answer; and how sure you felt against how right you were.
 
-**Boss** (`src/engine/boss.ts`, `ui/Boss.tsx`, `#/m/<module>/l/<lecture>/boss`). A finished lecture offers its boss:
-the 5 hardest questions you've met in it (most missed, then closest to forgotten, written and ordering questions
-first). All 5 right in one go brings a rarer animal to your valley. First tries are unlimited; after a loss, one lost boss across all
-modules is picked at random for a daily rematch and stays picked until fought. Today’s rematch appears in Coming next on Home. Answers count like any others,
-but a miss there (or in any later review) never reopens a finished lecture: FSRS brings the question back instead. Record: kv `reef:boss:<lectureId>` `{at, upd, won, used}`;
-`at` never changes and `upd` grows, so sync keeps the latest try everywhere.
+**Lecture essays** (`src/engine/essay.ts`, `src/learn/essays.ts`, `ui/Essay.tsx`, `#/m/<module>/l/<lecture>/essay`). Each finished lecture has a 10–15 minute essay with weighted parts, often using a small dataset. The Mac writes questions ahead on the subscription; marking uses Sonnet. Rewards: 20 XP below 40%, 50 for a Third, 100 for a 2:2, 100 and an animal for a 2:1, 150 and a rare animal for a First, 200 and two animals from 80%. Below 50% the essay comes back with a new question on the same ideas: one a day across the modules, picked at random and kept until answered. Only a first try or daily retry can earn XP and animals; practice is marked but earns nothing. A dispute can raise the reward, never lower it. Tries and questions sync as `essay:try:<lectureId>:<time>` and `essay:q:<lectureId>:<n>`; drafts stay in localStorage.
 
 ## Essay building blocks
 
@@ -451,7 +446,7 @@ different content, so papers are used for the **style** of assessment, not its t
   questions join mixed review (ids `pp_<paper>_<n>`, the same on every device, tagged "📜 GEN 2025 Q4", with
   their figures), and the outcomes it examined get an "examined 2025" tag. The tag is information only: it doesn't
   change what you're asked.
-* Essays and mark schemes are kept for essay practice and mocks later.
+* Essays and mark schemes are kept unseen for mocks and are also given to the lecture-essay writer as examples of style and difficulty. They are never reused or paraphrased.
 * Synced as kv `paper:<module>:<id>` and `paperfig:<paper>:<figure>`.
 
 ## Daily target (`src/plan/target.ts`, shown on Home and Plan)
@@ -519,7 +514,7 @@ The page shows all-time totals for the selected module and the last seven days.
 ## Colour and study layout
 
 Shared screens use clay, Genetics uses teal and AMB uses blue. Wrong answers stay violet. Lessons, questions,
-feedback, review, boss and completion use a centred study column. Question options are plain rows; feedback shows
+feedback, review, essays and completion use a centred study column. Question options are plain rows; feedback shows
 the mark and tutor notes first, with model answers and marking points in one disclosure. Lesson diagrams sit beside
 their text on wide screens and stack on phones. Question tools appear only when needed.
 
@@ -623,11 +618,11 @@ can leave and come back the same day, and nothing is marked until you finish. A 
 
 ## Costs
 
-* Everything uses Haiku 5.5, including marking written answers (about 0.02p each, 25 times cheaper than Sonnet).
+* Short written answers use Haiku 5.5 (about 0.02p each, 25 times cheaper than Sonnet).
   Sonnet only re-marks when Haiku is unsure or you dispute a mark. Select-all and calculation answers are marked on
   the device, free.
 * The write-ahead computer's jobs (lessons, predictions, past-paper style guides, context questions for
-  older lessons) use your Claude subscription, not the API.
+  older lessons and lecture-essay writing) use your Claude subscription at no API cost. Essay marking uses Sonnet at an estimated 1.5–2p per essay.
 * Mixed-review questions are only written when you start a mixed review and its pool runs low, not in the
   background (lessons have their own).
 * Prompt caching (above). Matching passages to ILOs sends the ILO list as a
@@ -725,10 +720,11 @@ Click a named animal in Home's reward lists, the week report or **Next rewards**
   there is room, one that waited comes in a day, so they can't take a batch of new kinds at once. New rewards don't wait,
   and level-up choices come back together, as you make those yourself.
 * **Level-ups** let you choose one of three. The offers are the same on every device.
-* **Streaks** of 3, 7, 14, 21, 30, 60 and 100 days, **target streaks** of 3, 7, 14 and 21 days, a beaten **lecture boss**,
-  five bosses, and **night answers** (20, 60, 120, 200 and 300 given between sunset and sunrise) each bring one.
+* **Streaks** of 3, 7, 14, 21, 30, 60 and 100 days, **target streaks** of 3, 7, 14 and 21 days, a lecture essay at 2:1 or better
+  (a rare kind for a First, and a second animal at 80%),
+  five essays at 2:2 or better, and **night answers** (20, 60, 120, 200 and 300 given between sunset and sunrise) each bring one.
 * **Landmarks** (fossil cliff, nesting ground, fern marsh, waterfall and others) are always in the view. Earning one adds
-  its name and fact. They come from the first boss, a 10-day streak, a week on target, a finished module and level-ups.
+  its name and fact. They come from the first essay at 2:2 or better, a 10-day streak, a week on target, a finished module and level-ups.
 * Everything except lectures counts from the day the valley first opened, so past streaks, levels and XP don't.
 
 **Herds** (`herd.ts`, places in `world.ts`). There is room for 67 animals. Eight kinds live in groups: Triceratops (6),
@@ -802,7 +798,7 @@ new release needs one more visit online. A browser without 3D shows the same ani
 
 **Records.** Rewards are small synced kv records, `{at, id, how}`, saved once and never changed: `valley:start` (first
 opening), `valley:lec:<lectureId>`, `valley:pick:<level>` and `valley:got:<what>` (`valley:got:xp:<n>` for the nth 500 XP). Older `reef:` records are kept as they
-are; `reef:lec:` still dates past lectures and `reef:boss:` is still the boss record. Weather, notes and the report are worked
+are; `reef:lec:` still dates past lectures and old `reef:boss:` records remain ignored. Essay rewards use `valley:got:essay:<lectureId>`, `essay-first:<lectureId>`, `essay-top:<lectureId>` and the retained `bosses:1` / `bosses:5` keys. Weather, notes and the report are worked
 out from your answers. "Start again" clears both kinds (rest-day choices, `streak:rest:<time>`, stay: they are settings).
 
 ### Mastery model (`engine/mastery.ts`)

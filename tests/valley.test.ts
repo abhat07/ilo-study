@@ -8,15 +8,15 @@ import { emptySnapshot, mergeSnapshots } from '../src/sync/merge';
 import { enforceReset } from '../src/sync/reset';
 import type { Attempt } from '../src/types';
 import { LANDMARKS, READY } from '../src/valley/ready';
-import { eventsFor } from '../src/valley/seasons';
 import { SPECIES } from '../src/valley/species';
 import { KINDS } from '../src/valley/animals';
-import { ANIMALS, choosePick, countsOf, loadValley, newsFor, offerId, offersFor, ranked, recordFinishedLectures, START_KEY, XP_STEP, xpPick, type Rec } from '../src/valley/state';
+import { ANIMALS, choosePick, countsOf, loadValley, newsFor, offerId, offersFor, ranked, recordFinishedLectures, START_KEY, type Rec } from '../src/valley/state';
 import { Glider, Herd, homesFor } from '../src/valley/herd';
 import * as world from '../src/valley/world';
 
 const DAY = 86_400_000, NOW = new Date(2026, 10, 10, 12).getTime();
 const GEN = 'LIFE50011', AMB = 'LIFE50016';
+const essayTry = (lectureId: string, at: number, pct: number) => ({ at, upd: at, lectureId, moduleId: GEN, n: 0, answers: [], mark: { pct, parts: [], feedback: '', gaps: [] }, best: pct, counts: true });
 const attempt = (at: number, i = 0, more: Partial<Attempt> = {}) => ({ id: `a${at}-${i}`, itemId: `i${i}`, moduleId: GEN, sessionId: 's', at, score: 1, response: 'x', confidence: 3, mark: { by: 'auto' }, ...more }) as unknown as Attempt;
 const put = async (key: string, value: unknown) => { await (await db()).put('kv', value, key); };
 const kv = async (prefix: string) => { const d = await db(), out: Record<string, any> = {}; for (const k of (await d.getAllKeys('kv')).map(String)) if (k.startsWith(prefix)) out[k] = await d.get('kv', k); return out; };
@@ -85,7 +85,7 @@ describe('arrivals', () => {
       expect(ranked('one more', have, { module })).toEqual([]);
     }
   });
-  it('finished lectures from before arrive with their own date, in one message; past streaks, levels and bosses do not count', async () => {
+  it('finished lectures from before arrive with their own date, in one message; past streaks, levels and essays do not count', async () => {
     const list = await mods(), g = idOf(list, GEN), a = idOf(list, AMB);
     await answers(Array.from({ length: 30 }, (_, i) => NOW - (i + 1) * DAY), 30);
     for (let i = 0; i < 4; i++) await put(`reef:lec:G${i}`, { at: NOW - (20 - i) * DAY, moduleId: g, index: i });
@@ -112,12 +112,37 @@ describe('arrivals', () => {
   });
 });
 
-describe('streaks, targets and bosses', () => {
-  // ui/Boss.tsx loads the valley just before saving a win, so a first boss beaten before the page was ever opened still pays
-  it('a boss beaten just after the valley starts brings its animal', async () => {
+describe('streaks, targets and essays', () => {
+  it('a counted lecture essay after the valley starts brings its reward', async () => {
+    await put(START_KEY, { at: NOW });
+    await put('essay:try:X:' + NOW, essayTry('X', NOW, 70));
     await loadValley(undefined, NOW);
-    await put('reef:boss:X', { at: NOW, upd: NOW, won: true, used: [] });
-    expect((await loadValley(undefined, NOW)).owned.flatMap((o) => o.how)).toContain('Beat a lecture boss');
+    const saved = await kv('valley:got:');
+    expect(saved['valley:got:essay-first:X'].how).toBe('A First in a lecture essay');
+    expect(saved['valley:got:bosses:1'].how).toBe('First essay passed');
+  });
+
+  it.each([[60, 'essay:X', false], [70, 'essay-first:X', true], [80, 'essay-top:X', true]] as const)('awards the correct essay animal tier at %i', async (pct, key, rare) => {
+    await put(START_KEY, { at: NOW }); await put('essay:try:X:' + NOW, essayTry('X', NOW, pct));
+    await loadValley(undefined, NOW);
+    const saved = await kv('valley:got:');
+    expect(saved[`valley:got:${key}`]).toBeTruthy();
+    if (rare) expect(ANIMALS.find((a) => a.id === saved['valley:got:essay-first:X'].id)!.rarity).toBe('rare');
+    if (pct === 80) expect(saved['valley:got:essay-first:X']).toBeTruthy();
+  });
+
+  it('a dispute that lifts a 2:1 to a high First brings two animals in all, not three', async () => {
+    await put(START_KEY, { at: NOW }); await put('essay:try:X:' + NOW, essayTry('X', NOW, 65));
+    await loadValley(undefined, NOW);
+    await put('essay:try:X:' + NOW, essayTry('X', NOW, 85));
+    await loadValley(undefined, NOW); await loadValley(undefined, NOW);
+    expect(Object.keys(await kv('valley:got:essay')).sort()).toEqual(['valley:got:essay-first:X', 'valley:got:essay:X']);
+  });
+
+  it('practice tries never change essay rewards or XP', async () => {
+    await put(START_KEY, { at: NOW }); await put('essay:try:X:' + NOW, { ...essayTry('X', NOW, 90), counts: false });
+    const v = await loadValley(undefined, NOW);
+    expect(await kv('valley:got:essay')).toEqual({}); expect(v.game.xp).toBe(0); expect(v.toward.essaysPassed).toBe(0);
   });
 
   it('count from the first opening, and a saved reward never turns into another animal', async () => {
@@ -125,72 +150,22 @@ describe('streaks, targets and bosses', () => {
     await put(START_KEY, { at: NOW - 12 * DAY });
     await answers(Array.from({ length: 11 }, (_, i) => NOW - i * DAY));
     for (let i = 0; i < 7; i++) await put('target:done:' + dayKey(NOW - i * DAY), { at: NOW - i * DAY });
-    await put('reef:boss:X', { at: 1, upd: NOW - DAY, won: true, used: [] });
+    await put('essay:try:X:' + (NOW - DAY), essayTry('X', NOW - DAY, 75));
     const first = await loadValley(undefined, NOW), saved = await kv('valley:got:');
     expect(first.places.map((p) => p.place.id).sort()).toEqual(['fern-marsh', 'fossil-cliff', 'nesting-ground']);
-    expect(Object.keys(saved).sort()).toEqual(['boss:X', 'bosses:1', 'streak:10', 'streak:3', 'streak:7', 'target-week', 'target:3', 'target:7', 'xp:1', 'xp:2'].map((k) => 'valley:got:' + k).sort());
-    expect(ANIMALS.find((a) => a.id === saved['valley:got:boss:X'].id)!.rarity).toBe('rare');
+    expect(Object.keys(saved).sort()).toEqual(['essay-first:X', 'bosses:1', 'streak:10', 'streak:3', 'streak:7', 'target-week', 'target:3', 'target:7', 'xp:1', 'xp:2'].map((k) => 'valley:got:' + k).sort());
+    expect(ANIMALS.find((a) => a.id === saved['valley:got:essay-first:X'].id)!.rarity).toBe('rare');
     await recordFinishedLectures(g, done(9, 'later'));
-    for (const a of await d.getAll('attempts')) await d.delete('attempts', a.id); // even with the history gone
+    for (const a of await d.getAll('attempts')) await d.delete('attempts', a.id);
     expect(await kv('valley:got:')).toEqual(saved);
     expect((await loadValley(undefined, NOW)).creatures).toBe(first.creatures + 9);
   });
   it('a landmark is never given twice: the second time an animal comes instead', async () => {
-    await mods();
-    await put(START_KEY, { at: NOW - 12 * DAY });
+    await mods(); await put(START_KEY, { at: NOW - 12 * DAY });
     await put('valley:pick:2', { at: NOW - 11 * DAY, id: 'landmark:nesting-ground', how: 'Chosen at level 2' });
     await answers(Array.from({ length: 11 }, (_, i) => NOW - i * DAY));
     await loadValley(undefined, NOW);
     expect((await kv('valley:got:streak:10'))['valley:got:streak:10'].id).not.toContain('landmark:');
-  });
-  it('an exam run brings a Therizinosaurus, and other seasons any animal that is ready', () => {
-    const events = [2026, 2027].flatMap((y) => eventsFor(y, [{ short: 'GEN', at: new Date(2027, 0, 12).getTime() }]));
-    for (const e of events) expect(e.visitor === undefined || READY.some((r) => r.id === e.visitor), e.id).toBe(true);
-    expect(events.find((e) => e.effect === 'exam')!.visitor).toBe('therizinosaurus');
-  });
-});
-
-describe('an arrival every 500 XP', () => {
-  const xpKeys = async () => Object.keys(await kv('valley:got:xp:')).sort();
-  it('brings a new kind, then one more for a herd, Genetics and AMB in turn, until the valley is full', () => {
-    const have = new Map([['triceratops', 1], ['pteranodon', 1]]), kinds: string[] = [], herds = new Set(READY.filter((r) => r.herd).map((r) => r.id)); let n = 1;
-    for (let id = xpPick(n, have); id; id = xpPick(++n, have)) {
-      const fresh = !have.has(id); have.set(id, (have.get(id) ?? 0) + 1);
-      if (n <= 16) expect(fresh, `arrival ${n}`).toBe(n % 2 === 1);
-      if (fresh) kinds.push(home(id)!); else expect(herds.has(id)).toBe(true);
-      expect(n).toBeLessThan(99);
-    }
-    expect(kinds.slice(0, 8)).toEqual(['GEN', 'AMB', 'GEN', 'AMB', 'GEN', 'AMB', 'GEN', 'AMB']);
-    for (const r of READY) expect(have.get(r.id), r.id).toBe(r.herd ? r.room : 1);
-  });
-  it('counts XP from the opening only, gives each arrival once, and a smaller total later takes nothing back', async () => {
-    await mods();
-    const d = await db(), day = dayKey(NOW);
-    await answers([NOW - 5 * DAY, NOW - 3600_000], 60);
-    await put('target:done:' + day, { at: NOW - 1800_000 }); // hit before the opening, on the same day
-    await put(START_KEY, { at: NOW });
-    const first = await loadValley(undefined, NOW + 1000);
-    expect(await xpKeys()).toEqual([]);
-    expect(first.toNext).toBe(XP_STEP);
-    await answers([NOW + 60_000], 20);
-    const [v] = await Promise.all([loadValley(undefined, NOW + DAY / 24), loadValley(undefined, NOW + DAY / 24)]), saved = await kv('valley:got:xp:'), n = Object.keys(saved).length;
-    expect(n).toBeGreaterThan(0);
-    expect(v.toNext).toBeGreaterThan(0); expect(v.toNext).toBeLessThanOrEqual(XP_STEP);
-    for (const a of await d.getAll('attempts')) if (a.at > NOW) await d.delete('attempts', a.id);
-    const less = await loadValley(undefined, NOW + DAY / 24);
-    expect(await kv('valley:got:xp:')).toEqual(saved); expect(less.creatures).toBe(v.creatures);
-    await answers([NOW + 60_000], 20); await loadValley(undefined, NOW + DAY / 24);
-    expect(await kv('valley:got:xp:')).toEqual(saved);
-  });
-  it('two devices that reach the same step keep one arrival between them, the earlier', () => {
-    const A = emptySnapshot(), B = emptySnapshot(), row = (key: string, value: unknown) => ({ key, value });
-    A.stores.kv = [row('valley:got:xp:1', { at: 90, id: 'stegosaurus', how: '' })]; B.stores.kv = [row('valley:got:xp:1', { at: 95, id: 'diplodocus', how: '' }), row('valley:got:xp:2', { at: 99, id: 'triceratops', how: '' })];
-    for (const m of [mergeSnapshots(A, B), mergeSnapshots(B, A)]) expect(Object.fromEntries(m.stores.kv.map((k) => [k.key, (k.value as Rec).id]))).toEqual({ 'valley:got:xp:1': 'stegosaurus', 'valley:got:xp:2': 'triceratops' });
-  });
-  it('fills every place, not only the herds', async () => {
-    await mods(); await put(START_KEY, { at: NOW }); await fill({ baryonyx: 1 });
-    await answers([NOW + 60_000], 20);
-    expect((await loadValley(undefined, NOW + DAY / 24)).owned.find((o) => o.animal.id === 'baryonyx')!.count).toBe(2);
   });
 });
 
@@ -200,15 +175,15 @@ describe('a full valley', () => {
     const g = idOf(await mods(), GEN); await put(START_KEY, { at: NOW }); await fill();
     await answers([NOW + 60_000], 40);
     await recordFinishedLectures(g, done(1, 'late'));
-    await put('reef:boss:X', { at: NOW, upd: later, won: true, used: [] });
+    await put('essay:try:X:' + later, essayTry('X', later, 64));
     const v = await loadValley(undefined, later), got = await kv('valley:got:');
-    expect(got['valley:got:boss:X'].id).toBe(''); expect(got['valley:got:bosses:1'].id).toBe('landmark:fossil-cliff');
+    expect(got['valley:got:essay:X'].id).toBe(''); expect(got['valley:got:bosses:1'].id).toBe('landmark:fossil-cliff');
     expect((await kv('valley:lec:late'))['valley:lec:late0'].id).toBe('');
     expect([v.creatures, v.toNext]).toEqual([ROOM, undefined]);
     for (const l of v.pending) expect(offersFor(l, countsOf(v)).every((o) => !('group' in o))).toBe(true); // landmarks only
     expect(v.waiting).toBe(Object.values({ ...got, ...(await kv('valley:lec:late')) }).filter((r) => !r.id).length + v.game.level.level - 1 - v.pending.length);
     expect((await loadValley(undefined, later)).waiting).toBe(v.waiting);
-    expect(newsFor([['valley:got:boss:X', got['valley:got:boss:X']]])).toEqual(['Your valley is full, so this reward is waiting for room']);
+    expect(newsFor([['valley:got:essay:X', got['valley:got:essay:X']]])).toEqual(['Your valley is full, so this reward is waiting for room']);
   });
   it('lets the ones that waited in one a day, oldest first, however often it is opened', async () => {
     await mods(); await put(START_KEY, { at: NOW }); await fill({ triceratops: 3 });

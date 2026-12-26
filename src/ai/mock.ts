@@ -11,6 +11,26 @@ const words = (s: string) => s.toLowerCase().match(/[a-z0-9']{4,}/g) ?? [];
 
 export function mockRespond(call: JsonCall): unknown {
   const u = call.user;
+  if (call.purpose === 'essay question') return {
+    title: '(Demo) Gene expression under stress', concepts: ['(Demo) transcription', '(Demo) regulation', '(Demo) response'],
+    intro: '(Demo) Cells were exposed to a stress signal. The graph shows relative transcript abundance over time in control and treated cells.',
+    data: { kind: 'line', title: '(Demo) Relative transcript abundance', hypothetical: true, x_label: '(Demo) Time (minutes)', y_label: '(Demo) Relative abundance', columns: ['(Demo) Time (minutes)', '(Demo) Control', '(Demo) Treated'], rows: [['0', '1.0', '1.0'], ['10', '1.1', '2.4'], ['20', '1.0', '3.1'], ['30', '1.0', '1.8']] },
+    parts: [
+      { ask: '(Demo) Describe the pattern in the data and suggest one control for this experiment.', weight: 30, points: ['(Demo) identifies the rise and later fall in treated cells', '(Demo) notes little change in control cells', '(Demo) proposes a suitable control'], first: '(Demo) quantifies the change and explains why the control separates treatment from time effects.', model: '(Demo) Transcript abundance rises from 1.0 to 3.1 by 20 minutes in treated cells, then falls to 1.8. The control remains close to 1.0 throughout. A vehicle-only control handled at the same times would show whether the response follows the stress signal rather than handling or measurement drift.' },
+      { ask: '(Demo) Explain how regulation of transcription could produce this response and evaluate one limitation of the evidence.', weight: 70, points: ['(Demo) links a signal to a transcription regulator', '(Demo) explains altered transcription initiation or rate', '(Demo) relates transcript abundance to the observed time course'], first: '(Demo) links signalling, regulator activity and transcription, then distinguishes transcript abundance from protein or function.', model: '(Demo) The stress signal could activate a regulator by changing its phosphorylation or location. The active regulator could bind a regulatory sequence and recruit or block the transcription machinery, changing initiation. The increase in transcript abundance is consistent with activation, while the later decline could reflect signal removal, regulator inactivation or RNA degradation. However, transcript abundance alone does not establish transcription rate: altered RNA stability could produce the same pattern. Measuring nascent RNA and regulator occupancy would help distinguish these explanations. Protein abundance and cell function would also need separate measurement.' },
+    ],
+  };
+  if (call.purpose.startsWith('essay mark')) {
+    const blocks = [...u.matchAll(/PART \([a-c]\), (\d+)%\nMARK SCHEME:\n([\s\S]*?)\nFOR A FIRST: ([\s\S]*?)\nMODEL ANSWER: ([\s\S]*?)\nSTUDENT ANSWER:\n<answer>\n([\s\S]*?)\n<\/answer>/g)];
+    const parts = blocks.map((m) => {
+      const points = m[2].split('\n').filter((x) => x.startsWith('- ')).map((x) => x.slice(2));
+      const answer = m[5].toLowerCase(), modelWords = new Set(words(m[4]).filter((w) => w.length > 4));
+      const hit = [...new Set(words(answer))].filter((w) => modelWords.has(w)).length;
+      const pct = answer.trim() ? Math.min(88, Math.max(25, Math.round(30 + hit * 6 + Math.min(20, answer.trim().split(/\s+/).length / 8)))) : 0;
+      return { percent: pct, points: points.map((point, i) => ({ point, awarded: answer.trim().length > 30 && hit >= i + 1, reasoning: `(Demo) ${hit} key terms match the model answer.` })), comment: '(Demo) This mark is based on answer length and shared key terms.' };
+    });
+    return { parts, feedback: '(Demo) This stand-in marker rewards relevant detail and key terms. The real marker checks the biology and reasoning.', gaps: ['(Demo) Make the link between the signal and transcription explicit.', '(Demo) Use a quantitative comparison from the data.', '(Demo) State what the evidence cannot show.'] };
+  }
   if (call.purpose.startsWith('ilo')) {
     const lines = u.split('\n').filter((l) => /^\s*(\d+[.)]|[-•*])\s+\w/.test(l));
     return { ilos: lines.map((l) => ({ text: l.replace(/^\s*(\d+[.)]|[-•*])\s+/, '').trim(), lecture: '' })) } satisfies IloOut;

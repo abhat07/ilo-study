@@ -54,7 +54,7 @@ describe('next valley rewards', () => {
   it('shows newest known arrivals and omits waiting rewards', async () => {
     await put(START_KEY, { at: NOW });
     await put('valley:got:old', { at: NOW - DAY, id: 'triceratops', how: 'Older' });
-    await put('valley:got:new', { at: NOW, id: 'landmark:fossil-cliff', how: 'First boss beaten' });
+    await put('valley:got:new', { at: NOW, id: 'landmark:fossil-cliff', how: 'First essay passed' });
     await put('valley:got:wait', { at: NOW + 1, id: '', how: 'Waiting' });
     await put('valley:got:unknown', { at: NOW + 2, id: 'no-such-animal', how: 'Unknown' });
     for (const a of READY) for (let i = 0; i < a.room; i++) await put(`valley:lec:fill-${a.id}-${i}`, { at: NOW - 2 * DAY, id: a.id, how: 'Full' });
@@ -76,24 +76,21 @@ describe('next valley rewards', () => {
     expect(on(17, []).row).toMatchObject({ days: 4, note: 'Starts in 2 days' });
   });
 
-  it('names the landmark that comes with the first boss, in one row', async () => {
-    await put(START_KEY, { at: NOW });
-    const rows = nextRewards(await loadValley(undefined, NOW), mod([row('A', 1, true)]), NOW).filter((r) => r.key.includes('boss'));
-    expect(rows.map((r) => r.what)[0]).toBe('Rare animal and Fossil cliff');
-    expect(rows).toHaveLength(2); // and the five bosses
+  it('shows the first written essay with its animal and landmark, then the five-essay row', async () => {
+    await put(START_KEY, { at: NOW }); await put('essay:q:A:0', { at: NOW });
+    const rows = nextRewards(await loadValley(undefined, NOW), mod([row('A', 1, true)]), NOW);
+    expect(rows.find((r) => r.key === 'valley:got:essay:A')).toMatchObject({ need: 'Write: the GEN lecture 1 essay', note: '10–15 minutes · 2:1 or better', minutes: 15, path: '#/m/LIFE50011/l/A/essay' });
+    expect(rows.find((r) => r.key === 'valley:got:essay:A')?.what).toContain('Fossil cliff');
+    expect(rows.find((r) => r.key === 'valley:got:bosses:5')?.need).toBe('Get a 2:2 or better in 5 more essays');
   });
 
-  it('puts the chosen rematch first, ignores other lost bosses and shows its landmark once', async () => {
+  it('puts today’s retry first, keeps it until completed and never shows unwritten questions', async () => {
     await put(START_KEY, { at: NOW });
-    const v = await loadValley(undefined, NOW), rec = { at: NOW - DAY, upd: NOW - DAY, won: false, used: [] };
-    const toward = { ...v.toward, bosses: new Map([['A', rec], ['B', rec]]), rematch: 'A', saved: new Set([...v.toward.saved, 'valley:got:boss:A']) };
-    const state = stub(v, toward);
-    state.toward.streak = 2;
-    state.game.streakInfo.studiedToday = false;
+    const v = await loadValley(undefined, NOW);
+    const state = stub(v, { essays: { recs: new Map([['A', { at: NOW - DAY, upd: NOW - DAY, best: 42, tries: 1 }]]), written: new Set(['essay:q:A:1', 'essay:q:C:0']), retry: 'A' }, essaysPassed: 0 });
     const rewards = nextRewards(state, mod([row('A', 1, false), row('B', 2, true), row('C', 3, true)]), NOW);
-    expect(rewards[0]).toMatchObject({ key: 'valley:got:boss:A', need: 'Rematch: beat the GEN lecture 1 boss', note: 'Today’s rematch', days: 0 });
-    expect(rewards.some((r) => r.key === 'valley:got:boss:B')).toBe(false);
-    expect(rewards.some((r) => r.key === 'valley:got:boss:C')).toBe(true); // a first fight still shows
-    expect(rewards.filter((r) => r.what.includes('Fossil cliff'))).toHaveLength(1);
+    expect(rewards[0]).toMatchObject({ key: 'valley:got:essay:A', need: 'Retry: the GEN lecture 1 essay', note: 'Today’s retry · 2:1 or better', path: '#/m/LIFE50011/l/A/essay' });
+    expect(rewards.some((r) => r.key === 'valley:got:essay:C')).toBe(true);
+    expect(rewards.some((r) => r.key === 'valley:got:essay:B')).toBe(false);
   });
 });

@@ -10,6 +10,7 @@
  */
 import type { Attempt, SessionRecord } from '../types';
 import { db } from '../db';
+import { essayXp, loadTries } from './essay';
 import { CONF_PROB } from './mastery';
 import { computeStreak, dayKey, DAILY_GOAL, type RestChoice, type StreakState } from './streak';
 import { DONE_PREFIX, TARGET_XP } from '../plan/target';
@@ -171,7 +172,7 @@ export interface GameState {
   badges: Badge[];
 }
 
-export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now = Date.now(), rest: RestChoice[] = [], targetDays: string[] = []): GameState {
+export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now = Date.now(), rest: RestChoice[] = [], targetDays: string[] = [], essays: { at: number; xp: number }[] = []): GameState {
   const today = dayKey(now);
   const byDay = new Map<string, Attempt[]>();
   for (const a of attempts) {
@@ -185,10 +186,19 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
     if (!sessByDay.has(k)) sessByDay.set(k, []);
     sessByDay.get(k)!.push(s);
   }
+  const essayByDay = new Map<string, { answers: number; xp: number }>();
+  for (const e of essays) {
+    const k = dayKey(e.at), d = essayByDay.get(k) ?? { answers: 0, xp: 0 };
+    d.answers++; d.xp += e.xp; essayByDay.set(k, d);
+  }
 
   // streak: a day counts if anything was answered (in a session or a lesson)
   const activity = new Map<string, { answers: number; graded: number }>();
   for (const [k, as] of byDay) activity.set(k, { answers: as.length, graded: graded(as).length });
+  for (const [k, e] of essayByDay) {
+    const day = activity.get(k) ?? { answers: 0, graded: 0 };
+    day.answers += e.answers; activity.set(k, day);
+  }
   for (const [k, ss] of sessByDay) if (!activity.has(k) && ss.some((s) => s.attemptIds.length)) activity.set(k, { answers: 1, graded: 0 });
   const streakInfo = computeStreak(activity, rest, now);
   const boostOn = new Map(streakInfo.days.map((d) => [d.key, d.boost]));
@@ -198,12 +208,12 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
   let boostXpToday = 0;
   let allQuestsDay = false;
   let quests: QuestStatus[] = [];
-  const dayKeys = new Set([...byDay.keys(), today]);
+  const dayKeys = new Set([...byDay.keys(), ...essayByDay.keys(), today]);
   for (const k of dayKeys) {
     const dayAttempts = byDay.get(k) ?? [];
     const baseXp = dayAttempts.reduce((s, a) => s + xpForAttempt(a).total, 0);
     const boostXp = Math.round(baseXp * (boostOn.get(k) ?? 0));
-    let dayXp = baseXp + boostXp;
+    let dayXp = baseXp + boostXp + (essayByDay.get(k)?.xp ?? 0);
     if (k === today) boostXpToday = boostXp;
     const qs = questsForDay(k).map((q) => {
       const progress = Math.min(q.target, q.measure(dayAttempts.filter((a) => !a.quick), sessByDay.get(k) ?? []));
@@ -291,7 +301,7 @@ export async function loadGame(): Promise<GameState> {
   const restKeys = keys.map(String).filter((k) => k.startsWith(REST_PREFIX));
   const rest = (await Promise.all(restKeys.map((k) => d.get('kv', k)))) as RestChoice[];
   const targetDays = keys.map(String).filter((k) => k.startsWith(DONE_PREFIX)).map((k) => k.slice(DONE_PREFIX.length));
-  return computeGame(attempts, sessions, Date.now(), rest.filter(Boolean), targetDays);
+  return computeGame(attempts, sessions, Date.now(), rest.filter(Boolean), targetDays, essayXp(await loadTries()));
 }
 
 /** kv keys holding your rest-day choices (one per change, so devices merge cleanly) */

@@ -19,10 +19,10 @@ export function historyOf(it: Pick<Item, 'id' | 'mergedFrom'>, byItem: Map<strin
 
 export const RESET_KEY = 'progressResetAt';
 
-/** kv records that sync between devices: reef and valley rewards, rest-day choices, exam dates and module-wide ILOs, the write-ahead computer's last report, core-concept picks, lecture predictions, simple lesson lines, notepad notes, daily MCQ papers */
-export const isSyncedGameKey = (k: string) => k.startsWith('reef:') || k.startsWith('valley:') || k.startsWith('streak:') || k.startsWith('plan:') || k.startsWith('target:') || k.startsWith('writer:') || k.startsWith('core:') || k.startsWith('predict:') || k.startsWith('simple:') || k.startsWith('brief:') || k.startsWith('paper') || k.startsWith('notes:') || k.startsWith('mcq:');
+/** kv records that sync between devices: reef and valley rewards, rest-day choices, exam dates and module-wide ILOs, the write-ahead computer's last report, core-concept picks, lecture predictions, simple lesson lines, notepad notes, daily MCQ papers, lecture essays */
+export const isSyncedGameKey = (k: string) => k.startsWith('reef:') || k.startsWith('valley:') || k.startsWith('streak:') || k.startsWith('plan:') || k.startsWith('target:') || k.startsWith('writer:') || k.startsWith('core:') || k.startsWith('predict:') || k.startsWith('simple:') || k.startsWith('brief:') || k.startsWith('paper') || k.startsWith('notes:') || k.startsWith('mcq:') || k.startsWith('essay:');
 /** kv records that come from answering, so "Start again" removes the ones from before it */
-export const isProgressKey = (k: string) => k.startsWith('reef:') || k.startsWith('valley:') || k.startsWith('target:') || k.startsWith('mcq:');
+export const isProgressKey = (k: string) => k.startsWith('reef:') || k.startsWith('valley:') || k.startsWith('target:') || k.startsWith('mcq:') || k.startsWith('essay:try:');
 
 export async function progressResetAt(): Promise<number> {
   return kvGet<number>(RESET_KEY, 0);

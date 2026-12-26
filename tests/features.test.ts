@@ -116,78 +116,53 @@ describe('confusable ILOs', () => {
   });
 });
 
-import { bossStatus, pickBoss, pickRematch } from '../src/engine/boss';
+import { classOf, essayRecs, essayStatus, essayXp, pickRetry, weighted, type EssayTry } from '../src/engine/essay';
 
-describe('boss', () => {
-  const it2 = (id: string, extra: Partial<Item> = {}): Item => ({
-    id, moduleId: 'M', iloIds: ['A'], type: 'cloze', level: 1, transfer: false, prompt: id, options: [], correctIndex: 0, distractorWhy: [], answer: 'x',
-    acceptedAnswers: [], steps: [], explanation: '', rubric: [], elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
-    source: { chunkId: 'c', fileName: 'f', locator: { kind: 'page', page: 1 }, quote: '', chunkHash: '' }, cacheKey: id, model: 'm', createdAt: 0,
-    status: 'active', card: newCard(), seenCount: 1, lectureId: 'L', ...extra,
+describe('lecture essays', () => {
+  const t = (lectureId: string, pct: number, at: number, counts = true, best = pct): EssayTry => ({ at, upd: at, lectureId, moduleId: 'M', n: 0, answers: [], mark: { pct, parts: [], feedback: '', gaps: [] }, best, counts });
+  it.each([[39, 'fail'], [40, 'third'], [49, 'third'], [50, '2:2'], [59, '2:2'], [60, '2:1'], [69, '2:1'], [70, 'first'], [79, 'first'], [80, 'high first']] as const)('classifies %i as %s', (pct, cls) => expect(classOf(pct)).toBe(cls));
+  it('weights parts and ignores practice in recommendations', () => {
+    expect(weighted([{ weight: 25 }, { weight: 75 }], [{ pct: 80 }, { pct: 60 }])).toBe(65);
+    expect(essayRecs([t('L', 39, 1), t('L', 99, 2, false)]).get('L')).toMatchObject({ best: 39, tries: 1 });
   });
-  const lec = (id: string): Lecture => ({ id, moduleId: 'M', number: 1, title: id, fileIds: [], iloIds: ['A'], updatedAt: 0 });
-  const lost = (at: number, upd = at) => ({ at, upd, won: false, used: [] });
-  it('picks the most-missed questions you have met, and a fresh set next time', () => {
-    const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => it2(id));
-    items.push(it2('unseen', { seenCount: 0 }));
-    const misses = [att(1, 'A', 3, 0, { itemId: 'g' }), att(2, 'A', 3, 0, { itemId: 'g' }), att(3, 'A', 3, 0, { itemId: 'f' })];
-    const first = pickBoss(items, misses).map((i) => i.id);
-    expect(first.slice(0, 2)).toEqual(['g', 'f']);
-    expect(first).toHaveLength(5);
-    expect(first).not.toContain('unseen');
-    const second = pickBoss(items, misses, first).map((i) => i.id);
-    expect(second.slice(0, 2).every((id) => !first.includes(id))).toBe(true); // the 2 not used last time come first
-    expect(second).toHaveLength(5); // topped up from last time's set
+  it('practice has no XP or effect on retry status', () => {
+    const tries = [t('L', 30, 1), t('L', 99, 2, false)];
+    expect(essayStatus(essayRecs(tries).get('L'), false)).toBe('wait');
+    expect(essayXp(tries).map((x) => x.xp)).toEqual([20, 0]);
   });
-  it('allows only the chosen rematch, and keeps it until fought', () => {
-    const t = new Date(2026, 11, 4, 15).getTime();
-    const day = 86_400_000, map = new Map([['A', lost(t - 3 * day)], ['B', lost(t - 2 * day)], ['C', lost(t - day)]]);
-    const items = ['A', 'B', 'C'].flatMap((id) => Array.from({ length: 5 }, (_, n) => it2(`${id}${n}`, { lectureId: id })));
-    const lectures = ['A', 'B', 'C'].map(lec), chosen = pickRematch(map, items, lectures, t)!;
-    expect(['A', 'B', 'C']).toContain(chosen);
-    expect(pickRematch(map, items, lectures, t + day)).toBe(chosen);
-    expect(['A', 'B', 'C'].filter((id) => bossStatus(map.get(id), id === chosen) === 'ready')).toEqual([chosen]);
-    map.set(chosen, { ...map.get(chosen)!, upd: t });
-    expect(pickRematch(map, items, lectures, t)).toBeUndefined();
-    expect(pickRematch(map, items, lectures, t + day)).not.toBeUndefined();
-    map.set(chosen, { ...map.get(chosen)!, upd: t, won: true });
-    expect(bossStatus(map.get(chosen), false)).toBe('won');
-    expect(pickRematch(map, items, lectures, t)).toBeUndefined();
-    expect(pickRematch(map, items, lectures, t + day)).not.toBe(chosen);
+  it('retry XP pays only the increase and a dispute never lowers the reward', () => {
+    const tries = [t('L', 55, 1), t('L', 67, 2), t('L', 49, 3, true, 67)];
+    expect(essayXp(tries).map((x) => x.xp)).toEqual([100, 0, 0]);
+    expect(essayXp([tries[0], t('L', 75, 2)]).map((x) => x.xp)).toEqual([100, 50]);
   });
-  it('does not let a first try use or change today’s rematch slot', () => {
-    const t = new Date(2026, 11, 4, 15).getTime(), day = 86_400_000;
-    const map = new Map([['A', lost(t - day)]]), items = ['A', 'B'].flatMap((id) => Array.from({ length: 5 }, (_, n) => it2(`${id}${n}`, { lectureId: id })));
-    const lectures = ['A', 'B'].map(lec), chosen = pickRematch(map, items, lectures, t);
-    map.set('B', lost(t));
-    expect(bossStatus(map.get('B'), false)).toBe('wait');
-    expect(pickRematch(map, items, lectures, t)).toBe(chosen);
-  });
-  it('does not displace a pending pick with a later loss', () => {
-    const t = new Date(2026, 11, 4, 15).getTime(), day = 86_400_000;
-    const map = new Map([['A', lost(t - day)]]), items = ['A', 'B'].flatMap((id) => Array.from({ length: 5 }, (_, n) => it2(`${id}${n}`, { lectureId: id })));
-    const lectures = ['A', 'B'].map(lec), chosen = pickRematch(map, items, lectures, t);
-    map.set('B', lost(t + 1));
-    expect(pickRematch(map, items, lectures, t + day)).toBe(chosen);
-  });
-  it('skips deleted lectures and lectures with fewer than five met questions', () => {
-    const t = new Date(2026, 11, 4, 15).getTime(), map = new Map([['gone', lost(t - 86_400_000)], ['few', lost(t - 86_400_000)]]);
-    const items = Array.from({ length: 4 }, (_, n) => it2(`few${n}`, { lectureId: 'few' }));
-    expect(pickRematch(map, items, [lec('few')], t)).toBeUndefined();
-  });
-  it('has no rematch without records', () => {
-    expect(pickRematch(new Map(), [], [], new Date(2026, 11, 4, 15).getTime())).toBeUndefined();
+  it('picks a written retry once each day and ignores a miss from today', () => {
+    const now = new Date(2026, 11, 4, 15).getTime(), day = 86_400_000;
+    const recs = essayRecs([t('A', 40, now - day), t('B', 40, now - day + 3000)]), written = new Set(['essay:q:A:1', 'essay:q:B:1']);
+    const lectures = [{ id: 'A' }, { id: 'B' }], picked = pickRetry(recs, written, lectures, now);
+    expect(picked).toBeTruthy(); expect(pickRetry(recs, written, lectures, now + 1000)).toBe(picked);
+    // one missed on a later day waits for the next pick
+    const later = essayRecs([t('A', 40, now - 3 * day), t('B', 40, now - 3 * day + 5000), t('C', 40, now - day)]), all = [...lectures, { id: 'C' }], withC = new Set([...written, 'essay:q:C:1']);
+    expect(pickRetry(later, withC, all, now)).toBe(pickRetry(essayRecs([t('A', 40, now - 3 * day), t('B', 40, now - 3 * day + 5000)]), withC, all, now));
+    // random among those missed: the time of the last retry reshuffles them, so it isn't simply the first
+    const firstWins = [...Array(20).keys()].filter((i) => pickRetry(essayRecs([t('Z', 30, now - 9 * day), t('Z', 60, now - day + i * 60_000), t('A', 40, now - 3 * day), t('B', 40, now - 2 * day)]), written, lectures, now) === 'A').length;
+    expect(firstWins).toBeGreaterThan(0); expect(firstWins).toBeLessThan(20);
+    // one a day: nothing more on the day of a retry, whatever it scored
+    expect(pickRetry(essayRecs([t('A', 30, now - 3 * day), t('A', 45, now - 60_000), t('B', 40, now - 3 * day)]), new Set([...written, 'essay:q:A:2']), lectures, now)).toBeUndefined();
+    expect(pickRetry(essayRecs([t('A', 40, now)]), written, lectures, now)).toBeUndefined();
+    expect(pickRetry(recs, new Set(), lectures, now)).toBeUndefined();
   });
 });
 
-import { kvWinner } from '../src/sync/merge';
+import { emptySnapshot, kvWinner, mergeSnapshots } from '../src/sync/merge';
 
-describe('boss record sync', () => {
-  it('keeps the latest try when two devices differ', () => {
-    const lost = { key: 'reef:boss:L', value: { at: 1, upd: 1, won: false, used: [] } };
-    const won = { key: 'reef:boss:L', value: { at: 1, upd: 2, won: true, used: [] } };
-    expect(kvWinner(lost, won)).toBe(won);
-    expect(kvWinner(won, lost)).toBe(won);
+describe('essay try sync', () => {
+  it('keeps the disputed copy and separate tries from both devices', () => {
+    const old = { key: 'essay:try:L:1', value: { at: 1, upd: 1, best: 54 } };
+    const disputed = { key: 'essay:try:L:1', value: { at: 1, upd: 2, best: 62 } };
+    expect(kvWinner(old, disputed)).toBe(disputed); expect(kvWinner(disputed, old)).toBe(disputed);
+    const a = emptySnapshot(), b = emptySnapshot();
+    a.stores.kv = [old]; b.stores.kv = [{ key: 'essay:try:L:2', value: { at: 2, upd: 2 } }];
+    expect(mergeSnapshots(a, b).stores.kv.map((x) => x.key).sort()).toEqual(['essay:try:L:1', 'essay:try:L:2']);
   });
 });
 

@@ -60,6 +60,9 @@ export function parsePaperXml(documentXml: string): ParsedPaper {
     if (e && e.prompt.trim()) essays.push({ section: e.section, n: e.n, prompt: e.prompt.trim(), outline: e.outline.trim(), figures: e.figures });
     e = null;
   };
+  const runTogether = new Set<PaperMcq>();
+  // some papers type most question numbers ("3.Which…"), so their options are at the top level, or typed "A. …"
+  const typedMcqs = paras.slice(paras.findIndex((p) => /^SECTION\s+1\b/i.test(p.text)) + 1).filter((p) => p.level === null && /^\d{1,2}\.\s*which\b/i.test(p.text)).length > 2;
   for (const p of paras) {
     const sec = p.text.match(/^SECTION\s+(\d)\b/i);
     if (sec) { closeEssay(); q = null; section = Number(sec[1]); essayNum = ''; continue; }
@@ -67,6 +70,21 @@ export function parsePaperXml(documentXml: string): ParsedPaper {
     if (section === 1) {
       // a question is numbered at the top level; one formatted like an option still counts if it asks "Which TWO…?"
       const asks = /\bwhich (one|two|three|four)\b/i.test(p.text) || /\?\s*(\([^)]*\))?\s*$/.test(p.text);
+      if (typedMcqs) {
+        const n = p.level === null ? p.text.match(/^\d{1,2}\.\s*(?=\S)/) : null, letter = p.level === null ? p.text.match(/^[A-F][.)]\s*(?=\S)/) : null;
+        if (n || (p.level !== null && p.text && asks && (!q || q.options.length >= 2))) {
+          q = { n: mcqs.length + 1, prompt: p.text.slice(n?.[0].length ?? 0), options: [], correct: [], figures: [...p.images] };
+          mcqs.push(q);
+          continue;
+        }
+        if (q && p.text && (letter || p.level !== null)) {
+          if (p.highlight) q.correct.push(q.options.length);
+          const option = p.text.slice(letter?.[0].length ?? 0);
+          if (letter && /[^A-Z][B-F][.)] ?[A-Z]/.test(option)) runTogether.add(q); // several options in one paragraph: which are right can't be told
+          q.options.push(option);
+          continue;
+        }
+      }
       if (p.text && (p.level === 0 || (p.level !== null && asks && !!q?.options.length))) {
         q = { n: mcqs.length + 1, prompt: p.text, options: [], correct: [], figures: [...p.images] };
         mcqs.push(q);
@@ -79,6 +97,14 @@ export function parsePaperXml(documentXml: string): ParsedPaper {
         q.figures.push(...p.images);
       }
     } else if (section >= 2) {
+      // some papers type the number instead ("22.Discuss…"); numbered lists after it are its parts or mark scheme
+      const typed = p.level === null && p.text.match(/^2\d\.\s*(?=\S)/);
+      if (typed) {
+        closeEssay();
+        essayNum ||= 'typed';
+        e = { section, n: essays.length + 1, prompt: p.text.slice(typed[0].length), outline: '', figures: [...p.images], state: 'prompt', parts: 0 };
+        continue;
+      }
       // essay questions share one numbering list; other numbered paragraphs are parts (a), (b)… or mark-scheme text
       if (p.level === 0 && p.text && (!essayNum || p.numId === essayNum)) {
         closeEssay();
@@ -89,7 +115,7 @@ export function parsePaperXml(documentXml: string): ParsedPaper {
       if (!e) continue;
       const cur = e as PaperEssay & { state: 'prompt' | 'meta' | 'outline'; parts: number };
       if (META.test(p.text)) { cur.state = 'meta'; continue; }
-      if (/^outline answer/i.test(p.text)) { cur.state = 'outline'; const rest = p.text.replace(/^outline answer:?\s*/i, ''); if (rest) cur.outline += rest + '\n'; continue; }
+      if (/^(outline|model) answer/i.test(p.text)) { cur.state = 'outline'; const rest = p.text.replace(/^(outline|model) answer(\/outline)?:?\s*/i, ''); if (rest) cur.outline += rest + '\n'; continue; }
       if (cur.state === 'prompt') {
         if (p.level !== null && p.text) cur.prompt += `\n(${String.fromCharCode(97 + cur.parts++)}) ${p.text}`;
         else if (p.text) cur.prompt += '\n' + p.text;
@@ -100,7 +126,7 @@ export function parsePaperXml(documentXml: string): ParsedPaper {
     }
   }
   closeEssay();
-  return { title, year, code, mcqs: mcqs.filter((m) => m.options.length >= 2), essays, text };
+  return { title, year, code, mcqs: mcqs.filter((m) => m.options.length >= 2 && !runTogether.has(m)), essays, text };
 }
 
 /** Read a .docx past paper; figures come back as their files inside the .docx (word/media/…). */

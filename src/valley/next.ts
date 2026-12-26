@@ -45,17 +45,16 @@ export function nextRewards(v: ValleyState, mods: NextModule[], now = Date.now()
       if (done < eligible.length) add({ key: `valley:got:module:${mod.m.id}`, what: reward(`valley:got:module:${mod.m.id}`, { place: 'waterfall' }), need: `Finish every ${mod.m.short} lecture`, note: `${done} of ${eligible.length}`, progress: eligible.length ? done / eligible.length : 0, days: 0, minutes: eligible.filter((r) => !saved.has(LEC_PREFIX + r.lecture.id)).reduce((s, r) => s + r.mins.left, 0) });
     }
   }
-  const firstBosses = mods.flatMap((m) => m.lectures.filter((r) => r.st.done && !v.toward.bosses.has(r.lecture.id) && !saved.has(`valley:got:boss:${r.lecture.id}`)).map((r) => ({ m: m.m, l: r.lecture })));
-  const rematch = v.toward.rematch && mods.flatMap((m) => m.lectures.filter((r) => r.lecture.id === v.toward.rematch).map((r) => ({ m: m.m, l: r.lecture })))[0];
-  const bossCount = firstBosses.length + (rematch ? 1 : 0);
-  const bossRow = ({ m, l }: { m: NextModule['m']; l: LectureRow['lecture'] }, isRematch = false) => {
-    const key = `valley:got:boss:${l.id}`;
-    return { key, what: both(reward(key, { rare: true }), (isRematch || !rematch) && !saved.has('valley:got:bosses:1') && reward('valley:got:bosses:1', { place: 'fossil-cliff' })), need: `${isRematch ? 'Rematch: beat' : 'Beat'} the ${m.short} lecture ${l.number} boss`, note: isRematch ? 'Today’s rematch' : '5 questions, all right', days: 0, minutes: 10, path: `#/m/${m.id}/l/${l.id}/boss` };
+  const retry = v.toward.essays.retry && mods.flatMap((m) => m.lectures.filter((r) => r.lecture.id === v.toward.essays.retry).map((r) => ({ m: m.m, l: r.lecture })))[0];
+  const essayRow = ({ m, l }: { m: NextModule['m']; l: LectureRow['lecture'] }, isRetry = false) => {
+    const key = `valley:got:essay:${l.id}`;
+    return { key, what: both(reward(key, { rare: false }), !saved.has('valley:got:bosses:1') && reward('valley:got:bosses:1', { place: 'fossil-cliff' })), need: `${isRetry ? 'Retry' : 'Write'}: the ${m.short} lecture ${l.number} essay`, note: isRetry ? 'Today’s retry · 2:1 or better' : '10–15 minutes · 2:1 or better', days: 0, minutes: 15, path: `#/m/${m.id}/l/${l.id}/essay` };
   };
-  if (rematch) out.push(bossRow(rematch, true));
-  if (firstBosses.length) add(bossRow(firstBosses[0]));
-  const left = 5 - v.toward.bossesWon;
-  if (bossCount && left > 0) add({ key: 'valley:got:bosses:5', what: reward('valley:got:bosses:5', {}), need: `Beat ${left} more ${left === 1 ? 'boss' : 'bosses'}`, note: `${v.toward.bossesWon} of 5`, progress: v.toward.bossesWon / 5, days: bossCount >= left ? 0 : 1, minutes: left * 10 });
+  if (retry) out.push(essayRow(retry, true));
+  const firstEssay = mods.flatMap((m) => m.lectures.filter((r) => r.st.done && !v.toward.essays.recs.has(r.lecture.id) && v.toward.essays.written.has(`essay:q:${r.lecture.id}:0`)).map((r) => ({ m: m.m, l: r.lecture })))[0];
+  if (firstEssay) add(essayRow(firstEssay));
+  const left = Math.max(0, 5 - v.toward.essaysPassed), possible = !!retry || !!firstEssay;
+  if (possible && left > 0) add({ key: 'valley:got:bosses:5', what: reward('valley:got:bosses:5', {}), need: `Get a 2:2 or better in ${left} more ${left === 1 ? 'essay' : 'essays'}`, note: `${v.toward.essaysPassed} of 5`, progress: v.toward.essaysPassed / 5, days: 0, minutes: left * 15 });
   const streaks = [...STREAKS, 10, 21].sort((a, b) => a - b).filter((n) => !saved.has(`valley:got:streak:${n}`));
   for (const n of streaks.slice(0, 1)) { const left = n - v.toward.streak; if (left >= 1) add({ key: `valley:got:streak:${n}`, what: reward(`valley:got:streak:${n}`, n === 10 ? { place: 'nesting-ground' } : {}), need: left === 1 && !v.game.streakInfo.studiedToday ? 'Answer a question today' : `Study ${plural(left, 'more day')} in a row`, note: `${n}-day streak`, progress: v.toward.streak / n, days: Math.max(0, left - (v.game.streakInfo.studiedToday ? 0 : 1)), minutes: 1 }); }
   const target = TARGETS.find((n) => !saved.has(`valley:got:target:${n}`));
@@ -70,7 +69,7 @@ export function nextRewards(v: ValleyState, mods: NextModule[], now = Date.now()
   }
   const next = v.season.next, wait = next ? daysUntil(next.from, now) : 99;
   if (next && wait <= 7) season(next, next.need, { note: wait === 1 ? 'Starts tomorrow' : `Starts in ${wait} days`, days: wait + next.need - 1 });
-  return out.sort((a, b) => Number(b.key === `valley:got:boss:${v.toward.rematch}`) - Number(a.key === `valley:got:boss:${v.toward.rematch}`) || a.days - b.days || a.minutes - b.minutes);
+  return out.sort((a, b) => Number(b.key === `valley:got:essay:${v.toward.essays.retry}`) - Number(a.key === `valley:got:essay:${v.toward.essays.retry}`) || a.days - b.days || a.minutes - b.minutes);
 }
 
 export async function loadNext(): Promise<{ state: ValleyState; next: NextReward[] }> {

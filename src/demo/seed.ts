@@ -258,6 +258,6 @@ export async function seedValley(): Promise<void> {
   const put = (key: string, id: string, how: string) => d.put('kv', { at, id, how } satisfies Rec, key);
   if (!(await d.get('kv', START_KEY))) await d.put('kv', { at }, START_KEY);
   for (const [i, id] of ['baryonyx', 'triceratops', 'diplodocus', 'velociraptor', 'elasmosaurus', 'archelon', 'pteranodon'].entries()) await put(`${LEC_PREFIX}demo-${i}`, id, 'Finished a lecture');
-  await put(`${GOT_PREFIX}bosses:1`, 'landmark:fossil-cliff', 'First boss beaten');
+  await put(`${GOT_PREFIX}bosses:1`, 'landmark:fossil-cliff', 'First essay passed');
   await d.put('kv', true, 'demo:valley');
 }

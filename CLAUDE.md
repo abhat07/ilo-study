@@ -19,7 +19,7 @@ npm run dev                                             # local app; demo mode v
 - `src/types.ts`: data model · `src/db.ts`: IndexedDB schema and helpers · `src/backup.ts`: export/import (new stored fields must go here) · `src/settings.ts`: localStorage settings · `src/mode.ts`: demo flag (separate DB, fake AI, no sync)
 - `src/styles.css`: all styles in one file (~1300 lines). Light/dark tokens are defined once; reuse them
 - `src/ai/`: `client.ts` is the only path to the API (spend cap, logging) · `pricing.ts` model routing · `prompts.ts` prompts and schemas · `mock.ts` demo fake
-- `src/engine/`: `scheduler.ts` FSRS · `session.ts` next question + local marking · `generate.ts` question writing · `marking.ts` AI marking · `mastery.ts` · `boss.ts` · `game.ts`/`streak.ts` XP
+- `src/engine/`: `scheduler.ts` FSRS · `session.ts` next question + local marking · `generate.ts` question writing · `marking.ts` AI marking · `mastery.ts` · `essay.ts` · `game.ts`/`streak.ts` XP
 - `src/learn/`: lessons. `core.ts`/`points.ts`/`sections.ts` content, `progress.ts` time estimates, `writeAhead.ts`/`writer.ts` lesson writing, `briefing.ts`, `map.ts`, `predict.ts`
 - `src/plan/`: exam plan, daily target and review forecast (`target.ts`)
 - `src/papers/`: past papers (parse, store, guide)

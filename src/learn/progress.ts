@@ -5,7 +5,7 @@
  * tying it to the step before, then move on. Each subtopic asks one written question here; its others are first asked in
  * review (lessonSections). It is complete when every step has been read and every question it asks has scored 50% or had
  * its one more try. Once a lecture reaches 100% it switches to spaced recap (FSRS) and stays
- * finished: a later miss (boss, review, recap) is rescheduled by FSRS, it doesn't reopen the lecture.
+ * finished: a later miss (essay, review, recap) is rescheduled by FSRS, it doesn't reopen the lecture.
  */
 import { db, notifyChange } from '../db';
 import type { Attempt, Item, LearnSection, Lecture } from '../types';

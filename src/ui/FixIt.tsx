@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db } from '../db';
-import { isMiss } from '../engine/boss';
+import { isMiss } from '../engine/essay';
 import { correctTextOf } from '../engine/itemText';
 import { pointOf } from '../learn/points';
 import type { Attempt, Item } from '../types';

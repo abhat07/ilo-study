@@ -969,12 +969,19 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .cmap { margin: 0 auto; }
 .cmap-sub { fill: var(--muted); font-size: 9.5px; }
 
-/* ============ Boss ============ */
-.boss-hp { display: flex; gap: 6px; justify-content: center; margin: 6px 0 2px; }
-.boss-hp span { width: 34px; height: 8px; border-radius: 4px; background: var(--fill); }
-.boss-hp span.now { background: var(--brand); }
-.boss-hp span.hit { background: var(--ok); }
-.boss-hp span.miss { background: var(--miss); }
+/* ============ Lecture essays ============ */
+.essay-page { max-width: 720px; }
+.essay-page > h1 { font: 400 28px/1.2 var(--font-serif); margin-bottom: 8px; }
+.essay-part { margin: 24px 0; }
+.essay-part h2 { font: 400 var(--fs-question)/1.45 var(--font-serif); margin: 0 0 4px; }
+.essay-page > h2 { font-size: var(--fs-callout); }
+.essay-part textarea { width: 100%; min-height: 150px; margin-top: 8px; }
+.essay-parts-score { display: flex; gap: 14px; color: var(--muted); }
+.essay-answer { margin: 14px 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.essay-answer li.miss { color: var(--miss); }
+.essay-dispute { margin: 24px 0; }
+.essay-dispute textarea { width: 100%; min-height: 70px; margin-bottom: 8px; }
+.essay-error { color: var(--miss); }
 
 
 /* ============ Predictions ============ */

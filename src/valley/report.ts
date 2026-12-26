@@ -3,6 +3,7 @@ import { db } from '../db';
 import type { Attempt } from '../types';
 import { DAILY_GOAL, dayKey } from '../engine/streak';
 import { xpForAttempt } from '../engine/game';
+import { essayXp, loadTries } from '../engine/essay';
 import { animalFor, landmarkFor, LEC_PREFIX, savedRewards, type Rec } from './state';
 
 /** Local midnight of the Monday starting the week containing t. */
@@ -29,10 +30,10 @@ export interface WeekReport {
   arrivals: { id: string; name: string; fact: string }[];
 }
 
-export function computeWeek(attempts: Attempt[], rewards: [string, Rec][], start: number): WeekReport {
+export function computeWeek(attempts: Attempt[], rewards: [string, Rec][], start: number, essays: { at: number; xp: number }[] = []): WeekReport {
   const end = addDays(start, 7);
   const inWeek = (t: number) => t >= start && t < end;
-  const xpIn = (a: number, b: number) => attempts.filter((x) => x.at >= a && x.at < b).reduce((s, x) => s + xpForAttempt(x).total, 0);
+  const xpIn = (a: number, b: number) => attempts.filter((x) => x.at >= a && x.at < b).reduce((s, x) => s + xpForAttempt(x).total, 0) + essays.filter((x) => x.at >= a && x.at < b).reduce((s, x) => s + x.xp, 0);
   const mine = attempts.filter((a) => inWeek(a.at));
   const xp = xpIn(start, end);
   const graded = mine.filter((a) => !a.elaboration); // self-explanations aren't marked
@@ -64,6 +65,6 @@ export function computeWeek(attempts: Attempt[], rewards: [string, Rec][], start
 }
 
 export async function loadWeek(start: number): Promise<WeekReport> {
-  const [attempts, rewards] = await Promise.all([(await db()).getAll('attempts'), savedRewards()]);
-  return computeWeek(attempts, rewards, start);
+  const [attempts, rewards, tries] = await Promise.all([(await db()).getAll('attempts'), savedRewards(), loadTries()]);
+  return computeWeek(attempts, rewards, start, essayXp(tries));
 }

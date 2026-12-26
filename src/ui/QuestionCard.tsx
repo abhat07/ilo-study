@@ -54,8 +54,6 @@ export function QuestionCard(props: {
   nextLabel?: string;
   /** you looked back at the lesson steps: before answering, that counts like a hint */
   looked?: boolean;
-  /** never offer "add to your last answer" (boss fights test full recall) */
-  noAddOn?: boolean;
   milestone?: boolean;
   /** look back at a question already answered: opens on its mark, records nothing */
   review?: { attempt: Attempt; mark: MarkDetail };
@@ -97,7 +95,7 @@ export function QuestionCard(props: {
   const [fresh, setFresh] = useState(false);
   const [addedTo, setAddedTo] = useState<Attempt | null>(null);
   useEffect(() => {
-    if (item.type !== 'short' || props.noAddOn) return;
+    if (item.type !== 'short') return;
     void db().then((d) => d.getAllFromIndex('attempts', 'byItem', item.id)).then((all) => setBase(addOnBase(all, item, Date.now())));
   }, []);
   const addOn = base && !fresh ? base : null;

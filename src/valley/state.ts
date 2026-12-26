@@ -1,17 +1,17 @@
 /**
  * Your valley. Every reward is saved once, with the animal or landmark it brought, the first time it is earned. Loading
  * only counts what is saved, so nothing you did earlier can turn into a different animal later. Synced records:
- *   valley:start            {at}            when the valley first opened; streaks, levels, bosses and so on count from here
+ *   valley:start            {at}            when the valley first opened; streaks, levels, essays and so on count from here
  *   valley:lec:<lectureId>  {at, id, how}   a lecture reached 100%, now or in the days of the reef
  *   valley:pick:<level>     {at, id, how}   what you chose at that level-up
- *   valley:got:<event>      {at, id, how}   a streak, target, night, boss, module, season or XP reward (xp:<n>, the nth 500 XP),
+ *   valley:got:<event>      {at, id, how}   a streak, target, night, essay, module, season or XP reward (xp:<n>, the nth 500 XP),
  *                                           or an MCQ paper's (paper:<day>, and paper:<day>:2 for the second one 100% brings)
  * `id` is a species, or `landmark:<id>`, or empty while the reward waits for room; `upd` is when it was let in after waiting, at most one a day,
  * so that the rewards saved up can't take a whole batch of new kinds at once. "Start again" removes records from before the reset, like everything else that
  * came from answering; the next load then writes a new start.
  */
 import { byModule, db, ensureModules, notifyChange, sortedModules } from '../db';
-import { BOSS_PREFIX, hash, pickRematch, type BossRec } from '../engine/boss';
+import { ESSAY_PASS, essayRecs, essayXp, hash, loadEssays, loadTries, type EssayState } from '../engine/essay';
 import { computeGame, loadGame, REST_PREFIX, xpForAttempt, type GameState } from '../engine/game';
 import { dayKey, midnight, type RestChoice } from '../engine/streak';
 import { DONE_PREFIX, doneDays, TARGET_XP, targetStreak } from '../plan/target';
@@ -63,7 +63,7 @@ export interface ValleyState {
   /** the last three arrivals, newest first */
   recent: { key: string; name: string; id: string; how: string; at: number }[];
   /** what valley/next.ts needs to say how close each reward is */
-  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; bossesWon: number; bosses: Map<string, BossRec>; rematch?: string; /** today's MCQ paper; 'none' while too few questions are open */ paper: 'ready' | 'done' | 'none'; xp: number; perAnswer: number };
+  toward: { saved: Set<string>; streak: number; target: number; targetToday: boolean; nights: number; essays: EssayState; essaysPassed: number; /** today's MCQ paper; 'none' while too few questions are open */ paper: 'ready' | 'done' | 'none'; xp: number; perAnswer: number };
 }
 
 export const ANIMALS: Animal[] = READY.map((r) => ({ ...SPECIES_BY_ID.get(r.id)!, group: r.group, room: r.room, herd: r.herd }));
@@ -210,36 +210,45 @@ export async function savedRewards(): Promise<Kv> {
 export async function loadValley(game?: GameState, now = Date.now()): Promise<ValleyState> {
   await ensureModules();
   const d = await db();
-  const [mods, attempts, sessions, items, sections, rest, bosses, lectures, targets, g, saved] = await Promise.all([
-    sortedModules(), d.getAll('attempts'), d.getAll('sessions'), d.getAll('items'), d.getAll('sections'), kvPrefix<RestChoice>(REST_PREFIX), kvPrefix<BossRec>(BOSS_PREFIX), d.getAll('lectures'), doneDays(),
+  const [mods, attempts, sessions, items, sections, rest, tries, targets, g, saved] = await Promise.all([
+    sortedModules(), d.getAll('attempts'), d.getAll('sessions'), d.getAll('items'), d.getAll('sections'), kvPrefix<RestChoice>(REST_PREFIX), loadTries(), doneDays(),
     game ? Promise.resolve(game) : loadGame(), d.get('kv', START_KEY) as Promise<{ at: number } | undefined>,
   ]);
   const start = saved?.at ?? now, day = midnight(start), rests = rest.map(([, v]) => v);
   // everything but lectures counts from the day the valley first opened
-  const since = computeGame(attempts.filter((a) => a.at >= day), sessions.filter((s) => s.startedAt >= day), now, rests).streakInfo;
+  const eXp = essayXp(tries);
+  const since = computeGame(attempts.filter((a) => a.at >= day), sessions.filter((s) => s.startedAt >= day), now, rests, [], eXp.filter((e) => e.at >= day)).streakInfo;
   const targetDays = new Set([...targets].filter((k) => dayOf(k) >= day));
   const targetRun = targetStreak(targetDays, now);
   const best = targetRun.best;
   const nights = nightAnswers(attempts.filter((a) => a.at >= start));
-  const won = bosses.filter(([, v]) => v.won && v.upd >= start).sort(([a, x], [b, y]) => x.upd - y.upd || (a < b ? -1 : 1));
+  const counted = tries.filter((t) => t.counts && t.at >= start), essayMap = essayRecs(counted), essayState = await loadEssays(now);
+  const passed = [...essayMap].filter(([, r]) => r.best >= ESSAY_PASS);
   const exams = (await Promise.all(mods.map(async (m) => ({ short: m.short, date: await examDate(m.id) })))).filter((e) => e.date)
     .map((e) => { const [y, mo, dd] = e.date.split('-').map(Number); return { short: e.short, at: new Date(y, mo - 1, dd).getTime() }; });
   // worked out, not saved: a blank browser that opens the app before its first sync would save level 1
-  const before = computeGame(attempts.filter((a) => a.at < start), sessions.filter((s) => s.startedAt < start), start, rests, [...targets].filter((k) => dayOf(k) < day));
+  const before = computeGame(attempts.filter((a) => a.at < start), sessions.filter((s) => s.startedAt < start), start, rests, [...targets].filter((k) => dayOf(k) < day), eXp.filter((e) => e.at < start));
   const early = (await d.get('kv', DONE_PREFIX + dayKey(start)) as { at?: number } | undefined)?.at ?? start; // a target hit on the opening day, but before the opening
   const xp = Math.max(0, g.xp - before.xp - (early < start ? TARGET_XP : 0));
   const season = seasonStatus(now, new Map(since.days.map((x) => [x.date, x.graded])), exams);
 
   const got = (key: string, how: string, o: Partial<Due> = {}): Due => ({ key: GOT_PREFIX + key, how, ...o });
+  // a dispute can lift a 2:1 to a high First: the 2:1's animal then counts as the second one
+  const raised = new Set((await savedRewards()).map(([k]) => k));
   const due: Due[] = [
     ...(await reefLectures(mods)),
     ...STREAKS.filter((n) => since.longest >= n).map((n) => got(`streak:${n}`, `${n}-day streak`)),
     ...(since.longest >= 10 ? [got('streak:10', '10-day streak', { place: 'nesting-ground' })] : []),
     ...(since.longest >= 21 ? [got('streak:21', '21-day streak')] : []),
     ...NIGHTS.filter((n) => nights >= n).map((n) => got(`night:${n}`, `${n} answers at night`)),
-    ...won.map(([k]) => got(`boss:${k.slice(BOSS_PREFIX.length)}`, 'Beat a lecture boss', { rare: true })),
-    ...(won.length >= 1 ? [got('bosses:1', 'First boss beaten', { place: 'fossil-cliff' })] : []),
-    ...(won.length >= 5 ? [got('bosses:5', '5 bosses beaten')] : []),
+    ...[...essayMap].flatMap(([id, { best }]) => [
+      ...(best >= 60 && best < 70 ? [got(`essay:${id}`, 'A 2:1 in a lecture essay', { rare: false })] : []),
+      ...(best >= 70 ? [got(`essay-first:${id}`, 'A First in a lecture essay', { rare: true })] : []),
+      ...(best >= 80 && !raised.has(`${GOT_PREFIX}essay:${id}`) ? [got(`essay-top:${id}`, 'A high First in a lecture essay')] : []),
+    ]),
+    // the keys the first and fifth lecture boss used, so that nobody is paid twice
+    ...(passed.length >= 1 ? [got('bosses:1', 'First essay passed', { place: 'fossil-cliff' })] : []),
+    ...(passed.length >= 5 ? [got('bosses:5', '5 essays passed')] : []),
     ...TARGETS.filter((n) => best >= n).map((n) => got(`target:${n}`, `${n} days in a row on target`)),
     ...(best >= 7 ? [got('target-week', '7 days in a row on target', { place: 'fern-marsh' })] : []),
     ...season.progress.filter((p) => p.earned).map((p) => got(`season:${p.ev.id}`, `${p.ev.name} ${new Date(p.ev.from).getFullYear()}`, { only: p.ev.visitor })),
@@ -288,10 +297,9 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   const recent = recs.filter(([, r]) => nameOf(r.id)).sort(([, a], [, b]) => (b.upd ?? b.at) - (a.upd ?? a.at)).slice(0, 3).map(([key, r]) => ({ key, name: nameOf(r.id), id: r.id, how: r.how, at: r.upd ?? r.at }));
   const graded = attempts.filter((a) => !a.elaboration && !a.quick).sort((a, b) => b.at - a.at).slice(0, 50);
   const perAnswer = graded.length ? graded.reduce((s, a) => s + xpForAttempt(a).total, 0) / graded.length : 15;
-  const bossMap = new Map(bosses.map(([k, v]) => [k.slice(BOSS_PREFIX.length), v]));
   const canAsk = await reviewable();
   return { owned: [...owned.values()], places, pending, choices: room ? unchosen : [], waiting, toNext, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
-    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, bossesWon: won.length, bosses: bossMap, rematch: pickRematch(bossMap, items, lectures, now), paper: daily.some((x) => x.day === dayKey(now) && x.p.done) ? 'done' : paperPool(items, canAsk).length < PAPER_SIZE ? 'none' : 'ready', xp: n, perAnswer },
+    recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, essays: essayState, essaysPassed: passed.length, paper: daily.some((x) => x.day === dayKey(now) && x.p.done) ? 'done' : paperPool(items, canAsk).length < PAPER_SIZE ? 'none' : 'ready', xp: n, perAnswer },
     weather: weatherFrom(items.filter(canAsk), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
     notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)) };
 }

@@ -352,6 +352,12 @@ describe('game layer', () => {
     const after = computeGame([], [], now, [], [dayKey(now)]).xp;
     expect(after - before).toBe(100);
   });
+  it('adds essay XP without a streak boost and counts it as a study day, not a graded answer', () => {
+    const now = new Date('2026-11-24T12:00:00').getTime();
+    const g = computeGame([], [], now, [], [], [{ at: now, xp: 100 }]);
+    expect(g.xp).toBe(100); expect(g.todayXp).toBe(100); expect(g.boostXpToday).toBe(0);
+    expect(g.studiedToday).toBe(true); expect(g.answeredToday).toBe(0);
+  });
   it('derives streak, quests and badges from history', () => {
     const now = new Date('2026-11-24T12:00:00').getTime();
     const day = 86400000;

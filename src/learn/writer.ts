@@ -7,6 +7,8 @@ import { kvGet, kvSet } from '../db';
 import { dayKey } from '../engine/streak';
 
 export const WRITER_KEY = 'writer:last';
+export const ESSAYS_PER_RUN = 4;
+export const essayBatch = <T>(items: T[], remaining = ESSAYS_PER_RUN): T[] => items.slice(0, Math.max(0, Math.min(ESSAYS_PER_RUN, remaining)));
 
 export interface WriterReport {
   /** when the run finished (newest wins when two devices' copies differ) */
@@ -17,6 +19,8 @@ export interface WriterReport {
   questions: number;
   /** "predict before you learn" questions written for this many lectures */
   predictions?: number;
+  /** lecture essays written ahead */
+  essays?: number;
   /** lesson sections given simple lines and key-term meanings */
   simple?: number;
   /** wrote today's morning briefing */
@@ -52,7 +56,7 @@ export async function addRun(run: WriterRun): Promise<void> {
 export const writerReport = () => kvGet<WriterReport | undefined>(WRITER_KEY, undefined);
 
 /** "3 lectures (11 lessons) and 8 review questions", or "nothing new". */
-export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'questions' | 'predictions' | 'briefing' | 'papers' | 'context' | 'simple'>): string {
+export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'questions' | 'predictions' | 'essays' | 'briefing' | 'papers' | 'context' | 'simple'>): string {
   const parts = [];
   if (r.briefing) parts.push('the morning briefing');
   if (r.sections) parts.push(`${r.lectures} lecture${r.lectures === 1 ? '' : 's'} (${r.sections} lesson section${r.sections === 1 ? '' : 's'})`);
@@ -60,6 +64,7 @@ export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'que
   if (r.papers) parts.push(`the style of ${r.papers} past paper${r.papers === 1 ? '' : 's'}`);
   if (r.context) parts.push(`context questions for ${r.context} older section${r.context === 1 ? '' : 's'}`);
   if (r.predictions) parts.push(`predictions for ${r.predictions} lecture${r.predictions === 1 ? '' : 's'}`);
+  if (r.essays) parts.push(`${r.essays} lecture essay${r.essays === 1 ? '' : 's'}`);
   if (r.simple) parts.push(`simple explanations for ${r.simple} section${r.simple === 1 ? '' : 's'}`);
   return parts.join(' and ') || 'nothing new';
 }

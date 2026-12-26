@@ -29,7 +29,7 @@ import { settings } from '../settings';
 import { estimateLecture } from '../learn/writeAhead';
 import { ComputerLine } from './Computer';
 import { WrappedCards } from './Wrapped';
-import { BossButton } from './Boss';
+import { EssayButton } from './Essay';
 import { Icon } from './Icon';
 import { Nudge, startMilestones } from './Milestone';
 import { nudgeFor, type Milestone } from '../valley/milestone';
@@ -747,7 +747,7 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
       {st.due > 0 && <button class="btn primary big" onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>Recap now ({st.due} due)</button>}
       {next && <button class={'btn big' + (st.due ? '' : ' primary')} style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}
       <button class="btn" style={{ marginTop: '8px', width: '100%' }} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/page`)}>Fill in the lecture from memory</button>
-      <BossButton lecture={lecture} />
+      <EssayButton lecture={lecture} />
       <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>All lectures</button>
     </div>
     </>
