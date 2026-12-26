@@ -10,7 +10,7 @@ const sizes: [string, number][] = [['triceratops', 2], ['triceratops', 3], ['tri
 describe.each(sizes)('a herd of %s, %i strong', (kind, count) => {
   const small = kind === 'psittacosaurus'; // 1.7 m long: a narrower group on a tighter loop, in keeping with its size
   it('stays together, side by side and not in single file, stops and starts at different moments, and never gets stuck', () => {
-    const herd = new Herd(99, (k, seed) => (k === 'triceratops' ? new Walker4(joints4 as Joint[], seed) : walkerOf(k as 'diplodocus', seed)), homesFor((k) => (k === kind ? count : 0))), all = herd.members;
+    const herd = new Herd(99, (k, seed) => (k === 'triceratops' ? new Walker4(joints4 as Joint[], seed) : walkerOf(k as 'diplodocus', seed)), homesFor((k) => (k === kind ? count : 0))), all = herd.members; herd.drama.off = true; // ordinary walking: a contest between two holds the herd for over a minute of these five
     expect(all).toHaveLength(count);
     let apart = 0, mixed = 0, idle = 0, longest = 0; const far = all.map(() => 0);
     for (let i = 0; i < 300 * 60; i++) {

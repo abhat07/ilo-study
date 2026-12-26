@@ -29,10 +29,16 @@ export class Doing {
   trip?: { v: number; back: boolean; d: number; stop: number }; tripped = 0; gone = 0;
   /** Playing with another: `wait` for it to come up, `turn` to face it, `play`, and turn `back`. */
   game?: { mate: Member; front: boolean; at: 'wait' | 'turn' | 'play' | 'back'; until: number; habit: Habit }; games = 0;
+  /** what one near by has just done, and when it will do the same */ copy?: { habit: Habit; at: number };
+  /** has set off and goes on at least until then, or one act after another would keep it on one spot */ going = 0;
+  /** Watching something: another animal, or a place. `still`: stops dead for it. */
+  heed?: { at: { x: number; z: number }; from: number; until: number; still: boolean }; /** seconds until which it takes no notice again, trots, and when it will run from what it saw */ wary = FIRST; hurry = 0; flee = 0; /** face to face with another, in a scene */ duel = false; /** walks straight on, slowly, to meet it */ step = false;
   readonly rnd: () => number;
   constructor(readonly seed: number, readonly body: Build) { this.rnd = random(9000 + seed * 31); this.next = FIRST + this.rnd() * 5; this.games = 25 + this.rnd() * 20; this.tripped = FIRST; for (const k in this.spent) this.spent[k as Pastime] = -40 * this.rnd(); }
   /** Must it stand still for this? */
   get busy() { return !!this.rest || (!!this.now && !this.now.habit.any && !this.now.habit.go); }
+  /** Watching something at this moment? */
+  watching(time: number) { const h = this.heed; return h && time > h.from && time < h.until ? h : undefined; }
   began(h: Habit, time: number) { this.did.set(h, time); this.last = h; }
   since(h: Habit, time: number) { return time - (this.did.get(h) ?? -300); }
 }
@@ -74,14 +80,14 @@ function ready(p: Party, m: Member, h: Habit) {
 export function measure(p: Party, m: Member) {
   const d = m.doing, w = m.walker, js = w.joints, b = bodyOf(m.kind); if (!p.green || m.y || m.route < 0) { d.swing = d.sway = 1; d.roomy = true; return; }
   const green = around(p.green, w.x, w.z, max(b.front, b.back) + 4), others: number[][] = [], keep = 1 + 1.1 * b.wide; let swing = 1, sway = 1, head = 9;
-  for (const o of p.members) if (o !== m && !o.y && hypot(o.walker.x - w.x, o.walker.z - w.z) < long(m) + long(o)) { const c = cos(o.walker.h), s = sin(o.walker.h); for (const q of o.walker.wp) others.push([o.walker.x + q[0] * c + q[2] * s, o.walker.z - q[0] * s + q[2] * c]); }
+  for (const o of p.members) if (o !== m && !o.y && hypot(o.walker.x - w.x, o.walker.z - w.z) < long(m) + long(o)) { const c = cos(o.walker.h), s = sin(o.walker.h), shy = o.kind === m.kind ? 0 : 0.9; for (const q of o.walker.wp) others.push([o.walker.x + q[0] * c + q[2] * s, o.walker.z - q[0] * s + q[2] * c, shy]); } // another kind passing swings its own tail too
   for (let i = 0; i < js.length; i++) {
     const tail = js[i].name.startsWith('tail'); if (!tail && js[i].name !== 'head') continue; const q = w.toWorld(w.wp[i]); let gap = 9, near = 9;
     if (tail && !js[i + 1]?.name.startsWith('tail')) { const r = w.toWorld(w.wp[i - 1]); for (const k of [0, 2]) q[k] += q[k] - r[k]; } // the tip lies about as far beyond the last joint
     const out = hypot(q[0] - w.x, q[2] - w.z);
     for (const g of green) gap = min(gap, hypot(g.x - q[0], g.z - q[2]) - REACH[g.kind] * g.size);
-    for (const o of others) near = min(near, hypot(o[0] - q[0], o[1] - q[2]));
-    if (tail) swing = min(swing, (gap - (b.back > 3.5 ? 0.65 : 0.45)) / (0.12 + 0.3 * out), (near - keep) / (0.2 + 0.15 * out)); else { head = gap; sway = (near - keep) / (0.2 + 0.15 * out); }
+    for (const o of others) near = min(near, hypot(o[0] - q[0], o[1] - q[2]) - o[2]);
+    if (tail) swing = min(swing, (gap - (b.back > 3.5 ? 0.65 : 0.45)) / (0.12 + 0.3 * out), (near - keep) / (0.2 + (b.back > 6 ? 0.6 : 0.15) * out)); else { head = gap; sway = (near - keep) / (0.2 + 0.15 * out); }
   }
   d.swing = clamp(swing, 0, 1); d.sway = clamp(sway, 0, 1); d.room = swing > 0.9 && head > 0.6 ? d.room + 1 : 0; d.roomy = d.room > 3;
 }
@@ -102,6 +108,12 @@ function spread(p: Party, m: Member) {
   for (const o of p.members.filter((o) => o !== m && o.kind === m.kind && moving(o) === moving(m) && apart(o, m) < h.answer!).sort((a, b) => apart(a, m) - apart(b, m))) if (!o.doing.busy && !o.doing.trip && !o.doing.game && o.doing.since(h, p.time) > 60) { n++; o.doing.now = undefined; o.doing.plan = { habit: h, by: p.time + 6, answer: true }; o.doing.next = p.time + n * (h.go ? 0.55 : 0.9) + (h.go ? 0 : o.doing.rnd()); }
 }
 
+/** What one does another near by may do soon after, one time in three: never at once, which looks like clockwork. */
+function copied(p: Party, m: Member, h?: Habit) {
+  const o = nearest(p, m, (x) => x.kind === m.kind && !x.y === !m.y, 12); if (!o || o.doing.plan || o.doing.trip || o.doing.game || o.doing.rest || m.doing.rnd() > 0.34) return; const d = o.doing;
+  if (h) d.copy = { habit: h, at: p.time + 3 + 5 * d.rnd() }; else d.spent.rest -= 40;
+}
+
 // ---- lying down
 /** How much of the day each pastime should take now: by night a third more rest for those that sleep, and a third less for those that are awake then. */
 const share = (p: Party, m: Member, k: Pastime) => { const l = lifeOf(m.kind), s = l.day?.[k] ?? wayOf(m.kind).day[k]; return s * (k === 'rest' ? 1 + 0.33 * p.night : 1); };
@@ -115,7 +127,7 @@ function lying(p: Party, m: Member, dt: number): Act | undefined {
   if (p.time > r.stir + 3.4) { r.stir = p.time + (r.asleep ? 6 : 4) + d.rnd() * 3; r.n++; }
   const k = smooth(0, 1, r.low), rise = 4 * r.low * (1 - r.low), u = p.time - r.stir, s = u > 0 && u < 3.4 ? sin((Math.PI * u) / 3.4) ** 2 : 0, what = r.n % 4, head = k * (r.asleep ? 1 : 0.25);
   return { drop: (l.sink ?? 0.3) * b.hip * k, lift: 0.35 * k + 0.1 * rise, arms: (l.arms ?? 0) * k, bow: (up ? -0.05 : 0.03) * rise, // hind end up first
-    neck: b.long * (0.55 * b.low * head * (1 - s) + 0.30 * s * (what < 2 ? 1 : 0.3)), head: -0.06 * head + 0.13 * s, turn: b.long * r.side * (0.28 * k + s * (what === 0 ? -0.9 : what === 1 ? 0.4 : 0)), wag: what === 2 ? 1.1 * b.tail * s * sin(u * 4) : 0, jaw: what === 3 ? 0.35 * s : 0, tilt: what === 3 ? 0.2 * r.side * s : 0 };
+    neck: b.long * (0.55 * b.low * head * (1 - s) + 0.30 * s * (what < 2 ? 1 : 0.3)), head: -0.06 * head + 0.22 * s, turn: b.long * r.side * (0.28 * k + s * (what === 0 ? -0.9 : what === 1 ? 0.4 : 0)), wag: what === 2 ? 1.1 * b.tail * s * sin(u * 4) : 0, jaw: what === 3 ? 0.35 * s : 0, tilt: what === 3 ? 0.2 * r.side * s : 0 };
 }
 
 /** Chooses, starts and ends acts. Gives what the animal does now; `m.doing.busy` says whether it must stand still for it. */
@@ -123,28 +135,31 @@ export function act(p: Party, m: Member, dt: number): Act | undefined {
   const d = m.doing, w = m.walker, seen = p.watched === m, habits = mine(m);
   d.still = !m.y || m.route < 0 ? (w.speed < 0.02 && abs(w.turn) < 0.02 && !(w as unknown as { feet?: { swing: boolean }[] }).feet?.some((f) => f.swing) ? d.still + dt : 0) : 0;
   const rest = lying(p, m, dt); if (rest) return rest;
+  const h = d.watching(p.time); if (h && !d.game && !d.trip?.stop && (!d.now || small(d.now.habit))) { d.now = undefined; const b = bearing(m, h.at.x, h.at.z); return { turn: 0.9 * d.body.long * clamp(b, -1, 1) * (m.y ? 0.5 : 1), neck: 0.28 * d.body.long, head: 0.13, lift: h.still ? 0.2 : 0 }; }
   if (d.now) {
     d.now.t += dt; const { habit, t, stage } = d.now; stage.v = w.speed; if (!m.y) stage.water = WATER - w.base - sin(2 * atan2(w.lay[2], w.lay[3])) * (MOUTH[m.kind]?.tip[0] ?? 0);
     if (t < habit.for - (small(habit) ? 0.35 : 0)) { const a = habit.act(t, stage); if (m.y < 0 && (a.up ?? 0) < 0) a.up! *= min(1, (stage.room ?? 0) / d.now.dip); /* never down to the bed */ if (a.mouth === undefined) return a; if (d.body.dip) return { ...MOUTH[m.kind], ...a }; const { mouth: _, ...rest } = a; return { ...rest, neck: (a.neck ?? 0) + d.body.low }; }
     d.now = undefined; d.next = p.time + (0.02 + d.rnd() * 0.3) * max(0.6, d.body.tempo);
   }
   if (p.time < FIRST) return; const g = d.game;
-  if (g && g.at !== 'wait') return g.at === 'play' ? undefined : { wag: 0.7 * d.body.tail * sin(p.time * 5 + d.seed), head: 0.10 * sin(p.time * 3.1 + d.seed), turn: 0.35 * d.body.long * clamp(bearing(m, g.mate.walker.x, g.mate.walker.z), -1, 1), jaw: 0.06 }; // turning to or from the other, it can't keep still
+  if (g && g.at !== 'wait') return g.at === 'play' ? undefined : { wag: 0.7 * d.body.tail * sin(p.time * 5 + d.seed), head: 0.13 + 0.05 * sin(p.time * 3.1 + d.seed), turn: 0.35 * d.body.long * clamp(bearing(m, g.mate.walker.x, g.mate.walker.z), -1, 1), jaw: 0.06 }; // turning to or from the other, it can't keep still
+  if (d.copy && p.time > d.copy.at) { if (!d.plan) { d.plan = { habit: d.copy.habit, by: p.time + 6, answer: true }; d.next = p.time; } d.copy = undefined; }
   if (d.plan) {
     if (p.time > d.plan.by) { d.plan = undefined; d.next = p.time; } else if (p.time > d.next && ready(p, m, d.plan.habit)) { const answers = d.plan.answer; begin(p, m, d.plan.habit); if (!answers) spread(p, m); return; }
-    if (!d.plan?.asked || d.trip?.stop || (p.time < d.next + 4 && p.time > d.plan.by - 88)) return; // while one that was asked for has to wait, small things go on
+    if (!d.plan || d.trip?.stop || p.time < d.next + (d.plan.asked ? 4 : 2.5) && (!d.plan.asked || p.time > d.plan.by - 88)) return; // while it has to wait, small things go on
   }
-  if (p.time > d.next && !d.trip?.stop) choose(p, m, habits, seen);
+  if (p.time > d.next && !d.trip?.stop && !d.duel) choose(p, m, habits, seen);
 }
 /** The pastime furthest behind its share of the day, and in it what it has not done for longest. */
 function choose(p: Party, m: Member, habits: Habit[], seen: boolean) {
   const d = m.doing, own = habits[0], long = p.time - FIRST + 60, left = stays(p, m), first = leading(p, m) === m, follows = moving(m) && m.lane !== undefined && !first, asked = !!d.plan;
   const may = habits.filter((h) => h !== d.last && able(p, m, h) && (!asked || ((h.any || h.breath) && h.for < 14)) && (!d.game || h.any) && !(follows && h.answer) && (h !== own || p.time - d.shown > 200 + 13 * (d.seed % 7)) && (!h.answer || d.since(h, p.time) > 90) && ready(p, m, h)), fresh = may.filter((h) => d.since(h, p.time) > h.for + (h.is === 'feed' ? 12 : 40)), can = fresh.length ? fresh : may; // the same thing again only after a while
-  const lies = !asked && !d.game && !m.y && wayOf(m.kind).rest !== 'none' && (lifeOf(m.kind).rest ?? wayOf(m.kind).rest) === 'lie' && d.still > 0.6 && left > 22 && !(d.games < p.time + 30 && habits.some((h) => h.pair) && nearest(p, m, (o) => o.kind === m.kind && o.route === m.route, 99)) && !(seen && d.shown < p.time - 60);
+  const mates = moving(m) || m.route < 0 ? [] : p.members.filter((o) => o.kind === m.kind && o.route === m.route), lookout = mates.length > 2 && mates[floor(p.time / 28) % mates.length] === m; // one of every group has its head up, in turns
+  const lies = !asked && !(mates.length > 2 && mates.every((o) => o === m || o.doing.rest)) /* never all of them */ && !d.game && !m.y && wayOf(m.kind).rest !== 'none' && (lifeOf(m.kind).rest ?? wayOf(m.kind).rest) === 'lie' && d.still > 0.6 && left > 22 && !(d.games < p.time + 30 && habits.some((h) => h.pair) && nearest(p, m, (o) => o.kind === m.kind && o.route === m.route, 99)) && !(seen && d.shown < p.time - 60);
   let best: Habit | 'lie' | undefined, top = -1e9; const kinds: Pastime[] = ['feed', 'rest', 'watch', 'groom', 'social'];
-  for (const k of kinds) { const of = can.filter((h) => (h.is ?? 'social') === k); if (!of.length && !(k === 'rest' && lies)) continue; const s = (share(p, m, k) / 100) * long - d.spent[k] + d.rnd() * 14; if (s <= top) continue; top = s; best = k === 'rest' && lies && d.since(own, p.time) > 0 ? 'lie' : of.reduce((a, b) => (d.since(b, p.time) * (0.6 + 0.4 * d.rnd()) * (b.any && left > 12 ? 0.5 : 1) > d.since(a, p.time) ? b : a)); }
-  if (best === 'lie') { if (p.time - (p.begun.get(`${m.kind}${m.route}rests`) ?? -9) > 3) { lieDown(p, m, min(left - 6, 24 + d.rnd() * 34)); return; } best = can.find((h) => h.any); }
-  if (best) { begin(p, m, best); if (!asked) spread(p, m); } else d.next = p.time + 0.25;
+  for (const k of kinds) { const of = can.filter((h) => (h.is ?? 'social') === k); if (!of.length && !(k === 'rest' && lies)) continue; const s = (share(p, m, k) / 100) * long - d.spent[k] + d.rnd() * 14 + (lookout ? (k === 'watch' ? 25 : k === 'rest' ? -25 : 0) : 0); if (s <= top) continue; top = s; best = k === 'rest' && lies && d.since(own, p.time) > 0 ? 'lie' : of.reduce((a, b) => (d.since(b, p.time) * (0.6 + 0.4 * d.rnd()) * (b.any && left > 12 ? 0.5 : 1) > d.since(a, p.time) ? b : a)); }
+  if (best === 'lie') { if (p.time - (p.begun.get(`${m.kind}${m.route}rests`) ?? -9) > 3) { lieDown(p, m, min(left - 6, 24 + d.rnd() * 34)); copied(p, m); return; } best = can.find((h) => h.any); }
+  if (best) { begin(p, m, best); if (!asked) { spread(p, m); if (best.is === 'groom' || best.is === 'rest') copied(p, m, best); } } else d.next = p.time + 0.25;
 }
 /** Is a visit to the water due by the time it gets there? Then it keeps to the middle of its path. */
 export const due = (p: Party, m: Member) => VISITS.some((v) => v.route === m.route) && p.time > m.doing.tripped + 20;
@@ -187,6 +202,8 @@ export function play(p: Party, m: Member, slow: number, walk: number): Command |
 
 // ---- to the water and back
 /** Sets off when it passes the place, follows the way, and does what it came for. Gives the order for this step while it is away. */
+/** How far along its loop it is past the place where this way comes back to it; behind it, less than 0. */
+export const pastRejoin = (o: Member, v: number) => { const L = lengthOf(ROUTES[o.route]), e = o.s - VISITS[v].to; return e - L * Math.round(e / L); };
 export function visit(p: Party, m: Member, g: { slow: number; walk: number; turn: number }): Command | undefined {
   const d = m.doing, w = m.walker; if (m.route < 0 || m.y) return;
   if (!d.trip) {
@@ -201,7 +218,11 @@ export function visit(p: Party, m: Member, g: { slow: number; walk: number; turn
     t.stop = 0; t.back = true; t.d = 0; return { speed: 0, turn: 0 };
   }
   for (let i = 0; i < 12 && t.d < end; i++) { if (t.d > 0.5 && ahead(t.d) > 0) break; const [x, z] = at(t.d); if (hypot(x - w.x, z - w.z) > 3 && ahead(t.d) > 0) break; t.d += 0.25; }
-  if (t.d >= end - (t.back || !WAYS[t.v].back ? 4 : 0.4)) { if (!t.back && WAYS[t.v].back) { t.stop = 1; return { speed: 0, turn: 0 }; } const L = lengthOf(ROUTES[m.route]), was = m.s; m.s = VISITS[t.v].to; while (m.s < was) m.s += L; d.trip = undefined; d.tripped = p.time; d.next = p.time + d.rnd(); m.until = max(m.until, p.time + 12); return; }
+  if (t.back && m.lane === undefined && end - t.d < 9 + long(m)) { // someone where it comes back to its loop: it waits a little way off, and the other gets up and goes
+    const o = p.members.find((o) => { if (o === m || o.route !== m.route || o.doing.trip) return false; const gap = pastRejoin(o, t.v); return gap > -long(m) - 2 && gap < long(m) + 5; });
+    if (o) { if (o.mood === 'stand') { o.mood = 'walk'; o.until = p.time + 14; if (o.doing.rest) o.doing.rest.until = min(o.doing.rest.until, p.time); } return { speed: 0, turn: 0 }; }
+  }
+  if (t.d >= end - (t.back || !WAYS[t.v].back ? 4 : 0.4)) { if (!t.back && WAYS[t.v].back) { t.stop = 1; return { speed: 0, turn: 0 }; } const L = lengthOf(ROUTES[m.route]), was = m.s; m.s = VISITS[t.v].to; while (m.s < was) m.s += L; d.trip = undefined; const mate = nearest(p, m, (o) => o.kind === m.kind, 14); if (mate) for (const [a, b] of [[m, mate], [mate, m]]) a.doing.heed = { at: b.walker, from: p.time + 1.5 * d.rnd(), until: p.time + 4.5, still: false }; /* back among them: a look at each other */ d.tripped = p.time; d.next = p.time + d.rnd(); m.until = max(m.until, p.time + 12); return; }
   const swims = w.base < WATER - AFLOAT + 0.12, [x, z] = at(min(end, t.d + max(2.4, 1.6 * g.walk))), err = bearing(m, x, z), top = g.turn * (swims ? 1.7 : 1), turn = clamp(err * 0.8, -top, top), stopping = !t.back && !!WAYS[t.v].back && end - t.d < 2.5;
   return { speed: (stopping ? g.slow : swims ? g.walk * 1.5 : abs(err) > 0.35 ? g.slow : g.walk) * clamp(1.75 - abs(err), 0.12, 1), turn };
 }

@@ -4,7 +4,7 @@ import type { Party } from './doings';
 import { wayOf } from './life';
 import { clamp } from './motion';
 import type { Plant } from './river';
-import { beside, bodyOf, height, NESTS, REACH, ROUTES, stones } from './world';
+import { beside, bodyOf, height, lengthOf, NESTS, REACH, ROUTES, stones } from './world';
 
 const { abs, asin, ceil, cos, floor, hypot, min, sin } = Math;
 /** Metres inside the middle of its loop it walks now: its place in the herd, and how far in it has drifted. */
@@ -36,13 +36,24 @@ export function choose(p: Party, m: Member, group: Member[], far: number, room: 
   for (const want of [0.6 + 2.4 * r(), 0.4 + 1.2 * r()]) if (group.every((o) => { for (let s = 1; s < far + 14; s += 1.2) { const inset = o.inset + clamp(want - o.inset, -DRIFT * s, DRIFT * s), at = along(o, o.s + s, (o.lane ?? 0) + inset); if (ROUTES[o.route].r - (o.lane ?? 0) - inset < room || !free(p.green!, o.kind, at.x, at.z, at.h)) return false; } return true; })) { to = want; break; }
   for (const o of group) o.want = to;
 }
+/** Does another loop that is in use run through where it would stand facing this way? Whoever walks there needs the room. */
+export function crossed(p: Party, m: Member, h: number) {
+  const b = bodyOf(m.kind), w = m.walker, ways = [...new Set(p.members.map((o) => o.route))].filter((r) => r >= 0 && r !== m.route && !ROUTES[r].y).flatMap((r) => (dots[r] ??= Array.from({ length: ceil(lengthOf(ROUTES[r])) }, (_, i) => beside(ROUTES[r], i)))).filter(([x, z]) => hypot(x - w.x, z - w.z) < b.front + b.back + 4);
+  for (let f = -b.back; f <= b.front; f += 0.6) if (ways.some(([x, z]) => hypot(x - w.x - f * cos(h), z - w.z + f * sin(h)) < b.wide + 3.4)) return true; return false;
+}
+const dots: Record<number, [number, number][]> = {};
 /** Has stopped: which way to face, turned from the way of the path but not into a plant, or across the place of another in its herd. */
 export function face(p: Party, m: Member): number | undefined {
   const b = bodyOf(m.kind), w = m.walker, at = along(m); if (!p.green || b.front + b.back > LONG || wayOf(m.kind).sprawls) return;
   for (let i = 0; i < 4; i++) {
     let u = (m.rnd() < 0.5 ? -1 : 1) * (0.25 + 0.5 * m.rnd());
     for (const o of p.members) if (o !== m && o.route === m.route && m.route >= 0) { const lat = -(o.walker.x - w.x) * sin(at.h) - (o.walker.z - w.z) * cos(at.h), head = lat * u > 0, spare = abs(lat) / 2 - b.wide - 0.85; if (abs(o.s - m.s) > 1.3 * (b.front + b.back)) continue; u = clamp(u, -1, 1) * min(1, asin(clamp(spare / (head ? b.front : b.back), 0, 1)) / abs(u)); }
-    if (abs(u) > 0.12 && [0.5, 1].every((k) => free(p.green!, m.kind, w.x, w.z, at.h + u * k)) && !p.members.some((o) => o.route !== m.route && hypot(o.walker.x - w.x, o.walker.z - w.z) < b.front + b.back + 6)) return at.h + u;
+    if (abs(u) > 0.12 && [0.5, 1].every((k) => free(p.green!, m.kind, w.x, w.z, at.h + u * k)) && (m.y || !crossed(p, m, at.h + u)) && !p.members.some((o) => o.route !== m.route && hypot(o.walker.x - w.x, o.walker.z - w.z) < b.front + b.back + 6)) return at.h + u;
   }
 }
 export const homeward = (m: Member) => along(m).h;
+/** It has moved off its line without walking the loop: finds the nearest point on the loop again and how far inside it stands, so that it drifts back instead of cutting across. */
+export function takePlace(m: Member) {
+  const w = m.walker; let best = 1e9, s = m.s; for (let u = -6; u <= 6; u += 0.1) { const at = along(m, m.s + u, m.lane ?? 0), far = hypot(at.x - w.x, at.z - w.z); if (far < best) { best = far; s = m.s + u; } }
+  const at = along(m, s, m.lane ?? 0); m.s = s; m.inset = -(w.x - at.x) * sin(at.h) - (w.z - at.z) * cos(at.h); m.want = clamp(m.inset, 0, 3);
+}

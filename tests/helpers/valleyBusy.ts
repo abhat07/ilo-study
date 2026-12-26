@@ -18,7 +18,7 @@ export class Meter {
   readonly seen: { m: Member; n: number; busy: number; gap: number; dull: number; dullAt: number; did: Map<string, number>; pose: number[]; stirred: number; starts: [number, string][]; was?: string }[];
   constructor(private herd: Herd) { this.seen = herd.members.map((m) => ({ m, n: 0, busy: 0, gap: 0, dull: 0, dullAt: 0, did: new Map(), pose: [], stirred: herd.time, starts: [] })); }
   /** What it is doing by name, for the count of different things. */
-  static what(m: Member): string | undefined { const d = m.doing as Member['doing'] & { rest?: { low: number } }; return d.now?.habit.name ?? (d.game ? 'plays' : (d.rest?.low ?? 0) > 0.3 ? 'rests' : d.trip ? 'goes to the water' : undefined); }
+  static what(m: Member): string | undefined { const d = m.doing as Member['doing'] & { rest?: { low: number } }; return d.now?.habit.name ?? (d.heed ? 'watches' : d.game ? 'plays' : (d.rest?.low ?? 0) > 0.3 ? 'rests' : d.trip ? 'goes to the water' : undefined); }
   static visible(m: Member, r?: { pose: number[]; stirred: number }, time = 0) {
     const { joints, up } = beyond(m), b = bodyOf(m.kind), most = Math.max(...joints), low = !m.y && ((m.doing as { rest?: { low: number } }).rest?.low ?? 0) > 0.3;
     if (r && (!r.pose.length || joints.some((a, i) => Math.abs(a - r.pose[i]) > 0.08))) { r.pose = joints; r.stirred = time; }
