@@ -25,31 +25,31 @@ export class Gaze {
   /** Where the camera is to be; `at` follows it smoothly. */
   readonly eye = new V3(); private at = new V3();
   /** Which way it is turned, in radians: 0 looks north, as every place was laid out to be seen; less is to the right. `dip`: how far down it looks. */
-  face = 0; dip = 0; private held = new Map<string, NonNullable<(typeof KEYS)[string]>>(); private fast = false; /** the pointer is hidden and a dot shows the middle */ private dot = false; private spin = 0; private rise?: number;
+  face = 0; dip = 0; private held = new Map<string, NonNullable<(typeof KEYS)[string]>>(); private fast = false; /** the pointer is hidden and a dot shows the middle */ private dot = false; /** the pointer has been asked for back, so moving it no longer looks round */ private rest = false; /** the free pointer is at an edge of the picture, where it can go no further, so the view keeps turning: right, down, from -1 to 1 */ private push = [0, 0]; private spin = 0; private rise?: number;
   target?: Seen; onTarget: (t?: Seen) => void = () => {};
   private near = 0; private turn = 0; private over = 0; /* how far above a followed animal it has been raised, in radians */ private aimTurn = 0; private checked = 0; private spot = new V3(); private close = 11.5; private reach = 11.5; private aimReach = 11.5; // metres: wished, now, and the most there is room for
   constructor(private el: HTMLElement, private herd: () => Seen[], signal?: AbortSignal) {
-    el.tabIndex = 0; const doc = el.ownerDocument, locked = () => doc.pointerLockElement === el, free = () => { if (locked()) doc.exitPointerLock(); }; let down: { x: number; y: number; moved: boolean } | undefined;
+    el.tabIndex = 0; const doc = el.ownerDocument, locked = () => doc.pointerLockElement === el, free = () => { if (locked()) doc.exitPointerLock(); }, take = () => { if (!locked()) void Promise.resolve(el.requestPointerLock?.()).catch(() => {}); }; /* refused: it still looks round, by `push` at the edges */ const edge = (v: number, size: number) => clamp((v - size + 40) / 40, 0, 1) - clamp((40 - v) / 40, 0, 1); let down: { x: number; y: number; moved: boolean } | undefined;
     el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, moved: false }; if (!locked()) el.setPointerCapture(e.pointerId); });
     el.addEventListener('pointermove', (e) => {
-      if (locked()) { this.turnBy(clamp(e.movementX, -300, 300) * 0.0018, clamp(e.movementY, -300, 300) * 0.0018); /* browsers now and then report one huge jump */ return; }
-      if (!down) { el.style.cursor = this.pick(e.clientX, e.clientY) ? 'pointer' : ''; return; }
+      if (!this.trip && e.pointerType === 'mouse' && (locked() || !down && !this.rest)) this.turnBy(clamp(e.movementX, -300, 300) * 0.0018, clamp(e.movementY, -300, 300) * 0.0018); /* no press needed; browsers now and then report one huge jump */
+      if (locked()) return; const b = el.getBoundingClientRect(); this.push = e.pointerType === 'mouse' && (down ? down.moved : !this.rest) ? [edge(e.clientX - b.left, b.width), edge(e.clientY - b.top, b.height)] : [0, 0]; if (!down) { el.style.cursor = this.pick(e.clientX, e.clientY) ? 'pointer' : ''; return; }
       const dx = e.clientX - down.x, dy = e.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < 5) return; down = { x: e.clientX, y: e.clientY, moved: true }; this.turnBy(dx * 0.0028, dy * 0.0028);
     });
-    // a click on an animal follows it, and gives the pointer back for its card; on anything else it takes the pointer, so that moving the mouse is enough to look round, or gives it back
-    el.addEventListener('pointerup', (e) => { if (down && !down.moved) { const hit = locked() ? this.centre() : this.pick(e.clientX, e.clientY); if (hit) { this.look(hit); free(); } else if (locked()) free(); /* Esc does too, but may also leave full screen */ else if (e.pointerType === 'mouse') void Promise.resolve(el.requestPointerLock?.()).catch(() => {}); /* refused: dragging still looks round */ } down = undefined; });
-    el.addEventListener('pointercancel', () => { down = undefined; });
-    doc.addEventListener('pointerlockchange', () => { down = undefined; this.dot = locked(); el.parentElement?.classList.toggle('looking', this.dot); }, { signal });
+    // a click on an animal follows it, and gives the pointer back for its card; on anything else it takes the pointer, so that it can look round without end, or gives it back
+    el.addEventListener('pointerup', (e) => { if (down && !down.moved) { const hit = locked() ? this.centre() : this.pick(e.clientX, e.clientY); if (hit) { this.look(hit); free(); } else if (locked()) free(); /* Esc does too, but may also leave full screen */ else if (e.pointerType === 'mouse') take(); } down = undefined; });
+    el.addEventListener('pointercancel', () => { down = undefined; this.push = [0, 0]; }); el.addEventListener('pointerleave', () => { this.push = [0, 0]; });
+    doc.addEventListener('pointerlockchange', () => { down = undefined; this.push = [0, 0]; this.dot = locked(); this.rest = !this.dot && !this.target; el.parentElement?.classList.toggle('looking', this.dot); }, { signal });
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -80, 80) * 0.0025)); }, { passive: false });
     doc.addEventListener('keydown', (e) => { // the whole page, so keys still work after a button has been clicked
       const on = e.target as Element; this.fast = e.shiftKey; if (e.metaKey) { this.held.clear(); free(); } /* a Mac sends no key-up for a letter let go while Command is down */ if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || on.closest?.('input, textarea, select, [contenteditable]') || doc.querySelector('[role=dialog]') || (e.key === 'Enter' && on.closest?.('button, a, summary'))) return;
-      const k = e.key, way = KEYS[k.toLowerCase()]; if (k === 'Escape') this.look(); else if (way) { if (!this.held.has(e.code)) { this.held.set(e.code, way); if (way[0]) this.spin = way[0]; else this.move(way, 0.05); } } // a little at once, so that the quickest tap still counts
+      const k = e.key, way = KEYS[k.toLowerCase()]; if (k === 'Escape') this.look(); else if (way) { if (!this.held.has(e.code)) { this.held.set(e.code, way); if (k.length === 1) take(); /* so that the pointer never runs into the window's edge while walking */ if (way[0]) this.spin = way[0]; else this.move(way, 0.05); } } // a little at once, so that the quickest tap still counts
       else if (k === '+' || k === '=') this.zoom(0.88); else if (k === '-') this.zoom(1.14); else if (STOPS[+k - 1]) this.go(+k - 1); else if (k === 'Enter') { const h = this.herd(); if (!h.length) return; const far = (a: Seen) => Math.hypot(a.walker.x - this.aim.x, a.walker.z - this.aim.z); this.look(this.target ? h[(h.indexOf(this.target) + 1) % h.length] : h.reduce((a, b) => (far(b) < far(a) ? b : a))); free(); } else if (k !== 'Shift') return; e.preventDefault();
     }, { signal });
-    doc.addEventListener('keyup', (e) => { this.fast = e.shiftKey; this.held.delete(e.code); }, { signal }); doc.defaultView?.addEventListener('blur', () => this.held.clear(), { signal });
+    doc.addEventListener('keyup', (e) => { this.fast = e.shiftKey; this.held.delete(e.code); }, { signal }); doc.defaultView?.addEventListener('blur', () => { this.held.clear(); this.push = [0, 0]; }, { signal });
   }
   /** Look to the right and down, by so many radians. The camera stays where it is, or goes round the animal it follows. */
-  turnBy(right: number, down: number) { if (this.target) { this.swing(-right); this.over = clamp(this.over + down, 0, 1.1); } else { this.trip = undefined; this.face -= right; this.dip = clamp(this.dip + down, -1, 1.4); } }
+  turnBy(right: number, down: number) { if (this.target) { this.swing(-right); this.over = clamp(this.over + down, 0, 1.1); } else { this.trip = undefined; this.face -= right; this.dip = clamp(this.dip + down, -1.5, 1.5); } }
   /** A close look turns too, and then keeps to that side. */
   private swing(a: number) { this.trip = undefined; this.face += a; this.turn += a; this.aimTurn += a; this.checked = performance.now() + 6000; }
   private tilt(far: number, x: number, z: number) { const l = limits(x, z); return lerp(l.low, l.high, smooth(24, 92, far)) * D; }
@@ -110,7 +110,7 @@ export class Gaze {
   }
   /** `real`: seconds since the last picture, for keys held down, when `dt` is made long to skip the glides. */
   step(dt: number, real = dt) {
-    const keys = [0, 0, 0, 0]; for (const k of this.held.values()) k.forEach((v, i) => { keys[i] = clamp(keys[i] + v, -1, 1); }); if (keys[1] || keys[2] || keys[3]) this.move(keys, real); this.spin += (keys[0] - this.spin) * (1 - Math.exp(-real * 10)); if (Math.abs(this.spin) > 0.002) { if (this.target) this.swing(this.spin * real * 1.1); else this.turnBy(-this.spin * real * 1.1, 0); } else this.spin = 0;
+    const keys = [0, 0, 0, 0]; for (const k of this.held.values()) k.forEach((v, i) => { keys[i] = clamp(keys[i] + v, -1, 1); }); if (keys[1] || keys[2] || keys[3]) this.move(keys, real); this.spin += (keys[0] - this.spin) * (1 - Math.exp(-real * 10)); if (Math.abs(this.spin) > 0.002) { if (this.target) this.swing(this.spin * real * 1.1); else this.turnBy(-this.spin * real * 1.1, 0); } else this.spin = 0; if (!this.trip && (this.push[0] || this.push[1])) this.turnBy(this.push[0] * real * 1.6, this.push[1] * real);
     const a = this.at, j = this.trip, c = this.camera;
     if (j) { j.t = Math.min(1, j.t + dt / j.long); const u = smooth(0, 1, j.t); this.eye.lerpVectors(j.from.eye, j.to.eye, u); this.eye.y += Math.sin(j.t * Math.PI) * Math.min(1, j.long / 5) * 12; a.copy(this.eye); this.face = lerp(j.from.face, 0, u); this.dip = lerp(j.from.dip, j.to.dip, u); if (j.t === 1) this.trip = undefined; }
     a.lerp(this.eye, 1 - Math.exp(-dt * 9));

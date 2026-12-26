@@ -110,7 +110,7 @@ function World({ state, next, openNext }: { state?: ValleyState; next: NextRewar
         </section>
         <div class="valley-card valley-controls" role="group" aria-label="Where to look">
           {PLACES.map((p, i) => <button key={p} class="btn sm" onClick={() => { scene.gaze.go(i); setPanel(undefined); }}>{p}</button>)}
-          <span class="small">Click to look around, click again to stop. WASD to move, E and Q for up and down.</span>
+          <span class="small">Move the mouse to look around, click to stop or start. WASD to move, E and Q for up and down.</span>
         </div>
         {panel && <aside class="valley-card valley-panel" aria-live={panel.kind === 'list' ? undefined : 'polite'}>
           <button class="valley-close" aria-label={panel.kind === 'list' ? 'Close the list' : 'Back to the valley'} onClick={close}><Icon name="close" /></button>

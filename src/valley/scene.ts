@@ -57,7 +57,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   /** Lets the page draw and answer clicks between heavy steps, and stops here if the valley has been closed meanwhile. */
   const breath = async () => { await new Promise((r) => setTimeout(r)); signal.throwIfAborted(); };
   signal.throwIfAborted();
-  const renderer = painter('The valley. Click it, then move the mouse to look round. W, A, S and D move, scroll goes nearer, and a click on an animal follows it.', host), scene = new THREE.Scene(), el = renderer.domElement;
+  const renderer = painter('The valley. Move the mouse to look round. W, A, S and D move, scroll goes nearer, and a click on an animal follows it.', host), scene = new THREE.Scene(), el = renderer.domElement;
   const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow. One per opening: a material keeps hold of every renderer that drew it, so a shared one kept each closed valley in memory
   const models: Record<string, Model> = {}, lights: Record<string, THREE.BufferGeometry[]> = {}, /** Per kind: the light copies' materials, the full pictures, and the steps that send those. */ smalls: Record<string, THREE.Material[]> = {}, fulls: Record<string, THREE.Texture[]> = {}, sends: Record<string, (() => void)[]> = {}, coming = new Map<string, Promise<void>>();
   /** On closing: a kind's decoded pictures, over 2 GB of ordinary memory for all of them, which the browser is slow to take back by itself. */

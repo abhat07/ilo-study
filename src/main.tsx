@@ -183,7 +183,7 @@ function App() {
 // Full screen: browsers only allow it after a click or key press, so the first one after opening switches the app
 // to full screen (once per launch: leave with Esc and it stays out)
 const goFull = (e: Event) => {
-  if ((e.target as Element).closest?.('.valley-host') && e.type === 'pointerdown') return; // a browser grants one request a click, and this one takes the pointer to look round
+  if (e.type === 'keydown' ? document.querySelector('.valley-host') : (e.target as Element).closest?.('.valley-host')) return; // a browser grants one request a click or key, and the valley's take the pointer to look round
   removeEventListener('pointerdown', goFull);
   removeEventListener('keydown', goFull);
   if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {});

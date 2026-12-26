@@ -5,12 +5,12 @@ import { lerp, smooth } from './motion';
 
 const V3 = THREE.Vector3, C = (h: string) => new THREE.Color(h);
 /** Haze is mixed in before the colour settings are applied. Three.js does it after, which would leave a seam between the land and the sky.
- * The air is clearer at the coast, so the sea keeps its colour far out.
- * The second part closes the view before 900 m, where drawing stops; nearer than 300 m it is next to nothing.
- * Three.js hands over the haze colour brightened for the screen, so it is paler than the sky. The bend was approved that way; only far off, and towards the coast where the open horizon would show a line, does the haze take the sky's own colour.
+ * The air is clear for the first 160 m and thickens slowly after that, clearer still at the coast, so the sea keeps its colour far out.
+ * The second part closes the view before 900 m, where drawing stops; nearer than 500 m it is next to nothing.
+ * Three.js hands over the haze colour brightened for the screen; `pow` takes it back to the sky's own, or everything far off wears a white film.
  * Only once: the dev server can run this file again after an edit. */
 if (THREE.ShaderChunk.fog_fragment) THREE.ShaderChunk.tonemapping_fragment = `#ifdef USE_FOG
-  float clear = mix( 1., .5, smoothstep( 380., 560., cameraPosition.x ) ), haze = 1. - exp( - clear * fogDensity * fogDensity * vFogDepth * vFogDepth - pow( vFogDepth / 560., 6. ) ); gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, pow( fogColor, vec3( 2.2 ) ), max( smoothstep( 260., 620., vFogDepth ), smoothstep( 220., 520., cameraPosition.x ) ) ), haze );
+  float clear = mix( 1., .5, smoothstep( 380., 560., cameraPosition.x ) ), way = max( 0., vFogDepth - 160. ), haze = 1. - exp( - clear * fogDensity * fogDensity * way * way - pow( vFogDepth / 820., 8. ) ); gl_FragColor.rgb = mix( gl_FragColor.rgb, pow( fogColor, vec3( 2.2 ) ), haze );
 #endif
 ${THREE.ShaderChunk.tonemapping_fragment}`;
 THREE.ShaderChunk.fog_fragment = '';
@@ -18,7 +18,7 @@ THREE.ShaderChunk.fog_fragment = '';
 interface Mood { to: THREE.Vector3; light: THREE.Color; power: number; fill: number; low: THREE.Color; mid: THREE.Color; high: THREE.Color; earth: THREE.Color; haze: number; cloud: THREE.Color; clouds: number; disc: number; stars: number; water: THREE.Color; brine: THREE.Color; shine: number }
 /** `to` points at the light. The day sun matches the test viewer, where the animals' colours were approved. */
 export const DAY: Mood = { to: new V3(-9, 17.2, 11).normalize(), light: C('#fff1dc'), power: 3.5, fill: 0.85, low: C('#a9bcc6'), mid: C('#86abc8'), high: C('#4a7fb5'), earth: C('#6b5f4c'), haze: 0.0019, cloud: C('#f4f1ea'), clouds: 1, disc: 1, stars: 0, water: C('#2f3626'), brine: C('#1d5360'), shine: 1 };
-export const MOON: Mood = { to: new V3(13, 10, 2).normalize(), light: C('#b4cbf5'), power: 4.2, fill: 3.6, low: C('#283c55'), mid: C('#1d3450'), high: C('#0c1a30'), earth: C('#202b38'), haze: 0.0030, cloud: C('#5f7896'), clouds: 0.75, disc: 1, stars: 1, water: C('#0b1519'), brine: C('#0b2433'), shine: 1.6 };
+export const MOON: Mood = { to: new V3(13, 10, 2).normalize(), light: C('#b4cbf5'), power: 4.2, fill: 3.6, low: C('#283c55'), mid: C('#1d3450'), high: C('#0c1a30'), earth: C('#202b38'), haze: 0.0022, cloud: C('#5f7896'), clouds: 0.75, disc: 1, stars: 1, water: C('#0b1519'), brine: C('#0b2433'), shine: 1.6 };
 
 const SKY = `
   uniform vec3 low, mid, high, cloud, to, glow; uniform float clouds, disc, stars, time, over, aurora, meteors; varying vec3 dir;
