@@ -31,6 +31,7 @@ export function alarm(p: Party, m: Member, by: Member) {
 /** One animal a step looks up: a hunter too near, or something big going by. */
 let turn = 0;
 function notice(p: Party) {
+  if (!p.members.length) return;
   const m = p.members[turn++ % p.members.length], d = m.doing; if (d.flee && p.time > d.flee) { const all = group(p, m); for (const o of all) o.doing.flee = 0; hurry(p, all, 9); return; }
   if (p.time < d.wary || d.heed || d.game || d.trip || d.busy) return;
   for (const o of p.members) {

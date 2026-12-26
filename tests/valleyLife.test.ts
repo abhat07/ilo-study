@@ -35,3 +35,5 @@ it.each(LAND)('a new kind lives like the rest once it is named a %s, and needs n
   const like = 'iguanodon', kind = `new ${way}`, route = PLACES.find((p) => p.kind === like)!.route; STANDINS[kind] = STANDINS[like]; GAIT[kind] = GAIT[like]; MOUTH[kind] = MOUTH[like]; LIFE[kind] = { way, why: 'made up for this test', sure: 'guess' };
   const h = new Herd(1, (_, seed) => moverOf(like, seed), [{ kind, route, at: 10, n: 90 }]); h.green = plants(); hold(lively(h)); for (const t of [LIFE, STANDINS, GAIT, MOUTH] as Record<string, unknown>[]) delete t[kind];
 }, 60000);
+
+it('a valley nobody lives in yet runs all the same', () => { const h = new Herd(0, moverOf); h.green = plants(); for (let i = 0; i < 3000; i++) h.step(1 / 5); expect(h.members).toHaveLength(0); });
