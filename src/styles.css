@@ -1068,7 +1068,7 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .valley-pick-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .valley-pick-line .btn { white-space: nowrap; }
 .valley-pick-line > span { color: var(--muted); font-size: var(--fs-footnote); }
-.valley-controls { bottom: 16px; left: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px; }
+.valley-controls { bottom: 16px; left: 16px; max-width: calc(100% - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px; }
 .valley-controls > span { padding: 0 6px; color: var(--muted); }
 .valley-controls [aria-pressed='true'] { background: var(--fill); font-weight: 600; }
 .valley-panel { top: 16px; right: 16px; width: 300px; max-height: calc(100% - 32px); padding: 16px; overflow: auto; }
