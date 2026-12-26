@@ -57,7 +57,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   /** Lets the page draw and answer clicks between heavy steps, and stops here if the valley has been closed meanwhile. */
   const breath = async () => { await new Promise((r) => setTimeout(r)); signal.throwIfAborted(); };
   signal.throwIfAborted();
-  const renderer = painter('The valley. Drag to move, scroll to zoom, click an animal to follow it.', host), scene = new THREE.Scene(), el = renderer.domElement;
+  const renderer = painter('The valley. Click it, then move the mouse to look round. W, A, S and D move, scroll goes nearer, and a click on an animal follows it.', host), scene = new THREE.Scene(), el = renderer.domElement;
   const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // draws nothing but still casts a shadow. One per opening: a material keeps hold of every renderer that drew it, so a shared one kept each closed valley in memory
   const models: Record<string, Model> = {}, lights: Record<string, THREE.BufferGeometry[]> = {}, /** Per kind: the light copies' materials, the full pictures, and the steps that send those. */ smalls: Record<string, THREE.Material[]> = {}, fulls: Record<string, THREE.Texture[]> = {}, sends: Record<string, (() => void)[]> = {}, coming = new Map<string, Promise<void>>();
   /** On closing: a kind's decoded pictures, over 2 GB of ordinary memory for all of them, which the browser is slow to take back by itself. */
@@ -118,7 +118,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   const lie = (w: Mover, f: number, at?: V) => (w.base ? { y: w.base + 2 * w.lay[2] * f, q: w.lay } : w instanceof Stander || w instanceof Flyer ? w.lie(f, at) : undefined);
   function advance(dt: number) {
     if (still) { gaze.step(10, dt); sky.step(10, camera.position); dt = 0; } else gaze.step(dt); // ten seconds: every glide is over at once
-    herd.watch(gaze.target as Animal | undefined); herd.night = sky.night; herd.drama.place = gaze.target ? (gaze.target as Animal).walker : gaze; if (dt > 0) herd.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    herd.watch(gaze.target as Animal | undefined); herd.night = sky.night; herd.drama.place = gaze.target ? (gaze.target as Animal).walker : gaze.aim; if (dt > 0) herd.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y + a.walker.air, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y + a.walker.base + a.walker.air; splashes.watch(a, dt); }
     contact.start(); for (const a of animals) if (a.body.root.visible) {
       const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1) || w.act.float > 0.5) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));

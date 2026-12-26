@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Gaze } from '../src/valley/gaze';
+import { Gaze, ROOM } from '../src/valley/gaze';
 import { height, limits, STOPS, WATER } from '../src/valley/world';
 
 it('a click finds the animal under the pointer when the browser is zoomed and offsetX is wrong', () => {
@@ -36,29 +36,46 @@ it('on open land the view goes to where the animals are, inside the limits, and 
   expect(view([], 2)).toMatchObject({ x: STOPS[2].x, far: STOPS[2].far }); expect(view([at('triceratops', -30, 15)], 1)).toBe(STOPS[1]);
 });
 
-it('the arrows and A and D turn the view while held, up then goes the way it faces, and a place button faces north again', () => {
-  const on: Record<string, (e: unknown) => void> = {}, el = { ownerDocument: { addEventListener: (n: string, f: (e: unknown) => void) => { on[n] = f; }, querySelector: () => null }, style: {}, addEventListener() {} }, g = new Gaze(el as unknown as HTMLElement, () => []);
+/** A page that only passes events on, and a camera on it. */
+function page(who: unknown[] = []) {
+  const on: Record<string, (e: unknown) => void> = {}, listen = (n: string, f: (e: unknown) => void) => { on[n] = f; }, doc = { addEventListener: listen, querySelector: () => null, pointerLockElement: undefined as unknown, exitPointerLock() { doc.pointerLockElement = undefined; } };
+  const el = { ownerDocument: doc, style: {}, clientWidth: 1000, clientHeight: 600, addEventListener: listen, setPointerCapture() {}, requestPointerLock() { doc.pointerLockElement = el; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 600 }) }, g = new Gaze(el as unknown as HTMLElement, () => who as never); g.camera.aspect = 1000 / 600; g.camera.updateProjectionMatrix();
   const key = (key: string, more = {}) => { const e = { key, code: key, target: {}, preventDefault() {}, ...more }; on.keydown(e); return () => on.keyup(e); }, run = (s: number) => { for (let i = 0; i < s * 60; i++) g.step(1 / 60); };
-  g.set({ x: 12, z: 10, far: 60 }); g.step(0); expect(g.camera.position.x).toBeCloseTo(12); expect(g.camera.position.z).toBeGreaterThan(60);
-  for (const [k, way] of [['ArrowRight', -1], ['d', -1], ['D', -1], ['ArrowLeft', 1], ['a', 1]] as const) { g.set({ x: 12, z: 10, far: 60 }); const up = key(k); run(1); up(); run(1); const { face } = g; expect(face * way).toBeGreaterThan(0.8); run(1); expect(g.face).toBe(face); expect((g.camera.position.x - 12) * way).toBeGreaterThan(30); }
-  g.set({ x: 12, z: 10, far: 60, turn: -Math.PI / 2 }); key('ArrowUp')(); expect(g.x).toBeGreaterThan(16); expect(g.z).toBeCloseTo(10); // facing east
-  for (const [k, way] of [['w', -1], ['W', -1], ['ArrowUp', -1], ['s', 1], ['ArrowDown', 1]] as const) { g.set({ x: 12, z: 10, far: 30 }); const up = key(k); const tap = g.z; expect((tap - 10) * way).toBeGreaterThan(1); run(0.5); expect((g.z - tap) * way).toBeGreaterThan(5); up(); const { z } = g; run(1); expect(g.z).toBe(z); expect(g.x).toBe(12); }
-  g.set({ x: 12, z: 10, far: 60 }); key('d'); key('Meta', { metaKey: true }); run(1); const { face } = g; run(1); expect(g.face).toBe(face); // no key-up comes for D
-  g.set({ x: 12, z: 10, far: 60, turn: 5 }); g.go(1); expect(Math.abs(g.face)).toBeLessThan(Math.PI); run(8); expect(g.face).toBeCloseTo(0);
-  g.set({ x: 12, z: 10, far: 60 }); key('a')(); run(1); expect(g.face).toBeGreaterThan(0.05); expect(g.face).toBeLessThan(0.2); // a tap shorter than a frame
-  key('a')(); g.go(3); run(9); expect(g.x).toBeGreaterThan(500); // a place pressed straight after a tap
-  g.set({}); g.step(10, 1 / 60); key('a'); g.step(10, 1 / 60); expect(g.face).toBeLessThan(0.05); // with "reduce motion" too
+  return { on, doc, el, g, key, run, at: () => g.camera.position.clone(), click: (x: number, y: number) => { const e = { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' }; on.pointerdown(e); on.pointerup(e); }, mouse: (movementX: number, movementY: number) => on.pointermove({ movementX, movementY }) };
+}
+
+it('a click takes the pointer, then moving the mouse looks round from where the camera stands; a click on an animal gives it back', () => {
+  const s = { kind: 'triceratops', walker: { x: 12, z: -10, h: 0, speed: 0, base: 0, air: 0 } }, { g, doc, el, click, mouse, run, at } = page([s]); g.set({}); g.step(0); const was = at();
+  mouse(100, 0); expect(g.face).toBe(0); click(20, 20); expect(doc.pointerLockElement).toBe(el);
+  mouse(200, 0); expect(g.face).toBeLessThan(-0.2); const { dip } = g; mouse(0, 100); expect(g.dip).toBeGreaterThan(dip); mouse(0, -300); mouse(0, -300); mouse(0, -300); expect(g.dip).toBeLessThan(0); run(1); expect(at().distanceTo(was)).toBeLessThan(0.01);
+  g.set({ x: 12, z: -10, far: 60 }); g.step(0); click(1, 1); expect(g.target).toBe(s); expect(doc.pointerLockElement).toBeUndefined(); // it follows what is in the middle, not where the hidden pointer is
 }, 600_000);
 
-it('turned round at the cliff, the camera stays above the rock and sees over it', () => {
-  const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, g = new Gaze(el as unknown as HTMLElement, () => []);
-  for (const [x, z, far] of [[580, -50, 90], [520, 10, 40], [-388, -70, 60], [640, -140, 130]]) for (let turn = 0.6; turn < 6; turn += 0.4) { g.set({ x, z, far, turn }); g.step(0); const c = g.camera.position; for (const f of [0.35, 0.6, 0.85, 1]) expect(g.aim.y + (c.y - g.aim.y) * f).toBeGreaterThan(height(g.aim.x + (c.x - g.aim.x) * f, g.aim.z + (c.z - g.aim.z) * f)); }
+it('W, A, S and D move the way the view faces, E and Q up and down, Shift is faster, and a place button faces north again', () => {
+  const { g, key, run, at } = page(), went = (k: string, turn = 0, more = {}) => { g.set({ x: 12, z: 10, far: 60, turn }); g.step(0); const from = at(), up = key(k, more); run(1); up(); run(1); const to = at(); run(1); expect(at().distanceTo(to)).toBeLessThan(0.01); expect(g.face).toBe(turn); return to.sub(from); };
+  for (const [k, x, z] of [['w', 0, -1], ['W', 0, -1], ['ArrowUp', 0, -1], ['s', 0, 1], ['ArrowDown', 0, 1], ['a', -1, 0], ['d', 1, 0]] as const) { const d = went(k); expect(d.x * x + d.z * z).toBeGreaterThan(8); expect(Math.abs(d.x * z) + Math.abs(d.z * x)).toBeLessThan(0.01); }
+  expect(went('w', -Math.PI / 2).x).toBeGreaterThan(8); expect(went('d', -Math.PI / 2).z).toBeGreaterThan(8); // facing east
+  expect(went('e').y).toBeGreaterThan(3); expect(went('q').y).toBeLessThan(-3); expect(went('W', 0, { shiftKey: true }).z).toBeLessThan(went('w').z * 1.8);
+  g.set({ x: 12, z: 10, far: 60 }); g.step(0); const from = at(), a = key('w'), b = key('d'); run(1); a(); b(); run(1); expect(Math.abs(at().distanceTo(from) + went('w').z)).toBeLessThan(1); // no faster cornerwise
+  for (const [k, way] of [['ArrowRight', -1], ['ArrowLeft', 1]] as const) { g.set({}); const up = key(k); run(1); up(); run(1); expect(g.face * way).toBeGreaterThan(0.8); }
+  g.set({}); key('ArrowLeft')(); run(1); expect(g.face).toBeGreaterThan(0.05); g.set({}); g.step(0); const tap = at(); key('w')(); run(1); expect(at().z).toBeLessThan(tap.z - 0.3); // taps shorter than a frame
+  g.set({}); g.step(0); const still = at(); key('w'); key('Meta', { metaKey: true }); const { z } = g.eye; run(1); expect(g.eye.z).toBe(z); expect(still.z - z).toBeLessThan(3); // no key-up comes for W
+  g.set({ turn: 5 }); g.step(0); key('ArrowLeft')(); g.go(3); expect(Math.abs(g.face)).toBeLessThan(Math.PI + 0.1); run(9); expect(g.face).toBeCloseTo(0); expect(at().x).toBeGreaterThan(500);
+  const to = at(); g.set(STOPS[3]); g.step(0); expect(to.distanceTo(at())).toBeLessThan(0.5); // the glide ends exactly on the place's own picture
+  g.set({}); g.step(10, 1 / 60); const then = at(); key('w'); g.step(10, 1 / 60); expect(then.distanceTo(at())).toBeLessThan(3); // with "reduce motion" too
 }, 600_000);
 
-it('a close look can be turned right round and stays there', () => {
-  const on: Record<string, (e: unknown) => void> = {}, el = { ownerDocument: { addEventListener: (n: string, f: (e: unknown) => void) => { on[n] = f; }, querySelector: () => null }, style: {}, addEventListener() {} }, s = { kind: 'triceratops', walker: { x: 12, z: 10, h: 0, speed: 0, base: 0, air: 0 } }, g = new Gaze(el as unknown as HTMLElement, () => [s as never]);
-  g.set({ target: s as never }); g.step(0); expect(g.camera.position.z).toBeGreaterThan(10); const e = { key: 'd', code: 'KeyD', target: {}, preventDefault() {} }; on.keydown(e); for (let i = 0; i < 500 && g.face > -Math.PI; i++) g.step(1 / 60); on.keyup(e);
-  for (let i = 0; i < 60; i++) g.step(1 / 60); (g as unknown as { checked: number }).checked = 0; for (let i = 0; i < 300; i++) g.step(1 / 60); expect(g.camera.position.z).toBeLessThan(8);
+it('every place opens on its approved picture, and wherever it goes the camera stays above the ground and inside the valley', () => {
+  const { g, key, at } = page();
+  for (const s of STOPS) { g.set(s); g.step(0); const l = limits(s.x, s.z), k = Math.min(1, Math.max(0, (s.far - 24) / 68)), t = (l.low + (l.high - l.low) * k * k * (3 - 2 * k)) * Math.PI / 180, c = at(); expect(c.x).toBeCloseTo(s.x); expect(c.y).toBeCloseTo(Math.sin(t) * s.far); expect(c.z).toBeCloseTo(s.z + Math.cos(t) * s.far); const d = g.aim.clone().sub(c); expect(c.y + (d.y / d.z) * (s.z - c.z)).toBeCloseTo(0.8); }
+  for (const [x, z] of [[580, -20], [12, 10], [-370, -40], [700, 40]]) for (let turn = 0; turn < 6; turn += 0.8) { g.set({ x, z, far: 24, turn }); const down = key('q'), on = key('w', { shiftKey: true }); for (let i = 0; i < 400; i++) { g.step(1 / 30); const c = g.camera.position; if (i > 5) expect(c.y).toBeGreaterThan(Math.max(height(c.x, c.z), WATER) + 0.5); expect(c.x >= ROOM.x[0] && c.x <= ROOM.x[1] && c.z >= ROOM.z[0] && c.z <= ROOM.z[1]).toBe(true); } down(); on(); }
+}, 600_000);
+
+it('a close look can be turned right round and raised, stays there, and W walks on from it without a jump', () => {
+  const s = { kind: 'triceratops', walker: { x: 12, z: 10, h: 0, speed: 0, base: 0, air: 0 } }, { g, key, run, at } = page([s]);
+  g.set({ target: s as never }); g.step(0); expect(g.camera.position.z).toBeGreaterThan(10); const up = key('ArrowRight'); for (let i = 0; i < 500 && g.face > -Math.PI; i++) g.step(1 / 60); up();
+  run(1); (g as unknown as { checked: number }).checked = 0; run(5); expect(at().z).toBeLessThan(8); const low = at().y; g.turnBy(0, 0.5); g.step(0); expect(at().y).toBeGreaterThan(low + 2);
+  const was = at(), way = g.aim.clone().sub(was).normalize(); key('w')(); expect(g.target).toBeUndefined(); g.step(1 / 60); expect(at().distanceTo(was)).toBeLessThan(1); expect(g.aim.clone().sub(at()).normalize().dot(way)).toBeGreaterThan(0.999);
 }, 600_000);
 
 it('over the beach the camera looks out as it always did, and the farther out to sea it goes the higher and the steeper it may look down', () => {

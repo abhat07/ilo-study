@@ -1,7 +1,7 @@
-// The camera: a tilted view, moved by dragging, scrolling or the keyboard and turned with the left and right arrows or A and D, and a close look that glides down to one animal.
+// The camera, as in most games: the mouse or trackpad looks round, W, A, S and D move, and a close look glides down to one animal and circles it.
 import * as THREE from 'three';
 import { clamp, lerp, smooth, type Mover } from './motion';
-import { bodyOf, height, limits, plants, STANDINS, STOPS, type P, type Plant } from './world';
+import { bodyOf, height, limits, plants, STANDINS, STOPS, WATER, type P, type Plant } from './world';
 
 const V3 = THREE.Vector3, D = Math.PI / 180;
 export interface Seen { kind: string; walker: Mover; y?: number }
@@ -11,40 +11,57 @@ let tall: Map<string, Plant[]> | undefined; const BIN = 24;
 function near(x: number, z: number) { if (!tall) { tall = new Map(); for (const p of plants()) if (TALL[p.kind]) { const k = `${Math.floor(p.x / BIN)},${Math.floor(p.z / BIN)}`; if (!tall.has(k)) tall.set(k, []); tall.get(k)!.push(p); } } const out: Plant[] = [], i = Math.floor(x / BIN), j = Math.floor(z / BIN); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) out.push(...(tall.get(`${i + a},${j + b}`) ?? [])); return out; }
 /** Spots along an animal, metres ahead of its hips, that a click may land on: about 1.5 m apart from most of the way down the tail to the head. */
 const along = (kind: string) => { const k = STANDINS[kind]; if (!k) return [-1.6, 0, 1.5, 3]; const a = -k.back * 0.6, b = k.front * 0.9, n = Math.ceil((b - a) / 1.5); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
-const TURNS: Partial<Record<string, number>> = { arrowleft: 1, a: 1, arrowright: -1, d: -1 }, GOES: typeof TURNS = { arrowup: -1, w: -1, arrowdown: 1, s: 1 }; // which way each key turns the view, and moves it: less is forward
+/** What each key does while held: turn left, go forward, go right, rise. */
+const KEYS: Partial<Record<string, [number, number, number, number]>> = { w: [0, 1, 0, 0], s: [0, -1, 0, 0], a: [0, 0, -1, 0], d: [0, 0, 1, 0], e: [0, 0, 0, 1], q: [0, 0, 0, -1], arrowup: [0, 1, 0, 0], arrowdown: [0, -1, 0, 0], arrowleft: [1, 0, 0, 0], arrowright: [-1, 0, 0, 0] };
+/** Where the camera itself may be: x, z, and the highest it goes. The mountains are as high as they are because of these numbers (tests/valleyMountains.test.ts). */
+export const ROOM = { x: [-400, 760], z: [-180, 225], top: 45 } as const;
+/** The lowest the camera goes: a person's height above the ground or water. */
+const floor = (x: number, z: number) => Math.max(height(x, z), WATER) + 1.7;
 export class Gaze {
-  private trip?: { from: { x: number; z: number; far: number; face: number }; to: { x: number; z: number; far: number }; t: number; long: number; next?: Seen };
-  /** What the camera looks at now. */
+  private trip?: { from: { eye: THREE.Vector3; face: number; dip: number }; to: { eye: THREE.Vector3; dip: number }; t: number; long: number };
+  /** What the camera looks at now: a spot ahead of it, nearer the lower it is, so that trees give way only close by when it is among them. */
   readonly aim = new V3();
   readonly camera = new THREE.PerspectiveCamera(32, 1, 0.3, 900);
-  x = 6; z = -4; far = 74; // the wanted view
-  /** Which way it is turned, in radians: 0 looks north, as every place was laid out to be seen; less is to the right. */
-  face = 0; private held = new Map<string, [turn: number, go: number]>(); private spin = 0; private rise?: number;
+  /** Where the camera is to be; `at` follows it smoothly. */
+  readonly eye = new V3(); private at = new V3();
+  /** Which way it is turned, in radians: 0 looks north, as every place was laid out to be seen; less is to the right. `dip`: how far down it looks. */
+  face = 0; dip = 0; private held = new Map<string, NonNullable<(typeof KEYS)[string]>>(); private fast = false; private spin = 0; private rise?: number;
   target?: Seen; onTarget: (t?: Seen) => void = () => {};
-  private at = { x: 6, z: -4, far: 74 }; private near = 0; private wish = 0; private from?: Seen; private turn = 0; private aimTurn = 0; private checked = 0; private spot = new V3(); private close = 11.5; private reach = 11.5; private aimReach = 11.5; // metres: wished, now, and the most there is room for
+  private near = 0; private turn = 0; private over = 0; /* how far above a followed animal it has been raised, in radians */ private aimTurn = 0; private checked = 0; private spot = new V3(); private close = 11.5; private reach = 11.5; private aimReach = 11.5; // metres: wished, now, and the most there is room for
   constructor(private el: HTMLElement, private herd: () => Seen[], signal?: AbortSignal) {
-    el.tabIndex = 0; let down: { x: number; y: number; moved: boolean } | undefined;
-    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, moved: false }; el.setPointerCapture(e.pointerId); });
+    el.tabIndex = 0; const doc = el.ownerDocument, locked = () => doc.pointerLockElement === el, free = () => { if (locked()) doc.exitPointerLock(); }; let down: { x: number; y: number; moved: boolean } | undefined;
+    const centre = () => { const b = el.getBoundingClientRect(); return this.pick(b.left + b.width / 2, b.top + b.height / 2); };
+    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, moved: false }; if (!locked()) el.setPointerCapture(e.pointerId); });
     el.addEventListener('pointermove', (e) => {
+      if (locked()) { this.turnBy(clamp(e.movementX, -300, 300) * 0.0018, clamp(e.movementY, -300, 300) * 0.0018); /* browsers now and then report one huge jump */ el.parentElement?.classList.toggle('on-animal', !!centre()); return; }
       if (!down) { el.style.cursor = this.pick(e.clientX, e.clientY) ? 'pointer' : ''; return; }
-      const dx = e.clientX - down.x, dy = e.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < 5) return; down = { x: e.clientX, y: e.clientY, moved: true };
-      if (this.target) { this.swing(-dx * 0.004); return; }
-      const m = (2 * this.at.far * Math.tan(this.camera.fov * D / 2)) / el.clientHeight; this.pan(-dx * m, (-dy * m) / Math.sin(this.tilt(this.at.far)));
+      const dx = e.clientX - down.x, dy = e.clientY - down.y; if (!down.moved && Math.hypot(dx, dy) < 5) return; down = { x: e.clientX, y: e.clientY, moved: true }; this.turnBy(dx * 0.0028, dy * 0.0028);
     });
-    el.addEventListener('pointerup', (e) => { if (down && !down.moved) { const hit = this.pick(e.clientX, e.clientY); if (hit) this.look(hit); } down = undefined; });
+    // a click on an animal follows it, and gives the pointer back for its card; on anything else it takes the pointer, so that moving the mouse is enough to look round
+    el.addEventListener('pointerup', (e) => { if (down && !down.moved) { const hit = locked() ? centre() : this.pick(e.clientX, e.clientY); if (hit) { this.look(hit); free(); } else if (!locked() && e.pointerType === 'mouse') void Promise.resolve(el.requestPointerLock?.()).catch(() => {}); /* refused: dragging still looks round */ } down = undefined; });
     el.addEventListener('pointercancel', () => { down = undefined; });
+    doc.addEventListener('pointerlockchange', () => { down = undefined; el.parentElement?.classList.toggle('looking', locked()); }, { signal });
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -80, 80) * 0.0025)); }, { passive: false });
-    el.ownerDocument.addEventListener('keydown', (e) => { // the whole page, so keys still work after a button has been clicked
-      const on = e.target as Element; if (e.metaKey) this.held.clear(); /* a Mac sends no key-up for a letter let go while Command is down */ if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || on.closest?.('input, textarea, select, [contenteditable]') || el.ownerDocument.querySelector('[role=dialog]') || (e.key === 'Enter' && on.closest?.('button, a, summary'))) return;
-      const step = this.far * 0.08, k = e.key, way = TURNS[k.toLowerCase()], go = GOES[k.toLowerCase()]; if (k === 'Escape') this.look(); else if (way) { if (!this.held.has(e.code)) this.spin = way; /* at once, so that the quickest tap still turns it a little */ this.held.set(e.code, [way, 0]); } else if (go) { if (!this.held.has(e.code)) this.pan(0, go * step); this.held.set(e.code, [0, go]); }
-      else if (k === '+' || k === '=') this.zoom(0.88); else if (k === '-') this.zoom(1.14); else if (STOPS[+k - 1]) this.go(+k - 1); else if (k === 'Enter') { const h = this.herd(); if (!h.length) return; const far = (a: Seen) => Math.hypot(a.walker.x - this.x, a.walker.z - this.z); this.look(this.target ? h[(h.indexOf(this.target) + 1) % h.length] : h.reduce((a, b) => (far(b) < far(a) ? b : a))); } else return; e.preventDefault();
+    doc.addEventListener('keydown', (e) => { // the whole page, so keys still work after a button has been clicked
+      const on = e.target as Element; this.fast = e.shiftKey; if (e.metaKey) { this.held.clear(); free(); } /* a Mac sends no key-up for a letter let go while Command is down */ if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || on.closest?.('input, textarea, select, [contenteditable]') || doc.querySelector('[role=dialog]') || (e.key === 'Enter' && on.closest?.('button, a, summary'))) return;
+      const k = e.key, way = KEYS[k.toLowerCase()]; if (k === 'Escape') this.look(); else if (way) { if (!this.held.has(e.code)) { this.held.set(e.code, way); if (way[0]) this.spin = way[0]; else this.move(way, 0.05); } } // a little at once, so that the quickest tap still counts
+      else if (k === '+' || k === '=') this.zoom(0.88); else if (k === '-') this.zoom(1.14); else if (STOPS[+k - 1]) this.go(+k - 1); else if (k === 'Enter') { const h = this.herd(); if (!h.length) return; const far = (a: Seen) => Math.hypot(a.walker.x - this.aim.x, a.walker.z - this.aim.z); this.look(this.target ? h[(h.indexOf(this.target) + 1) % h.length] : h.reduce((a, b) => (far(b) < far(a) ? b : a))); free(); } else if (k !== 'Shift') return; e.preventDefault();
     }, { signal });
-    el.ownerDocument.addEventListener('keyup', (e) => { this.held.delete(e.code); }, { signal }); el.ownerDocument.defaultView?.addEventListener('blur', () => this.held.clear(), { signal });
+    doc.addEventListener('keyup', (e) => { this.fast = e.shiftKey; this.held.delete(e.code); }, { signal }); doc.defaultView?.addEventListener('blur', () => this.held.clear(), { signal });
   }
-  /** Turn round what it looks at. A close look turns too, and then keeps to that side. */
+  /** Look to the right and down, by so many radians. The camera stays where it is, or goes round the animal it follows. */
+  turnBy(right: number, down: number) { if (this.target) { this.swing(-right); this.over = clamp(this.over + down, 0, 1.1); } else { this.trip = undefined; this.face -= right; this.dip = clamp(this.dip + down, -1, 1.4); } }
+  /** A close look turns too, and then keeps to that side. */
   private swing(a: number) { this.trip = undefined; this.face += a; this.turn += a; this.aimTurn += a; this.checked = performance.now() + 6000; }
-  private tilt(far: number, x = this.at.x, z = this.at.z) { const l = limits(x, z); return lerp(l.low, l.high, smooth(24, 92, far)) * D; }
-  private keep() { const l = limits(this.x, this.z); this.x = l.x; this.z = clamp(this.z, l.z0, l.z1); this.far = clamp(this.far, l.near, l.far); }
+  private tilt(far: number, x: number, z: number) { const l = limits(x, z); return lerp(l.low, l.high, smooth(24, 92, far)) * D; }
+  /** Where the camera stands to look at a spot from `far` metres. */
+  private from(o: { x: number; z: number; far: number }, turn = 0) { const t = this.tilt(o.far, o.x, o.z), flat = Math.cos(t) * o.far, y = Math.sin(t) * o.far; return { eye: new V3(o.x + Math.sin(turn) * flat, y, o.z + Math.cos(turn) * flat), dip: Math.atan2(y - 0.8, flat) }; }
+  private keep() { const e = this.eye; e.x = clamp(e.x, ...ROOM.x); e.z = clamp(e.z, ...ROOM.z); e.y = clamp(e.y, WATER + 1.7, ROOM.top); }
+  /** Go the way of these keys for `s` seconds: faster from high up, and with Shift. It leaves an animal it was following. */
+  private move([, go, side, up]: number[], s: number) {
+    this.look(); this.trip = undefined; const e = this.eye, low = floor(e.x, e.z), v = ((7 + 0.9 * Math.max(0, e.y - low)) * (this.fast ? 2.5 : 1) * s) / Math.max(1, Math.hypot(go, side)), c = Math.cos(this.face), n = Math.sin(this.face);
+    e.x += (side * c - go * n) * v; e.z -= (side * n + go * c) * v; if (up) e.y = Math.max(e.y, low) + up * v * 0.6; this.keep();
+  }
   /** Of a place with room to roam, the view that shows the most animals large enough to see what they do. Tried round each of them from three distances; the place itself wins a draw. Never aimed further out than the place is, or the Coast would be all sea. */
   liveliest(s: (typeof STOPS)[number]) {
     const { roam } = s, all = this.herd(); if (!roam) return s; const c = new THREE.PerspectiveCamera(this.camera.fov, this.camera.aspect), p = new V3(); let best = { x: s.x, z: s.z, far: s.far }, most = -1;
@@ -59,14 +76,17 @@ export class Gaze {
   /** Glide to a place on the list: up a little, across, and down. */
   go(stop: number) { this.travel(this.liveliest(STOPS[stop])); }
   /** The same to anywhere, as near as the camera may go. */
-  travel(to: { x: number; z: number; far: number }) { const l = limits(to.x, to.z), s = { x: l.x, z: clamp(to.z, l.z0, l.z1), far: clamp(to.far, l.near, l.far) }; this.look(); this.spin = 0; /* or the end of a turn would cancel the trip */ const lap = Math.PI * 2 * Math.round(this.face / (Math.PI * 2)); this.face -= lap; this.turn -= lap; this.aimTurn -= lap; /* back to north the short way */ const from = { ...this.at, face: this.face }, d = Math.hypot(s.x - from.x, s.z - from.z); this.trip = { from, to: { x: s.x, z: s.z, far: s.far }, t: 0, long: clamp(1.6 + d / 90, 1.8, 7) }; }
-  /** Metres to the right and towards the viewer, whichever way it is turned. */
-  pan(dx: number, dz: number) { if (this.target) return; this.trip = undefined; const c = Math.cos(this.face), s = Math.sin(this.face); this.x += dx * c + dz * s; this.z += dz * c - dx * s; this.keep(); }
-  zoom(k: number) { if (this.target) { const l = this.room(this.target); this.close = clamp(this.close * k, l[0], l[1]); this.aimReach = this.close; } else { this.trip = undefined; this.far *= k; this.keep(); } }
-  private eye(s: Seen) { const k = STANDINS[s.kind]; return !k ? 1.55 : s.y! > 0 && s.walker.speed > 1 ? k.view?.[1] ?? 0 : k.view?.[1] ?? Math.min(2.4, k.tall * 0.7); } // on the wing it is seen level
+  travel(to: { x: number; z: number; far: number }) {
+    const l = limits(to.x, to.z), s = this.from({ x: l.x, z: clamp(to.z, l.z0, l.z1), far: clamp(to.far, l.near, l.far) }); this.look(); this.spin = 0; /* or the end of a turn would cancel the trip */ this.face -= Math.PI * 2 * Math.round(this.face / (Math.PI * 2)); /* back to north the short way */
+    this.trip = { from: { eye: this.at.clone(), face: this.face, dip: this.dip }, to: s, t: 0, long: clamp(1.6 + this.at.distanceTo(s.eye) / 90, 1.8, 7) };
+  }
+  /** Nearer to or further from what is ahead: less than 1 is nearer. */
+  zoom(k: number) { if (this.target) { const l = this.room(this.target); this.close = clamp(this.close * k, l[0], l[1]); this.aimReach = this.close; } else { this.trip = undefined; this.eye.addScaledVector(this.ahead(), -Math.log(k) * Math.max(8, this.aim.distanceTo(this.at))); this.keep(); } }
+  private ahead() { const c = Math.cos(this.dip); return new V3(-Math.sin(this.face) * c, -Math.sin(this.dip), -Math.cos(this.face) * c); }
+  private level(s: Seen) { const k = STANDINS[s.kind]; return !k ? 1.55 : s.y! > 0 && s.walker.speed > 1 ? k.view?.[1] ?? 0 : k.view?.[1] ?? Math.min(2.4, k.tall * 0.7); } // on the wing it is seen level
   /** Nearest and furthest the close view goes for an animal of this size. */
   private room(s: Seen): [number, number] { const k = STANDINS[s.kind]; if (!k) return [7.5, 17]; const l = k.view?.[0] ?? Math.max(k.front + k.back, s.y! > 0 ? k.wide * (s.walker.speed > 3 ? 2 : 1.5) : 0), m = clamp(1.4 / this.camera.aspect, 1, 1.8); return [clamp(l * 0.9, 2.2, 17) * m, clamp(l * 1.7, 5, 34) * m]; } // further back in a narrow window
-  look(t?: Seen) { if (t === this.target) return; this.trip = undefined; if (t && STANDINS[t.kind] || this.close > 17 || this.close < 7.5) { const l = this.room(t ?? this.target!); this.close = clamp(t ? (l[0] + l[1]) / 2 : 11.5, l[0], l[1]); } if (!t && this.target) { this.x = this.target.walker.x; this.z = this.target.walker.z; this.far = Math.min(this.far, 48); this.keep(); this.at = { x: this.x, z: this.z, far: this.far }; } this.from = t && this.target ? undefined : (t ?? this.target); if (t && this.near < 0.05) { this.aimTurn = clamp(this.aimTurn, this.face - 0.9, this.face + 0.9); this.turn = this.aimTurn = this.clearest(t); this.reach = this.aimReach; this.spot.set(this.mid(t)[0], this.eye(t), this.mid(t)[1]); } this.target = t; if (t) this.from = t; this.wish = t ? 1 : 0; this.onTarget(t); }
+  look(t?: Seen) { if (t === this.target) return; this.trip = undefined; if (t && STANDINS[t.kind] || this.close > 17 || this.close < 7.5) { const l = this.room(t ?? this.target!); this.close = clamp(t ? (l[0] + l[1]) / 2 : 11.5, l[0], l[1]); } if (!t) { const d = this.camera.getWorldDirection(new V3()); this.eye.copy(this.camera.position); this.at.copy(this.eye); this.face = Math.atan2(-d.x, -d.z); this.dip = -Math.asin(clamp(d.y, -1, 1)); this.near = 0; this.rise = undefined; } /* free again, just where it is */ else if (!this.target) { this.over = 0; this.aimTurn = clamp(this.aimTurn, this.face - 0.9, this.face + 0.9); this.turn = this.aimTurn = this.clearest(t); this.reach = this.aimReach; this.spot.set(this.mid(t)[0], this.level(t), this.mid(t)[1]); } this.target = t; this.onTarget(t); }
   private mid(s: Seen): P { const k = STANDINS[s.kind], f = k ? (k.front - Math.min(k.back, k.front * 1.3)) / 2 : s.kind === 'baryonyx' ? 0.7 : 1.3; return [s.walker.x + Math.cos(s.walker.h) * f, s.walker.z - Math.sin(s.walker.h) * f]; }
   /** `px`, `py`: a place in the window. An event's own offsetX is wrong when the browser is zoomed. */
   pick(px: number, py: number) {
@@ -89,26 +109,20 @@ export class Gaze {
   }
   /** `real`: seconds since the last picture, for keys held down, when `dt` is made long to skip the glides. */
   step(dt: number, real = dt) {
-    let way = 0, go = 0; for (const [a, b] of this.held.values()) { way += a; go += b; } if (go) this.pan(0, clamp(go, -1, 1) * this.far * real * 0.8); this.spin += (clamp(way, -1, 1) - this.spin) * (1 - Math.exp(-real * 10)); if (Math.abs(this.spin) > 0.002) this.swing(this.spin * real * 1.1); else this.spin = 0;
-    const k = 1 - Math.exp(-dt * 9), a = this.at, j = this.trip;
-    if (j) { j.t = Math.min(1, j.t + dt / j.long); const u = smooth(0, 1, j.t), up = Math.sin(j.t * Math.PI) * Math.min(1, j.long / 5); this.x = a.x = lerp(j.from.x, j.to.x, u); this.z = a.z = lerp(j.from.z, j.to.z, u); this.far = a.far = lerp(lerp(j.from.far, j.to.far, u), 96, up * 0.75); this.face = lerp(j.from.face, 0, u); if (j.t === 1) this.trip = undefined; }
-    a.x += (this.x - a.x) * k; a.z += (this.z - a.z) * k; a.far += (this.far - a.far) * k;
-    this.near = clamp(this.near + Math.sign(this.wish - this.near) * dt / 2.6, 0, 1); if (Math.abs(this.wish - this.near) < dt / 2.6) this.near = this.wish;
-    const t = this.tilt(a.far), flat = Math.cos(t) * a.far, eye = new V3(a.x + Math.sin(this.face) * flat, Math.sin(t) * a.far, a.z + Math.cos(this.face) * flat), aim = new V3(a.x, 0.8, a.z), c = this.camera;
-    if (this.near > 0 && this.from) {
-      const now = performance.now(); if (this.target && now > this.checked) { this.checked = now + 700; const w = this.clearest(this.target); if (Math.abs(w - this.aimTurn) > 0.15) this.aimTurn = w; }
-      this.turn += (this.aimTurn - this.turn) * (1 - Math.exp(-dt * 0.9)); this.reach += (this.aimReach - this.reach) * (1 - Math.exp(-dt * 1.6)); const [x, z] = this.mid(this.from), q = 1 - Math.exp(-dt * (this.from.walker.speed > 3 ? 14 : 3)); this.spot.x += (x - this.spot.x) * q; this.spot.z += (z - this.spot.z) * q;
-      const e = this.near, u = e * e * e * (e * (e * 6 - 15) + 10), w = this.from.walker, lift = (this.from.y ?? 0) + w.base + w.air * (this.from.y! > 0 ? 1 : 0.6), /* half-way up with a leap, so that it still looks like one */ low = new V3(this.spot.x + Math.sin(this.turn) * this.reach, Math.min(2.3, 0.75 + this.spot.y) + (lift < 0 ? Math.max(0, this.reach - 7) * 0.55 : (this.reach - 7) * 0.05) + Math.max(0, lift), this.spot.z + Math.cos(this.turn) * this.reach); // about the animal's own eye height, and never under water
-      eye.lerp(low, u); eye.y = lerp(Math.sin(t) * a.far, low.y, smooth(0, 1, 1 - (1 - u) ** 1.35)); aim.lerp(new V3(this.spot.x, this.spot.y + lift, this.spot.z), smooth(0, 0.8, u));
+    const keys = [0, 0, 0, 0]; for (const k of this.held.values()) k.forEach((v, i) => { keys[i] = clamp(keys[i] + v, -1, 1); }); if (keys[1] || keys[2] || keys[3]) this.move(keys, real); this.spin += (keys[0] - this.spin) * (1 - Math.exp(-real * 10)); if (Math.abs(this.spin) > 0.002) { if (this.target) this.swing(this.spin * real * 1.1); else this.turnBy(-this.spin * real * 1.1, 0); } else this.spin = 0;
+    const a = this.at, j = this.trip, c = this.camera;
+    if (j) { j.t = Math.min(1, j.t + dt / j.long); const u = smooth(0, 1, j.t); this.eye.lerpVectors(j.from.eye, j.to.eye, u); this.eye.y += Math.sin(j.t * Math.PI) * Math.min(1, j.long / 5) * 12; a.copy(this.eye); this.face = lerp(j.from.face, 0, u); this.dip = lerp(j.from.dip, j.to.dip, u); if (j.t === 1) this.trip = undefined; }
+    a.lerp(this.eye, 1 - Math.exp(-dt * 9));
+    const low = Math.max(floor(a.x, a.z), floor(this.eye.x, this.eye.z)); this.rise = this.rise === undefined ? low : this.rise + (low - this.rise) * (1 - Math.exp(-dt * 5)); // over rock and hills it rises smoothly, and comes down again behind them
+    const eye = new V3(a.x, Math.max(a.y, this.rise, floor(a.x, a.z) - 1.1), a.z), slope = Math.tan(this.dip), high = Math.max(1, eye.y - floor(a.x, a.z) + 1.7), flat = clamp(slope > 0 ? (eye.y - 0.8) / slope : Infinity, 4, Math.min(125, high * 5.2)), aim = eye.clone().addScaledVector(this.ahead(), flat / Math.cos(this.dip));
+    if (this.target) {
+      const t = this.target, now = performance.now(); this.near = Math.min(1, this.near + dt / 2.6); if (now > this.checked) { this.checked = now + 700; const w = this.clearest(t); if (Math.abs(w - this.aimTurn) > 0.15) this.aimTurn = w; }
+      this.turn += (this.aimTurn - this.turn) * (1 - Math.exp(-dt * 0.9)); this.reach += (this.aimReach - this.reach) * (1 - Math.exp(-dt * 1.6)); const [x, z] = this.mid(t), q = 1 - Math.exp(-dt * (t.walker.speed > 3 ? 14 : 3)); this.spot.x += (x - this.spot.x) * q; this.spot.z += (z - this.spot.z) * q;
+      const e = this.near, u = e * e * e * (e * (e * 6 - 15) + 10), w = t.walker, lift = (t.y ?? 0) + w.base + w.air * (t.y! > 0 ? 1 : 0.6), /* half-way up with a leap, so that it still looks like one */ out = this.reach * Math.cos(this.over), by = new V3(this.spot.x + Math.sin(this.turn) * out, Math.min(2.3, 0.75 + this.spot.y) + (lift < 0 ? Math.max(0, this.reach - 7) * 0.55 : (this.reach - 7) * 0.05) + Math.max(0, lift) + this.reach * Math.sin(this.over), this.spot.z + Math.cos(this.turn) * out), { y } = eye; // about the animal's own eye height, and never under water
+      eye.lerp(by, u); eye.y = lerp(y, by.y, smooth(0, 1, 1 - (1 - u) ** 1.35)); aim.lerp(new V3(this.spot.x, this.spot.y + lift, this.spot.z), smooth(0, 0.8, u)); eye.y = Math.max(eye.y, height(eye.x, eye.z) + 0.5);
     }
-    const off = smooth(0, 0.12, 1 - Math.cos(this.face)); let up = 0; // facing north nothing is ever in the way
-    if (off) { // turned, rock may stand under it or hide what it looks at: it rises to see over
-      for (let i = 3; i <= 11; i++) { const f = i / 10, h = height(lerp(aim.x, eye.x, f), lerp(aim.z, eye.z, f)) + 2; up = Math.max(up, aim.y + (h - aim.y) / f - eye.y); }
-      up = Math.min(up, a.far) * off * (1 - smooth(0, 0.8, this.near));
-    }
-    this.rise = this.rise === undefined ? up : this.rise + (up - this.rise) * (1 - Math.exp(-dt * 5)); eye.y += this.rise; if (off) eye.y = Math.max(eye.y, height(eye.x, eye.z) + 0.5 * off);
     c.position.copy(eye); this.aim.copy(aim); c.lookAt(aim); c.updateMatrixWorld();
   }
   /** Jump, no glide: for pictures. */
-  set(o: { x?: number; z?: number; far?: number; target?: Seen; turn?: number; close?: number }) { this.rise = undefined; if (o.target) { this.look(o.target); this.close = o.close ?? (STANDINS[o.target.kind] ? this.close : 11.5); this.reach = this.aimReach = this.close; this.near = 1; const [x, z] = this.mid(o.target); this.spot.set(x, this.eye(o.target), z); if (o.turn !== undefined) { this.turn = this.aimTurn = o.turn; this.reach = this.aimReach = this.close; this.checked = Infinity; } } else { this.look(); this.trip = undefined; this.face = o.turn ?? 0; this.spin = 0; this.near = this.wish = 0; this.x = this.at.x = o.x ?? 6; this.z = this.at.z = o.z ?? -4; this.far = this.at.far = o.far ?? 74; } }
+  set(o: { x?: number; z?: number; far?: number; target?: Seen; turn?: number; close?: number }) { this.rise = undefined; if (o.target) { this.look(o.target); this.close = o.close ?? (STANDINS[o.target.kind] ? this.close : 11.5); this.reach = this.aimReach = this.close; this.near = 1; const [x, z] = this.mid(o.target); this.spot.set(x, this.level(o.target), z); if (o.turn !== undefined) { this.turn = this.aimTurn = o.turn; this.reach = this.aimReach = this.close; this.checked = Infinity; } } else { this.look(); this.trip = undefined; this.face = o.turn ?? 0; this.spin = 0; const { eye, dip } = this.from({ x: o.x ?? 6, z: o.z ?? -4, far: o.far ?? 74 }, this.face); this.eye.copy(eye); this.at.copy(eye); this.dip = dip; } }
 }

@@ -1045,8 +1045,9 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .app-main:has(.valley-page) { display: flex; flex-direction: column; height: 100dvh; } /* so it fills what the demo banner leaves */
 .valley-page { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--bg); }
 .valley-host { position: absolute; inset: 0; }
-.valley-host canvas { display: block; touch-action: none; cursor: grab; }
-.valley-host canvas:active { cursor: grabbing; }
+.valley-host canvas { display: block; touch-action: none; }
+.valley-host.looking::after { content: ''; position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); pointer-events: none; } /* what a click would follow while the pointer is hidden */
+.valley-host.looking.on-animal::after { transform: scale(2); }
 .valley-host canvas:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .valley-cover { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--bg); transition: opacity 0.3s, visibility 0.3s; }
 .valley-cover.gone { opacity: 0; visibility: hidden; }
@@ -1068,6 +1069,7 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .valley-pick-line .btn { white-space: nowrap; }
 .valley-pick-line > span { color: var(--muted); font-size: var(--fs-footnote); }
 .valley-controls { bottom: 16px; left: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px; }
+.valley-controls > span { padding: 0 6px; color: var(--muted); }
 .valley-controls [aria-pressed='true'] { background: var(--fill); font-weight: 600; }
 .valley-panel { top: 16px; right: 16px; width: 300px; max-height: calc(100% - 32px); padding: 16px; overflow: auto; }
 .valley-panel h2, .valley-dialog h2, .valley-plain h2 { margin: 0 36px 4px 0; font: 400 22px/1.25 var(--font-serif); }
