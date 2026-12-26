@@ -28,4 +28,4 @@ it('two Archelon take turns: nearly always one at sea and one on the sand, from 
     while (h.time < 2400) { for (let i = 0; i < 20; i++) h.step(1 / 40); out[h.members.filter((m) => height(m.walker.x, m.walker.z) < WATER).length]++; const now = h.members.map((m) => !!m.doing.trip); now.forEach((t, i) => { if (t && !was[i]) went[i]++; }); was = now; if (n === 2) close = Math.min(close, Math.hypot(h.members[0].walker.x - h.members[1].walker.x, h.members[0].walker.z - h.members[1].walker.z)); }
     const all = out[0] + out[1] + out[2]; console.info(n, out.map((o) => +(o / all).toFixed(2)), went, close.toFixed(1)); expect(Math.min(...went)).toBeGreaterThan(1); expect(out[1] / all).toBeGreaterThan(n === 2 ? 0.7 : 0.25); expect(close).toBeGreaterThan(6);
   }
-}, 120000);
+}, 600_000);

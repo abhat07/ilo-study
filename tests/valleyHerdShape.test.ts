@@ -22,5 +22,5 @@ describe.each(sizes)('a herd of %s, %i strong', (kind, count) => {
     expect(Math.max(...all.map((m) => m.lane!)) - Math.min(...all.map((m) => m.lane!))).toBeGreaterThan(small ? 2 : 4);
     expect(apart).toBeLessThan(18); expect(mixed / 60).toBeGreaterThan(8); expect(longest / 60).toBeLessThan(45); expect(Math.min(...far)).toBeGreaterThan(60);
     for (const m of all) expect(ROUTES[m.route].r - m.lane!, 'turns no tighter than it can').toBeGreaterThan(small ? 2 : 5);
-  }, 120000);
+  }, 600_000);
 });

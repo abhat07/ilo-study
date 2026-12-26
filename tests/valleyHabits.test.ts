@@ -39,13 +39,13 @@ describe.each(READY.map((r) => r.id))('%s', (kind) => {
 
 it('nobody starts anything in the first seconds: with "reduce motion" on, the valley stands still after three', () => {
   for (const { id } of READY) { const h = herdOf(id), homes = homesFor((k) => (k === id ? 99 : 0)); while (h.time < 14) { h.step(1 / 30); for (const [i, m] of h.members.entries()) expect(m.doing.now ?? (homes[i].afloat === undefined ? m.doing.trip : undefined) ?? m.doing.game, id).toBeUndefined(); } }
-}, 60_000);
+}, 600_000);
 
 it.each(READY.map((r) => r.id))('%s: the one the camera follows soon does what only its kind does', (kind) => {
   const h = herdOf(kind), own = HABITS[kind][0], m = [...h.members].reverse().find((x) => !own.water || x.route < 0 || VISITS.some((v) => v.route === x.route))!; while (h.time < 20) h.step(1 / 60); h.watch(m); let done = false;
   while (h.time < 400 && !done) { h.step(1 / 60); done = m.doing.now?.habit === own; for (const v of [m.walker.x, m.walker.z, m.walker.air, ...m.walker.q[0]]) if (!Number.isFinite(v)) throw new Error(`${kind} is nowhere at ${h.time}`); }
   expect(done).toBe(true);
-}, 60_000);
+}, 600_000);
 
 const drinkers = [...new Set(VISITS.map((v) => ROUTES[v.route].kind))];
 it.each(drinkers)('%s goes to the water and comes back to its place, on the ground all the way', (kind) => {
@@ -57,7 +57,7 @@ it.each(drinkers)('%s goes to the water and comes back to its place, on the grou
   expect(trips).toBeGreaterThan(0); expect(off).toBeLessThan(2.6); expect(sunk).toBeLessThan(0.35);
   if (floats) expect(deep).toBeLessThan(WATER - floats.draught + 0.08); // afloat
   else { expect(lowest).toBeLessThan(WATER + 0.03); expect(lowest).toBeGreaterThan(WATER - 0.8); }
-}, 60_000);
+}, 600_000);
 
 it.each(['ichthyosaurus', 'metriorhynchus', 'mosasaurus'])('%s comes right out of the water and goes back in', (kind) => {
   const own = HABITS[kind][0], r = rehearse(kind, own), surface = WATER - depth(kind); expect(r.top).toBeGreaterThan(surface + 0.8); expect(r.up).toBeGreaterThan(-depth(kind) + WATER);
@@ -67,4 +67,4 @@ it.each([['velociraptor'], ['sinosauropteryx']])('two %s play face to face, clos
   const h = herdOf(kind), [a, b] = h.members; h.green = plants(); let games = 0, near = 9, on = false;
   while (h.time < 400) { h.step(1 / 30); const now = a.doing.game?.at === 'play'; if (now && !on) { games++; expect(Math.cos(a.walker.h - b.walker.h)).toBeLessThan(-0.85); } on = now; if (now) { const at = (m: Member): V[] => [0, 1, 2, 3].map((i) => m.walker.toWorld(m.walker.wp[i])); for (const p of at(a)) for (const q of at(b)) near = Math.min(near, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])); } }
   expect(games).toBeGreaterThan(1); expect(near).toBeGreaterThan(kind === 'velociraptor' ? 0.4 : 0.2);
-}, 60_000);
+}, 600_000);

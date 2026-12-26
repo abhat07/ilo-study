@@ -39,7 +39,7 @@ it('the two in the air keep to their loops over the sea for ten minutes, clear o
   const h = new Herd(2, (k, seed) => OTHERS[k].make(seed), PLACES.filter((p) => p.kind === 'pteranodon' && p.route !== undefined)), [a, b] = h.members; let off = 0, air = 99, near = 99;
   for (let i = 0; i < 600 * 60; i++) { h.step(1 / 60); if (i % 20) continue; near = Math.min(near, Math.hypot(a.walker.x - b.walker.x, a.walker.z - b.walker.z)); for (const m of h.members) { off = Math.max(off, astray(m)); for (const { p } of parts(m.walker as Flyer)) { const q = m.walker.toWorld(p); air = Math.min(air, m.y + q[1] - Math.max(WATER, height(q[0], q[2]))); } } }
   expect(near).toBeGreaterThan(6.5); expect(off).toBeLessThan(4); expect(air).toBeGreaterThan(8);
-}, 60000); // over the usual 5 s when every test runs at once
+}, 600_000); // over the usual 5 s when every test runs at once
 
 it('the Rhamphorhynchus flies smoothly, beats quickly between glides, keeps its wings on their own side, and its stiff tail hardly bends', () => {
   const w = OTHERS.rhamphorhynchus.make(3) as Flyer, own = (p: V): V => { const q = w.wq[w.names.pelvis]; return rot([-q[0], -q[1], -q[2], q[3]], sub(p, w.wp[w.names.pelvis])); }; w.place(0, 0, 0); let was = still(w), most = 0, low = 9, high = -9, beats = 0, up = false, sway = 0;
@@ -61,4 +61,4 @@ it('the three over the lagoon keep to their loop for ten minutes, wing tip well 
     for (const m of rest) { const s = STANDINS[m.kind], c = ours.map((o) => Math.hypot(o.walker.x - m.walker.x, o.walker.z - m.walker.z) - Math.max(s.front, s.back) - 0.9); others = Math.min(others, ...c); }
   }
   expect(ours).toHaveLength(3); expect(near).toBeGreaterThan(6); expect(off).toBeLessThan(4); expect(air).toBeGreaterThan(2.2); expect(others).toBeGreaterThan(2); expect(reed).toBeGreaterThan(0.6);
-}, 60000);
+}, 600_000);

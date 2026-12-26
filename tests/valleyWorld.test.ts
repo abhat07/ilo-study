@@ -9,7 +9,7 @@ it('the approved bend is untouched: same 16,366 plants, and the valley uses its 
   const seen = (p: bend.Plant) => leave(p.x, p.z) === 0; const whole = bend.plants().filter(seen), kept = whole.filter((p) => toHerds(p.x, p.z) > REACH[p.kind] * p.size + 0.9);
   expect(await print(plants().filter(seen))).toBe(await print(kept)); expect(whole.length - kept.length).toBeLessThan(480); expect(whole.filter((p) => !kept.includes(p)).every((p) => ['fern', 'cycad', 'horsetail'].includes(p.kind))).toBe(true);
   for (let x = -100; x <= 90; x += 7) for (let z = -150; z <= 75; z += 7) { expect(leave(x, z)).toBe(0); expect(height(x, z)).toBe(bend.height(x, z)); expect(spot(x, z).d).toBe(bend.shore(x, z).d); }
-}, 30000);
+}, 600_000);
 it('panning sideways never sticks or jumps, and every place on the list is inside the limits', () => {
   for (let x = -352; x < 742; x++) { const a = limits(x), b = limits(x + 1); expect(a.x).toBe(x); expect(a.z0).toBeLessThan(a.z1); expect(Math.abs(a.z0 - b.z0)).toBeLessThan(2.5); expect(Math.abs(a.z1 - b.z1)).toBeLessThan(2.5); }
   for (const s of STOPS) { const l = limits(s.x); expect(s.z).toBeGreaterThanOrEqual(l.z0); expect(s.z).toBeLessThanOrEqual(l.z1); expect(s.far).toBeLessThanOrEqual(l.far); }

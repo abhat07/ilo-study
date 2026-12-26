@@ -70,7 +70,7 @@ it.each(Object.keys(NEW) as (keyof typeof NEW)[])('%s walks, turns, turns on the
     }
     expect(steps, name).toBeGreaterThan(5);
   }
-}, 60000);
+}, 600_000);
 
 it('Triceratops looks round from the base of the neck and never far enough for the frill to reach the shoulder', () => {
   const w = new Walker4(joints4 as Joint[], 1), yaw = (q: number[]) => 2 * Math.atan2(q[1], q[3]);

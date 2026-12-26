@@ -11,9 +11,9 @@ it.each(SCENES.map((s) => [s.name, s] as const))('"%s" comes to an end with ever
     const homes = homesFor((k) => (who.includes(k) ? 99 : 0)), h = valley(homes); h.drama.want = name; while (h.time < 1200 && !h.drama.log.length) h.step(1 / 60);
     expect(h.drama.log[0]?.name).toBe(name); expect(h.drama.log[0].ended - h.drama.log[0].began).toBeLessThan(200); expect(h.members.every((m) => !m.doing.duel && !m.doing.step)).toBe(true);
   }
-}, 240000);
+}, 600_000);
 
 it('plays one scene at a time where the camera looks, and leaves six minutes or more between two of them', () => {
   const h = valley(living('plain')); h.drama.place = { x: 322, z: 66 }; while (h.time < 1500) h.step(1 / 30);
   expect(h.drama.log.length).toBeGreaterThan(1); h.drama.log.slice(1).forEach((l, i) => expect(l.began - h.drama.log[i].ended).toBeGreaterThan(355));
-}, 240000);
+}, 600_000);

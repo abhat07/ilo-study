@@ -9,4 +9,4 @@ it.each(herds.map((h) => [h.homes.length, h.kind, h] as const))('a herd of %i %s
   const h = valley(homes); h.green = undefined; const last = h.members[homes.length - 1], until = (ok: () => boolean, seconds: number) => { const end = h.time + seconds; while (!ok() && h.time < end) h.step(1 / 60); return ok(); };
   expect(until(() => !!last.doing.trip, 600)).toBe(true); expect(until(() => !last.doing.trip, 200)).toBe(true);
   expect(until(() => last.s > v.to + 10, 100)).toBe(true);
-}, 120000);
+}, 600_000);

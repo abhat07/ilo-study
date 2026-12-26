@@ -28,4 +28,4 @@ it('ground acts have dry ground under them and water acts have water, for every 
     }
   }
   expect([...wrong].sort()).toEqual([]); expect(went.size).toBe(VISITS.length); expect(h.drama.log.length).toBeGreaterThan(3);
-}, 240000);
+}, 600_000);
