@@ -773,7 +773,7 @@ guesswork from living relatives, as behaviour rarely fossilises. A new kind need
 the tests (`valleyLife.test.ts`, `valleyHomes.test.ts`, `valleyHabits.test.ts`) fail until it has them.
 
 **Looking round** (`gaze.ts`). Hold the left or right arrow, or A or D, to turn the view, all the way round if you like; this
-also turns round an animal you are looking at closely. The up and down arrows move forward and back the way you are facing.
+also turns round an animal you are looking at closely. The up and down arrows, or W and S, move forward and back the way you are facing.
 Drag to move in any direction, and scroll or press + and - to go nearer or further. 1 to 4 and the place buttons go to a place and face north
 again. Enter looks at the nearest animal, then the next; Escape goes back. When turned, the camera rises to see over cliffs.
 

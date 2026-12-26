@@ -1,4 +1,4 @@
-// The camera: a tilted view, moved by dragging, scrolling or the keyboard and turned with the arrow keys or A and D, and a close look that glides down to one animal.
+// The camera: a tilted view, moved by dragging, scrolling or the keyboard and turned with the left and right arrows or A and D, and a close look that glides down to one animal.
 import * as THREE from 'three';
 import { clamp, lerp, smooth, type Mover } from './motion';
 import { bodyOf, height, limits, plants, STANDINS, STOPS, type P, type Plant } from './world';
@@ -11,7 +11,7 @@ let tall: Map<string, Plant[]> | undefined; const BIN = 24;
 function near(x: number, z: number) { if (!tall) { tall = new Map(); for (const p of plants()) if (TALL[p.kind]) { const k = `${Math.floor(p.x / BIN)},${Math.floor(p.z / BIN)}`; if (!tall.has(k)) tall.set(k, []); tall.get(k)!.push(p); } } const out: Plant[] = [], i = Math.floor(x / BIN), j = Math.floor(z / BIN); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) out.push(...(tall.get(`${i + a},${j + b}`) ?? [])); return out; }
 /** Spots along an animal, metres ahead of its hips, that a click may land on: about 1.5 m apart from most of the way down the tail to the head. */
 const along = (kind: string) => { const k = STANDINS[kind]; if (!k) return [-1.6, 0, 1.5, 3]; const a = -k.back * 0.6, b = k.front * 0.9, n = Math.ceil((b - a) / 1.5); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
-const TURNS: Partial<Record<string, number>> = { arrowleft: 1, a: 1, arrowright: -1, d: -1 }; // which way each key turns the view
+const TURNS: Partial<Record<string, number>> = { arrowleft: 1, a: 1, arrowright: -1, d: -1 }, GOES: typeof TURNS = { arrowup: -1, w: -1, arrowdown: 1, s: 1 }; // which way each key turns the view, and moves it: less is forward
 export class Gaze {
   private trip?: { from: { x: number; z: number; far: number; face: number }; to: { x: number; z: number; far: number }; t: number; long: number; next?: Seen };
   /** What the camera looks at now. */
@@ -19,7 +19,7 @@ export class Gaze {
   readonly camera = new THREE.PerspectiveCamera(32, 1, 0.3, 900);
   x = 6; z = -4; far = 74; // the wanted view
   /** Which way it is turned, in radians: 0 looks north, as every place was laid out to be seen; less is to the right. */
-  face = 0; private held = new Map<string, number>(); private spin = 0; private rise?: number;
+  face = 0; private held = new Map<string, [turn: number, go: number]>(); private spin = 0; private rise?: number;
   target?: Seen; onTarget: (t?: Seen) => void = () => {};
   private at = { x: 6, z: -4, far: 74 }; private near = 0; private wish = 0; private from?: Seen; private turn = 0; private aimTurn = 0; private checked = 0; private spot = new V3(); private close = 11.5; private reach = 11.5; private aimReach = 11.5; // metres: wished, now, and the most there is room for
   constructor(private el: HTMLElement, private herd: () => Seen[], signal?: AbortSignal) {
@@ -36,7 +36,7 @@ export class Gaze {
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -80, 80) * 0.0025)); }, { passive: false });
     el.ownerDocument.addEventListener('keydown', (e) => { // the whole page, so keys still work after a button has been clicked
       const on = e.target as Element; if (e.metaKey) this.held.clear(); /* a Mac sends no key-up for a letter let go while Command is down */ if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || on.closest?.('input, textarea, select, [contenteditable]') || el.ownerDocument.querySelector('[role=dialog]') || (e.key === 'Enter' && on.closest?.('button, a, summary'))) return;
-      const step = this.far * 0.08, k = e.key, way = TURNS[k.toLowerCase()]; if (k === 'Escape') this.look(); else if (way) { if (!this.held.has(e.code)) this.spin = way; /* at once, so that the quickest tap still turns it a little */ this.held.set(e.code, way); } else if (k === 'ArrowUp') this.pan(0, -step); else if (k === 'ArrowDown') this.pan(0, step);
+      const step = this.far * 0.08, k = e.key, way = TURNS[k.toLowerCase()], go = GOES[k.toLowerCase()]; if (k === 'Escape') this.look(); else if (way) { if (!this.held.has(e.code)) this.spin = way; /* at once, so that the quickest tap still turns it a little */ this.held.set(e.code, [way, 0]); } else if (go) { if (!this.held.has(e.code)) this.pan(0, go * step); this.held.set(e.code, [0, go]); }
       else if (k === '+' || k === '=') this.zoom(0.88); else if (k === '-') this.zoom(1.14); else if (STOPS[+k - 1]) this.go(+k - 1); else if (k === 'Enter') { const h = this.herd(); if (!h.length) return; const far = (a: Seen) => Math.hypot(a.walker.x - this.x, a.walker.z - this.z); this.look(this.target ? h[(h.indexOf(this.target) + 1) % h.length] : h.reduce((a, b) => (far(b) < far(a) ? b : a))); } else return; e.preventDefault();
     }, { signal });
     el.ownerDocument.addEventListener('keyup', (e) => { this.held.delete(e.code); }, { signal }); el.ownerDocument.defaultView?.addEventListener('blur', () => this.held.clear(), { signal });
@@ -89,7 +89,7 @@ export class Gaze {
   }
   /** `real`: seconds since the last picture, for keys held down, when `dt` is made long to skip the glides. */
   step(dt: number, real = dt) {
-    let way = 0; for (const v of this.held.values()) way += v; this.spin += (clamp(way, -1, 1) - this.spin) * (1 - Math.exp(-real * 10)); if (Math.abs(this.spin) > 0.002) this.swing(this.spin * real * 1.1); else this.spin = 0;
+    let way = 0, go = 0; for (const [a, b] of this.held.values()) { way += a; go += b; } if (go) this.pan(0, clamp(go, -1, 1) * this.far * real * 0.8); this.spin += (clamp(way, -1, 1) - this.spin) * (1 - Math.exp(-real * 10)); if (Math.abs(this.spin) > 0.002) this.swing(this.spin * real * 1.1); else this.spin = 0;
     const k = 1 - Math.exp(-dt * 9), a = this.at, j = this.trip;
     if (j) { j.t = Math.min(1, j.t + dt / j.long); const u = smooth(0, 1, j.t), up = Math.sin(j.t * Math.PI) * Math.min(1, j.long / 5); this.x = a.x = lerp(j.from.x, j.to.x, u); this.z = a.z = lerp(j.from.z, j.to.z, u); this.far = a.far = lerp(lerp(j.from.far, j.to.far, u), 96, up * 0.75); this.face = lerp(j.from.face, 0, u); if (j.t === 1) this.trip = undefined; }
     a.x += (this.x - a.x) * k; a.z += (this.z - a.z) * k; a.far += (this.far - a.far) * k;

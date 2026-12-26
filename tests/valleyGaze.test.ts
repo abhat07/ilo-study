@@ -41,8 +41,9 @@ it('the arrows and A and D turn the view while held, up then goes the way it fac
   const key = (key: string, more = {}) => { const e = { key, code: key, target: {}, preventDefault() {}, ...more }; on.keydown(e); return () => on.keyup(e); }, run = (s: number) => { for (let i = 0; i < s * 60; i++) g.step(1 / 60); };
   g.set({ x: 12, z: 10, far: 60 }); g.step(0); expect(g.camera.position.x).toBeCloseTo(12); expect(g.camera.position.z).toBeGreaterThan(60);
   for (const [k, way] of [['ArrowRight', -1], ['d', -1], ['D', -1], ['ArrowLeft', 1], ['a', 1]] as const) { g.set({ x: 12, z: 10, far: 60 }); const up = key(k); run(1); up(); run(1); const { face } = g; expect(face * way).toBeGreaterThan(0.8); run(1); expect(g.face).toBe(face); expect((g.camera.position.x - 12) * way).toBeGreaterThan(30); }
-  g.set({ x: 12, z: 10, far: 60, turn: -Math.PI / 2 }); key('ArrowUp'); expect(g.x).toBeGreaterThan(16); expect(g.z).toBeCloseTo(10); // facing east
-  key('d'); key('Meta', { metaKey: true }); run(1); const { face } = g; run(1); expect(g.face).toBe(face); // no key-up comes for D
+  g.set({ x: 12, z: 10, far: 60, turn: -Math.PI / 2 }); key('ArrowUp')(); expect(g.x).toBeGreaterThan(16); expect(g.z).toBeCloseTo(10); // facing east
+  for (const [k, way] of [['w', -1], ['W', -1], ['ArrowUp', -1], ['s', 1], ['ArrowDown', 1]] as const) { g.set({ x: 12, z: 10, far: 30 }); const up = key(k); const tap = g.z; expect((tap - 10) * way).toBeGreaterThan(1); run(0.5); expect((g.z - tap) * way).toBeGreaterThan(5); up(); const { z } = g; run(1); expect(g.z).toBe(z); expect(g.x).toBe(12); }
+  g.set({ x: 12, z: 10, far: 60 }); key('d'); key('Meta', { metaKey: true }); run(1); const { face } = g; run(1); expect(g.face).toBe(face); // no key-up comes for D
   g.set({ x: 12, z: 10, far: 60, turn: 5 }); g.go(1); expect(Math.abs(g.face)).toBeLessThan(Math.PI); run(8); expect(g.face).toBeCloseTo(0);
   g.set({ x: 12, z: 10, far: 60 }); key('a')(); run(1); expect(g.face).toBeGreaterThan(0.05); expect(g.face).toBeLessThan(0.2); // a tap shorter than a frame
   key('a')(); g.go(3); run(9); expect(g.x).toBeGreaterThan(500); // a place pressed straight after a tap
