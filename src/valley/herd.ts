@@ -97,7 +97,7 @@ export class Herd {
       if (pace === undefined) { let gap = L; for (const o of this.members) if (o !== m && o.route === m.route) gap = Math.min(gap, (((o.s - m.s) % L) + L) % L);
       m.held = gap < g.gap + (m.held ? 4 : 0); } // wait for the one in front, then let it get well clear
       if (pace ?? (!m.held && m.mood !== 'stand')) {
-        const [x, z] = beside(R, m.s + Math.max(3.2, 1.6 * g.walk), laneOf(m)), off = atan2(-(z - w.z), x - w.x) - w.h, err = atan2(sin(off), cos(off)); turn = clamp(err * 0.62, -g.turn, g.turn);
+        const [x, z] = beside(R, m.s + Math.max(3.2, 1.6 * g.walk), laneOf(m)), off = atan2(-(z - w.z), x - w.x) - w.h, err = atan2(sin(off), cos(off)); turn = clamp(err * 0.62, -g.turn, g.turn) * (m.y ? 1 : Math.min(1, w.speed / (0.5 * g.walk))); // it gets going before it turns, or the feet still down twist
         speed = pace !== undefined ? Math.min(pace, Math.abs(turn) > 0.03 && (go || !m.y) ? (go ? Math.max(g.walk, 0.8 * g.turn * R.r) : Math.min(g.bend, 0.7 * g.turn * (R.r - laneOf(m)))) : pace) : m.mood === 'slow' ? g.slow : Math.abs(turn) > 0.03 ? g.bend : g.walk;
       }
     }
