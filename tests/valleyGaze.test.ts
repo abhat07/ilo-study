@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Gaze } from '../src/valley/gaze';
-import { limits, STOPS, WATER } from '../src/valley/world';
+import { height, limits, STOPS, WATER } from '../src/valley/world';
 
 it('a click finds the animal under the pointer when the browser is zoomed and offsetX is wrong', () => {
   const on: Record<string, (e: unknown) => void> = {}, listen = (n: string, f: (e: unknown) => void) => { on[n] = f; }, el = { ownerDocument: { addEventListener: listen, querySelector: () => null }, tabIndex: 0, style: {}, clientWidth: 1000, clientHeight: 600, addEventListener: listen, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 600 }) };
@@ -35,3 +35,27 @@ it('on open land the view goes to where the animals are, inside the limits, and 
   const turtle = at('archelon', 700, 60), sea = { ...at('elasmosaurus', 640, -35), y: -1.07 }; expect(Math.abs(view([sea, turtle], 3).x - 700)).toBeLessThan(20); // one on the sand before one under water
   expect(view([], 2)).toMatchObject({ x: STOPS[2].x, far: STOPS[2].far }); expect(view([at('triceratops', -30, 15)], 1)).toBe(STOPS[1]);
 });
+
+it('the arrows and A and D turn the view while held, up then goes the way it faces, and a place button faces north again', () => {
+  const on: Record<string, (e: unknown) => void> = {}, el = { ownerDocument: { addEventListener: (n: string, f: (e: unknown) => void) => { on[n] = f; }, querySelector: () => null }, style: {}, addEventListener() {} }, g = new Gaze(el as unknown as HTMLElement, () => []);
+  const key = (key: string, more = {}) => { const e = { key, code: key, target: {}, preventDefault() {}, ...more }; on.keydown(e); return () => on.keyup(e); }, run = (s: number) => { for (let i = 0; i < s * 60; i++) g.step(1 / 60); };
+  g.set({ x: 12, z: 10, far: 60 }); g.step(0); expect(g.camera.position.x).toBeCloseTo(12); expect(g.camera.position.z).toBeGreaterThan(60);
+  for (const [k, way] of [['ArrowRight', -1], ['d', -1], ['D', -1], ['ArrowLeft', 1], ['a', 1]] as const) { g.set({ x: 12, z: 10, far: 60 }); const up = key(k); run(1); up(); run(1); const { face } = g; expect(face * way).toBeGreaterThan(0.8); run(1); expect(g.face).toBe(face); expect((g.camera.position.x - 12) * way).toBeGreaterThan(30); }
+  g.set({ x: 12, z: 10, far: 60, turn: -Math.PI / 2 }); key('ArrowUp'); expect(g.x).toBeGreaterThan(16); expect(g.z).toBeCloseTo(10); // facing east
+  key('d'); key('Meta', { metaKey: true }); run(1); const { face } = g; run(1); expect(g.face).toBe(face); // no key-up comes for D
+  g.set({ x: 12, z: 10, far: 60, turn: 5 }); g.go(1); expect(Math.abs(g.face)).toBeLessThan(Math.PI); run(8); expect(g.face).toBeCloseTo(0);
+  g.set({ x: 12, z: 10, far: 60 }); key('a')(); run(1); expect(g.face).toBeGreaterThan(0.05); expect(g.face).toBeLessThan(0.2); // a tap shorter than a frame
+  key('a')(); g.go(3); run(9); expect(g.x).toBeGreaterThan(500); // a place pressed straight after a tap
+  g.set({}); g.step(10, 1 / 60); key('a'); g.step(10, 1 / 60); expect(g.face).toBeLessThan(0.05); // with "reduce motion" too
+}, 600_000);
+
+it('turned round at the cliff, the camera stays above the rock and sees over it', () => {
+  const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, g = new Gaze(el as unknown as HTMLElement, () => []);
+  for (const [x, z, far] of [[580, -50, 90], [520, 10, 40], [-388, -70, 60]]) for (let turn = 0.6; turn < 6; turn += 0.4) { g.set({ x, z, far, turn }); g.step(0); const c = g.camera.position; for (const f of [0.35, 0.6, 0.85, 1]) expect(g.aim.y + (c.y - g.aim.y) * f).toBeGreaterThan(height(g.aim.x + (c.x - g.aim.x) * f, g.aim.z + (c.z - g.aim.z) * f)); }
+}, 600_000);
+
+it('a close look can be turned right round and stays there', () => {
+  const on: Record<string, (e: unknown) => void> = {}, el = { ownerDocument: { addEventListener: (n: string, f: (e: unknown) => void) => { on[n] = f; }, querySelector: () => null }, style: {}, addEventListener() {} }, s = { kind: 'triceratops', walker: { x: 12, z: 10, h: 0, speed: 0, base: 0, air: 0 } }, g = new Gaze(el as unknown as HTMLElement, () => [s as never]);
+  g.set({ target: s as never }); g.step(0); expect(g.camera.position.z).toBeGreaterThan(10); const e = { key: 'd', code: 'KeyD', target: {}, preventDefault() {} }; on.keydown(e); for (let i = 0; i < 500 && g.face > -Math.PI; i++) g.step(1 / 60); on.keyup(e);
+  for (let i = 0; i < 60; i++) g.step(1 / 60); (g as unknown as { checked: number }).checked = 0; for (let i = 0; i < 300; i++) g.step(1 / 60); expect(g.camera.position.z).toBeLessThan(8);
+}, 600_000);

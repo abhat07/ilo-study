@@ -10,7 +10,7 @@ function lines(middle: number, from: number, to: number, gap: number, ends: [num
   for (let x = out[0], w = 4; x > ends[0]; w *= x > from ? 1 : 1.13) out.unshift((x -= x > from ? gap : w)); for (let x = out[out.length - 1], w = 4; x < ends[1]; w *= x < to ? 1 : 1.13) out.push((x += x < to ? gap : w));
   return out.flatMap((x, i) => { const g = (out[i + 1] ?? x) - x, n = x > from && x < to ? Math.ceil(g / gap - 0.01) : 1; return Array.from({ length: Math.max(1, n) }, (_, k) => x + (g * k) / Math.max(1, n)); });
 }
-const XS = lines(-5, -470, 830, 1.7, [-1250, 1900]), ZS = lines(-10, -190, 140, 1.7, [-1400, 420]), BLOCK = 56;
+const XS = lines(-5, -470, 830, 1.7, [-1250, 1900]), ZS = lines(-10, -190, 140, 1.7, [-1400, 1400]), BLOCK = 56;
 /** The grid cut into blocks, so that only what the camera sees is drawn. `f` gets the first and last column and row of each. */
 const blocks = <T>(f: (i0: number, i1: number, j0: number, j1: number) => T | undefined) => { const r: T[] = []; for (let j = 0; j < ZS.length - 1; j += BLOCK) for (let i = 0; i < XS.length - 1; i += BLOCK) { const t = f(i, Math.min(i + BLOCK, XS.length - 1), j, Math.min(j + BLOCK, ZS.length - 1)); if (t) r.push(t); } return r; };
 interface Block { index: Uint32Array; box: number[] }

@@ -772,6 +772,11 @@ The animal you follow does something within five seconds. Nothing starts in the 
 guesswork from living relatives, as behaviour rarely fossilises. A new kind needs an entry in `LIFE`, with its home, and two acts of its own;
 the tests (`valleyLife.test.ts`, `valleyHomes.test.ts`, `valleyHabits.test.ts`) fail until it has them.
 
+**Looking round** (`gaze.ts`). Hold the left or right arrow, or A or D, to turn the view, all the way round if you like; this
+also turns round an animal you are looking at closely. The up and down arrows move forward and back the way you are facing.
+Drag to move in any direction, and scroll or press + and - to go nearer or further. 1 to 4 and the place buttons go to a place and face north
+again. Enter looks at the nearest animal, then the next; Escape goes back. When turned, the camera rises to see over cliffs.
+
 **Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open. There
 are no buttons for light or for pausing. If the computer is set to reduce motion, the valley stays still.
 

@@ -1,5 +1,5 @@
 // The river bend as plain numbers: ground height, water, walking routes, standing spots and plant positions. No drawing code, so tests can check it.
-// Metres, y up. The camera always looks from +z towards -z. The animals' terrace is exactly y = 0, because they can only walk on flat ground.
+// Metres, y up. The place was laid out to be seen from +z towards -z, though the view can be turned. The animals' terrace is exactly y = 0, because they can only walk on flat ground.
 import { clamp, lerp, smooth } from './motion';
 
 export type P = [number, number]; // x, z
