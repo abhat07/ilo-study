@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Attempt, Confidence, Item, MarkDetail, Module } from '../types';
 import { db, ensureModules } from '../db';
 import { pointOf, reviewable } from '../learn/points';
-import { QUICK_STEP, pickQuick } from '../engine/quick';
+import { QUICK_STEP, pickQuick, quickRight } from '../engine/quick';
 import { markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, startSession, type SessionCtx } from '../engine/session';
 import { Bar, Spinner, TopBar, go } from './common';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, initialOrder, optionOrder } from './answers';
@@ -156,7 +156,7 @@ export function Quick() {
   useEffect(() => { void ensureModules().then((ms) => setModules(new Map(ms.map((m) => [m.id, m])))); }, []);
   const module = item ? modules.get(item.moduleId) : undefined;
   const opts = item ? optionOrder(item, item.seenCount) : [];
-  const alreadyToday = !!item && attemptsRef.current.some((a) => a.itemId === item.id && a.at >= new Date().setHours(0, 0, 0, 0) && a.quick && !!a.response);
+  const rightToday = !!item && attemptsRef.current.some((a) => a.itemId === item.id && a.at >= new Date().setHours(0, 0, 0, 0) && quickRight(a));
   const optionFeedback = (oi: number) => {
     if (!item || (item.type !== 'mcq' && item.type !== 'multi')) return '';
     const right = item.type === 'mcq' ? oi === item.correctIndex : (item.correctIndices ?? []).includes(oi);
@@ -165,7 +165,7 @@ export function Quick() {
   };
   const rightOptions = item?.type === 'mcq' ? [item.correctIndex] : item?.type === 'multi' ? item.correctIndices ?? [] : [];
   return <div class="has-doodles"><TopBar title="Quick" back="/" study /><div class="wrap">
-    <div class="session-top small muted"><Bar thin value={(tally.total % QUICK_STEP) / QUICK_STEP} /><span>{tally.total % QUICK_STEP} of {QUICK_STEP} to your next animal</span><span>{tally.today} today</span><button class="btn sm" onClick={() => void end()}>End</button></div>
+    <div class="session-top small muted"><Bar thin value={(tally.total % QUICK_STEP) / QUICK_STEP} /><span>{tally.total % QUICK_STEP} of {QUICK_STEP} right to your next animal</span><span>{tally.today} right today</span><button class="btn sm" onClick={() => void end()}>End</button></div>
     {phase === 'loading' && <div class="center"><Spinner /></div>}
     {phase === 'error' && <div class="card"><p>Quick couldn’t load your questions.</p><button class="btn" onClick={() => { setPhase('loading'); void next(); }}>Try again</button></div>}
     {phase === 'empty' && <EmptyState icon="bolt" text="Quick asks about lectures you've started. Start a lesson and its questions appear here." action={<a class="btn" href="#/">Go home</a>} />}
@@ -177,7 +177,7 @@ export function Quick() {
       {item.data && <DataView d={item.data} />}
       {(item.data || item.type === 'number') && <Calc key={item.id} />}
       {item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
-      {alreadyToday && <p class="small muted">Asked today already, so it doesn't add to the 50.</p>}
+      {rightToday && <p class="small muted">You got this right earlier today, so it doesn't add to the 50.</p>}
       {phase === 'question' ? <>
         {item.type === 'mcq' && <McqInput item={item} value={choice} onChange={setChoice} order={opts} />}
         {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} order={opts} />}

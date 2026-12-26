@@ -47,7 +47,7 @@ export interface ValleyState {
   /** rewards earned that there is no room for yet, level-ups included */
   waiting: number;
   creatures: number;
-  /** Quick questions answered since the valley opened */
+  /** Quick questions got right since the valley opened */
   quick: number;
   /** XP still to earn before the next animal; nothing once the valley is full */
   toNext?: number;
@@ -185,7 +185,7 @@ async function reefLectures(mods: { id: string; short: string }[]): Promise<Due[
   return old.sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1)).flatMap(([k, v]) => forLecture({ lectureId: k.slice(REEF_LEC.length), moduleId: v.moduleId, index: v.index, at: v.at }, mods));
 }
 
-/** Quick questions answered: since the valley opened (what the animals count) and today. */
+/** Quick questions got right: since the valley opened (what the animals count) and today. */
 export async function quickTally(now = Date.now()): Promise<{ total: number; today: number }> {
   const d = await db(), start = ((await d.get('kv', START_KEY)) as { at: number } | undefined)?.at ?? now;
   const attempts = await d.getAll('attempts');
@@ -235,7 +235,7 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
     ...(best >= 7 ? [got('target-week', '7 days in a row on target', { place: 'fern-marsh' })] : []),
     ...season.progress.filter((p) => p.earned).map((p) => got(`season:${p.ev.id}`, `${p.ev.name} ${new Date(p.ev.from).getFullYear()}`, { only: p.ev.visitor })),
     ...Array.from({ length: Math.floor(xp / XP_STEP) }, (_, i) => got(`xp:${i + 1}`, `Every ${XP_STEP} XP`, { xp: i + 1 })),
-    ...Array.from({ length: Math.floor(quick / QUICK_STEP) }, (_, i) => got(`quick:${i + 1}`, `Every ${QUICK_STEP} Quick questions`)),
+    ...Array.from({ length: Math.floor(quick / QUICK_STEP) }, (_, i) => got(`quick:${i + 1}`, `Every ${QUICK_STEP} right answers in Quick`)),
   ];
   await save(due, now);
 

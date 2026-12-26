@@ -77,12 +77,14 @@ describe('Quick rewards', () => {
     expect(computeGame(many, []).xp).toBe(0);
   });
 
-  it('counts a question once a day, and not when skipped', () => {
+  it('counts only right answers, each question once a day', () => {
     const t = Date.now();
-    expect(quickCount([at('a', { at: t, quick: true }), at('a', { at: t, quick: true }), at('a', { at: t - DAY, quick: true }), at('b', { at: t, quick: true, response: '' }), at('c', { at: t })])).toBe(2);
+    expect(quickCount([at('a', { at: t, quick: true }), at('a', { at: t, quick: true }), at('a', { at: t - DAY, quick: true }), at('b', { at: t, quick: true, response: '', score: 0 }), at('c', { at: t })])).toBe(2);
+    expect(quickCount([at('a', { at: t, quick: true, score: 0 }), at('b', { at: t, quick: true, score: 0.5 })])).toBe(0);
+    expect(quickCount([at('a', { at: t, quick: true, score: 0 }), at('a', { at: t + 1, quick: true })])).toBe(1);
   });
 
-  it('the 50th answer brings one animal, once', async () => {
+  it('the 50th right answer brings one animal, once', async () => {
     const d = await db(), rows = Array.from({ length: 50 }, (_, k) => at('q' + k, { at: Date.now(), quick: true }));
     await d.put('kv', { at: Date.now() - DAY }, START_KEY);
     for (const a of rows.slice(1)) await d.put('attempts', a);

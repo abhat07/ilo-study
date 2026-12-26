@@ -607,8 +607,8 @@ Quick gives you endless instant questions across started lectures, marked on the
 you were **Fairly sure**, unless you tap **I guessed**; Quick confidence is left out of calibration. A Quick answer on
 a subtopic that has a written question never clears or delays its written review. It clears a due subtopic only when
 there is no written question; a miss brings it back sooner. The answer is saved when you leave its feedback, so **I was
-right** (a synonym) and **I guessed** can still change it. Every question counts once a day towards an animal every
-50 answers, with progress carried over midnight. Quick answers still count for streaks, night animals and season
+right** (a synonym) and **I guessed** can still change it. Every 50 right answers bring an animal; partly right
+ones don't count, each question counts once a day, and progress carries over midnight. Quick answers still count for streaks, night animals and season
 visitors, but not quests.
 
 ## Costs
@@ -710,7 +710,7 @@ Click a named animal in Home's reward lists, the week report or **Next rewards**
   before the valley opened bring theirs too, announced in one message. A later wrong answer never takes one away.
 * **Every 500 XP** brings an animal: a new kind one time (Genetics and AMB in turn), another member for a herd you own the
   next. If one of those has run out you get the other. The card shows the XP left.
-* **Every 50 Quick questions** brings an animal too. Each question counts once a day, and progress carries over midnight.
+* **Every 50 right answers in Quick** bring an animal too. Partly right answers don't count. Each question counts once a day, and progress carries over midnight.
 * **When the valley is full**, a reward is saved without an animal (`id` empty) and the card counts it as waiting. When
   there is room, one that waited comes in a day, so they can't take a batch of new kinds at once. New rewards don't wait,
   and level-up choices come back together, as you make those yourself.

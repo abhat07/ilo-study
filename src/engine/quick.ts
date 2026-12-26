@@ -1,5 +1,5 @@
 /**
- * Quick: endless questions the app marks itself, across every module. No AI, no XP; every QUICK_STEP bring a valley animal.
+ * Quick: endless questions the app marks itself, across every module. No AI, no XP; every QUICK_STEP right answers bring a valley animal.
  * What an answer does to the review schedule is in quickHolds (session.ts).
  */
 import type { Attempt, Item } from '../types';
@@ -7,14 +7,15 @@ import { hasWritten, pointCards, pointOf } from '../learn/points';
 import { endOfToday, isDue } from './scheduler';
 import { dayKey } from './streak';
 
-/** Quick questions that bring one animal, and the suggested number a day. */
+/** Right answers that bring one animal, and the suggested number a day. */
 export const QUICK_STEP = 50;
 /** How many questions pass before one you missed is asked again, and before a point comes round again. */
 const GAP = 6;
 
-/** Each question counts once a day, and only if you gave an answer. */
-const counted = (attempts: Attempt[]) => attempts.filter((a) => a.quick && a.response);
-export const quickCount = (attempts: Attempt[]): number => new Set(counted(attempts).map((a) => `${dayKey(a.at)}|${a.itemId}`)).size;
+/** Counts towards the 50: only an answer Quick called Right, not a partly right one. */
+export const quickRight = (a: Attempt): boolean => !!a.quick && a.score >= 0.99;
+/** Right answers, each question once a day. */
+export const quickCount = (attempts: Attempt[]): number => new Set(attempts.filter(quickRight).map((a) => `${dayKey(a.at)}|${a.itemId}`)).size;
 
 /**
  * The next question: due points Quick can clear, then misses, then ones you haven't seen, then repeats, longest ago first.

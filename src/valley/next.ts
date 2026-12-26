@@ -31,7 +31,7 @@ export function nextRewards(v: ValleyState, mods: NextModule[], now = Date.now()
     add({ key, what: a?.name ?? reward(key, { xp: v.toward.xp }), ...(a ? { animal: a.id } : {}), need: `Earn ${v.toNext} more XP`, note: `About ${plural(n, 'answer')}`, progress: (XP_STEP - v.toNext) / XP_STEP, days: 0, minutes: n });
   }
   const quick = v.quick % QUICK_STEP, quickKey = `valley:got:quick:${Math.floor(v.quick / QUICK_STEP) + 1}`;
-  if (v.toNext !== undefined) add({ key: quickKey, what: reward(quickKey, {}), need: `Answer ${plural(QUICK_STEP - quick, 'more Quick question')}`, note: `${quick} of ${QUICK_STEP}`, progress: quick / QUICK_STEP, days: 0, minutes: Math.ceil((QUICK_STEP - quick) / 3), path: '#/quick' });
+  if (v.toNext !== undefined) add({ key: quickKey, what: reward(quickKey, {}), need: `Get ${plural(QUICK_STEP - quick, 'more Quick question')} right`, note: `${quick} of ${QUICK_STEP}`, progress: quick / QUICK_STEP, days: 0, minutes: Math.ceil((QUICK_STEP - quick) / 3), path: '#/quick' });
   const level = v.game.level.level + 1, offers = offersFor(level, countsOf(v));
   if (offers.length) add({ key: `valley:pick:${level}`, what: offers.length < 3 ? 'Your choice' : 'Your choice of three', need: `Reach level ${level}`, note: `${Math.max(0, v.game.level.next - v.game.xp)} XP to go`, progress: v.game.level.progress, days: 0, minutes: answers(Math.max(0, v.game.level.next - v.game.xp)) });
   for (const mod of mods) {
