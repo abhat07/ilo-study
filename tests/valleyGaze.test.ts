@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { Gaze, ROOM } from '../src/valley/gaze';
-import { height, limits, STOPS, WATER } from '../src/valley/world';
+import { berth, Gaze, ROOM } from '../src/valley/gaze';
+import { height, limits, plants, STOPS, WATER } from '../src/valley/world';
 
 it('a click finds the animal under the pointer when the browser is zoomed and offsetX is wrong', () => {
   const on: Record<string, (e: unknown) => void> = {}, listen = (n: string, f: (e: unknown) => void) => { on[n] = f; }, el = { ownerDocument: { addEventListener: listen, querySelector: () => null }, tabIndex: 0, style: {}, clientWidth: 1000, clientHeight: 600, addEventListener: listen, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 600 }) };
@@ -87,3 +87,16 @@ it('over the beach the camera looks out as it always did, and the farther out to
   expect(limits(625, 26)).toMatchObject({ far: 96, low: 11, high: 14.5 }); let was = limits(700, 26); for (let z = 25; z >= -170; z--) { const l = limits(700, z); expect(l.high).toBeGreaterThanOrEqual(was.high); expect(l.high - was.high).toBeLessThan(0.4); expect(l.far - was.far).toBeLessThan(1); was = l; }
   expect(was).toMatchObject({ far: 130, low: 21, high: 27 }); // and close up too: the Coast button may open near an animal on the beach
 });
+
+it('flying through the forest no tree gives way, and the camera goes round trunks, never through one or stuck on one', () => {
+  const { g, key } = page(), trunks = plants().filter((p) => ['conifer', 'treefern', 'snag'].includes(p.kind) && p.x < -40 && p.x > -420 && p.z > -200 && p.z < 60);
+  const fly = (x: number, y: number, z: number, turn: number, fast: boolean, s: number) => { g.set({ x: 0, z: 0, far: 50, turn }); g.eye.set(x, y, z); (g as unknown as { at: typeof g.eye }).at.copy(g.eye); g.step(0); const up = key('w', { shiftKey: fast }), from = g.camera.position.clone(); for (let i = 0; i < s * 60; i++) { g.step(1 / 60); const c = g.camera.position; expect(g.giving).toBe(0); expect(Math.min(...trunks.map((p) => Math.hypot(p.x - c.x, p.z - c.z) - berth(p, c.y)))).toBeGreaterThan(-0.12); } up(); g.step(10); return g.camera.position.clone().sub(from); };
+  for (let turn = 0; turn < 6; turn += Math.PI / 2) for (const fast of [false, true]) fly(-303, 4, -20, turn, fast, 2);
+  for (const p of trunks.filter((t) => t.kind === 'conifer' && Math.abs(t.x + 250) < 60 && Math.abs(t.z + 60) < 40).filter((_, i) => i % 12 === 0)) for (const off of [0, 0.3]) for (const fast of [false, true]) expect(-fly(p.x + off, p.y + 3, p.z + 9, 0, fast, 3).z).toBeGreaterThan(10); // straight at it and a little to one side
+}, 600_000);
+
+it('following an animal, trees in between give way slowly, and come back slowly where they were when it is left', () => {
+  const s = { kind: 'stegosaurus', walker: { x: -303, z: -54, h: 0, speed: 0, base: 0, air: 0 } }, { g, key } = page([s]); g.set({ x: -303, z: -30, far: 40 }); g.step(1 / 60); expect(g.giving).toBe(0); g.look(s as never); let was = 0; 
+  for (let i = 0; i < 180; i++) { g.step(1 / 60); expect(g.giving - was).toBeLessThan(0.02); expect(g.camera.position.y).toBeGreaterThan(0); was = g.giving; } expect(was).toBeCloseTo(1);
+  const line = g.sight.clone(); key('w'); for (let i = 0; i < 60; i++) { g.step(1 / 60); expect(was - g.giving).toBeLessThan(0.02); was = g.giving; expect(g.giving).toBeGreaterThan(0); expect(g.sight.equals(line)).toBe(true); } for (let i = 0; i < 60; i++) g.step(1 / 60); expect(g.giving).toBe(0);
+}, 600_000);
