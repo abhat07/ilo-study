@@ -42,9 +42,9 @@ export class Gaze {
   /** Of a place with room to roam, the view that shows the most animals large enough to see what they do. Tried round each of them from three distances; the place itself wins a draw. Never aimed further out than the place is, or the Coast would be all sea. */
   liveliest(s: (typeof STOPS)[number]) {
     const { roam } = s, all = this.herd(); if (!roam) return s; const c = new THREE.PerspectiveCamera(this.camera.fov, this.camera.aspect), p = new V3(); let best = { x: s.x, z: s.z, far: s.far }, most = -1;
-    const see = (v: typeof best) => { // counts whole animals: nothing under a twentieth of the picture's height, everything over a seventh, and under water only a third
+    const see = (v: typeof best) => { // counts whole animals by length, whichever way they face: nothing under a twentieth of the picture's height, everything over a seventh, under water only a third, and less towards the edges, as the animals walk on during the glide there
       const t = this.tilt(v.far, v.x); c.position.set(v.x, Math.sin(t) * v.far, v.z + Math.cos(t) * v.far); c.lookAt(v.x, 0.8, v.z); c.updateMatrixWorld(); let sum = 0;
-      for (const { kind, walker: w, y = 0 } of all) { const b = bodyOf(kind), [u, d] = [b.front, -b.back].map((f) => { p.set(w.x + Math.cos(w.h) * f, 0.8 + y + w.base + w.air, w.z - Math.sin(w.h) * f).project(c); return [p.x, p.y, p.z]; }); if ([u, d].every((q) => Math.abs(q[0]) < 0.95 && Math.abs(q[1]) < 0.95 && q[2] < 1)) sum += (y < 0 ? 0.3 : 1) * smooth(0.05, 0.14, Math.hypot((u[0] - d[0]) * c.aspect, u[1] - d[1]) / 2); }
+      for (const { kind, walker: w, y = 0 } of all) { const b = bodyOf(kind), [u, d] = [b.front, -b.back].map((f) => { p.set(w.x + Math.cos(w.h) * f, 0.8 + y + w.base + w.air, w.z - Math.sin(w.h) * f).project(c); return [p.x, p.y, p.z]; }); const edge = Math.max(...[u, d].flatMap((q) => [Math.abs(q[0]), Math.abs(q[1])])); if (u[2] < 1 && d[2] < 1) sum += (y < 0 ? 0.3 : 1) * smooth(0.95, 0.5, edge) * smooth(0.05, 0.14, (b.front + b.back) / Math.hypot(w.x - c.position.x, w.z - c.position.z) / 0.57); }
       if (sum > most + 0.01) { most = sum; best = v; }
     };
     see(best); for (const { walker: w } of all) { const x = clamp(w.x, s.x - roam, s.x + roam), l = limits(x); if (Math.abs(w.x - x) < 20) for (const far of [40, 60, 80]) see({ x, z: clamp(w.z, s.z, l.z1), far }); }

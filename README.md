@@ -735,6 +735,10 @@ different about it; a note there says why, and whether that is known, likely or 
 Each kind still has two or more acts that are its own: the Ichthyosaurus breaches, the Diplodocus cracks its tail, the
 Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
 
+* **Ground and water.** An act that needs dry ground, such as nosing about or lying down, is chosen only where there is
+  some for all of it, and one that needs water only in water (`footing` in `habits.ts`, `grounded` in `doings.ts`).
+* **The Plain and Coast buttons** go to where the animals are at that moment, so that a few can be seen well (`liveliest` in
+  `gaze.ts`). The Forest and River bend buttons always show the same place.
 * **Stops** (`stays.ts`). They keep to their paths, but stop a little inside them, somewhere different each time and facing
   their own way. Some lie down to rest, though never a whole group of three or more at once, nor with a hunter in sight.
 * **Water.** Some kinds leave their path to visit it (`VISITS` in `world.ts`): to drink, to fish or, for the Sarcosuchus, to
