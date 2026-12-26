@@ -289,11 +289,23 @@ function lev(a: string, b: string): number {
   return dp[a.length][b.length];
 }
 
+/** Parts of a term that a letter or two turns into a different one. */
+const LOOKALIKES = [['endo', 'exo'], ['homo', 'hemi'], ['hyper', 'hypo'], ['intra', 'inter'], ['para', 'peri'], ['philic', 'phobic'], ['nucleoside', 'nucleotide'], ['phosphatase', 'phosphate']];
+/** Close in spelling but another term: a different number (5' and 3', eIF4A and eIF4E, polymerase I and II), a different first letter (expression, repression), or a lookalike part. */
+function otherTerm(a: string, b: string): boolean {
+  const numbers = (s: string) => String(s.match(/\d+(?:[a-z]\b)?|\b(?:i{1,3}|iv|vi{0,3}|ix|x)\b/g));
+  if (numbers(a) !== numbers(b)) return true;
+  const split = (s: string) => s.split(/[\s-]+/);
+  const [p, q] = split(a).length === split(b).length ? [split(a), split(b)] : [[a], [b]];
+  const swaps = (x: string, y: string, w: string, v: string) => w.includes(x) && !w.includes(y) && v.includes(y) && !v.includes(x);
+  return p.some((w, i) => w[0] !== q[i][0] || LOOKALIKES.some(([x, y]) => swaps(x, y, w, q[i]) || swaps(y, x, w, q[i])));
+}
+
 export function markCloze(it: Item, response: string): MarkDetail {
   const r = normalise(response).replace(/[^\w\s'-]/g, '');
   const accepted = [it.answer, ...it.acceptedAnswers].map((x) => normalise(x).replace(/[^\w\s'-]/g, '')).filter(Boolean);
   const exact = accepted.includes(r);
-  const near = !exact && accepted.some((a) => a.length >= 5 && lev(a, r) <= (a.length >= 10 ? 2 : 1));
+  const near = !exact && accepted.some((a) => a.length >= 5 && lev(a, r) <= (a.length >= 10 ? 2 : 1) && !otherTerm(a, r));
   return {
     by: 'auto',
     score: exact || near ? 1 : 0,

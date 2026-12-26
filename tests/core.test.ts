@@ -263,6 +263,18 @@ describe('local marking', () => {
     expect(markCloze(it1, 'denaturaton').score).toBe(1);
     expect(markCloze(it1, 'annealing').score).toBe(0);
   });
+  it('does not take another term for a spelling slip', () => {
+    const score = (answer: string, typed: string) => markCloze(item({ answer, acceptedAnswers: [] }), typed).score;
+    for (const [answer, typed] of [
+      ['hemizygous', 'homozygous'], ['endonuclease', 'exonuclease'], ['endoribonuclease', 'exoribonuclease'], ["3' untranslated region", "5' untranslated region"],
+      ["3' untranslated region", "3' translated region"], ["5' cap", "3' cap"], ['RNA polymerase II', 'RNA polymerase I'], ['eIF4E', 'eIF4G'], ['expression', 'repression'],
+      ['hypermethylated', 'hypomethylated'], ['intergenic', 'intragenic'], ['paracentric', 'pericentric'], ['hydrophilic', 'hydrophobic'], ['nucleotide', 'nucleoside'],
+    ]) expect(score(answer, typed), typed).toBe(0);
+    for (const [answer, typed] of [
+      ['hemizygous', 'hemizygus'], ['endonuclease', 'endonuclase'], ["3' untranslated region", "3' untranslatd region"], ['RNA polymerase II', 'RNA polymerse II'],
+      ['mutations', 'mutation'], ['homology-directed repair', 'homology directed repair'], ['hybridisation', 'hybridization'],
+    ]) expect(score(answer, typed), typed).toBe(1);
+  });
   it('gives partial credit for order', () => {
     const it1 = item({ type: 'order' });
     expect(markOrder(it1, ['a', 'b', 'c', 'd']).score).toBe(1);

@@ -586,7 +586,8 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   the **Back to last mark** button. It shows that question's answer and mark again, and Next returns you to where
   you were. Nothing is recorded or rescheduled. Ending the session still ends it.
 * **Fill-the-gap synonyms:** an answer that isn't the expected word is checked by the cheap model; a correct
-  synonym is accepted.
+  synonym is accepted. A letter or two wrong counts as a spelling slip, unless it makes another term (endonuclease and
+  exonuclease, 5' and 3'), which is checked instead.
 * **Detailed feedback** for anything not fully right. Fill-the-gap answers get it automatically (cheap model, saved
   per question and answer so it's never paid for twice); multiple choice, select-all and ordering show the stored
   explanation, with an "Explain more" button for a fuller one.
