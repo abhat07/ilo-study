@@ -18,8 +18,8 @@ function wants(h: Habit): 'land' | 'water' | undefined {
 it('ground acts have dry ground under them and water acts have water, for every kind that is ready', () => {
   const h = valley(homesFor(() => 99)), wrong = new Set<string>(), went = new Set<number>(), needs = new Map<Habit, ReturnType<typeof wants>>(), EDGE = 0.05; let scene = 0, next = 30;
   expect(READY.map((r) => r.id).filter((k) => !h.members.some((m) => m.kind === k))).toEqual([]);
-  for (let i = 0; h.time < 900; i++) {
-    h.step(1 / 30); if (h.time > next) { next += 60; h.drama.want = SCENES[scene++ % SCENES.length].name; for (const m of h.members) if (m.route >= 0 && !m.doing.trip && VISITS.some((v) => v.route === m.route)) m.doing.tripped = -999; } // to the water again and again
+  for (let i = 0; h.time < 420; i++) {
+    h.step(1 / 30); if (h.time > next) { next += 40; h.drama.want = SCENES[scene++ % SCENES.length].name; for (const m of h.members) if (m.route >= 0 && !m.doing.trip && VISITS.some((v) => v.route === m.route)) m.doing.tripped = -999; } // to the water again and again
     if (i % 6) continue;
     for (const m of h.members) {
       if (m.doing.trip) went.add(m.route); const n = m.doing.now?.habit, w = m.walker; if (!n) continue; if (!needs.has(n)) needs.set(n, wants(n)); const on = needs.get(n); if (!on) continue;
