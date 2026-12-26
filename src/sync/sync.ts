@@ -101,7 +101,7 @@ export async function exportSnapshot(): Promise<Snapshot> {
   return s;
 }
 
-const SEV = { active: 0, flagged: 1, retired: 2 } as const;
+const SEV = { active: 0, exam: 0, flagged: 1, retired: 2 } as const;
 const FILE_SEV = { active: 0, superseded: 1, removed: 2 } as const;
 
 /**

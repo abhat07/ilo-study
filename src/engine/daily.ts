@@ -1,12 +1,13 @@
 /**
- * MCQ practice: one paper a day, like Section 1 of the exam. 20 questions the app can mark, from everything review may
- * ask, with nothing marked until you finish. No XP: the mark brings an animal instead (valley/state.ts paperRewards).
+ * MCQ practice: one paper a day, like Section 1 of the exam: 20 tick-box questions, mostly written for it (learn/examStock.ts),
+ * with nothing marked until you finish. No XP: the mark brings an animal instead (valley/state.ts paperRewards).
  *
  * Record per day, synced: mcq:<YYYY-MM-DD> DailyPaper. (`at` never changes and `upd` grows, so sync keeps the latest copy.)
  * What an answer does to the review schedule is in quickHolds (session.ts).
  */
 import type { Attempt, Item, MarkDetail } from '../types';
 import { db } from '../db';
+import { EXAM_OPTIONS, reachedPoints } from '../learn/examStock';
 import { pointOf, reviewable } from '../learn/points';
 import { checkWord } from './marking';
 import { endSession, markCloze, markNumber, markOrder, recordAttempt, startSession, tickScore, type SessionCtx } from './session';
@@ -14,8 +15,8 @@ import { dayKey } from './streak';
 
 export const PAPER_PREFIX = 'mcq:';
 export const PAPER_SIZE = 20;
-/** At least this many are tick-box questions, as the exam's all are. */
-export const PAPER_TICKS = 14;
+/** How many have ONE, TWO and THREE right options, about as in the real papers (while there are enough of each). */
+export const PAPER_MIX = [8, 8, 4];
 /** The marks that bring a better reward. */
 export const TIERS = [60, 70, 80, 90, 100];
 /** How long finishing waits for the AI to check a typed word before the app's own mark stands. */
@@ -31,24 +32,32 @@ export const isTick = (i: Item) => i.type === 'mcq' || i.type === 'multi';
 export const rightOf = (i: Item): number[] => (i.type === 'mcq' ? [i.correctIndex] : i.correctIndices ?? []);
 export const answered = (a?: Answer) => !!a && a.length > 0 && (typeof a !== 'string' || !!a.trim());
 export const tierOf = (pct: number) => TIERS.filter((t) => pct >= t).at(-1) ?? 0;
-/** What a question can be asked from: the same pool review uses, without written questions. */
-export const paperPool = (items: Item[], canAsk: (i: Item) => boolean) => items.filter((i) => i.status === 'active' && i.type !== 'short' && canAsk(i));
+/** What a paper can be made from: exam questions on subtopics you've answered, then the pool review uses, without written questions. */
+export function paperPool(items: Item[], canAsk: (i: Item) => boolean): Item[] {
+  const reached = reachedPoints(items);
+  return items.filter((i) => (i.status === 'exam' ? reached.has(pointOf(i)) : i.status === 'active' && i.type !== 'short') && canAsk(i));
+}
+/** What a right tick adds and a wrong one takes off. */
+export const tickValues = (i: Item) => { const n = rightOf(i).length; return { right: 1 / n, wrong: 1 / (i.options.length - n) }; };
 
 /**
- * Today's questions: at random, but the ones longest out of these papers first, then ones not answered today, and one per
+ * Today's questions, at random within each kind: exam questions you've never had, then other five-option ones not yet in a
+ * paper, then the rest (longest out of these papers first), and types without ticks only if there is nothing else. One per
  * subtopic while there are enough. Fewer than PAPER_SIZE means there is no paper yet.
  */
 export function pickPaper(pool: Item[], past: DailyPaper[], attempts: Attempt[], now = Date.now(), random = Math.random): Item[] {
   const used = new Map<string, number>(), day = new Date(now).setHours(0, 0, 0, 0);
   for (const p of past) for (const id of p.ids) used.set(id, Math.max(used.get(id) ?? 0, p.at));
   const today = new Set(attempts.filter((a) => a.at >= day).map((a) => a.itemId));
-  const ranked = pool.map((i) => ({ i, used: used.get(i.id) ?? 0, today: Number(today.has(i.id)), mix: random() })).sort((a, b) => a.used - b.used || a.today - b.today || a.mix - b.mix).map((r) => r.i);
+  const kind = (i: Item) => !isTick(i) ? 3 : used.has(i.id) || i.options.length !== EXAM_OPTIONS ? 2 : i.status === 'exam' ? 0 : 1;
+  const ranked = pool.map((i) => ({ i, kind: kind(i), used: used.get(i.id) ?? 0, today: Number(today.has(i.id)), mix: random() })).sort((a, b) => a.kind - b.kind || a.used - b.used || a.today - b.today || a.mix - b.mix).map((r) => r.i);
   const out = new Set<Item>(), points = new Set<string>();
   const take = (list: Item[], upTo: number, repeats: boolean) => {
     for (const i of list) if (out.size < upTo && !out.has(i) && (repeats || !points.has(pointOf(i)))) { out.add(i); points.add(pointOf(i)); }
   };
-  const ticks = ranked.filter(isTick);
-  take(ticks, PAPER_TICKS, false); take(ticks, PAPER_TICKS, true);
+  const exam = ranked.filter((i) => kind(i) === 0), fresh = ranked.filter((i) => kind(i) < 2);
+  PAPER_MIX.forEach((n, k) => take(exam.filter((i) => rightOf(i).length === k + 1), out.size + n, false));
+  for (const list of [exam, fresh]) { take(list, PAPER_SIZE, false); take(list, PAPER_SIZE, true); }
   take(ranked, PAPER_SIZE, false); take(ranked, PAPER_SIZE, true);
   return [...out].map((i) => ({ i, mix: random() })).sort((a, b) => a.mix - b.mix).map((r) => r.i);
 }

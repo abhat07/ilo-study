@@ -297,6 +297,7 @@ export function mockRespond(call: JsonCall): unknown {
   if (call.purpose === 'question hints') return { questions: [] };
   if (call.purpose === 'reword drawing questions') return { questions: [] };
   if (call.purpose === 'core concepts') return { core: [] };
+  if (call.purpose === 'exam questions' || call.purpose === 'exam check') return { questions: [] };
   if (call.purpose === 'variant check') return { working: '', correct: true };
   throw new Error('mock: unknown purpose ' + call.purpose);
 }

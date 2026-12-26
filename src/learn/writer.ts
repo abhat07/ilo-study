@@ -33,6 +33,8 @@ export interface WriterReport {
   evidence?: number;
   /** questions linking two modules (also counted in questions) */
   links?: number;
+  /** questions written for MCQ practice */
+  exam?: number;
   /** why it stopped early, e.g. the Claude usage limit */
   error?: string;
 }
@@ -56,11 +58,12 @@ export async function addRun(run: WriterRun): Promise<void> {
 export const writerReport = () => kvGet<WriterReport | undefined>(WRITER_KEY, undefined);
 
 /** "3 lectures (11 lessons) and 8 review questions", or "nothing new". */
-export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'questions' | 'predictions' | 'essays' | 'briefing' | 'papers' | 'context' | 'simple'>): string {
+export function describeRun(r: Pick<WriterReport, 'lectures' | 'sections' | 'questions' | 'predictions' | 'essays' | 'briefing' | 'papers' | 'context' | 'simple' | 'exam'>): string {
   const parts = [];
   if (r.briefing) parts.push('the morning briefing');
   if (r.sections) parts.push(`${r.lectures} lecture${r.lectures === 1 ? '' : 's'} (${r.sections} lesson section${r.sections === 1 ? '' : 's'})`);
   if (r.questions) parts.push(`${r.questions} review question${r.questions === 1 ? '' : 's'}`);
+  if (r.exam) parts.push(`${r.exam} MCQ practice question${r.exam === 1 ? '' : 's'}`);
   if (r.papers) parts.push(`the style of ${r.papers} past paper${r.papers === 1 ? '' : 's'}`);
   if (r.context) parts.push(`context questions for ${r.context} older section${r.context === 1 ? '' : 's'}`);
   if (r.predictions) parts.push(`predictions for ${r.predictions} lecture${r.predictions === 1 ? '' : 's'}`);

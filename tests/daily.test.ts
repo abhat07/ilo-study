@@ -3,9 +3,9 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { computeGame } from '../src/engine/game';
-import { finishPaper, logPaper, markAnswer, paperFor, percent, pickPaper, saveAnswers, startPaper, tierOf, type DailyPaper, PAPER_PREFIX } from '../src/engine/daily';
+import { finishPaper, logPaper, markAnswer, paperFor, paperPool, percent, pickPaper, saveAnswers, startPaper, tierOf, type DailyPaper, PAPER_PREFIX } from '../src/engine/daily';
 import { endOfToday, isDue, newCard } from '../src/engine/scheduler';
-import { recordAttempt, startSession } from '../src/engine/session';
+import { recordAttempt, selectNext, startSession } from '../src/engine/session';
 import { reviewCounts } from '../src/plan/target';
 import { dayKey } from '../src/engine/streak';
 import { animalFor, ANIMALS, choosePaper, countsOf, loadValley, paperOffers, savedRewards, START_KEY } from '../src/valley/state';
@@ -80,6 +80,12 @@ describe('exam marking', () => {
     expect([marks(one, 2), marks(one, 0), marks(one, 2, 0)]).toEqual([1, -0.33, 0.67]);
   });
 
+  it('with five options, a wrong tick costs 0.25, 0.33 or 0.5 for ONE, TWO or THREE right', () => {
+    const q = (n: number) => mk('q', { type: n === 1 ? 'mcq' : 'multi', options: ['a', 'b', 'c', 'd', 'e'], correctIndex: 0, correctIndices: [0, 1, 2].slice(0, n) });
+    expect([1, 2, 3].map((n) => marks(q(n), 4))).toEqual([-0.25, -0.33, -0.5]);
+    for (const n of [1, 2, 3]) expect(marks(q(n), 0, 1, 2, 3, 4)).toBeCloseTo(0);
+  });
+
   it('a blank is 0, and review never sees a mark below zero', () => {
     expect(markAnswer(five, []).exam).toBe(0);
     expect(markAnswer(five, [2])).toMatchObject({ exam: -1 / 3, mark: { score: 0 } });
@@ -98,10 +104,27 @@ describe("the day's questions", () => {
   const pool = [...Array.from({ length: 60 }, (_, k) => mk('t' + k)), ...Array.from({ length: 60 }, (_, k) => mk('c' + k, { type: 'cloze' }))];
   const paper = (ids: string[], at = Date.now() - DAY): DailyPaper => ({ at, upd: at, ids, ans: {}, ms: {} });
 
-  it('20 different ones, at least 14 with ticks', () => {
+  const exam = (id: string, right: number, over: Partial<Item> = {}) => mk(id, { status: 'exam', type: right === 1 ? 'mcq' : 'multi', options: ['a', 'b', 'c', 'd', 'e'], correctIndex: 0, correctIndices: [0, 1, 2].slice(0, right), ...over });
+
+  it('20 different ones, all with ticks while there are enough', () => {
     const p = pickPaper(pool, [], []);
     expect(new Set(p.map((i) => i.id)).size).toBe(20);
-    expect(p.filter((i) => i.type === 'mcq').length).toBeGreaterThanOrEqual(14);
+    expect(p.every((i) => i.type === 'mcq')).toBe(true);
+  });
+
+  it('exam questions come first, in the exam mix; one already used gives way to new ones', () => {
+    const stock = [1, 2, 3].flatMap((n) => Array.from({ length: 12 }, (_, k) => exam(`e${n}-${k}`, n)));
+    const p = pickPaper([...pool, ...stock], [], []), count = (n: number) => p.filter((i) => i.id.startsWith(`e${n}-`)).length;
+    expect([count(1), count(2), count(3)]).toEqual([8, 8, 4]);
+    const next = pickPaper([...pool, ...stock], [paper(p.map((i) => i.id))], []);
+    expect(next.filter((i) => i.status === 'exam').length).toBe(16); // all that were left
+    expect(next.some((i) => p.includes(i))).toBe(false);
+  });
+
+  it('exam questions wait until their subtopic has been answered, and review never asks them', () => {
+    const lesson = mk('l', { sectionId: 'S', pointIndex: 1, seenCount: 1 }), on = exam('on', 1, { point: 'st_S_2' }), off = exam('off', 1, { point: 'st_S_5' });
+    expect(paperPool([lesson, on, off], () => true).map((i) => i.id)).toEqual(['l', 'on']);
+    expect(selectNext([on], { served: [], retry: [] }, {}, () => '')).toBeNull();
   });
 
   it('leaves out those from recent papers while there are others', () => {

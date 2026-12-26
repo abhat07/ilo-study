@@ -30,6 +30,7 @@ import { evenOptions } from '../src/learn/lengths';
 import { writeHints } from '../src/learn/hints';
 import { daysToExam } from '../src/plan/deadline';
 import { examDate } from '../src/plan/store';
+import { writeExamStock } from '../src/learn/examStock';
 import { essaysToWrite, writeEssay } from '../src/learn/essays';
 
 /** Older sections given context questions per run (spreads the subscription use over a few runs). */
@@ -84,7 +85,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   for (const m of all) left.set(m.id, daysToExam(await examDate(m.id)));
   const mods = all.filter((m) => left.get(m.id)! > 0).sort((a, b) => (left.get(a.id)! < left.get(b.id)! ? -1 : left.get(a.id)! > left.get(b.id)! ? 1 : 0));
 
-  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, essays: 0, simple: 0, papers: 0, context: 0, evidence: 0, links: 0 };
+  const report: WriterReport = { upd: 0, device, lectures: 0, sections: 0, questions: 0, predictions: 0, essays: 0, simple: 0, papers: 0, context: 0, evidence: 0, links: 0, exam: 0 };
   let essaysLeft = ESSAYS_PER_RUN;
   let contextLeft = CONTEXT_PER_RUN;
   let evidenceLeft = EVIDENCE_PER_RUN;
@@ -119,6 +120,9 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         else log(`${name} · Lecture ${lecture.number}: lecture essay not written`);
         await syncOnce(remote, device);
       }
+      // MCQ practice: a small stock of unseen exam-style questions on what you've already learned
+      const mcqs = await unlessDeclined(`MCQ practice questions for ${mod.name}`, () => writeExamStock(mod.id), 0);
+      if (mcqs) { report.exam! += mcqs; await syncOnce(remote, device); }
       // "predict before you learn" questions, for every lecture that has material and none yet
       for (const L of (await byModule('lectures', mod.id)).filter((l) => l.iloIds.length)) {
         if (await predictionFor(L.id)) continue;
@@ -298,7 +302,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   const wrote = describeRun(report);
   await addRun({ at: Date.now(), lines: [...(wrote === 'nothing new' ? [] : [`Wrote ${wrote}`]), ...did], ...(report.error ? { error: report.error } : {}) });
   // the last run that wrote something
-  if (report.sections || report.questions || report.predictions || report.essays || report.simple || report.papers || report.context || report.error) {
+  if (report.sections || report.questions || report.predictions || report.essays || report.simple || report.papers || report.context || report.exam || report.error) {
     report.upd = Date.now();
     await kvSet(WRITER_KEY, report);
   }

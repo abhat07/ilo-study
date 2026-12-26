@@ -105,7 +105,7 @@ function unionBy<T>(a: T[], b: T[], key: (x: T) => string, pick: (x: T, y: T) =>
   return [...m.values()];
 }
 
-const SEVERITY: Record<Item['status'], number> = { active: 0, flagged: 1, retired: 2 };
+const SEVERITY: Record<Item['status'], number> = { active: 0, exam: 0, flagged: 1, retired: 2 };
 
 const resetOf = (s: Snapshot['stores']) => Number(s.kv.find((k) => k.key === RESET_KEY)?.value ?? 0);
 

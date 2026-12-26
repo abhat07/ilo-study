@@ -1,0 +1,51 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { __resetDbForTests, db } from '../src/db';
+import { setBackend } from '../src/ai/client';
+import { newCard } from '../src/engine/scheduler';
+import { examProblem, writeExamStock, type ExamOut } from '../src/learn/examStock';
+
+const PASSAGE = 'Taq polymerase adds a single adenine to the 3 prime end of each strand, which is why TA cloning works with its products.';
+const q = (over: Partial<ExamOut> = {}): ExamOut => ({
+  prompt: 'Which TWO of the following statements about Taq polymerase are correct?', options: ['adds an adenine', 'has no proofreading', 'needs no primer', 'reads RNA well', 'works best at 37'],
+  right: [0, 1], why: ['a', 'b', 'c', 'd', 'e'], step: 0, passage_id: 'p1', source_quote: 'adds a single adenine to the 3 prime end of each strand', explanation: 'x', transfer: false, ...over,
+});
+
+describe('exam questions for MCQ practice', () => {
+  beforeEach(async () => {
+    (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const d = await db();
+    await d.put('modules', { id: 'M', name: 'Mod', short: 'M' } as any);
+    await d.put('files', { id: 'f', moduleId: 'M', name: 'a.pdf', kind: 'pdf', status: 'active' } as any);
+    await d.put('chunks', { id: 'c', moduleId: 'M', fileId: 'f', fileName: 'a.pdf', locator: { kind: 'page', page: 1 }, text: PASSAGE, status: 'active', iloIds: ['I'], hash: 'h' } as any);
+    await d.put('lectures', { id: 'L', moduleId: 'M', number: 1, title: 'PCR', fileIds: ['f'], iloIds: ['I'] } as any);
+    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'I', points: Array.from({ length: 6 }, (_, k) => ({ text: 'step ' + k, label: 'l' + k, chunkId: 'c' })), itemIds: [] } as any);
+    await d.put('items', { id: 'seen', moduleId: 'M', iloIds: ['I'], type: 'cloze', status: 'active', seenCount: 1, sectionId: 'S', pointIndex: 0, cacheKey: 'learn|S', card: newCard(), options: [], prompt: 'p' } as any);
+  });
+  afterEach(() => { setBackend(undefined as any); vi.restoreAllMocks(); });
+
+  it('keeps only those whose key a blind second reading agrees with, held out of review', async () => {
+    const asked: string[] = [];
+    const v = (n: number, over = {}) => ({ n, working: '', right: [1, 0], clear: true, giveaway: false, ...over });
+    setBackend(async (c: any) => {
+      asked.push(c.user);
+      return c.purpose === 'exam questions'
+        ? { questions: [q(), q({ prompt: 'B: which TWO?' }), q({ prompt: 'C: which TWO?' }), q({ prompt: 'D: which TWO?' }), q({ prompt: 'E: which TWO?', step: 5 })] }
+        : { questions: [v(1), v(2, { right: [0, 2] }), v(3, { clear: false }), v(4, { giveaway: true })] };
+    });
+    expect(await writeExamStock('M')).toBe(1);
+    const made = (await (await db()).getAll('items')).filter((i) => i.id !== 'seen');
+    expect(made).toMatchObject([{ status: 'exam', type: 'multi', correctIndices: [0, 1], point: 'st_S_0', lectureId: 'L', seenCount: 0 }]);
+    expect(asked[0]).toContain('step 2'); expect(asked[0]).not.toContain('step 3'); // only the subtopic you've answered
+    expect(asked[1]).not.toMatch(/right|\[0,1\]/); // the checker never sees the key
+  });
+
+  it('rejects a broken question', () => {
+    expect(examProblem(q(), PASSAGE)).toBeNull();
+    expect(examProblem(q({ right: [0] }), PASSAGE)).toMatch(/different number/);
+    expect(examProblem(q({ options: ['a', 'b', 'c', 'd'] }), PASSAGE)).toMatch(/5 different/);
+    expect(examProblem(q({ options: ['adds one adenine to every 3 prime end', 'cannot proofread the strand it makes', 'no primer', 'reads RNA', 'at 37'] }), PASSAGE)).toMatch(/longer/);
+    expect(examProblem(q({ source_quote: 'never said in the lecture at all by anyone' }), PASSAGE)).toMatch(/quote/);
+  });
+});

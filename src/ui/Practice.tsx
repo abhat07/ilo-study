@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Item, Module } from '../types';
 import { ensureModules, kvGet, notifyChange } from '../db';
 import { dayKey } from '../engine/streak';
-import { answered, finishPaper, isTick, logPaper, paperFor, paperItems, papers, rightOf, saveAnswers, startPaper, tierOf, type Answer, type DailyPaper, type PaperMark } from '../engine/daily';
+import { answered, finishPaper, isTick, logPaper, paperFor, paperItems, papers, rightOf, saveAnswers, startPaper, tickValues, tierOf, type Answer, type DailyPaper, type PaperMark } from '../engine/daily';
 import { loadValley, animalFor, GOT_PREFIX, type Rec, type ValleyState } from '../valley/state';
 import { Bar, Spinner, TopBar, go } from './common';
 import { MultiInput, ClozeInput, NumberInput, OrderInput, initialOrder, seededOrder } from './answers';
@@ -106,13 +106,15 @@ export function Practice() {
     {phase === 'loading' && <div class="center"><Spinner /></div>}
     {phase === 'error' && <div class="card"><p>MCQ practice couldn’t load.</p><button class="btn primary" onClick={() => { setPhase('loading'); void load(); }}>Try again</button></div>}
     {phase === 'empty' && <EmptyState icon="bolt" text="MCQ practice needs 20 questions from lectures you've started. Start a lesson and its questions will appear here." action={<a class="btn" href="#/">Go home</a>} />}
-    {phase === 'intro' && <section class="card practice-intro"><h1>Today’s paper</h1><p>20 questions from lectures you’ve covered. Nothing is marked until the end, and you get one go a day.</p><p>Wrong ticks cost marks, like the exam. If 2 of 5 options are right, each right tick is +0.5 and each wrong one −0.33. A blank, or ticking everything, is 0.</p><ul><li>60%: another of a kind you have</li><li>70%: another, your choice of three</li><li>80%: a new kind</li><li>90%: a new kind, your choice of three</li><li>100%: a rare kind, one more you choose and a gold mark</li></ul><button class="btn primary" onClick={() => void start()}>Start</button></section>}
+    {phase === 'intro' && <section class="card practice-intro"><h1>Today’s paper</h1><p>20 questions from lectures you’ve covered. Nothing is marked until the end, and you get one go a day.</p><h2>Marking</h2><p>Some questions have more than one right answer, and each says how many. Every question is worth 1 mark. Wrong ticks lose marks, so a question can go below 0. You lose nothing for leaving one blank.</p>
+      <table class="practice-rules"><thead><tr><th scope="col">Right answers, of 5</th><th scope="col">Each right tick</th><th scope="col">Each wrong tick</th></tr></thead><tbody>{[1, 2, 3].map((n) => <tr key={n}><th scope="row">{COUNT[n]}</th><td>{signed(1 / n)}</td><td>{signed(-1 / (5 - n))}</td></tr>)}</tbody></table>
+      <p>Ticking every option scores 0.</p><details><summary class="small muted">What each mark brings</summary><ul><li>60%: another of a kind you have</li><li>70%: another, your choice of three</li><li>80%: a new kind</li><li>90%: a new kind, your choice of three</li><li>100%: a rare kind, one more you choose and a gold mark</li></ul></details><button class="btn primary" onClick={() => void start()}>Start</button></section>}
     {phase === 'marking' && <div class="center practice-marking"><Spinner /><p>Marking your paper…</p></div>}
     {phase === 'paper' && item && <>
       <div class="session-top small muted practice-head"><Bar thin value={answeredCount / items.length} /><b>Question {index + 1} of {items.length}</b><span>{answeredCount} answered</span><button class="btn sm" onClick={end}>End</button></div>
       <nav class="practice-jump" aria-label="Jump to a question">{items.map((i, n) => <button key={i.id} class={(answered(ans[i.id]) ? 'answered' : '') + (n === index ? ' current' : '')} aria-label={`Question ${n + 1}${answered(ans[i.id]) ? ', answered' : ''}`} aria-current={n === index ? 'step' : undefined} onClick={() => jump(n)}>{n + 1}</button>)}</nav>
       <div class="card q-card paper mod-edge" style={modules.get(item.moduleId) ? themeStyle(themeFor(modules.get(item.moduleId)!)) : undefined}>
-        <div class="row spread"><span class="small muted">{isTick(item) ? 'Tick all that apply' : TYPE_LABEL[item.type]}</span>{modules.get(item.moduleId) && <ModTag short={modules.get(item.moduleId)!.short} />}</div>
+        <div class="row spread"><span class="small muted">{isTick(item) ? <TickRule item={item} /> : TYPE_LABEL[item.type]}</span>{modules.get(item.moduleId) && <ModTag short={modules.get(item.moduleId)!.short} />}</div>
         <div class="prompt" id="practice-prompt">{item.prompt}</div>{item.guide && <div class="q-guide">{item.guide}</div>}
         {item.data && <DataView d={item.data} />}{(item.data || item.type === 'number') && <Calc key={item.id} />}{item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
         {isTick(item) && <div role="group" aria-labelledby="practice-prompt"><MultiInput item={item} value={tickValue} onChange={(x) => change(x)} order={seededOrder(item.options.length, item.id + day.current)} /></div>}
@@ -142,6 +144,13 @@ export function Practice() {
 
 /** +0.67, −0.33 or 0. */
 const signed = (x: number) => { const v = Math.round(x * 100) / 100; return v < 0 ? `−${-v}` : v > 0 ? `+${v}` : '0'; };
+
+const COUNT = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'];
+/** How many are right and what a tick is worth, printed on each question. */
+function TickRule({ item }: { item: Item }) {
+  const v = tickValues(item), n = rightOf(item).length;
+  return <><b>{COUNT[n]} correct answer{n === 1 ? '' : 's'}</b> · right tick {signed(v.right)}, wrong tick {signed(-v.wrong)}</>;
+}
 
 function ReviewRow({ n, item: i, mark, ans, day }: { n: number; item: Item; mark?: PaperMark; ans?: Answer; day: string }) {
   const picked = isTick(i) ? (ans as number[] | undefined) ?? [] : [];

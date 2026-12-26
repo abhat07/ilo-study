@@ -157,8 +157,8 @@ export interface Item {
   cacheKey: string;
   model: string;
   createdAt: number;
-  /** active = can be served; flagged = source changed or disputed, held back; retired = superseded */
-  status: 'active' | 'flagged' | 'retired';
+  /** active = can be served; flagged = source changed or disputed, held back; retired = superseded; exam = only for MCQ practice (learn/examStock.ts) */
+  status: 'active' | 'flagged' | 'retired' | 'exam';
   flagReason?: string;
   card: Card; // FSRS state
   seenCount: number;

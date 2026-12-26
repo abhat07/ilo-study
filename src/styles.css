@@ -361,6 +361,11 @@ dialog.milestone-dialog .btn { flex: none; }
 .practice-intro, .practice-result { max-width: 760px; }
 .practice-intro h1, .practice-result h1 { font-family: var(--font-serif); }
 .practice-intro li { margin: 4px 0; }
+.practice-intro details { margin: 0 0 16px; }
+.practice-intro h2 { font-size: 16px; margin: 16px 0 6px; }
+.practice-rules { border-collapse: collapse; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.practice-rules th, .practice-rules td { text-align: left; font-weight: 400; padding: 6px 28px 6px 0; border-bottom: 1px solid var(--line); }
+.practice-rules thead th { color: var(--muted); font-size: 13px; }
 .practice-review { margin-top: 24px; }
 .practice-review-row { border-bottom: 1px solid var(--line); padding: 9px 2px; }
 .practice-review-row summary { cursor: pointer; display: flex; gap: 10px; font-variant-numeric: tabular-nums; }

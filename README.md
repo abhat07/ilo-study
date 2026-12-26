@@ -599,13 +599,20 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 
 ### MCQ practice (`src/ui/Practice.tsx`, `src/engine/daily.ts`, `#/mcq`)
 
-One paper a day, like Section 1 of the exam: 20 questions from started lectures in both modules, at least 14 of them tick-box.
-Questions from recent papers wait until the others have been used, and there is one per subtopic while there are enough. You
-can leave and come back the same day, and nothing is marked until you finish. A paper left unfinished at the end of the day is dropped.
+One paper a day, like Section 1 of the exam: 20 five-option tick-box questions on both modules, about 8 with ONE right answer,
+8 with TWO and 4 with THREE. Never-seen exam questions come first, then other five-option questions not yet in a paper, then
+the rest of the review pool (typed and ordering questions only if there is nothing else). There is one per subtopic while there
+are enough. You can leave and come back the same day, and nothing is marked until you finish. A paper left unfinished at the
+end of the day is dropped.
 
-* **Marks.** Tick-box questions never say how many are right unless the question does. They use the exam's rule
-  (`tickScore`), so a question can go below zero: with 2 right out of 5, both right is 1, both and one wrong is 0.67, one
-  wrong alone is −0.33. Other types have no penalty, and ordering gives part marks. The total can't go below 0%.
+* **Where the questions come from** (`src/learn/examStock.ts`). The write-ahead computer (subscription, no API cost) keeps about
+  24 unseen ones per module, on lesson steps whose subtopic you've answered, in the style of the module's past papers and never
+  with their content. Wrong options are nearly true. A second reading answers each question without seeing the key, and one it
+  disagrees with, or finds debatable or a giveaway in, is dropped. They have the status `exam`, so review and lessons never use them.
+* **Marks** (`tickScore`). Each question says how many answers are right and what a tick is worth, and the start page has the
+  table. Of five options: ONE right, +1 and −0.25; TWO, +0.5 and −0.33; THREE, +0.33 and −0.5. Ticking everything or nothing is
+  0. A question can go below zero, but the total can't go below 0%. The real papers say only that wrong choices lose marks; the
+  amounts come from the student. An older four-option question takes −0.33.
 * **AI** is asked only when a fill-the-gap word isn't one the app knows, when you finish (the same saved Haiku check as review).
   If it is off, offline or over the limit, the app's own mark stands.
 * **Reward**, from the mark: 60% another of a kind you have; 70% the same, your choice of three; 80% a new kind; 90% a new
