@@ -71,7 +71,7 @@ describe('reviewing by point', () => {
 });
 
 import { markCore } from '../src/learn/core';
-import { pickTargets } from '../src/engine/generate';
+import { lowLectures, pickTargets } from '../src/engine/generate';
 
 describe('core concepts and fair extras', () => {
   beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
@@ -110,6 +110,24 @@ describe('core concepts and fair extras', () => {
     const t = await pickTargets('M', 4);
     expect(t.length).toBe(1);
     expect(t[0].level).toBe(2); // one level deeper
+  });
+
+  it('only a lecture with fewer than 2 unseen questions gets more, on its own ILOs', async () => {
+    const d = await db();
+    for (const n of [1, 2]) {
+      await d.put('ilos', ilo('O' + n, n));
+      await d.put('chunks', chunk('c' + n, ['O' + n]));
+      await d.put('lectures', { id: 'L' + n, moduleId: 'M', number: n, title: '', fileIds: [], iloIds: ['O' + n], updatedAt: 1 });
+    }
+    await d.put('lectures', { id: 'L0', moduleId: 'M', number: 0, title: 'Other material', fileIds: [], iloIds: [], updatedAt: 1 });
+    await d.put('items', item({ id: 'a', iloIds: ['O1'], lectureId: 'L1', seenCount: 0 }));
+    await d.put('items', item({ id: 'b', iloIds: ['O1'], lectureId: 'L1', seenCount: 3 }));
+    for (const id of ['c', 'e']) await d.put('items', item({ id, iloIds: ['O2'], lectureId: 'L2', seenCount: 0 }));
+    const low = await lowLectures('M');
+    expect(low.map((l) => l.id)).toEqual(['L1']);
+    expect((await pickTargets('M', 4, low[0].iloIds)).map((t) => t.ilo.id)).toEqual(['O1']);
+    await d.put('items', item({ id: 'f', iloIds: ['O1'], seenCount: 0 })); // an extra on its ILO has no lecture of its own
+    expect(await lowLectures('M')).toEqual([]);
   });
 });
 

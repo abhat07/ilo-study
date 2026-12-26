@@ -4,7 +4,7 @@
  *  - Every item must quote its passage verbatim; items that cannot be traced are rejected.
  */
 import { byModule, db, notifyChange, uid } from '../db';
-import type { Chunk, Ilo, Item, ItemType, QData } from '../types';
+import type { Chunk, Ilo, Item, ItemType, Lecture, QData } from '../types';
 import { AiUnavailableError, callJSON } from '../ai/client';
 import { MODELS } from '../ai/pricing';
 import { daysToExam } from '../plan/deadline';
@@ -233,7 +233,7 @@ interface Target {
 /** Cache keys of questions that aren't extra review questions (lessons, context, evidence, links, past papers). */
 export const NOT_POOL = /^(learn|context|evidence|links|paper|sibling)\|/;
 
-export async function pickTargets(moduleId: string, max: number): Promise<Target[]> {
+export async function pickTargets(moduleId: string, max: number, only?: string[]): Promise<Target[]> {
   const [ilos, chunks, items, attempts, logs, sections] = await Promise.all([
     byModule('ilos', moduleId),
     byModule('chunks', moduleId),
@@ -253,6 +253,7 @@ export async function pickTargets(moduleId: string, max: number): Promise<Target
   const itemMap = new Map(items.map((i) => [i.id, i]));
   const targets: Target[] = [];
   for (const ilo of ilos) {
+    if (only && !only.includes(ilo.id)) continue;
     const core = items.some((i) => i.core && i.iloIds[0] === ilo.id);
     if ((extras.get(ilo.id) ?? 0) >= Math.max(3, ideas.get(ilo.id) ?? 0) * (core ? 2 : 1)) continue;
     const m = estimateMastery(attempts.filter((a) => a.iloIds.includes(ilo.id)), itemMap);
@@ -271,20 +272,31 @@ export async function pickTargets(moduleId: string, max: number): Promise<Target
   return targets.sort((a, b) => b.need - a.need).slice(0, max);
 }
 
+/** A lecture with fewer unseen questions than this gets a few more. */
+const LECTURE_LOW = 2;
+
+/** Lectures whose questions (its own, or any on its ILOs) you've nearly all seen, earliest first. */
+export async function lowLectures(moduleId: string): Promise<Lecture[]> {
+  const [lectures, items] = await Promise.all([byModule('lectures', moduleId), byModule('items', moduleId)]);
+  const unseen = items.filter((i) => i.status === 'active' && !i.paper && i.seenCount === 0);
+  return lectures.filter((l) => l.iloIds.length && unseen.filter((i) => i.lectureId === l.id || i.iloIds.some((id) => l.iloIds.includes(id))).length < LECTURE_LOW)
+    .sort((a, b) => a.number - b.number);
+}
+
 const running = new Map<string, Promise<number>>();
 
 /**
  * Keep a pool of unseen questions ready so sessions start instantly. Safe to call often:
- * only one top-up per module runs at a time. Stops quietly when AI is unavailable.
+ * only one top-up per module runs at a time. Stops quietly when AI is unavailable. `only`: just these ILOs.
  */
-export function topUpPool(moduleId: string, maxCalls = 4): Promise<number> {
+export function topUpPool(moduleId: string, maxCalls = 4, only?: string[]): Promise<number> {
   const cur = running.get(moduleId);
   if (cur) return cur;
   const p = (async () => {
     let made = 0;
     try {
       if (daysToExam(await examDate(moduleId)) < 0) return 0; // the exam is over: never pay for more
-      const targets = await pickTargets(moduleId, maxCalls);
+      const targets = await pickTargets(moduleId, maxCalls, only);
       // run two at a time to keep it quick without bursting the rate limit
       for (let i = 0; i < targets.length; i += 2) {
         const res = await Promise.allSettled(targets.slice(i, i + 2).map((t) => generateFor(moduleId, t.ilo, t.chunk, t.level)));

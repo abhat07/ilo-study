@@ -9,7 +9,7 @@ import { syncOnce } from '../src/sync/sync';
 import type { Remote } from '../src/sync/remote';
 import { buildLectures } from '../src/learn/lectures';
 import { sectionsToWrite, writeLecture } from '../src/learn/sections';
-import { topUpPool } from '../src/engine/generate';
+import { lowLectures, topUpPool } from '../src/engine/generate';
 import { addRun, describeRun, WRITER_KEY, type WriterReport } from '../src/learn/writer';
 import { predictionFor, writePrediction } from '../src/learn/predict';
 import { needsSimple, simpleFor, writeSimple } from '../src/learn/simple';
@@ -31,8 +31,6 @@ import { writeHints } from '../src/learn/hints';
 import { daysToExam } from '../src/plan/deadline';
 import { examDate } from '../src/plan/store';
 
-/** Fewer unseen questions than this in a module, lesson ones included: write some more review questions. */
-const POOL_LOW = 10;
 /** Older sections given context questions per run (spreads the subscription use over a few runs). */
 const CONTEXT_PER_RUN = 12;
 /** Lectures given evidence cards per run. */
@@ -89,7 +87,6 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   let contextLeft = CONTEXT_PER_RUN;
   let evidenceLeft = EVIDENCE_PER_RUN;
   let simpleLeft = SIMPLE_PER_RUN;
-  const activeItems = async (moduleId: string) => (await byModule('items', moduleId)).filter((i) => i.status === 'active').length;
   try {
     for (const mod of mods) {
       // past papers: read once for the module's exam style guide (and which ILOs they examine)
@@ -254,12 +251,11 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         if (even) log(`${mod.name}: ${even} multiple-choice question${even === 1 ? '' : 's'} given options of similar length`);
         await syncOnce(remote, device);
       }
-      const unseen = (await byModule('items', mod.id)).filter((i) => i.status === 'active' && !i.paper && i.seenCount === 0).length;
-      if (unseen < POOL_LOW) {
-        log(`${mod.name}: writing review questions…`);
-        const before = await activeItems(mod.id);
-        await unlessDeclined(`review questions for ${mod.name}`, () => topUpPool(mod.id, 4), undefined);
-        report.questions += Math.max(0, (await activeItems(mod.id)) - before);
+      // a lecture whose questions you've nearly all seen: a few more on its ILOs
+      for (const L of await lowLectures(mod.id)) {
+        const n = await unlessDeclined(`review questions for ${mod.name} · Lecture ${L.number}`, () => topUpPool(mod.id, 1, L.iloIds), 0);
+        if (n) log(`${mod.name} · Lecture ${L.number}: ${n} more review question${n === 1 ? '' : 's'}`);
+        report.questions += n;
       }
     }
     // questions linking two modules (when there's enough new material)
