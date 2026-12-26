@@ -1,4 +1,5 @@
 /** The valley's field guide: real Mesozoic animals (and Dimetrodon), each with one well-established fact. Only those in ready.ts can be earned; the rest wait for a model. */
+/** Only sorts the list below; where an animal lives in the valley is `home` in life.ts. */
 export type Habitat = 'forest' | 'coast' | 'plains' | 'highlands';
 export interface Species { id: string; name: string; habitat: Habitat; era: string; found: string; fact: string; rarity: 'common' | 'rare'; nocturnal?: boolean }
 

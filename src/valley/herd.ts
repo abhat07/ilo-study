@@ -1,15 +1,15 @@
 // Who walks where: each animal follows its own loop, keeps its place in a herd, or stands on its spot. No drawing code. The routes in use never cross, so only animals on the same loop need to watch each other.
 import { act, ask, Doing, due, FIRST, measure, noticed, pastRejoin, play, settle, toWater, visit, wants } from './doings';
-import { build } from './life';
+import { build, lifeOf } from './life';
 import { quiet, under } from './quiet';
 import { Drama } from './scenes';
 import { choose, DRIFT, face, homeward, laneOf } from './stays';
 import { clamp, Mover, type Command } from './motion';
-import { beside, bodyOf, FINISHED, lengthOf, PLACES, random, ROUTES, STANDINS, swing, WAYS } from './world';
+import { beside, bodyOf, FINISHED, lengthOf, PLACES, random, ROUTES, STANDINS, swing, VISITS, WATER, WAYS } from './world';
 import type { Place, Plant } from './river';
 
 /** A place and its fixed number, which decides that animal's stride and habits, so it behaves the same whoever else is there. */
-export type Home = Place & { y?: number; n?: number };
+export type Home = Place & { y?: number; afloat?: number; n?: number };
 export const numbered = (places: Home[] = PLACES): Home[] => places.map((p, n) => ({ ...p, n }));
 /** Homes for this many of each kind, as far as the valley has room. Never filter PLACES itself: the plants leave room by it. */
 export function homesFor(count: (kind: string) => number): Home[] { const used: Record<string, number> = {}; return numbered().filter((p) => (used[p.kind] = (used[p.kind] ?? 0) + 1) <= count(p.kind)); }
@@ -40,6 +40,10 @@ export class Herd {
       const rnd = random(100 + (p.n ?? i) * 17), walker = make(p.kind, (p.n ?? i) + 1), route = p.route ?? -1, s = typeof p.at === 'number' ? p.at : 0;
       if (route >= 0) { const [x, z] = beside(ROUTES[route], s, p.lane), [a, b] = beside(ROUTES[route], s + 0.5, p.lane); walker.place(x, z, atan2(z - b, a - x)); } else { const [x, z, h] = p.at as [number, number, number]; walker.place(x, z, h); }
       this.members.push({ kind: p.kind, walker, route, s, rnd, mood: route >= 0 ? 'walk' : 'stand', until: 15 + rnd() * 45, held: false, inset: 0, want: 0, faced: 0, y: p.y ?? ROUTES[route]?.y ?? 0, look: { yaw: 0, pitch: 0, jaw: 0, next: rnd() * 3 }, lane: p.lane, back: 0, slack: 1.5 + ((p.n ?? i) * 1.7) % 3, doing: new Doing(p.n ?? i, build(p.kind, walker.joints, (p.y ?? ROUTES[route]?.y ?? 0) < 0)) });
+    });
+    places.slice(0, count).forEach((p, i) => { // already out swimming when the valley opens
+      const v = p.afloat === undefined ? -1 : VISITS.findIndex((x) => x.route === p.route); if (v < 0) return; const { walker: w, doing } = this.members[i], [x, z] = WAYS[v].out[p.afloat! * 4], [a, b] = WAYS[v].out[p.afloat! * 4 + 2];
+      w.place(x, z, atan2(z - b, a - x)); w.base = WATER - lifeOf(p.kind).floats!.draught; doing.trip = { v, back: false, d: p.afloat!, stop: 0 };
     });
     for (const m of this.members) m.back = this.leader(m).s - m.s;
     for (let i = 0; i < 180; i++) this.step(1 / 60); // already moving when first seen

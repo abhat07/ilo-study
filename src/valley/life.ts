@@ -83,45 +83,47 @@ export const WAYS = {
   flyer: { day: day(32, 20, 18, 14, 14), rest: 'none', alarm: 'ignore', acts: skyActs() },
 } satisfies Record<string, Way>;
 
+/** Where in the valley a kind may live. `river`: on its bank or in it, inland. `beach`: on the sand by the sea, and in it. tests/valleyHomes.test.ts checks every place on the map against this. */
+export type Ground = 'forest' | 'river' | 'plain' | 'lagoon' | 'beach' | 'sea' | 'sky';
 export interface Life {
-  way: keyof typeof WAYS; day?: Partial<Way['day']>; /** what this rests on */ why: string; /** how sure that is */ sure: 'known' | 'likely' | 'guess';
+  way: keyof typeof WAYS; /** where it lives here, and what its fossils say about that. Decide this before giving it a route */ home: [Ground, string]; day?: Partial<Way['day']>; /** what this rests on */ why: string; /** how sure that is */ sure: 'known' | 'likely' | 'guess';
   /** how far it can sink when it lies down, as a share of its hip height, before a knee, an elbow or a fold of skin shows; seen in pictures. Left out, 0.3 */ sink?: number; /** radians its free arms fold away */ arms?: number;
-  /** swims on its visits to the water, instead of wading */ floats?: boolean; rest?: Way['rest']; alarm?: Way['alarm']; /** kinds it is wary of; left out, hunters more than half as long again as itself */ fears?: string[];
+  /** swims on its visits to the water, instead of wading: metres of it under water, and its pace and turn there if not a little over its walk */ floats?: { draught: number; pace?: number; turn?: number }; /** one of the kind goes to the water at a time, turn about */ turns?: true; rest?: Way['rest']; alarm?: Way['alarm']; /** kinds it is wary of; left out, hunters more than half as long again as itself */ fears?: string[];
 }
 export const LIFE: Record<string, Life> = {
-  triceratops: { way: 'grazer', sink: 0.27, alarm: 'face', why: 'Wounds on the frill fit horns used against each other (Farke 2009), and models of the skull bear it well (Ames 2026). Small groups are found; herds this size are a guess.', sure: 'likely' },
-  styracosaurus: { way: 'grazer', sink: 0.3, alarm: 'face', why: 'One large bone bed suggests a group; the contests are a guess from living horned animals.', sure: 'guess' },
-  parasaurolophus: { way: 'grazer', sink: 0.36, why: 'The nose passages in the crest would have given low notes (Weishampel 1981).', sure: 'likely' },
-  iguanodon: { way: 'grazer', sink: 0.34, why: 'Its hands and tracks show it went on two legs or four.', sure: 'known' },
-  psittacosaurus: { way: 'grazer', sink: 0.36, alarm: 'run', fears: ['yutyrannus'], why: 'Young ones are found together; that grown ones kept company is a guess.', sure: 'guess' },
-  polacanthus: { way: 'grazer', sink: 0.45, alarm: 'freeze', why: 'Low, armoured and broad: it could settle flat and leave little to bite.', sure: 'guess' },
-  stegosaurus: { way: 'browser', sink: 0.4, alarm: 'face', why: 'A low head and small teeth fit soft plants near the ground; the rest is a guess.', sure: 'guess' },
-  diplodocus: { way: 'browser', sink: 0.42, why: 'The skull bears stripping leaves from branches, but not stripping bark (Young 2012).', sure: 'likely' },
-  therizinosaurus: { way: 'browser', sink: 0.42, rest: 'lie', arms: 0.35, why: 'Claws of some of its family worked as hooks to draw plants in (Lautenschlager 2014).', sure: 'likely' },
-  gallimimus: { way: 'grazer', sink: 0.34, arms: 0.7, alarm: 'run', why: 'Its beak is like those of plant eaters; what it ate is still argued over (Barrett 2005).', sure: 'likely' },
-  carcharodontosaurus: { way: 'bigHunter', sink: 0.5, arms: 0.3, why: 'Relatives scraped the ground like courting birds (Lockley 2016); long rests are a guess from living hunters.', sure: 'likely' },
-  yutyrannus: { way: 'bigHunter', sink: 0.55, arms: 0.35, day: { feed: 12, rest: 38 }, why: 'Long feathers are preserved, so it had something to fluff and preen.', sure: 'known' },
-  velociraptor: { way: 'smallHunter', sink: 0.38, arms: 0.35, why: 'The foot could pin small prey like a hawk\'s (Fowler 2011), and a near relative was found asleep like a bird (Xu 2004).', sure: 'likely' },
-  sinosauropteryx: { way: 'smallHunter', sink: 0.35, arms: 0.35, fears: ['yutyrannus'], why: 'A small hunter with a striped tail and a mask, coloured for fairly open ground (Smithwick 2017).', sure: 'known' },
-  baryonyx: { way: 'wader', sink: 0.5, arms: 0.35, why: 'Fish scales were found inside its ribs.', sure: 'known' },
-  spinosaurus: { way: 'wader', sink: 0.48, arms: 0.35, why: 'Most of its build fits fishing from the shore (Hone 2021). Whether it dived is argued over (Fabbri 2022, Myhrvold 2024), so here it only wades.', sure: 'likely' },
-  dimetrodon: { way: 'basker', sink: 0.6, why: 'What the sail was for, heat or show, is not settled.', sure: 'guess' },
-  sarcosuchus: { way: 'basker', sink: 0.36, floats: true, why: 'Built like a crocodile, but its skull probably could not bear a death roll (Blanco 2014), so it never does one.', sure: 'likely' },
-  archelon: { way: 'beach', why: 'From living sea turtles.', sure: 'likely' },
-  quetzalcoatlus: { way: 'stalker', sink: 0.5, why: 'Its legs, stiff neck and beak fit hunting on foot like a stork (Witton 2008).', sure: 'likely' },
-  tanystropheus: { way: 'reacher', why: 'The skull was made for catching prey in water, and the neck was stiff (Spiekman 2020).', sure: 'likely' },
-  ichthyosaurus: { way: 'seaHunter', why: 'Its kind kept a warm body and swam fast (Bernard 2010); keeping together is a guess.', sure: 'likely' },
-  metriorhynchus: { way: 'seaHunter', why: 'A crocodile with paddles and a tail fluke; how it hunted is a guess.', sure: 'guess' },
-  mosasaurus: { way: 'seaHunter', why: 'Its family probably kept a warm body (Bernard 2010).', sure: 'likely' },
-  liopleurodon: { way: 'seaHunter', why: 'A big-headed hunter; how it hunted is a guess.', sure: 'guess' },
-  plesiosaurus: { way: 'longNeck', why: 'It swam with all four flippers, the hind pair helped by the front pair (Muscutt 2017).', sure: 'known' },
-  elasmosaurus: { way: 'longNeck', why: 'Its neck could bend down and sideways but never up like a swan\'s (Zammit 2008).', sure: 'known' },
-  shonisaurus: { way: 'seaGiant', why: 'Many large ones gathered in one place over a long time, perhaps to give birth (Kelley 2022).', sure: 'likely' },
-  pteranodon: { way: 'flyer', why: 'Found in sea beds far from shore; a colony is likely.', sure: 'likely' },
-  rhamphorhynchus: { way: 'flyer', why: 'Fish are found inside it. It did not feed by skimming: model jaws showed that costs too much (Humphries 2007).', sure: 'likely' },
+  triceratops: { way: 'grazer', home: ['river', 'wet lowland plains crossed by rivers'], sink: 0.27, alarm: 'face', why: 'Wounds on the frill fit horns used against each other (Farke 2009), and models of the skull bear it well (Ames 2026). Small groups are found; herds this size are a guess.', sure: 'likely' },
+  styracosaurus: { way: 'grazer', home: ['plain', 'open river plains'], sink: 0.3, alarm: 'face', why: 'One large bone bed suggests a group; the contests are a guess from living horned animals.', sure: 'guess' },
+  parasaurolophus: { way: 'grazer', home: ['plain', 'river plains with woods'], sink: 0.36, why: 'The nose passages in the crest would have given low notes (Weishampel 1981).', sure: 'likely' },
+  iguanodon: { way: 'grazer', home: ['forest', 'wooded, swampy lowland'], sink: 0.34, why: 'Its hands and tracks show it went on two legs or four.', sure: 'known' },
+  psittacosaurus: { way: 'grazer', home: ['forest', 'woods round lakes; its shading suits a forest (Vinther 2016)'], sink: 0.36, alarm: 'run', fears: ['yutyrannus'], why: 'Young ones are found together; that grown ones kept company is a guess.', sure: 'guess' },
+  polacanthus: { way: 'grazer', home: ['forest', 'wooded river plain'], sink: 0.45, alarm: 'freeze', why: 'Low, armoured and broad: it could settle flat and leave little to bite.', sure: 'guess' },
+  stegosaurus: { way: 'browser', home: ['forest', 'low plants under trees, near rivers'], sink: 0.4, alarm: 'face', why: 'A low head and small teeth fit soft plants near the ground; the rest is a guess.', sure: 'guess' },
+  diplodocus: { way: 'browser', home: ['plain', 'wide, seasonally dry river plains'], sink: 0.42, why: 'The skull bears stripping leaves from branches, but not stripping bark (Young 2012).', sure: 'likely' },
+  therizinosaurus: { way: 'browser', home: ['forest', 'wooded river country, reaching into trees'], sink: 0.42, rest: 'lie', arms: 0.35, why: 'Claws of some of its family worked as hooks to draw plants in (Lautenschlager 2014).', sure: 'likely' },
+  gallimimus: { way: 'grazer', home: ['plain', 'open ground between rivers'], sink: 0.34, arms: 0.7, alarm: 'run', why: 'Its beak is like those of plant eaters; what it ate is still argued over (Barrett 2005).', sure: 'likely' },
+  carcharodontosaurus: { way: 'bigHunter', home: ['plain', 'a great river plain; it comes to the river to drink'], sink: 0.5, arms: 0.3, why: 'Relatives scraped the ground like courting birds (Lockley 2016); long rests are a guess from living hunters.', sure: 'likely' },
+  yutyrannus: { way: 'bigHunter', home: ['forest', 'cool woods round lakes'], sink: 0.55, arms: 0.35, day: { feed: 12, rest: 38 }, why: 'Long feathers are preserved, so it had something to fluff and preen.', sure: 'known' },
+  velociraptor: { way: 'smallHunter', home: ['plain', 'dry dunes; the valley has no desert, so the driest open ground inland'], sink: 0.38, arms: 0.35, why: 'The foot could pin small prey like a hawk\'s (Fowler 2011), and a near relative was found asleep like a bird (Xu 2004).', sure: 'likely' },
+  sinosauropteryx: { way: 'smallHunter', home: ['forest', 'woods round lakes, but coloured for open ground, so in a clearing'], sink: 0.35, arms: 0.35, fears: ['yutyrannus'], why: 'A small hunter with a striped tail and a mask, coloured for fairly open ground (Smithwick 2017).', sure: 'known' },
+  baryonyx: { way: 'wader', home: ['river', 'river banks and deltas, fishing'], sink: 0.5, arms: 0.35, why: 'Fish scales were found inside its ribs.', sure: 'known' },
+  spinosaurus: { way: 'wader', home: ['river', 'a great river system, fishing from the bank'], sink: 0.48, arms: 0.35, why: 'Most of its build fits fishing from the shore (Hone 2021). Whether it dived is argued over (Fabbri 2022, Myhrvold 2024), so here it only wades.', sure: 'likely' },
+  dimetrodon: { way: 'basker', home: ['river', 'wet lowland by streams and ponds'], sink: 0.6, why: 'What the sail was for, heat or show, is not settled.', sure: 'guess' },
+  sarcosuchus: { way: 'basker', home: ['river', 'rivers: found inland, never in sea beds'], sink: 0.36, floats: { draught: 0.98 }, why: 'Built like a crocodile, but its skull probably could not bear a death roll (Blanco 2014), so it never does one.', sure: 'likely' },
+  archelon: { way: 'beach', floats: { draught: 0.62, pace: 0.8, turn: 0.2 }, turns: true, home: ['beach', 'the open sea; living sea turtles come ashore only to nest, so the two take turns'], why: 'From living sea turtles.', sure: 'likely' },
+  quetzalcoatlus: { way: 'stalker', home: ['plain', 'river plains far from the sea'], sink: 0.5, why: 'Its legs, stiff neck and beak fit hunting on foot like a stork (Witton 2008).', sure: 'likely' },
+  tanystropheus: { way: 'reacher', home: ['lagoon', 'the shore of a shallow lagoon, its neck over the water'], why: 'The skull was made for catching prey in water, and the neck was stiff (Spiekman 2020).', sure: 'likely' },
+  ichthyosaurus: { way: 'seaHunter', home: ['sea', 'open sea: it even gave birth there'], why: 'Its kind kept a warm body and swam fast (Bernard 2010); keeping together is a guess.', sure: 'likely' },
+  metriorhynchus: { way: 'seaHunter', home: ['sea', 'open sea: its paddles were little use on land'], why: 'A crocodile with paddles and a tail fluke; how it hunted is a guess.', sure: 'guess' },
+  mosasaurus: { way: 'seaHunter', home: ['sea', 'open sea, near the surface'], why: 'Its family probably kept a warm body (Bernard 2010).', sure: 'likely' },
+  liopleurodon: { way: 'seaHunter', home: ['sea', 'shelf sea'], why: 'A big-headed hunter; how it hunted is a guess.', sure: 'guess' },
+  plesiosaurus: { way: 'longNeck', home: ['sea', 'shallow sea near the coast'], why: 'It swam with all four flippers, the hind pair helped by the front pair (Muscutt 2017).', sure: 'known' },
+  elasmosaurus: { way: 'longNeck', home: ['sea', 'inland sea'], why: 'Its neck could bend down and sideways but never up like a swan\'s (Zammit 2008).', sure: 'known' },
+  shonisaurus: { way: 'seaGiant', home: ['sea', 'the deepest water'], why: 'Many large ones gathered in one place over a long time, perhaps to give birth (Kelley 2022).', sure: 'likely' },
+  pteranodon: { way: 'flyer', home: ['sky', 'over the sea, resting on the cliff'], why: 'Found in sea beds far from shore; a colony is likely.', sure: 'likely' },
+  rhamphorhynchus: { way: 'flyer', home: ['sky', 'over a warm lagoon'], why: 'Fish are found inside it. It did not feed by skimming: model jaws showed that costs too much (Humphries 2007).', sure: 'likely' },
 };
 /** Its life; for one that isn't in the list, a plant eater's. */
-export const lifeOf = (kind: string): Life => LIFE[kind] ?? { way: 'grazer', why: '', sure: 'guess' };
+export const lifeOf = (kind: string): Life => LIFE[kind] ?? { way: 'grazer', home: ['plain', ''], why: '', sure: 'guess' };
 export const wayOf = (kind: string): Way => WAYS[lifeOf(kind).way];
 
 /** What is known of an animal from its skeleton. `tempo`: small animals are quick and large ones slow, by the square root of their height, as legs and pendulums are. */

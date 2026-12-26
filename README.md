@@ -751,8 +751,11 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
   `gaze.ts`). The Forest and River bend buttons always show the same place.
 * **Stops** (`stays.ts`). They keep to their paths, but stop a little inside them, somewhere different each time and facing
   their own way. Some lie down to rest, though never a whole group of three or more at once, nor with a hunter in sight.
+* **Where they live.** Each kind has a home that fits its fossils (`home` in `life.ts`): forest, river, plain, lagoon, beach, sea or
+  sky. The Spinosaurus, Baryonyx and Sarcosuchus keep to river banks, the Stegosaurus to the forest, and the Quetzalcoatlus to
+  the plain. `valleyHomes.test.ts` fails if an animal's place on the map doesn't match its home.
 * **Water.** Some kinds leave their path to visit it (`VISITS` in `world.ts`): to drink, to fish or, for the Sarcosuchus, to
-  slide in and swim.
+  slide into the river and swim. Two Archelon take turns, so most of the time one swims and one is on the sand; one alone goes in and out.
 * **Each other** (`scenes.ts`). Animals look up at a hunter or at something big going by. Now and then a larger scene plays:
   a hunter comes to drink or walks past and the herd bunches up, or two Triceratops lock horns. One scene at a time, and
   nothing is ever hurt.
@@ -760,8 +763,8 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
 * **At night** those that sleep rest a little more, but the valley is never still.
 
 The animal you follow does something within five seconds. Nothing starts in the first 15 seconds. Much of this is informed
-guesswork from living relatives, as behaviour rarely fossilises. A new kind needs an entry in `LIFE` and two acts of its own;
-the tests (`valleyLife.test.ts`, `valleyHabits.test.ts`) fail until it has them.
+guesswork from living relatives, as behaviour rarely fossilises. A new kind needs an entry in `LIFE`, with its home, and two acts of its own;
+the tests (`valleyLife.test.ts`, `valleyHomes.test.ts`, `valleyHabits.test.ts`) fail until it has them.
 
 **Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open. There
 are no buttons for light or for pausing. If the computer is set to reduce motion, the valley stays still.

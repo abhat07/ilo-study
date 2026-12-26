@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HABITS, MOUTH } from '../src/valley/habits';
 import { astray, Herd, homesFor, type Member } from '../src/valley/herd';
 import type { V } from '../src/valley/motion';
+import { lifeOf } from '../src/valley/life';
 import { READY } from '../src/valley/ready';
 import { height, plants, VISITS, ROUTES, WATER } from '../src/valley/world';
 import { depth, moverOf, rehearse } from './helpers/valleyActs';
@@ -37,7 +38,7 @@ describe.each(READY.map((r) => r.id))('%s', (kind) => {
 });
 
 it('nobody starts anything in the first seconds: with "reduce motion" on, the valley stands still after three', () => {
-  for (const { id } of READY) { const h = herdOf(id); while (h.time < 14) { h.step(1 / 30); for (const m of h.members) expect(m.doing.now ?? m.doing.trip ?? m.doing.game, id).toBeUndefined(); } }
+  for (const { id } of READY) { const h = herdOf(id), homes = homesFor((k) => (k === id ? 99 : 0)); while (h.time < 14) { h.step(1 / 30); for (const [i, m] of h.members.entries()) expect(m.doing.now ?? (homes[i].afloat === undefined ? m.doing.trip : undefined) ?? m.doing.game, id).toBeUndefined(); } }
 }, 60_000);
 
 it.each(READY.map((r) => r.id))('%s: the one the camera follows soon does what only its kind does', (kind) => {
@@ -48,13 +49,13 @@ it.each(READY.map((r) => r.id))('%s: the one the camera follows soon does what o
 
 const drinkers = [...new Set(VISITS.map((v) => ROUTES[v.route].kind))];
 it.each(drinkers)('%s goes to the water and comes back to its place, on the ground all the way', (kind) => {
-  const h = herdOf(kind); let trips = 0, lowest = 9, off = 0, deep = 0, gone: Member | undefined, sunk = 0;
+  const h = herdOf(kind), floats = lifeOf(kind).floats; let trips = 0, lowest = 9, off = 0, deep = 0, gone: Member | undefined, sunk = 0;
   while (h.time < 560 && trips < 2) {
-    h.step(1 / 60); const m = h.members.find((x) => x.doing.trip); if (gone && !m) { trips++; expect(astray(gone)).toBeLessThan(2.5); } gone = m; if (!m) continue; const w = m.walker;
-    off = Math.max(off, astray(m)); deep = Math.min(deep, w.base); if (m.doing.now) lowest = Math.min(lowest, mouth(m)); const here = height(w.x, w.z); sunk = Math.max(sunk, Math.abs(w.base - (kind === 'sarcosuchus' ? Math.max(here, WATER - 0.98) : here)));
+    h.step(1 / 60); if (gone && !gone.doing.trip) { trips++; expect(astray(gone)).toBeLessThan(2.5); gone = undefined; } const m = gone ?? h.members.find((x) => x.doing.trip); gone = m; if (!m) continue; const w = m.walker;
+    off = Math.max(off, astray(m)); deep = Math.min(deep, w.base); if (m.doing.now) lowest = Math.min(lowest, mouth(m)); const here = height(w.x, w.z); sunk = Math.max(sunk, Math.abs(w.base - Math.max(here, WATER - (floats?.draught ?? 9))));
   }
   expect(trips).toBeGreaterThan(0); expect(off).toBeLessThan(2.6); expect(sunk).toBeLessThan(0.35);
-  if (kind === 'sarcosuchus') expect(deep).toBeLessThan(WATER - 0.9); // afloat
+  if (floats) expect(deep).toBeLessThan(WATER - floats.draught + 0.08); // afloat
   else { expect(lowest).toBeLessThan(WATER + 0.03); expect(lowest).toBeGreaterThan(WATER - 0.8); }
 }, 60_000);
 

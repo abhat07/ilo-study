@@ -7,7 +7,7 @@ import { living, valley } from './helpers/valleyLife';
 it.each(SCENES.map((s) => [s.name, s] as const))('"%s" comes to an end with everyone, with only its hunter and with only its herd', (name, scene) => {
   const all = valley(living(['forest', 'bend', 'plain', 'coast'][scene.area])), cast = scene.cast(all) ?? all.members.filter((m) => m.kind === 'triceratops'), kinds = [...new Set(cast.map((m) => m.kind))];
   for (const who of [kinds, kinds.slice(0, 1), kinds.slice(1)]) {
-    if (!who.length || (!who.includes('sarcosuchus') && name === 'something slides into the lagoon')) continue; // nobody else has a part in that one
+    if (!who.length || (!who.includes('sarcosuchus') && name === 'something slides into the river')) continue; // nobody else has a part in that one
     const homes = homesFor((k) => (who.includes(k) ? 99 : 0)), h = valley(homes); h.drama.want = name; while (h.time < 1200 && !h.drama.log.length) h.step(1 / 60);
     expect(h.drama.log[0]?.name).toBe(name); expect(h.drama.log[0].ended - h.drama.log[0].began).toBeLessThan(200); expect(h.members.every((m) => !m.doing.duel && !m.doing.step)).toBe(true);
   }

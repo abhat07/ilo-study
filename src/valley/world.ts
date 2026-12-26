@@ -102,11 +102,11 @@ export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 724, z: 62, l: 13, r: 7, a: 0, kind: 'archelon' }, { x: 640, z: -35, l: 26, r: 15, a: 0, kind: 'elasmosaurus', y: -1.07 }, { x: 686, z: -88, l: 34, r: 18, a: 0, kind: 'mosasaurus', y: -1.4 }, { x: 640, z: -30, l: 52, r: 26, a: 0.2, kind: 'pteranodon', y: 15 },
   // the herds' own loops. The land and plants were laid out round the routes above, so those stay, used or not; plants on a herd's way are lifted out at the end
   { x: -13, z: 15.75, l: 13.75, r: 11.25, a: 0, kind: 'triceratops' }, { x: 331, z: 43.5, l: 24, r: 12, a: 0, kind: 'parasaurolophus' },
-  { x: 563, z: 67, l: 5, r: 9, a: PI / 2, kind: 'spinosaurus' }, // came after the plants were laid out, so they are lifted out of its way too
+  { x: 254, z: 78, l: 7, r: 7, a: PI / 2, kind: 'spinosaurus' }, // the near bank where the river comes out on to the plain. Came after the plants were laid out, so they are lifted out of its way too
   { x: 408, z: 64, l: 6, r: 9, a: PI / 2, kind: 'carcharodontosaurus' },
   { x: 628, z: -8.5, l: 18, r: 5, a: 0, kind: 'ichthyosaurus', y: -0.87 }, // between the Elasmosaurus and the beach, in water deep enough for the lower half of the tail
   { x: 306, z: 136, l: 14, r: 11, a: 0, kind: 'styracosaurus' },
-  { x: 690, z: 81, l: 6, r: 7, a: 0, kind: 'quetzalcoatlus' }, // the low ground behind the beach
+  { x: 384, z: 40, l: 6, r: 7, a: PI / 2, kind: 'quetzalcoatlus' }, // open ground by the river, well inland, as its fossils are
   { x: 380, z: 136, l: 14, r: 9, a: 0, kind: 'gallimimus' },
   { x: 710, z: -27, l: 13, r: 8, a: 0, kind: 'plesiosaurus', y: -0.72 }, // along the shore from the Ichthyosaurus, in the first water deep enough that the Elasmosaurus leaves free
   { x: -312, z: -50, l: 5, r: 7, a: 0, kind: 'yutyrannus' }, // before the Therizinosaurus, in the Forest picture all the way round; the strip in front (z -40 to -30) is left free
@@ -117,16 +117,20 @@ export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: -313, z: -72, l: 3, r: 3, a: 0, kind: 'polacanthus' }, // inside the Therizinosaurus's loop, the one open floor in the middle of the Forest picture: it is too low to be seen over ferns any farther back
   { x: 666, z: -12, l: 7, r: 4, a: 0, kind: 'metriorhynchus', y: -0.9 }, // between the Elasmosaurus and the beach, seaward of the Ichthyosaurus
   { x: 628, z: 65, l: 12, r: 10, a: 0, kind: 'rhamphorhynchus', y: 3.1 }, // low over the lagoon, the nearest open air to the Coast view: small as they are, they would be specks over the sea. Clear of the Tanystropheus's neck
-  { x: 649, z: 39.6, l: 8, r: 4.6, a: 0, kind: 'sarcosuchus' }, // the beach between the lagoon and the sea, right of the middle of the Coast view; between the Tanystropheus and the resting Archelon
+  { x: 26, z: 24, l: 6, r: 4.6, a: PI / 2, kind: 'sarcosuchus' }, // the low mud on the inside of the bend, on the right of the River bend view
   { x: -310, z: -47.6, l: 2.5, r: 2.2, a: 0, kind: 'sinosauropteryx' }, // inside the Yutyrannus's loop, on the open floor before the ferns: the nearest free ground of any fixed view, where a metre is about 42 pixels wide; everything nearer belongs to the Psittacosaurus group
+  { x: 655, z: 40, l: 4, r: 4, a: 0, kind: 'archelon' }, { x: 727, z: 42, l: 4, r: 4, a: 0, kind: 'archelon' }, // short loops close to the sea: on sand it is very slow
 ];
 /** Where an animal leaves its loop for the water and comes back: metres round the loop, then points on the way. It stops at the last point of `out`, in or facing the water and side on to the camera. Without `back` it never stops, but swims through and is on the loop again at `to`. */
 export interface Visit { route: number; from: number; to: number; out: P[]; back?: P[] }
 export const VISITS: Visit[] = [
-  { route: 1, from: 54, out: [[4, -19.5], [0, -23.5], [-5, -25.2]], back: [[-10.5, -23.5], [-15, -18.5]], to: 88 }, { route: 17, from: 8, out: [[574, 56], [580, 52.6]], back: [[584.5, 49.5], [581, 45.5], [574, 46.5], [567.5, 50.5]], to: 25 },
-  { route: 18, from: 6, out: [[415.5, 50], [412, 40], [410.8, 32.5], [414.2, 28.2]], back: [[418.8, 28.4], [421, 33], [418, 40], [413, 46.5]], to: 26 }, { route: 21, from: 40, out: [[681, 71.5], [675.5, 69]], back: [[676, 76]], to: 57 },
+  { route: 1, from: 54, out: [[4, -19.5], [0, -23.5], [-5, -25.2]], back: [[-10.5, -23.5], [-15, -18.5]], to: 88 }, { route: 17, from: 15, out: [[258.5, 62], [253, 57.5], [247.5, 55.5]], back: [[242, 57], [240.5, 62], [243, 67.5]], to: 42 },
+  { route: 18, from: 6, out: [[415.5, 50], [412, 40], [410.8, 32.5], [414.2, 28.2]], back: [[418.8, 28.4], [421, 33], [418, 40], [413, 46.5]], to: 26 }, { route: 21, from: 12, out: [[390, 27.5], [387, 23], [383, 20]], back: [[378, 21.5], [376, 27]], to: 36 },
   { route: 16, from: 122, out: [[311, 29], [306, 25.5], [306.5, 21.4], [311.5, 20.6]], back: [[317, 22], [319, 26.5], [315.5, 30.4]], to: 131 }, // of a herd only the last one goes, and the others wait for it
-  { route: 32, from: 22, out: [[648, 33], [641, 28], [636, 20], [634, 10], [641, 4], [654, 3.5], [662, 8], [661, 18], [656, 26], [652, 32]], to: 40 },
+  { route: 32, from: 9, out: [[32.8, 14.8], [37, 10.5], [43, 9], [48.5, 11.5], [52, 17.5], [52.5, 23], [51.5, 28.5], [47, 32.5], [41, 33.5], [35.5, 33]], to: 1.5 }, // the deep water is past the middle of the river
+  // the turtles: over the sand, a long swim off the beach, each in its own water, and back
+  { route: 34, from: 14, out: [[663.5, 33], [664, 27], [664, 20], [666, 13], [672, 7], [680, 4], [686, 8], [682, 12], [672, 11], [658, 8], [642, 6], [626, 5], [618, 9], [623, 13], [636, 12], [644, 16], [647, 23], [647, 31]], to: 34 },
+  { route: 35, from: 14, out: [[735.5, 35], [736, 28], [736, 20], [738, 12], [744, 5], [742, -3], [734, -7], [722, -6], [708, -4], [699, 0], [700, 7], [710, 9], [717, 14], [719, 22], [719, 32]], to: 34 },
 ];
 /** The same ways as points a quarter of a metre apart. */
 export const WAYS = VISITS.map((v) => { const r = ROUTES[v.route], along = (p: P[]) => { const fine = curve(p.map(([x, z]) => [x, z, 0])), out: P[] = []; let left = 0; for (let i = 1; i < fine.length; i++) { const [a, b] = fine[i - 1], [c, d] = fine[i], l = hypot(c - a, d - b); for (; left < l; left += 0.25) out.push([lerp(a, c, left / l), lerp(b, d, left / l)]); left -= l; } return out; }, start = [on(r, v.from - 4), on(r, v.from)], end = [on(r, v.to), on(r, v.to + 4), on(r, v.to + 8)], last = v.out[v.out.length - 1], past = v.out[v.out.length - 2]; return v.back ? { out: along([...start, ...v.out, [2 * last[0] - past[0], 2 * last[1] - past[1]]]), back: along([past, last, ...v.back, ...end]) } : { out: along([...start, ...v.out, ...end]) }; });
@@ -137,13 +141,13 @@ const LAID = ROUTES.slice(5, 15);
 export function beside(r: Route, s: number, lane = 0): P { const [x, z] = on(r, s); if (!lane) return [x, z]; const [a, b] = on(r, s - 0.05), [c, d] = on(r, s + 0.05), l = hypot(c - a, d - b); return [x + ((d - b) / l) * lane, z - ((c - a) / l) * lane]; }
 /** One after another: [metres behind the leader, lane]. Those in the same lane need a body length between them. */
 const herd = (kind: string, route: number, at: number, slots: [number, number][]) => slots.map(([back, lane]) => ({ kind, route, at: at - back, lane }));
-/** Everyone the valley has room for; the first of each kind come first. `y` lifts or sinks one that doesn't stand on the ground. */
-export const PLACES: (Place & { y?: number })[] = [
+/** Everyone the valley has room for; the first of each kind come first. `y` lifts or sinks one that doesn't stand on the ground; `afloat`: it begins out on its way to the water, this many metres along. */
+export const PLACES: (Place & { y?: number; afloat?: number })[] = [
   { kind: 'baryonyx', route: 1, at: 22 }, { kind: 'baryonyx', route: 3, at: 60 },
   ...herd('triceratops', 15, 40, [[0, 0], [4.5, 5.4], [12.5, 0.1], [19, 5.6], [25.5, 0], [34, 5.3]]),
   ...herd('parasaurolophus', 16, 60, [[0, 0], [5, 4.5], [13, 0.1], [20, 5.1], [26.5, 0.3]]),
-  ...herd('diplodocus', 5, 60, [[0, 0], [10, 7], [48, 1]]), { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 7, at: 10 },
-  { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 10, at: 30 }, { kind: 'archelon', route: 11, at: 10 }, { kind: 'archelon', at: [668, 38, 1.3] }, { kind: 'tanystropheus', at: [615, 47, -2.5] },
+  ...herd('diplodocus', 5, 60, [[0, 0], [10, 7], [48, 1]]), { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 10, at: 30 },
+  { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 7, at: 10, lane: 0 }, { kind: 'archelon', route: 34, at: 2 }, { kind: 'archelon', route: 35, at: 0, afloat: 70 }, { kind: 'tanystropheus', at: [615, 47, -2.5] },
   { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40, lane: 0 }, ...([[543, -34, -1.1], [538, -29, -0.3], [536.5, -36.5, 0.4]] as [number, number, number][]).map((at) => ({ kind: 'pteranodon', at, y: height(at[0], at[1]) })),
   { kind: 'pteranodon', route: 14, at: 22, lane: 4, y: 17.5 }, { kind: 'spinosaurus', route: 17, at: 20, lane: 0 },
   { kind: 'dimetrodon', route: 4, at: 10 }, { kind: 'dimetrodon', route: 4, at: 48 },
@@ -167,7 +171,7 @@ export const PLACES: (Place & { y?: number })[] = [
 /** Ground kept clear for landmarks: x, z, radius. */
 export const LANDMARKS = { waterfall: [-399, -136, 13], 'fern marsh': [-326, -4, 16], 'nesting ground': [420, 90, 14], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;
 const ground = LAID.filter((r) => r.y === undefined).map((r) => ({ wide: STANDINS[r.kind].wide + 0.4, back: STANDINS[r.kind].back, r: r.r, path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => on(r, i * 1.5)), box: [r.x, r.z, r.l + r.r + 14] }));
-const stood = PLACES.filter((p) => typeof p.at !== 'number' && p.y === undefined);
+const stood: Place[] = [...PLACES.filter((p) => typeof p.at !== 'number' && p.y === undefined), { kind: 'archelon', at: [668, 38, 1.3] }]; // an Archelon lay there when the plants were laid out: without its place they would all move
 /** Metres of free ground between a point and anything that can walk or stand there; 99 when well away. A long straight body cuts inside and swings outside its loop, and that is allowed for. */
 export function toAnimals(x: number, z: number) {
   let b = leave(x, z) < 1 ? bend.toAnimals(x, z) : 99;
@@ -205,7 +209,7 @@ function allStones(): Stone[] {
 
 // ---- the camera
 /** Where the list takes you, left to right. `roam`: on open land the animals spread out, so the view goes to where most of them are, up to so many metres to either side. */
-export const STOPS: { name: string; x: number; z: number; far: number; roam?: number }[] = [{ name: 'Forest', x: -312, z: -52, far: 46 }, { name: 'River bend', x: 6, z: -4, far: 74 }, { name: 'Plain', x: 322, z: 66, far: 96, roam: 110 }, { name: 'Coast', x: 625, z: 26, far: 96, roam: 110 }];
+export const STOPS: { name: string; x: number; z: number; far: number; roam?: number }[] = [{ name: 'Forest', x: -312, z: -52, far: 46 }, { name: 'River bend', x: 12, z: -1, far: 80 }, { name: 'Plain', x: 322, z: 66, far: 96, roam: 110 }, { name: 'Coast', x: 625, z: 26, far: 96, roam: 110 }];
 /** What the camera may do at each x: nearest and furthest z it can look at, closest and widest it can be. Between these it changes smoothly, so panning sideways never sticks. */
 const LIMITS = [[-388, -96, -30, 20, 62, 14, 21], [-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [742, -52, 78, 24, 96, 11, 14.5]];
 /** `low` and `high`: degrees the camera looks down when close and when wide. Flatter where the land is open, so that sky and horizon show. */

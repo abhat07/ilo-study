@@ -109,7 +109,7 @@ export const SCENES: Scene[] = [
       ask(p, a, claws); yield* until(p, 30, () => shown(a)); if (!o) { yield* until(p, 6); return; } yield* until(p, 2.5); ask(p, o, claws); yield* until(p, 30, () => shown(o)); yield* until(p, 7);
       const loser = a.doing.rnd() < 0.5 ? a : o; loser.mood = 'walk'; loser.until = p.time + 14; heed(p, loser === a ? o : a, loser.walker, 5); yield* until(p, 6);
     } },
-  { name: 'something slides into the lagoon', area: 3, cast: (p) => { const s = of(p, 'sarcosuchus').filter(thirsty)[0]; return s && [s]; },
+  { name: 'something slides into the river', area: 1, cast: (p) => { const s = of(p, 'sarcosuchus').filter(thirsty)[0]; return s && [s]; },
     *run(p, [s]) {
       if (!(yield* toWater(p, s))) return 'it never set out'; yield* until(p, 6);
       ripple(p, p.members.filter((m) => m !== s && !moving(m) && apart(m, s) < 45).sort((a, b) => apart(a, s) - apart(b, s)).slice(0, 6), s.walker, 5); yield* until(p, 90, () => !s.doing.trip);

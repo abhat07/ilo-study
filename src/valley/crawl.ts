@@ -1,9 +1,11 @@
-// The Archelon hauling itself over sand: both front flippers row together while the back pair push, then everything rests on the belly while they swing forward, as the heaviest living sea turtle does. Each flipper is locked to one spot on the sand for the whole push. No drawing code.
-import { D, Mover, RX, RY, RZ, TAU, add, clamp, limb, qinv, qmul, rot, smooth, solve, sub, type Command, type Joint, type Limb, type Q, type V } from './motion.ts';
+// The Archelon rowing at the surface, and hauling itself over sand: both front flippers row together while the back pair push, then everything rests on the belly while they swing forward, as the heaviest living sea turtle does. Each flipper is locked to one spot on the sand for the whole push. No drawing code.
+import { D, Mover, RX, RY, RZ, TAU, add, clamp, limb, mix, qinv, qmul, rot, smooth, solve, sub, type Command, type Joint, type Limb, type Q, type V } from './motion.ts';
 
 const { sin, cos, max, min, PI, exp, abs } = Math;
 /** Seconds for one stroke, and the share of it spent pushing. */
 const CYCLE = 2.2, PUSH = 0.5;
+/** Seconds for one beat of the front flippers when it swims. */
+const STROKE = 3.2;
 /** Three tonnes lie a little way into the sand. */
 const SINK = 0.045;
 /** The furthest a front flipper can carry the body in one push, in metres. On a turn the outer one, 1.9 m out, travels further, so the body travels less. */
@@ -14,7 +16,7 @@ const surge = (u: number) => (u < PUSH ? (2 / PUSH) * sin((PI * u) / PUSH) ** 2 
 interface Paddle { ball: V; at: V; yaw: number; swing: boolean; u: number; age: number; from: V }
 export class Crawler extends Mover {
   feet: Paddle[] = [];
-  private legs: (Limb & { n: string[]; side: number; fore: boolean; tip: V; rest: V })[]; private look = { y: 0, p: 0, j: 0 }; private blink = 0; private nextBlink = 2;
+  private legs: (Limb & { n: string[]; side: number; fore: boolean; tip: V; rest: V })[]; private look = { y: 0, p: 0, j: 0 }; private blink = 0; private nextBlink = 2; /** where it is in a swimming stroke, 0 to 1 */ private beat = 0;
 
   constructor(joints: Joint[], seed = 1) {
     super(joints, seed); this.phase = PUSH; const P = (n: string) => joints[this.names[n]].pos;
@@ -28,9 +30,12 @@ export class Crawler extends Mover {
   private get stride() { return this.speed * CYCLE; }
 
   protected move(dt: number, cmd: Command) {
-    const ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt)); this.time += dt;
+    const ap = (a: number, b: number, r: number) => a + (b - a) * (1 - exp(-r * dt)); this.time += dt; this.beat = (this.beat + (dt / STROKE) * clamp(this.speed / 0.8, 0.5, 1.1)) % 1;
     this.look.y = ap(this.look.y, clamp(cmd.lookYaw ?? 0, -0.6, 0.6), 1); this.look.p = ap(this.look.p, clamp(cmd.lookPitch ?? 0, -0.2, 0.3), 1); this.look.j = ap(this.look.j, min(cmd.jaw ?? 0, 0.3), 4);
     this.blink = max(0, this.blink - dt); this.nextBlink -= dt; if (this.nextBlink <= 0) { this.blink = 0.5; this.nextBlink = 3 + 3 * (1 + this.drift(9)); }
+    if (this.act.float > 0.5) { // off the bottom: nothing is locked to the ground, and it comes down again with every flipper at rest
+      this.phase = PUSH; this.speed = ap(this.speed, cmd.speed, 0.7); this.turn = ap(this.turn, cmd.turn, 1.2); this.h += this.turn * dt; this.x += cos(this.h) * this.speed * dt; this.z -= sin(this.h) * this.speed * dt; this.place(this.x, this.z, this.h); return;
+    }
     const go = cmd.speed > 0.02 || abs(cmd.turn) > 0.02; if (this.phase === PUSH) { this.turn = cmd.turn; this.speed = min(cmd.speed, max(0, REACH / CYCLE - abs(cmd.turn) * 1.9)); if (!go) return; } // pace and turn are chosen once a stroke; it stops only at the end of a push, resting on its belly
     const u0 = this.phase, u1 = min(u0 < PUSH ? PUSH : 1, u0 + dt / CYCLE), f = surge((u0 + u1) / 2); this.phase = u1;
     this.h += this.turn * f * dt; this.x += cos(this.h) * this.speed * f * dt; this.z -= sin(this.h) * this.speed * f * dt;
@@ -66,6 +71,14 @@ export class Crawler extends Mover {
       const root = this.wq[J[N[l.n[0]]].parent]; this.set(l.n[0], qmul(qinv(root), up)); this.set(l.n[1], qmul(qinv(up), low)); this.set(l.n[2], qmul(qinv(low), swing));
       this.set(l.n[3], qmul(RX(l.side * (0.30 * lag + 0.12 * rise) * g), RY(-l.side * 0.18 * lag * g)) as Q); k.at = this.toWorld([w[0], 0, w[2]]); k.yaw = this.h + yaw * l.side; // the thin end trails a little through the air
     });
+    if (act.float > 0) { // the long front flippers beat together like wings, thin ends trailing; the hind pair only steer
+      const k = act.float, wave = (lag: number) => sin(TAU * (this.beat - lag)), on = (n: string, to: Q) => this.set(n, mix(this.q[N[n]], to, k)); this.over *= 1 - k;
+      for (const [s, side] of [['L', -1], ['R', 1]] as const) {
+        on('arm' + s, qmul(RX(-side * (0.05 + 0.42 * wave(0) * (1 - side * this.turn))), RZ(0.30 * wave(-0.25)))); on('fore' + s, RX(-side * 0.10 * wave(0.08))); on('hand' + s, qmul(RX(-side * 0.16 * wave(0.16)), RZ(0.10 * wave(-0.15)))); on('fingers' + s, RX(-side * 0.20 * wave(0.24)));
+        on('thigh' + s, qmul(RX(-side * 0.08 * wave(0.4)), RY(side * 0.9 * this.turn))); on('shin' + s, [0, 0, 0, 1]); on('foot' + s, RX(-side * 0.08 * wave(0.5))); on('toes' + s, RX(-side * 0.10 * wave(0.58)));
+      }
+      this.t[N.pelvis] = add(this.t[N.pelvis], [0, k * 0.03 * wave(0.3), 0]);
+    }
     this.fk();
   }
 }
