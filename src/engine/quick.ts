@@ -1,5 +1,5 @@
 /**
- * Quick: endless questions the app marks itself, across every module. No AI, no XP; every QUICK_STEP right answers bring a valley animal.
+ * Quick: endless questions the app marks itself, across every module (AI only checks a typed word it can't match). No XP; every QUICK_STEP right answers bring a valley animal.
  * What an answer does to the review schedule is in quickHolds (session.ts).
  */
 import type { Attempt, Item } from '../types';

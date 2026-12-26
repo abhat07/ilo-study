@@ -12,7 +12,7 @@ import { questionText } from './itemText';
 import { styleGuide } from '../papers/store';
 import { db, kvGet, kvSet, sha256 } from '../db';
 import type { Attempt, Item, ItemType, MarkDetail } from '../types';
-import { callJSON } from '../ai/client';
+import { aiStatus, callJSON } from '../ai/client';
 import { CHECK_SCHEMA, MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type MarkOut, type ReviewOut } from '../ai/prompts';
 
 export async function passageFor(it: Item): Promise<string> {
@@ -192,6 +192,19 @@ const TYPE_NAME: Record<Item['type'], string> = { mcq: 'multiple choice', cloze:
 export function explainMode(type: ItemType, score: number): 'auto' | 'button' | 'none' {
   if (score >= 0.99 || type === 'short' || type === 'number') return 'none';
   return type === 'cloze' ? 'auto' : 'button';
+}
+
+/**
+ * Quick's fill-the-gap check: asks the AI only about a typed word the app couldn't match, and only when AI is ready.
+ * Null means no AI answer (not needed, off, offline, over the limit or failed), so the app's own mark stands.
+ */
+export async function checkWord(it: Item, response: string, local: MarkDetail): Promise<{ mark: MarkDetail; why: string } | null> {
+  if (it.type !== 'cloze' || !response.trim() || local.score >= 1) return null;
+  try {
+    if (!(await aiStatus()).ready) return null;
+    const r = await reviewAnswer(it, response, it.answer);
+    return { mark: r.acceptable ? { by: 'ai', score: 1, reasoning: `Accepted: ${r.explanation}` } : local, why: r.acceptable ? '' : r.explanation };
+  } catch { return null; }
 }
 
 /**

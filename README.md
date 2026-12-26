@@ -603,7 +603,10 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
 
 ### Quick (`src/ui/Quick.tsx`, `#/quick`)
 
-Quick gives you endless instant questions across started lectures, marked on the device with no AI and no XP. It assumes
+Quick gives you endless instant questions across started lectures, marked on the device, with no XP. The AI is asked
+only when a fill-the-gap word isn't one the app knows: it accepts a word that means the same, or explains why not (the
+same saved, Haiku check as review). Multiple choice, select-all, ordering and calculations never use it, and if AI is
+off, offline or over the limit the app's own mark stands. Quick assumes
 you were **Fairly sure**, unless you tap **I guessed**; Quick confidence is left out of calibration. A Quick answer on
 a subtopic that has a written question never clears or delays its written review. It clears a due subtopic only when
 there is no written question; a miss brings it back sooner. The answer is saved when you leave its feedback, so **I was

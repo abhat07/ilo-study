@@ -4,6 +4,7 @@ import { db, ensureModules } from '../db';
 import { pointOf, reviewable } from '../learn/points';
 import { QUICK_STEP, pickQuick, quickRight } from '../engine/quick';
 import { markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, startSession, type SessionCtx } from '../engine/session';
+import { checkWord } from '../engine/marking';
 import { Bar, Spinner, TopBar, go } from './common';
 import { ClozeInput, McqInput, MultiInput, NumberInput, OrderInput, initialOrder, optionOrder } from './answers';
 import { DataView } from './DataView';
@@ -18,7 +19,10 @@ import { syncNow } from '../sync/sync';
 
 type Phase = 'loading' | 'question' | 'empty' | 'feedback' | 'error';
 
-/** Endless questions marked on the device. An answer is saved when you leave its feedback, so "I was right" and "I guessed" are free to change. */
+/** How long Next waits for the AI's check of a typed word before the app's own mark stands. */
+const WORD_WAIT_MS = 4000;
+
+/** Endless questions marked on the device; only a typed word it can't match goes to the AI (checkWord). An answer is saved when you leave its feedback, so "I was right" and "I guessed" are free to change. */
 export function Quick() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [item, setItem] = useState<Item | null>(null);
@@ -29,6 +33,9 @@ export function Quick() {
   const [text, setText] = useState('');
   const [order, setOrder] = useState<string[]>([]);
   const [mark, setMark] = useState<MarkDetail | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [why, setWhy] = useState('');
+  const wordCheck = useRef<Promise<void> | null>(null);
   const [guess, setGuess] = useState(false);
   const attemptsRef = useRef<Attempt[]>([]);
   const pool = useRef<Item[] | undefined>(undefined);
@@ -49,7 +56,7 @@ export function Quick() {
       const it = pickQuick(pool.current, attemptsRef.current, served.current);
       if (!it) { setItem(null); setPhase('empty'); return; }
       itemRef.current = it; saved.current = false; saving.current = false;
-      setItem(it); setChoice(null); setPicks([]); setText(''); setMark(null); markRef.current = null; setGuess(false);
+      setItem(it); setChoice(null); setPicks([]); setText(''); setMark(null); markRef.current = null; setGuess(false); setChecking(false); setWhy(''); wordCheck.current = null;
       setOrder(it.type === 'order' ? initialOrder(it, it.seenCount) : []);
       respRef.current = ''; confidenceRef.current = 3; shownAt.current = Date.now();
       setPhase('question');
@@ -81,8 +88,17 @@ export function Quick() {
       : item.type === 'number' ? markNumber(item, resp)
       : markOrder(item, order);
     markRef.current = m; setMark(m); setPhase('feedback'); feedbackAt.current = Date.now();
-    document.body.dataset.stage = m.score >= 0.99 ? 'correct' : m.score >= 0.5 ? 'partial' : 'miss';
+    const stage = (x: MarkDetail) => { document.body.dataset.stage = x.score >= 0.99 ? 'correct' : x.score >= 0.5 ? 'partial' : 'miss'; };
+    if (item.type !== 'cloze' || !resp || m.score >= 1) return stage(m);
+    setChecking(true);
+    wordCheck.current = checkWord(item, resp, m).then((r) => {
+      if (markRef.current !== m || saved.current) return; // you moved on, or said you were right
+      setChecking(false);
+      if (r) { markRef.current = r.mark; setMark(r.mark); setWhy(r.why); }
+      stage(r?.mark ?? m);
+    });
   };
+  const wordChecked = () => Promise.race([wordCheck.current, new Promise((r) => setTimeout(r, WORD_WAIT_MS))]);
   const saveCurrent = async () => {
     const it = itemRef.current, m = markRef.current;
     if (!it || !m || saved.current) return;
@@ -107,6 +123,7 @@ export function Quick() {
     if (phase !== 'feedback' || advancing.current) return;
     advancing.current = true;
     try {
+      await wordChecked();
       await saveCurrent();
       saving.current = false;
       document.body.dataset.stage = 'retrieve';
@@ -118,7 +135,7 @@ export function Quick() {
   };
   const toggleGuess = () => { confidenceRef.current = guess ? 3 : 1; setGuess(!guess); };
   const end = async () => {
-    if (phase === 'feedback') await saveCurrent().catch(console.error);
+    if (phase === 'feedback') await wordChecked().then(saveCurrent).catch(console.error);
     void syncNow('quick finished').catch(console.warn);
     go('/');
   };
@@ -186,8 +203,8 @@ export function Quick() {
         {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
         <div class="row" style={{ marginTop: '16px' }}><button class="btn primary" disabled={!response()} onClick={() => check()}>Check</button><button class="btn ghost" onClick={() => check(true)}>I don't know</button></div>
       </> : mark && <>
-        <div class={'verdict ' + (mark.score >= .99 ? 'ok' : mark.score >= .5 ? 'part' : 'bad')}>
-          {mark.score >= .99 ? 'Right' : mark.score >= .5 ? `Partly right (${Math.round(mark.score * 100)}%)` : 'Not this time'}
+        <div aria-live="polite" class={checking ? 'verdict' : 'verdict ' + (mark.score >= .99 ? 'ok' : mark.score >= .5 ? 'part' : 'bad')}>
+          {checking ? <><Spinner /> Checking whether your word means the same…</> : mark.score >= .99 ? 'Right' : mark.score >= .5 ? `Partly right (${Math.round(mark.score * 100)}%)` : 'Not this time'}
         </div>
         {(item.type === 'mcq' || item.type === 'multi') ? <div role="group">{opts.map((oi, k) => {
           const right = rightOptions.includes(oi), picked = item.type === 'mcq' ? choice === oi : picks.includes(oi);
@@ -197,9 +214,9 @@ export function Quick() {
           {mark.score < .99 && <><div class="small"><b>Correct order:</b></div><ol class="small">{item.steps.map((s) => <li key={s}>{s}</li>)}</ol></>}
         </> : <p class="small">You wrote: <b>{respRef.current || 'nothing'}</b> · Answer: <b>{item.answer}</b></p>}
         {respRef.current && (item.type === 'multi' || mark.reasoning?.startsWith('Accepted')) && <p class="small muted">{mark.reasoning}</p>}
-        {item.explanation && <p class="small">{item.explanation}</p>}
+        {(why || item.explanation) && <p class="small">{why || item.explanation}</p>}
         <div class="row" style={{ marginTop: '16px' }}><button class="btn primary" onClick={() => void advance()}>Next</button>
-          {item.type === 'cloze' && mark.score < 1 && !!respRef.current && <button class="btn ghost" onClick={() => { const m = { by: 'self', score: 1, reasoning: 'You said your word means the same.' } as MarkDetail; setMark(m); markRef.current = m; document.body.dataset.stage = 'correct'; }}>I was right</button>}
+          {item.type === 'cloze' && mark.score < 1 && !!respRef.current && <button class="btn ghost" onClick={() => { const m = { by: 'self', score: 1, reasoning: 'You said your word means the same.' } as MarkDetail; setMark(m); markRef.current = m; setChecking(false); document.body.dataset.stage = 'correct'; }}>I was right</button>}
           {mark.score >= .99 && <button class="btn ghost" onClick={(e) => { e.currentTarget.blur(); toggleGuess(); }}>{guess ? 'Undo guessed' : 'I guessed'} <kbd>G</kbd></button>}
         </div>
       </>}
