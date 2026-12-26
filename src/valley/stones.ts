@@ -1,6 +1,7 @@
 // Things that don't grow: boulders, and the nests on the plain. Shapes are made here; the surfaces are the rock tile (art/valley/scene/tiles.py) and the ground's own.
 import * as THREE from 'three';
 import { lerp, smooth } from './motion';
+import { BRINE, seaLight } from './brine';
 import { height, NESTS, noise, random, stones, type Stone } from './world';
 
 /** Reads the rock tile from three sides, so nothing is stretched on a steep face. `p`: metres, `n`: which way the surface looks. */
@@ -21,18 +22,21 @@ function boulder(seed: number, detail: number) {
 export function rockMaterial(pic: (name: string, colour?: boolean) => THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.93 }), tile = (n: string, c: boolean) => { const t = pic(n, c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return { value: t }; }, tiles = { rockC: tile('rock-colour', true), rockN: tile('rock-normal', false) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, tiles);
-    s.vertexShader = `varying vec3 vAt, vWay;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz; vWay = normalize(mat3(instanceMatrix) * normal);');
-    s.fragmentShader = `varying vec3 vAt, vWay; vec3 rough; ${ROCK}\n${s.fragmentShader}`.replace('#include <color_fragment>', `
+    Object.assign(s.uniforms, tiles, { seaLight });
+    s.vertexShader = `varying float vUp; varying vec3 vAt, vWay;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz; vWay = normalize(mat3(instanceMatrix) * normal); vUp = position.y;');
+    s.fragmentShader = `varying float vUp; varying vec3 vAt, vWay; vec3 rough; ${ROCK}${BRINE}\n${s.fragmentShader}`.replace('#include <color_fragment>', `
       vec3 rc; rocky(vAt / 2.1, normalize(vWay), rc, rough); float g = dot(rc, vec3(.333)), mossy = smoothstep(-130., -230., vAt.x), wetR = smoothstep(.35, .02, vAt.y + .28 + (g - .25) * .5);
-      rc *= vColor.rgb; rc = mix(rc, vec3(.060, .090, .022) * (.4 + 3. * g), smoothstep(.75, .95, rough.y + (g - .28) * 1.1) * mix(.25, .95, mossy)); diffuseColor.rgb = rc * mix(1.15, .42, wetR);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .35, wetR);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rough, 0.)).xyz);');
+      rc *= vColor.rgb; rc = mix(rc, vec3(.060, .090, .022) * (.4 + 3. * g), smoothstep(.75, .95, rough.y + (g - .28) * 1.1) * mix(.25, .95, mossy)); diffuseColor.rgb = rc * mix(1.15, .42, wetR);
+      float sunk = smoothstep(540., 560., vAt.x) * smoothstep(.4, 1.3, -.28 - vAt.y); if (sunk > 0.) { // out at sea: crusts and weed on top, bare and dark at the foot
+        float patchy = sin(vAt.x * 1.9 + sin(vAt.z * 2.3) * 1.4) * sin(vAt.z * 1.7 + sin(vAt.x * 1.3) * 1.6) * .5 + .5, lit = smoothstep(-.35, .85, rough.y + (g - .25) * 1.2); vec3 crust = mix(vec3(.20, .155, .075), mix(vec3(.085, .105, .040), vec3(.33, .235, .165), smoothstep(.62, .80, patchy)), smoothstep(.30, .50, patchy));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.05, .046, .036), crust * (.45 + 2.3 * g), lit) * vColor.rgb * mix(.30, 1.25, smoothstep(-.35, .55, vUp)), sunk); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(roughness, .35, wetR), 1., sunk);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rough, 0.)).xyz);').replace('#include <opaque_fragment>', 'if (vAt.x > 540.) outgoingLight = brined(outgoingLight, vAt, 1.);\n#include <opaque_fragment>');
   }; return m;
 }
 /** All the boulders, in patches so that only those in view are drawn. */
-export function boulders(m: THREE.Material) {
+export function boulders(m: THREE.Material, all = stones()) {
   const group = new THREE.Group(), kinds = [1, 2, 3, 4].map((k) => [boulder(k * 31, 9), boulder(k * 31, 4)]), sort = new Map<string, Stone[]>(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  for (const s of stones()) { const k = `${Math.floor(s.look * 4)},${s.size > 0.9 ? 0 : 1},${Math.floor(s.x / 60)},${Math.floor(s.z / 60)}`; if (!sort.has(k)) sort.set(k, []); sort.get(k)!.push(s); }
+  for (const s of all) { const k = `${Math.floor(s.look * 4)},${s.size > 0.9 ? 0 : 1},${Math.floor(s.x / 60)},${Math.floor(s.z / 60)}`; if (!sort.has(k)) sort.set(k, []); sort.get(k)!.push(s); }
   for (const [key, list] of sort) {
     const [kind, small] = key.split(',').map(Number), mesh = new THREE.InstancedMesh(kinds[kind][small], m, list.length);
     list.forEach((s, i) => { const l = 0.85 + ((s.look * 17) % 1) * 0.35, w = (s.look * 29) % 1; mesh.setMatrixAt(i, M.compose(new THREE.Vector3(s.x, s.y, s.z), q.setFromEuler(e.set((w - 0.5) * 0.5, s.turn, (l - 1) * 0.9)), new THREE.Vector3(s.size, s.size * (0.62 + w * 0.3), s.size * (0.75 + l * 0.2)))); mesh.setColorAt(i, new THREE.Color(l * (1 + w * 0.12), l, l * (1 - w * 0.14))); });

@@ -52,7 +52,7 @@ it('the arrows and A and D turn the view while held, up then goes the way it fac
 
 it('turned round at the cliff, the camera stays above the rock and sees over it', () => {
   const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, g = new Gaze(el as unknown as HTMLElement, () => []);
-  for (const [x, z, far] of [[580, -50, 90], [520, 10, 40], [-388, -70, 60]]) for (let turn = 0.6; turn < 6; turn += 0.4) { g.set({ x, z, far, turn }); g.step(0); const c = g.camera.position; for (const f of [0.35, 0.6, 0.85, 1]) expect(g.aim.y + (c.y - g.aim.y) * f).toBeGreaterThan(height(g.aim.x + (c.x - g.aim.x) * f, g.aim.z + (c.z - g.aim.z) * f)); }
+  for (const [x, z, far] of [[580, -50, 90], [520, 10, 40], [-388, -70, 60], [640, -140, 130]]) for (let turn = 0.6; turn < 6; turn += 0.4) { g.set({ x, z, far, turn }); g.step(0); const c = g.camera.position; for (const f of [0.35, 0.6, 0.85, 1]) expect(g.aim.y + (c.y - g.aim.y) * f).toBeGreaterThan(height(g.aim.x + (c.x - g.aim.x) * f, g.aim.z + (c.z - g.aim.z) * f)); }
 }, 600_000);
 
 it('a close look can be turned right round and stays there', () => {
@@ -60,3 +60,8 @@ it('a close look can be turned right round and stays there', () => {
   g.set({ target: s as never }); g.step(0); expect(g.camera.position.z).toBeGreaterThan(10); const e = { key: 'd', code: 'KeyD', target: {}, preventDefault() {} }; on.keydown(e); for (let i = 0; i < 500 && g.face > -Math.PI; i++) g.step(1 / 60); on.keyup(e);
   for (let i = 0; i < 60; i++) g.step(1 / 60); (g as unknown as { checked: number }).checked = 0; for (let i = 0; i < 300; i++) g.step(1 / 60); expect(g.camera.position.z).toBeLessThan(8);
 }, 600_000);
+
+it('over the beach the camera looks out as it always did, and the farther out to sea it goes the higher and the steeper it may look down', () => {
+  expect(limits(625, 26)).toMatchObject({ far: 96, low: 11, high: 14.5 }); let was = limits(700, 26); for (let z = 25; z >= -170; z--) { const l = limits(700, z); expect(l.high).toBeGreaterThanOrEqual(was.high); expect(l.high - was.high).toBeLessThan(0.4); expect(l.far - was.far).toBeLessThan(1); was = l; }
+  expect(was).toMatchObject({ far: 130, low: 21, high: 27 }); // and close up too: the Coast button may open near an animal on the beach
+});

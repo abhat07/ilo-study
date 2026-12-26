@@ -5,6 +5,7 @@ import { quiet, under } from './quiet';
 import { Drama } from './scenes';
 import { choose, DRIFT, face, homeward, laneOf } from './stays';
 import { clamp, Mover, type Command } from './motion';
+import { Swimmer } from './swim';
 import { beside, bodyOf, FINISHED, lengthOf, PLACES, random, ROUTES, STANDINS, swing, VISITS, WATER, WAYS } from './world';
 import type { Place, Plant } from './river';
 
@@ -39,6 +40,7 @@ export class Herd {
     places.slice(0, count).forEach((p, i) => {
       const rnd = random(100 + (p.n ?? i) * 17), walker = make(p.kind, (p.n ?? i) + 1), route = p.route ?? -1, s = typeof p.at === 'number' ? p.at : 0;
       if (route >= 0) { const [x, z] = beside(ROUTES[route], s, p.lane), [a, b] = beside(ROUTES[route], s + 0.5, p.lane); walker.place(x, z, atan2(z - b, a - x)); } else { const [x, z, h] = p.at as [number, number, number]; walker.place(x, z, h); }
+      if (walker instanceof Swimmer) walker.dive = ROUTES[route]?.dive ?? 0;
       this.members.push({ kind: p.kind, walker, route, s, rnd, mood: route >= 0 ? 'walk' : 'stand', until: 15 + rnd() * 45, held: false, inset: 0, want: 0, faced: 0, y: p.y ?? ROUTES[route]?.y ?? 0, look: { yaw: 0, pitch: 0, jaw: 0, next: rnd() * 3 }, lane: p.lane, back: 0, slack: 1.5 + ((p.n ?? i) * 1.7) % 3, doing: new Doing(p.n ?? i, build(p.kind, walker.joints, (p.y ?? ROUTES[route]?.y ?? 0) < 0)) });
     });
     places.slice(0, count).forEach((p, i) => { // already out swimming when the valley opens

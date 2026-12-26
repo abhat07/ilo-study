@@ -43,13 +43,13 @@ export class Gaze {
   }
   /** Turn round what it looks at. A close look turns too, and then keeps to that side. */
   private swing(a: number) { this.trip = undefined; this.face += a; this.turn += a; this.aimTurn += a; this.checked = performance.now() + 6000; }
-  private tilt(far: number, x = this.at.x) { const l = limits(x); return lerp(l.low, l.high, smooth(24, 92, far)) * D; }
-  private keep() { const l = limits(this.x); this.x = l.x; this.z = clamp(this.z, l.z0, l.z1); this.far = clamp(this.far, l.near, l.far); }
+  private tilt(far: number, x = this.at.x, z = this.at.z) { const l = limits(x, z); return lerp(l.low, l.high, smooth(24, 92, far)) * D; }
+  private keep() { const l = limits(this.x, this.z); this.x = l.x; this.z = clamp(this.z, l.z0, l.z1); this.far = clamp(this.far, l.near, l.far); }
   /** Of a place with room to roam, the view that shows the most animals large enough to see what they do. Tried round each of them from three distances; the place itself wins a draw. Never aimed further out than the place is, or the Coast would be all sea. */
   liveliest(s: (typeof STOPS)[number]) {
     const { roam } = s, all = this.herd(); if (!roam) return s; const c = new THREE.PerspectiveCamera(this.camera.fov, this.camera.aspect), p = new V3(); let best = { x: s.x, z: s.z, far: s.far }, most = -1;
     const see = (v: typeof best) => { // counts whole animals by length, whichever way they face: nothing under a twentieth of the picture's height, everything over a seventh, under water only a tenth, as they are faint there, and less towards the edges, as the animals walk on during the glide there
-      const t = this.tilt(v.far, v.x); c.position.set(v.x, Math.sin(t) * v.far, v.z + Math.cos(t) * v.far); c.lookAt(v.x, 0.8, v.z); c.updateMatrixWorld(); let sum = 0;
+      const t = this.tilt(v.far, v.x, v.z); c.position.set(v.x, Math.sin(t) * v.far, v.z + Math.cos(t) * v.far); c.lookAt(v.x, 0.8, v.z); c.updateMatrixWorld(); let sum = 0;
       for (const { kind, walker: w, y = 0 } of all) { const b = bodyOf(kind), [u, d] = [b.front, -b.back].map((f) => { p.set(w.x + Math.cos(w.h) * f, 0.8 + y + w.base + w.air, w.z - Math.sin(w.h) * f).project(c); return [p.x, p.y, p.z]; }); const edge = Math.max(...[u, d].flatMap((q) => [Math.abs(q[0]), Math.abs(q[1])])); if (u[2] < 1 && d[2] < 1) sum += (y < 0 ? 0.1 : 1) * smooth(0.95, 0.5, edge) * smooth(0.05, 0.14, (b.front + b.back) / Math.hypot(w.x - c.position.x, w.z - c.position.z) / 0.57); }
       if (sum > most + 0.01) { most = sum; best = v; }
     };
@@ -59,7 +59,7 @@ export class Gaze {
   /** Glide to a place on the list: up a little, across, and down. */
   go(stop: number) { this.travel(this.liveliest(STOPS[stop])); }
   /** The same to anywhere, as near as the camera may go. */
-  travel(to: { x: number; z: number; far: number }) { const l = limits(to.x), s = { x: l.x, z: clamp(to.z, l.z0, l.z1), far: clamp(to.far, l.near, l.far) }; this.look(); this.spin = 0; /* or the end of a turn would cancel the trip */ const lap = Math.PI * 2 * Math.round(this.face / (Math.PI * 2)); this.face -= lap; this.turn -= lap; this.aimTurn -= lap; /* back to north the short way */ const from = { ...this.at, face: this.face }, d = Math.hypot(s.x - from.x, s.z - from.z); this.trip = { from, to: { x: s.x, z: s.z, far: s.far }, t: 0, long: clamp(1.6 + d / 90, 1.8, 7) }; }
+  travel(to: { x: number; z: number; far: number }) { const l = limits(to.x, to.z), s = { x: l.x, z: clamp(to.z, l.z0, l.z1), far: clamp(to.far, l.near, l.far) }; this.look(); this.spin = 0; /* or the end of a turn would cancel the trip */ const lap = Math.PI * 2 * Math.round(this.face / (Math.PI * 2)); this.face -= lap; this.turn -= lap; this.aimTurn -= lap; /* back to north the short way */ const from = { ...this.at, face: this.face }, d = Math.hypot(s.x - from.x, s.z - from.z); this.trip = { from, to: { x: s.x, z: s.z, far: s.far }, t: 0, long: clamp(1.6 + d / 90, 1.8, 7) }; }
   /** Metres to the right and towards the viewer, whichever way it is turned. */
   pan(dx: number, dz: number) { if (this.target) return; this.trip = undefined; const c = Math.cos(this.face), s = Math.sin(this.face); this.x += dx * c + dz * s; this.z += dz * c - dx * s; this.keep(); }
   zoom(k: number) { if (this.target) { const l = this.room(this.target); this.close = clamp(this.close * k, l[0], l[1]); this.aimReach = this.close; } else { this.trip = undefined; this.far *= k; this.keep(); } }

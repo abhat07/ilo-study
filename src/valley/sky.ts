@@ -1,5 +1,6 @@
 // Day and moonlight: the sky, the one light that is sun or moon, the fill from the sky, and the haze that joins land to sky. Cloud, rain and ash dim and grey all of them together.
 import * as THREE from 'three';
+import { seaLight } from './brine';
 import { lerp, smooth } from './motion';
 
 const V3 = THREE.Vector3, C = (h: string) => new THREE.Color(h);
@@ -54,12 +55,12 @@ export class Sky {
   /** 0 is day, 1 is moonlight. Halfway, the sun has faded out and the moon has not yet come up. */
   set(night: number) {
     this.night = this.want = night; const m = night < 0.5 ? DAY : MOON, up = smooth(0, 0.42, Math.abs(night - 0.5)); this.paint(DAY, MOON, smooth(0, 1, night)); this.u.disc.value = up; this.u.glow.value.multiplyScalar(up);
-    this.light.color.copy(m.light); this.light.intensity = m.power * up; this.scene.environment = this.envs[night < 0.5 ? 0 : 1]; this.scene.environmentIntensity = m.fill * lerp(0.75, 1, up); const f = this.scene.fog as THREE.FogExp2; f.color.copy(this.u.low.value); f.density = lerp(DAY.haze, MOON.haze, night); this.water.value.copy(DAY.water).lerp(MOON.water, night); this.brine.value.copy(DAY.brine).lerp(MOON.brine, night); this.shine.value = m.shine * up;
+    this.light.color.copy(m.light); this.light.intensity = m.power * up; this.scene.environment = this.envs[night < 0.5 ? 0 : 1]; this.scene.environmentIntensity = m.fill * lerp(0.75, 1, up); const f = this.scene.fog as THREE.FogExp2; f.color.copy(this.u.low.value); f.density = lerp(DAY.haze, MOON.haze, night); this.water.value.copy(DAY.water).lerp(MOON.water, night); this.brine.value.copy(DAY.brine).lerp(MOON.brine, night); this.shine.value = m.shine * up; seaLight.value.setRGB(lerp(1, 0.10, night), lerp(1, 0.17, night), lerp(1, 0.27, night)).multiplyScalar(lerp(0.6, 1, up));
     const w = this.weather; this.u.over.value = 0; if (!w) return; // clear skies stay exactly as approved
     const grey = Math.min(1, w * 0.5), ash = smooth(2, 3, w), u = this.u, shade = (c: THREE.Color) => (night ? c.multiply(C('#ffffff').lerp(C('#3f5063'), smooth(0, 1, night))) : c); /* moonlit cloud is dark blue-grey */ this.u.over.value = lerp(grey, 0.8, ash);
     for (const [k, rain, dust, much] of [['low', '#a3adb1', '#a3988b', 0.85], ['mid', '#8f9ba1', '#8f857a', 0.85], ['high', '#7f8b92', '#7b736b', 0.8], ['cloud', '#a9b1b5', '#8d837a', 0.75]] as const) u[k].value.lerp(shade(C(rain).lerp(C(dust), ash)), grey * much);
     u.disc.value *= 1 - grey; u.stars.value *= 1 - grey; u.glow.value.multiplyScalar(1 - 0.8 * grey);
-    this.light.intensity *= 1 - (night < 0.5 ? 0.5 : 0.25) * grey; this.light.color.lerp(C(ash > 0.5 ? '#e6cfb4' : '#dfe6ea').multiplyScalar(night < 0.5 ? 1 : 0.8), 0.6 * grey); this.scene.environmentIntensity *= 1 - 0.1 * grey; f.color.copy(u.low.value); f.density *= 1 + 0.12 * grey + 0.2 * ash; this.shine.value *= 1 - 0.6 * grey;
+    this.light.intensity *= 1 - (night < 0.5 ? 0.5 : 0.25) * grey; this.light.color.lerp(C(ash > 0.5 ? '#e6cfb4' : '#dfe6ea').multiplyScalar(night < 0.5 ? 1 : 0.8), 0.6 * grey); this.scene.environmentIntensity *= 1 - 0.1 * grey; f.color.copy(u.low.value); f.density *= 1 + 0.12 * grey + 0.2 * ash; this.shine.value *= 1 - 0.6 * grey; seaLight.value.multiplyScalar(1 - 0.35 * grey);
   }
   /** Weather to change to, over a few seconds; `now` skips the change. */
   forecast(level: number, now = false) { this.due = level; if (now) { this.weather = level; const w = this.want; this.set(this.night); this.want = w; } }

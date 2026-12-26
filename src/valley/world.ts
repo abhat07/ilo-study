@@ -36,13 +36,15 @@ export function sea(x: number, z: number) {
   return (side > 0 ? best : -best) - (noise(x * 0.045, z * 0.045) - 0.5) * 7 - (noise(x * 0.2, z * 0.2) - 0.5) * 1.6;
 }
 
+/** Metres of sea this far out: a shallow shelf with sand bars, then a ragged edge from which it falls slowly to about 20 m. */
+const shelf = (x: number, z: number, out: number) => { const edge = 84 + 130 * (layered(x * 0.011 + 3, z * 0.011) - 0.45) + 14 * (noise(x * 0.05, z * 0.05) - 0.5); return max(0.03 * out, 0.05 * min(out, 40) + 5.2 * smooth(14, 88, out) - 1.9 * smooth(0.4, 0.8, (noise(x * 0.022 + 8, z * 0.034) * 3 + layered(x * 0.022 + 8, z * 0.034)) / 4) * smooth(20, 48, out) * smooth(edge + 20, edge - 35, out) + 13 * smooth(edge - 30, edge + 120, out)); };
 /** What a point is. `d`: metres from the nearest water's edge, negative in it. `soft`: 1 where the bank slopes gently, 0 where it is cut. `deep`: metres of water. The rest are 0 to 1. */
 export interface Spot { d: number; soft: number; deep: number; flow: P; sea: number; sand: number; rock: number; leave: number }
 export function spot(x: number, z: number): Spot {
   const w = leave(x, z), old = w < 1 ? bend.shore(x, z) : undefined;
   if (!w) return { d: old!.d, soft: old!.inner ? 1 : 0, deep: max(0, WATER - bedOf(old!.d, old!.inner)), flow: old!.flow, sea: 0, sand: 0, rock: 0, leave: 0 };
   const wob = (noise(x * 0.11, z * 0.11) - 0.5) * 3 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.7, r = river(x, z), p = still(x, z), s = sea(x, z), dr = r.d - wob, dp = p.d - wob * 1.5, d = min(dr, dp, s);
-  const out = max(0, -s), deep = max(min(1.7, max(0, -dr) * 0.16), min(0.7, max(0, -dp) * 0.09), 0.055 * min(out, 26) + 13 * smooth(18, 95, out)); // the sea shelves, then falls away to about 14 m
+  const out = max(0, -s), deep = max(min(1.7, max(0, -dr) * 0.16), min(0.7, max(0, -dp) * 0.09), out > 0 ? shelf(x, z, out) : 0);
   const beach = smooth(545, 575, x + (layered(x * 0.05, z * 0.05) - 0.43) * 90) * smooth(150, 40, s) * smooth(-28, 2, z) * (1 - 0.92 * dune(x, z)), step = behind(x, z), rock = max(cliff(x, z), smooth(-2, 0, step) * smooth(16, 8, step));
   const n: Spot = { d, soft: 1, deep, flow: s < 0 ? [1, 0.2] : r.flow, sea: smooth(6, -10, s), sand: clamp(max(beach, smooth(30, -5, s)) * (1 - rock), 0, 1), rock, leave: w };
   if (!old) return n; const soft = lerp(old.inner ? 1 : 0, 1, w);
@@ -97,7 +99,7 @@ export const bodyOf = (kind: string) => STANDINS[kind] ?? { front: 4.8, back: 3.
 /** Which of those have a real model, and how far each may look round (radians). The rest are still grey stand-ins. */
 export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 }, parasaurolophus: { yaw: 0.75, pitch: 0.2, jaw: 0.12 }, iguanodon: { yaw: 0.72, pitch: 0.2, jaw: 0.12 }, polacanthus: { yaw: 0.6, pitch: 0.2, jaw: 0.13 }, styracosaurus: { yaw: 0.6, pitch: 0.24, jaw: 0.13 }, gallimimus: { yaw: 0.9, pitch: 0.26, jaw: 0.14 }, yutyrannus: { yaw: 0.8, pitch: 0.25, jaw: 0.2 }, psittacosaurus: { yaw: 0.75, pitch: 0.24, jaw: 0.14 }, sinosauropteryx: { yaw: 0.9, pitch: 0.25, jaw: 0.16 }, velociraptor: { yaw: 0.9, pitch: 0.25, jaw: 0.2 }, spinosaurus: { yaw: 0.8, pitch: 0.25, jaw: 0.16 }, carcharodontosaurus: { yaw: 0.8, pitch: 0.25, jaw: 0.2 }, sarcosuchus: { yaw: 0.35, pitch: 0.12, jaw: 0.2 }, dimetrodon: { yaw: 0.55, pitch: 0.16, jaw: 0.2 }, therizinosaurus: { yaw: 0.9, pitch: 0.25, jaw: 0.14 }, archelon: { yaw: 0.55, pitch: 0.2, jaw: 0.25 }, tanystropheus: { yaw: 0.55, pitch: 0.14, jaw: 0.2 }, elasmosaurus: { yaw: 0.35, pitch: 0.12, jaw: 0.2 }, mosasaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.25 }, ichthyosaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.18 }, metriorhynchus: { yaw: 0.3, pitch: 0.1, jaw: 0.2 }, plesiosaurus: { yaw: 0.35, pitch: 0.12, jaw: 0.18 }, liopleurodon: { yaw: 0.3, pitch: 0.1, jaw: 0.25 }, shonisaurus: { yaw: 0.22, pitch: 0.1, jaw: 0.2 }, pteranodon: { yaw: 0.7, pitch: 0.25, jaw: 0.2 }, rhamphorhynchus: { yaw: 0.6, pitch: 0.2, jaw: 0.2 }, quetzalcoatlus: { yaw: 0.8, pitch: 0.24, jaw: 0.16 } };
 /** A walking route: a rounded loop, as at the bend, or a trail through the points in `path`, always to the left of what it goes round. A trail's own x, z, l and r come from `trail`. */
-export interface Route extends bend.Route { y?: number; path?: P[] }
+export interface Route extends bend.Route { y?: number; /** a swimmer's: metres below `y` that it keeps between breaths */ dive?: number; path?: P[] }
 const trails = new WeakMap<Route, P[]>(), STRIDE = 0.1;
 /** A trail as points a tenth of a metre apart: from the middle of each side of `path` to the middle of the next, round the corner in as wide an arc as fits. */
 function steps(r: Route) {
@@ -154,6 +156,14 @@ export const ROUTES: Route[] = [...bend.ROUTES,
   trail('dimetrodon', 4.1, [[-59, 50.5], [-40, 51.5], [-13, 50.5], [-14, 41.5], [-30, 43], [-44, 41.5], [-60, 41]]),
   trail('sarcosuchus', 4.3, [[20, 30], [31, 30], [30.5, 14], [28, 0], [26, -10.5], [15.5, -10.5], [18, 2], [21, 14]]),
   trail('triceratops', 5.8, [[0.5, 30], [13, 30], [12.5, 5.5], [0.5, 5.5]]), // 48: the ones that graze by themselves, between the herd and the Sarcosuchus
+  // the sea's, 49 to 55, from the beach out past the drop-off. Small ones keep to the shallows, big ones have the open water, and each has its own depth: only a few are in any one view
+  { ...trail('ichthyosaurus', 6.4, [[612, -24.5], [638, -23.5], [664, -24.5], [664, -38.5], [638, -39.5], [613, -38.5]]), y: -0.87, dive: 0.7 }, // west of the sandbank at x 685
+  { ...trail('metriorhynchus', 6.1, [[710, -23], [732, -22], [756, -24], [758, -37], [734, -38], [709, -38]]), y: -0.9, dive: 0.5 },
+  { ...trail('liopleurodon', 7.3, [[624, -49], [648, -47.5], [676, -49.5], [701, -48], [701, -64], [676, -67], [650, -63], [626, -64]]), y: -0.88, dive: 1.4 }, // near enough to the Ichthyosaurus to hunt them
+  { ...trail('elasmosaurus', 13, [[716, -49], [744, -47], [786, -49], [786, -78], [744, -80], [717, -78]]), y: -1.07, dive: 0.9 },
+  { ...trail('plesiosaurus', 8, [[624, -77], [642, -77], [643, -98], [642, -122], [625, -124], [624, -100]]), y: -0.72, dive: 0.35 }, // under the headland
+  { ...trail('shonisaurus', 13, [[663, -82], [694, -84], [724, -92], [758, -93], [790, -97], [790, -130], [754, -134], [716, -132], [684, -127], [663, -123]]), y: -1.7, dive: 2.2 }, // from the shelf out over the drop-off and back
+  { ...trail('mosasaurus', 16, [[690, -150], [722, -148], [756, -150], [790, -150], [790, -186], [756, -188], [722, -186], [690, -186]]), y: -1.4, dive: 3 }, // the farthest out
 ];
 /** Where an animal leaves its loop for the water and comes back: metres round the loop, then points on the way. It stops at the last point of `out`, in or facing the water and side on to the camera. Without `back` it never stops, but swims through and is on the loop again at `to`. */
 export interface Visit { route: number; from: number; to: number; out: P[]; back?: P[] }
@@ -189,22 +199,22 @@ export const PLACES: (Place & { y?: number; afloat?: number })[] = [
   ...herd('parasaurolophus', 16, 60, [[0, 0], [5, 4.5], [13, 0.1], [20, 5.1], [26.5, 0.3]]),
   ...herd('diplodocus', 5, 60, [[0, 0], [10, 7], [48, 1]]), { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 38, at: 8, lane: 0 },
   { kind: 'therizinosaurus', route: 36, at: 50, lane: 0 }, { kind: 'parasaurolophus', route: 7, at: 10, lane: 0 }, { kind: 'archelon', route: 34, at: 2 }, { kind: 'archelon', route: 35, at: 0, afloat: 70 }, { kind: 'tanystropheus', at: [615, 47, -2.5] },
-  { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40, lane: 0 }, ...([[543, -34, -1.1], [538, -29, -0.3], [536.5, -36.5, 0.4]] as [number, number, number][]).map((at) => ({ kind: 'pteranodon', at, y: height(at[0], at[1]) })),
+  { kind: 'elasmosaurus', route: 52, at: 30 }, { kind: 'mosasaurus', route: 55, at: 20 }, { kind: 'pteranodon', route: 14, at: 40, lane: 0 }, ...([[543, -34, -1.1], [538, -29, -0.3], [536.5, -36.5, 0.4]] as [number, number, number][]).map((at) => ({ kind: 'pteranodon', at, y: height(at[0], at[1]) })),
   { kind: 'pteranodon', route: 14, at: 22, lane: 4, y: 17.5 }, { kind: 'spinosaurus', route: 17, at: 20, lane: 0 },
   { kind: 'dimetrodon', route: 46, at: 40, lane: 0 }, { kind: 'dimetrodon', route: 46, at: 76, lane: 0 },
   { kind: 'carcharodontosaurus', route: 18, at: 12, lane: 0 },
-  ...herd('ichthyosaurus', 19, 40, [[0, 0], [4.4, 0.6], [8.8, -0.2]]),
+  ...herd('ichthyosaurus', 49, 40, [[0, 0], [6, 0.7], [12, -0.3]]),
   ...herd('styracosaurus', 20, 40, [[0, 0], [3.6, 4.4], [9.4, 0.2], [14.2, 4.6]]),
   { kind: 'quetzalcoatlus', route: 21, at: 6, lane: 0 },
   ...herd('gallimimus', 22, 40, [[0, -0.5], [4.2, 3.7], [10.4, -0.3], [15, 3.6], [20.8, -0.5]]),
-  { kind: 'plesiosaurus', route: 23, at: 20 },
+  { kind: 'plesiosaurus', route: 53, at: 20 },
   { kind: 'yutyrannus', route: 40, at: 20, lane: 0 },
-  { kind: 'liopleurodon', route: 25, at: 10 },
+  { kind: 'liopleurodon', route: 51, at: 10 },
   ...herd('psittacosaurus', 41, 20, [[0, 0.8], [2.2, -1.7], [7.4, 0.9], [10, -1.5]]),
   { kind: 'iguanodon', route: 37, at: 104, lane: 0 }, { kind: 'iguanodon', route: 37, at: 54, lane: 0 }, // a pair; far enough apart for one to go to the water and come back behind the other
-  { kind: 'shonisaurus', route: 28, at: 30 },
+  { kind: 'shonisaurus', route: 54, at: 30 },
   { kind: 'polacanthus', route: 39, at: 20, lane: 0 },
-  { kind: 'metriorhynchus', route: 30, at: 5 }, { kind: 'metriorhynchus', route: 30, at: 31.6 }, // half a loop apart, so they never meet
+  { kind: 'metriorhynchus', route: 50, at: 5 }, { kind: 'metriorhynchus', route: 50, at: 59 }, // half a loop apart, so they never meet
   { kind: 'rhamphorhynchus', route: 31, at: 84, lane: 0 }, { kind: 'rhamphorhynchus', route: 31, at: 47, lane: 1, y: 3.7 }, { kind: 'rhamphorhynchus', route: 31, at: 10, lane: 0.4, y: 4.2 }, // spread round the loop, each at its own height: nothing shows they lived in flocks
   { kind: 'sarcosuchus', route: 47, at: 4, lane: 0 },
   { kind: 'sinosauropteryx', route: 42, at: 20, lane: 0 }, { kind: 'sinosauropteryx', route: 42, at: 6, lane: 0 },
@@ -255,12 +265,22 @@ function allStones(): Stone[] {
 }
 
 // ---- the camera
+/** Rocks and reef heads on the sea bed, in uneven clusters with bare sand between: a few big ones, each with smaller ones round it. Kept apart from `stones`, which the plants were laid out round. */
+export function reefStones(): Stone[] {
+  const out: Stone[] = [], r = random(41), put = (x: number, z: number, size: number) => { const y = height(x, z); if (sea(x, z) > -13 || y > WATER - 1.6 - size * 0.7 || y < -12) return; out.push({ x, y: y + size * 0.1, z, size, turn: r() * PI * 2, look: r() }); };
+  for (let i = 0; i < 2600 && out.length < 760; i++) {
+    const x = 565 + r() * 265, z = -245 + r() * 240, thick = layered(x * 0.032 + 20, z * 0.032); if (thick < 0.53 || r() > smooth(0.53, 0.68, thick) + 0.04) continue;
+    const size = 0.35 + 1.25 * r() ** 2.4; put(x, z, size); for (let n = floor(2 + 7 * r() * size); n > 0; n--) { const a = r() * PI * 2, d = size * (0.8 + 2.6 * r() ** 1.3); put(x + cos(a) * d * 1.5, z + sin(a) * d, size * (0.15 + 0.5 * r() ** 1.6)); }
+  }
+  return out;
+}
+
 /** Where the list takes you, left to right. `roam`: on open land the animals spread out, so the view goes to where most of them are, up to so many metres to either side. */
 export const STOPS: { name: string; x: number; z: number; far: number; roam?: number }[] = [{ name: 'Forest', x: -303, z: -54, far: 46 }, { name: 'River bend', x: 12, z: -1, far: 80 }, { name: 'Plain', x: 322, z: 66, far: 96, roam: 110 }, { name: 'Coast', x: 625, z: 26, far: 96, roam: 110 }];
 /** What the camera may do at each x: nearest and furthest z it can look at, closest and widest it can be. Between these it changes smoothly, so panning sideways never sticks. */
-const LIMITS = [[-388, -96, -30, 20, 62, 14, 21], [-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [742, -52, 78, 24, 96, 11, 14.5]];
-/** `low` and `high`: degrees the camera looks down when close and when wide. Flatter where the land is open, so that sky and horizon show. */
-export function limits(x: number) { const a = LIMITS; x = clamp(x, a[0][0], a[a.length - 1][0]); let i = 1; while (x > a[i][0]) i++; const p = a[i - 1], q = a[i], t = smooth(p[0], q[0], x), [z0, z1, near, far, low, high] = [1, 2, 3, 4, 5, 6].map((k) => lerp(p[k], q[k], t)); return { x, z0, z1, near, far, low, high }; }
+const LIMITS = [[-388, -96, -30, 20, 62, 14, 21], [-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [665, -170, 78, 24, 96, 11, 14.5], [742, -170, 78, 24, 96, 11, 14.5]];
+/** `low` and `high`: degrees the camera looks down when close and when wide. Flatter where the land is open, so that sky and horizon show; steeper and from higher up the farther out to sea it looks, to see down into the water. */
+export function limits(x: number, z = 40) { const a = LIMITS; x = clamp(x, a[0][0], a[a.length - 1][0]); let i = 1; while (x > a[i][0]) i++; const p = a[i - 1], q = a[i], t = smooth(p[0], q[0], x), [z0, z1, near, far, low, high] = [1, 2, 3, 4, 5, 6].map((k) => lerp(p[k], q[k], t)), out = smooth(20, -45, z) * smooth(575, 630, x); return { x, z0, z1, near, far: lerp(far, 130, out), low: lerp(low, 21, out), high: lerp(high, 27, out) }; }
 /** 1 in the forest and up to the edge of the approved bend, where trees between the camera and what it looks at give way. */
 export const thinning = (x: number) => smooth(-60, -110, x);
 

@@ -1,5 +1,6 @@
 // What every valley test page shares: the animals, their approved colour settings, loading, copying, posing and picture saving.
 import * as THREE from 'three';
+import { BRINE, seaLight } from './brine';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -298,12 +299,12 @@ export const open = async (url: string) => (await new GLTFLoader().setMeshoptDec
 /** Under water an animal takes on the sea's colour with depth; at the waterline its skin is dark and shining, with a broken edge of foam. Measured where the skin is after the skeleton has moved it. */
 function wet(m: THREE.Material) {
   m.onBeforeCompile = (s) => {
-    s.vertexShader = `varying vec3 vSea;\n${s.vertexShader}`.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = `varying vec3 vSea;\n${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
-      float under = ${WATER.toFixed(2)} - vSea.y; if (under > 0.) diffuseColor.rgb = mix(vec3(.030, .105, .125), diffuseColor.rgb, .68 * exp(-under * .8));
+    s.uniforms.seaLight = seaLight; s.vertexShader = `varying vec3 vSea;\n${s.vertexShader}`.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = `varying vec3 vSea;${BRINE}\n${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+      float under = ${WATER.toFixed(2)} - vSea.y; if (under > 0.) { vec2 cq = vSea.xz * 1.5; cq += vec2(sin(cq.y * 1.3 + 1.), cos(cq.x * 1.1)) * .9; float net = pow(1. - abs(sin(cq.x) * cos(cq.y * .9)), 5.); diffuseColor.rgb *= 1.15 + 1.1 * net * exp(-under * .45) * smoothstep(.1, .5, under); }
       else diffuseColor.rgb *= mix(.62, 1., smoothstep(.02, .5, -under));
       vec2 wash = vSea.xz * 13. + sin(vSea.zx * 5.) * 1.5; float lace = .5 + .25 * sin(wash.x * 1.7 + sin(wash.y * 2.3) * 1.6) + .25 * sin(wash.y * 3.1 + sin(wash.x * 4.3) * 1.3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .80, .80), .55 * smoothstep(.012 + .030 * lace, .0, abs(under - .012)) * smoothstep(.35, .8, lace));`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      if (under < 0.) roughnessFactor *= .55;`);
+      if (under < 0.) roughnessFactor *= .55; else roughnessFactor = 1.;`).replace('#include <opaque_fragment>', 'outgoingLight = brined(outgoingLight * mix(vec3(1.), vec3(.55, .92, .98), smoothstep(0., .5, -.28 - vSea.y)), vSea, .5);\n#include <opaque_fragment>');
   };
 }
 export async function load(kind: Kind): Promise<Model> {

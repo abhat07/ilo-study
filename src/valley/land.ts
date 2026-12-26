@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { landNumbers, type Land } from './layout';
 import { FALL, random, WATER } from './world';
 import { ROCK } from './stones';
+import { BRINE, seaLight } from './brine';
 import { smooth } from './motion';
 import type { Sky } from './sky';
 
@@ -30,9 +31,9 @@ export function groundMaterial(pic: (name: string, colour?: boolean) => THREE.Te
   const m = new THREE.MeshStandardMaterial({ roughness: 1 }), tile = (n: string, c: boolean) => { const t = pic(n, c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return { value: t }; };
   const tiles: Record<string, THREE.IUniform> = {}; for (const k of ['mud', 'litter', 'gravel', 'sand', 'rock']) { tiles[`${k}C`] = tile(`${k}-colour`, true); tiles[`${k}N`] = tile(`${k}-normal`, false); }
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, tiles, { cloud: { value: cloud }, time: clock });
+    Object.assign(s.uniforms, tiles, { cloud: { value: cloud }, time: clock, seaLight });
     s.vertexShader = `attribute vec2 shore; attribute vec4 cover; attribute vec3 kind; varying vec2 vShore; varying vec4 vCover; varying vec3 vAt, vKind;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = shore; vCover = cover; vAt = position; vKind = kind;');
-    s.fragmentShader = `varying vec2 vShore; varying vec4 vCover; varying vec3 vAt, vKind; uniform sampler2D mudC, mudN, litterC, litterN, gravelC, gravelN, sandC, sandN; uniform float time; float wet, stony, film; vec3 bump, face;${NOISE}${ROCK}
+    s.fragmentShader = `varying vec2 vShore; varying vec4 vCover; varying vec3 vAt, vKind; uniform sampler2D mudC, mudN, litterC, litterN, gravelC, gravelN, sandC, sandN; uniform float time; float wet, stony, film; vec3 bump, face;${NOISE}${ROCK}${BRINE}
       // each tile is used twice, turned and at another size, and noise picks which shows, to hide the repeat. Only what shows is read.
       void lay(sampler2D c, sampler2D b, vec2 p, vec2 dx, vec2 dy, float pick, out vec3 col, out vec3 nor){
         col = vec3(0.); nor = vec3(0.); mat2 r = mat2(.8, .6, -.6, .8);
@@ -42,7 +43,7 @@ export function groundMaterial(pic: (name: string, colour?: boolean) => THREE.Te
         vec2 p = vec2(vAt.x, -vAt.z) / 2.6, dx = dFdx(p), dy = dFdy(p); vec4 s1 = soft4(vAt.xz * .05), s2 = soft4(vAt.xz * .16 + 11.), s3 = soft4(vAt.xz * 1.3), s4 = soft4(vAt.xz * 6.1 + 5.);
         float big = s1.x, mid = mix(s2.x, s3.z, .3), fine = mix(s3.x, s4.x, .35), rag = (mid - .5) * .5 + (fine - .5) * .55, pick = smoothstep(.42, .58, s2.y + (fine - .5) * .25), d = vShore.x, inner = vShore.y, tread = vCover.y;
         float stones = inner * smoothstep(.47, .64, s2.z + rag * .5 - max(0., d - 3.) * .055) + (1. - inner) * smoothstep(1.4, .2, d + rag) * .7, leaves = smoothstep(.12, .70, vCover.x + rag * 1.3);
-        vec3 c1, c2 = vec3(0.), c3 = vec3(0.), n1, n2 = vec3(0., 0., 1.), n3 = n2; float bed = smoothstep(3., 5., vKind.z); /* deep sea bed: no detail, it can't be seen */ if (bed < 1.) lay(mudC, mudN, p, dx, dy, pick, c1, n1); else { c1 = vec3(.2); n1 = vec3(0., 0., 1.); leaves = stones = 0.; } if (leaves > .01) lay(litterC, litterN, p, dx, dy, pick, c2, n2); if (stones > .01) lay(gravelC, gravelN, p, dx, dy, pick, c3, n3);
+        vec3 c1, c2 = vec3(0.), c3 = vec3(0.), n1, n2 = vec3(0., 0., 1.), n3 = n2; float bed = smoothstep(.2, .9, vKind.z); /* the sea bed is drawn below */ if (bed < 1.) lay(mudC, mudN, p, dx, dy, pick, c1, n1); else { c1 = vec3(.2); n1 = vec3(0., 0., 1.); leaves = stones = 0.; } if (leaves > .01) lay(litterC, litterN, p, dx, dy, pick, c2, n2); if (stones > .01) lay(gravelC, gravelN, p, dx, dy, pick, c3, n3);
         c1 = mix(c1, vec3(.222, .166, .108) * (.8 + .4 * s4.y), smoothstep(.40, .62, s2.w + rag * .4) * .8) * vec3(1.24, 1.16, 1.04); // smooth mud between the cracked patches
         vec3 col = mix(c1, c3, stones); bump = mix(n1, n3, stones); col = mix(col, c2 * 1.25, leaves); bump = mix(bump, n2, leaves);
         float moss = smoothstep(.30, .80, vCover.w * .75 + rag * 1.2 + (s4.z - .5) * .5) * (1. - stones) * smoothstep(3., 7., d); col = mix(col, vec3(.070, .100, .026) * (.55 + 1.1 * fine) * (.7 + 3. * dot(col, vec3(.33))), moss * .72);
@@ -56,9 +57,16 @@ export function groundMaterial(pic: (name: string, colour?: boolean) => THREE.Te
             float up = d, lobes = (s1.y - .5) * 2.4 + (mid - .5) * 1.1, p = fract(time / ${BEAT} + s1.z * .5), front = .3 + 3. * smoothstep(0., .32, p) * smoothstep(1., .30, p) + lobes * .8; col = mix(col, vec3(.075, .058, .032) * (.6 + fine), smoothstep(.55, .75, fine * .6 + s4.y * .5) * smoothstep(.55, .1, abs(up - 5.2 - lobes)) * .85);
             wet = max(wet, smoothstep(4.2, 2.9, up - lobes * .5) * .74); film = smoothstep(front, front - .25, up); froth = smoothstep(.30, .02, abs(up - front + .12)) * smoothstep(.30, .55, fine + (s4.x - .5) * .6) * smoothstep(1.02, .7, p); wet = mix(wet, .97, film); }
           float pool = smoothstep(.80, .95, wet + (fine - .5) * .12) * step(.0, d);
-        col *= mix(1., .40, wet); bump.xy *= mix(1., .55, wet) * mix(1., .12, pool); if (d < 0.) col = mix(col, vec3(.09, .078, .045), smoothstep(0., -5., d) * (1. - smoothstep(0., .4, vKind.z))); col = mix(col, vec3(.035, .11, .13), smoothstep(.0, .8, 1. - exp(-vKind.z * .32)));
+        col *= mix(1., .40, wet); bump.xy *= mix(1., .55, wet) * mix(1., .12, pool); if (d < 0.) col = mix(col, vec3(.09, .078, .045), smoothstep(0., -5., d) * (1. - smoothstep(0., .4, vKind.z))); if (vKind.z > .02) { // pale sand in ripples, weed and reef in ragged patches, thickest towards the drop-off, and nets of light where it is shallow
+          vec2 q = vAt.xz; vec4 a1 = soft4(q * .030 + 2.), a2 = soft4(q * .11 + 7.), a3 = soft4(q * .42), a4 = soft4(q * 1.7), a5 = soft4(q * 5.3); float dp = vKind.z;
+          float rippled = sin(dot(q, vec2(.35, 1.)) * 2.6 + a2.x * 9. + a3.y * 2.5), sandy = .86 + .10 * rippled * smoothstep(5., 1., dp) + (a3.z - .5) * .22 + (a4.x - .5) * .14; vec3 sand = vec3(.74, .65, .47) * sandy;
+          float where = a1.x * .50 + a2.y * .30 + a3.x * .20 + (a4.y - .5) * .13 + (a5.x - .5) * .07 + .10 * smoothstep(3., 7., dp) - .16 * smoothstep(1.4, .5, dp) - .07 * smoothstep(10., 16., dp), reef = smoothstep(.545, .585, where), thin = smoothstep(.49, .56, where) * .35;
+          vec3 weed = mix(vec3(.050, .058, .026), vec3(.150, .105, .050), smoothstep(.35, .7, a4.z)) * (.45 + 1.3 * a5.y * a4.w * 2.); weed = mix(weed, vec3(.34, .27, .17), smoothstep(.66, .8, a5.z * .6 + a4.x * .4) * .7);
+          float rim = smoothstep(.50, .545, where) * (1. - reef); sand *= 1. - .38 * rim; /* the shade at the foot of a reef */
+          vec3 floorC = mix(sand, weed, max(reef, thin)); vec4 l1 = soft4(q * 1.25 + vec2(time * .35, a3.x * 1.5)), l2 = soft4(q.yx * 1.4 + vec2(9. - time * .3, a3.y * 1.5)); float net = .75 * pow(1. - smoothstep(0., .30, abs(l1.x - l2.y)), 2.) + .6 * pow(1. - smoothstep(0., .26, abs(l1.z - l2.w)), 2.);
+          floorC *= .92 + 1.05 * net * exp(-dp * .42) * smoothstep(.15, .7, dp); col = mix(col, floorC, smoothstep(.05, .5, dp)); bump = mix(bump, vec3((a5.x - .5) * 1.6 * reef, (a5.y - .5) * 1.6 * reef, 1.), smoothstep(.05, .5, dp)); }
         col = mix(col, vec3(.62, .64, .62), froth); diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(max(stony * .9, .95 * smoothstep(0., 1.5, vKind.z)), mix(mix(.97, .42, wet), .09, smoothstep(.80, .95, wet + (soft4(vAt.xz * 1.3).x - .5) * .12)));')
-        .replace('#include <lights_fragment_begin>', fainter('.95 * smoothstep(.6, 3.5, vKind.z)'))
+        .replace('#include <lights_fragment_begin>', fainter('mix(0., .8, smoothstep(1., 11., vKind.z))')).replace('#include <opaque_fragment>', 'if (vKind.z > 0.) outgoingLight = mix(outgoingLight, brined(outgoingLight, vAt, 1.), smoothstep(0., .3, vKind.z));\n#include <opaque_fragment>')
         .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(bump.x, 0., -bump.y, 0.)).xyz * 1.15); if (stony > .01) normal = normalize(mix(normal, (viewMatrix * vec4(face, 0.)).xyz, stony));');
   }; return m;
 }
@@ -68,9 +76,9 @@ export class River {
   constructor(pic: (name: string, colour?: boolean) => THREE.Texture, sky: Sky, numbers?: Land) {
     const ripple = pic('ripple-normal', false); ripple.wrapS = ripple.wrapT = THREE.RepeatWrapping; const m = new THREE.MeshStandardMaterial({ roughness: 0.13, transparent: true, envMapIntensity: 0 });
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { cloud: { value: cloud }, ripple: { value: ripple }, mirror: { value: this.mirror.texture }, toMirror: this.to, time: this.time, deep: sky.water, brine: sky.brine, shine: sky.shine, night: this.night });
+      Object.assign(s.uniforms, { cloud: { value: cloud }, ripple: { value: ripple }, mirror: { value: this.mirror.texture }, toMirror: this.to, time: this.time, seaLight, deep: sky.water, brine: sky.brine, shine: sky.shine, night: this.night });
       s.vertexShader = `attribute vec2 shore, flow; attribute float salt; varying float vSalt; varying vec2 vShore, vFlow; varying vec3 vAt; varying vec4 vMirror; uniform mat4 toMirror;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = shore; vFlow = flow; vSalt = salt; vAt = position; vMirror = toMirror * vec4(position, 1.);');
-      s.fragmentShader = `varying vec2 vShore, vFlow; varying float vSalt; varying vec3 vAt; varying vec4 vMirror; uniform sampler2D ripple, mirror; uniform float time, shine, night; uniform vec3 deep, brine; vec3 wave; float foam;${NOISE}\n${s.fragmentShader}`
+      s.fragmentShader = `varying vec2 vShore, vFlow; varying float vSalt; varying vec3 vAt; varying vec4 vMirror; uniform sampler2D ripple, mirror; uniform float time, shine, night; uniform vec3 deep, brine, seaLight; vec3 wave; float foam, crest = 0.;${NOISE}\n${s.fragmentShader}`
         .replace('#include <map_fragment>', `
           float deepness = max(0., -vShore.x) * mix(.34, .1, vShore.y); vec2 along = normalize(vFlow), a = vec2(dot(vAt.xz, along), dot(vAt.xz, vec2(-along.y, along.x)));
           float speed = .22 * smoothstep(0., 4., -vShore.x) + .03, calm = mix(.25, 1., soft4(vAt.xz * .06 + vec2(time * .02, 0.)).x) * smoothstep(-.2, 2.5, -vShore.x);
@@ -83,6 +91,8 @@ export class River {
             float off = -vShore.x, far = length(cameraPosition - vAt); vec2 q = vAt.xz; vec4 slow = soft4(q * .045 + time * .008); diffuseColor.rgb = mix(diffuseColor.rgb, brine * mix(vec3(2.1, 1.9, 1.35), vec3(.9), smoothstep(3., 55., off)), vSalt);
             // swell: three long waves coming in, flattened far off where they would only flicker
             vec2 k1 = vec2(-.10, .33), k2 = vec2(.22, .50), k3 = vec2(-.62, .95); float swell = vSalt * smoothstep(2., 16., off) * mix(.25, 1., smoothstep(320., 50., far)); vec2 tilt = k1 * cos(dot(q, k1) - time * .95 + slow.x * 7.) * .30 + k2 * cos(dot(q, k2) - time * 1.25 + slow.y * 6.) * .15 + k3 * cos(dot(q, k3) - time * 1.7 + slow.z * 6.) * .07; wave = normalize(wave + vec3(tilt.x, 0., tilt.y) * swell);
+            { // short chop on top of the swell, stronger in the gusts
+              vec4 gust = soft4(q * .021 + vec2(time * .02, 0.)); float blow = mix(.55, 1.25, smoothstep(.3, .7, gust.x)) * smoothstep(0., 7., off); vec2 c1 = texture2D(ripple, (mat2(.94, .34, -.34, .94) * q + vec2(0., -time * .8)) / vec2(15., 8.)).xy * 2. - 1., c2 = texture2D(ripple, (mat2(.87, -.5, .5, .87) * q - vec2(time * .5, time * .3)) / vec2(7.4, 4.1)).xy * 2. - 1., c3 = texture2D(ripple, (q.yx + time * .35) / 2.3).xy * 2. - 1.; vec2 chop = (c1 * .34 + c2 * .27 + c3 * .12) * blow; wave = normalize(vec3(tilt.x * swell * .4 + chop.x, 1., tilt.y * swell * .4 + chop.y)); crest = c1.y * .55 + c2.y * .45 + (gust.x - .5) * .5; }
             // breakers: lines of foam that move in and leave torn lace behind them
             float ph = off / 9. + time / ${BEAT} + (slow.x - .5) * 1.6, line = floor(ph), f = fract(ph), some = textureLod(cloud, vec2(dot(q, vec2(.05, .014)) + line * 7.3, line * 3.1) / 64., 0.).y; /* no smoothing: it would see the jump from one line to the next and draw a dotted edge */ vec4 n1 = soft4(q * 1.5 + slow.xy * 3.), n2 = soft4(q * 4.1 - time * .15); float torn = n1.x * .55 + n2.y * .45, lace = smoothstep(.80, .97, 1. - abs(n1.y * .6 + n2.x * .4 - .5) * 2.) , near = smoothstep(27., 12., off) * smoothstep(-.6, .8, off), strong = smoothstep(.34, .58, some + smoothstep(14., 3., off) * .12);
             diffuseColor.rgb *= 1. - .35 * smoothstep(.80, .99, f) * near * strong; foam = max(foam, vSalt * near * strong * max(smoothstep(.0, .015, f) * smoothstep(.17, .03, f + (torn - .5) * .16) * smoothstep(.18, .40, torn + .10), lace * smoothstep(.85, .08, f) * .7));
@@ -91,8 +101,12 @@ export class River {
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(wave, 0.)).xyz);')
         .replace('#include <opaque_fragment>', `
           vec3 eye = normalize(cameraPosition - vAt); float look = max(dot(eye, wave), 0.), fres = .02 + .98 * pow(1. - look, 5.); vec2 at = vMirror.xy / vMirror.w + wave.xz * mix(vec2(.45, .9), vec2(.12, .22), vSalt); float soft = mix(.006, .016, vSalt);
-          vec3 seen = texture2D(mirror, at).rgb * .55 + (texture2D(mirror, at + vec2(0., soft)).rgb + texture2D(mirror, at - vec2(0., soft)).rgb) * .225; float k = clamp(fres * 1.5 + .10, 0., .96); k = mix(k, min(k * .8, .58), vSalt); /* open water is never still enough to be a full mirror */
-          outgoingLight = totalDiffuse * (1. - k) + seen * k + reflectedLight.directSpecular * shine; diffuseColor.a = max(diffuseColor.a, k * smoothstep(0., .12, deepness)); outgoingLight = mix(outgoingLight, totalDiffuse / max(diffuseColor.rgb, vec3(.004)) * .55, foam); diffuseColor.a = max(diffuseColor.a, foam); outgoingLight += vec3(.02, .30, .46) * foam * foam * vSalt * night * .8; /* at night, tiny living things light up where the water breaks */
+          vec3 seen = texture2D(mirror, at).rgb * .55 + (texture2D(mirror, at + vec2(0., soft)).rgb + texture2D(mirror, at - vec2(0., soft)).rgb) * .225; float k = clamp(fres * 1.5 + .10, 0., .96); k = mix(k, min(fres * 1.15 + .008, .62), vSalt); /* seen from above, open water is mostly window, not mirror */
+          outgoingLight = totalDiffuse * (1. - k) + seen * k + reflectedLight.directSpecular * shine; diffuseColor.a = max(diffuseColor.a, k * smoothstep(0., .12, deepness)); outgoingLight = mix(outgoingLight, totalDiffuse / max(diffuseColor.rgb, vec3(.004)) * .55, foam); diffuseColor.a = max(diffuseColor.a, foam);
+          if (vSalt > .01) { vec3 glint = reflectedLight.directSpecular * shine; float g = clamp(max(glint.r, max(glint.g, glint.b)), 0., 1.), film = clamp(k + g, 0., 1.), face = smoothstep(.02, .30, dot(wave.xz, normalize(eye.xz))); vec3 top = (seen * k + glint) / max(film, .02); vec3 body = vec3(.006, .100, .120) * seaLight; float b = .26 * face * smoothstep(3., 20., -vShore.x); vec3 both = (top * film + body * b) / (film + b);
+            float all = clamp(film + b, 0., 1.) * smoothstep(0., .5, -vShore.x), shut = (1. - all) * smoothstep(110., 330., length(cameraPosition - vAt)) * smoothstep(6., 40., -vShore.x); /* far off the bed can't be made out: or its edge would show through the haze */ both = mix(both, vec3(.004, .075, .112) * seaLight, shut / max(all + shut, .01)); all += shut;
+            outgoingLight = mix(outgoingLight, mix(both, vec3(.80, .86, .87) * seaLight, foam), vSalt); diffuseColor.a = mix(diffuseColor.a, max(all, foam), vSalt); }
+          outgoingLight += vec3(.02, .30, .46) * foam * foam * vSalt * night * .8; /* at night, tiny living things light up where the water breaks */
           #include <opaque_fragment>`);
     };
     for (const g of water(numbers)) { const b = new THREE.Mesh(g, m); b.receiveShadow = true; this.mesh.add(b); }

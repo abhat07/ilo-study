@@ -4,6 +4,7 @@ import type { Mover, V } from './motion';
 import { copy, KINDS, load, open, painter, pose, skins, type Body, type Model } from './animals';
 import { Falls } from './falls';
 import { Fireflies } from './fireflies';
+import { Shoals } from './shoals';
 import { Small } from './small';
 import { Gaze, type Seen } from './gaze';
 import { Herd, type Home, type Member } from './herd';
@@ -11,7 +12,7 @@ import { Flyer } from './fly';
 import { Flora, leafy, parting, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
 import { landNumbers, packPlants, unpackPlants, type Land } from './layout';
-import { LANDMARKS, plants, STANDINS, STOPS, usePlants } from './world';
+import { LANDMARKS, plants, reefStones, STANDINS, STOPS, usePlants } from './world';
 export { homesFor } from './herd';
 export { strolled } from './world';
 import { hold, shrink, steps, SWAP, worn } from './pictures';
@@ -81,7 +82,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   const land = new THREE.Group(), soil = groundMaterial(pic);
   const numbers = await landed; signal.throwIfAborted(); for (const g of ground(numbers)) { const m = new THREE.Mesh(g, soil); m.receiveShadow = true; m.renderOrder = 1; /* after plants and animals: ground they hide costs nothing */ land.add(m); } scene.add(land);
   const laid = performance.now(); await breath();
-  const river = new River(pic, sky, numbers), rocks = rockMaterial(pic); scene.add(river.mesh, boulders(rocks), nests(soil)); await breath();
+  const river = new River(pic, sky, numbers), rocks = rockMaterial(pic); const reef = boulders(rocks, reefStones()), shoals = new Shoals(); scene.add(river.mesh, boulders(rocks), reef, shoals.group, nests(soil)); await breath();
   const bark = pic('bark-colour'), grain = pic('bark-normal', false); for (const t of [bark, grain]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const leafC = pic('leaf-colour'), leafN = pic('leaf-normal', false);
   const part = (m: THREE.MeshStandardMaterial, tall: boolean) => (tall ? parting(m) : m);
@@ -122,10 +123,10 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     contact.start(); for (const a of animals) if (a.body.root.visible) {
       const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1) || w.act.float > 0.5) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));
       for (const [i, t] of (w as unknown as { feet: { ball: V; yaw: number; swing: boolean; u: number; age: number }[] }).feet.entries()) { const up = w.air > 0.03 || (i % 2 && w instanceof Walker4 && w.reared > 0.5) ? 0 : t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, 0.62 * up, lie(w, 0, t.ball)); }
-    } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); small.step(dt, sky.night, el.height, herd.drama.place, splashes); splashes.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
+    } contact.done(); flora.update(camera.position, gaze.aim); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); shoals.step(dt); small.step(dt, sky.night, el.height, herd.drama.place, splashes); splashes.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
   }
   /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
-  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = splashes.group.visible = small.group.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const [i, f] of a.full.entries()) if (f.visible) { f.visible = false; a.light[i].material = a.small[i]; } if (!mirror) dress(); };
+  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = splashes.group.visible = small.group.visible = reef.visible = shoals.group.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const [i, f] of a.full.entries()) if (f.visible) { f.visible = false; a.light[i].material = a.small[i]; } if (!mirror) dress(); };
   function dress() { for (const a of animals) { const near = away(a) < SWAP && sent.get(a.kind) === sends[a.kind].length; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : a.small[i]; } } }
   /** Metres from the camera to the nearest part of an animal. */
   const away = (a: Animal) => { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0; return c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y + w.air), w.z - Math.sin(w.h) * t)); };

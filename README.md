@@ -756,6 +756,12 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
   some for all of it, and one that needs water only in water (`footing` in `habits.ts`, `grounded` in `doings.ts`).
 * **The Plain and Coast buttons** go to where the animals are at that moment, so that a few can be seen well (`liveliest` in
   `gaze.ts`). The Forest and River bend buttons always show the same place.
+  The Coast button opens on the beach. Move out over the sea and the camera rises and looks down through the water, like a
+  drone (`limits` in `world.ts`).
+* **The sea.** Clear shallows over sand, weed and rocks, then a slope down to deep blue. Light fades and turns bluer the
+  further it travels through the water (`brine.ts`), the same for the sea bed, the rocks and the animals, though animals are kept a little
+  clearer. Five shoals of small fish circle there (`shoals.ts`); they are scenery, not animals to earn. Each sea animal has
+  its own stretch of water and depth (`dive` on its route in `world.ts`), and comes up to breathe.
 * **Stops** (`stays.ts`). They keep to their paths, but stop a little inside them, somewhere different each time and facing
   their own way. Some lie down to rest, though never a whole group of three or more at once, nor with a hunter in sight.
 * **Spread out.** In the forest each kind has its own long trail (`trail` in `world.ts`) that passes the clearing and goes off

@@ -1,5 +1,6 @@
 // When each animal does what habits.ts lists: picks the next act, holds the animal still for it, lets others answer, brings two together to play, and sends some to the water and back. No drawing code. herd.ts asks it each step.
 import { Crawler } from './crawl';
+import { Swimmer } from './swim';
 import { footing, MOUTH, type Habit, type Pastime, type Stage } from './habits';
 import { actsOf, fears, lifeOf, wayOf, type Build } from './life';
 import { clamp, qmul, RX, RZ, smooth, type Act, type Command, type Q } from './motion';
@@ -59,13 +60,17 @@ const leading = (p: Party, m: Member) => (m.lane === undefined || m.route < 0 ? 
 const rooms = new WeakMap<Member, { at: number; far: number; r: number }>();
 function room(m: Member, far: number) {
   const at = floor(m.s), was = rooms.get(m); if (was?.at === at && was.far === far) return was.r; const b = bodyOf(m.kind) as { front: number; back: number; tall?: number }, tall = b.tall ?? 1; let r = 9; const L = ROUTES[m.route];
-  for (let s = -b.back; s <= far + b.front; s += 2) for (const w of [-1, 0, 1]) { const [x, z] = beside(L, m.s + s, laneOf(m) + w * bodyOf(m.kind).wide), y = height(x, z); r = min(r, m.y < 0 ? m.y - tall / 2 - y - (b.front + b.back < 3 ? 1 : 2.5) : (m.y - max(y, WATER)) * 0.3 - 0.5); }
+  for (let s = -b.back; s <= far + b.front; s += 2) for (const w of [-1, 0, 1]) { const [x, z] = beside(L, m.s + s, laneOf(m) + w * bodyOf(m.kind).wide), y = height(x, z); r = min(r, m.y < 0 ? m.y - (L.dive ?? 0) - tall / 2 - y - (b.front + b.back < 3 ? 1 : 2.5) : (m.y - max(y, WATER)) * 0.3 - 0.5); }
   r = clamp(r, 0, 3); rooms.set(m, { at, far, r }); return r;
 }
 
 const long = (m: Member) => bodyOf(m.kind).front + bodyOf(m.kind).back, leaps = new WeakMap<Habit, number>();
 /** Metres an act carries it forward. */
 function leap(h: Habit) { let far = leaps.get(h); if (far === undefined) { far = 0; const stage: Stage = { side: 1, toward: 0, water: -1, v: 1, first: true }; for (let t = 0; t < h.for; t += 0.1) far = max(far, h.act(t, stage).fwd ?? 0); leaps.set(h, far); } return far; }
+
+/** Does it lift the animal, so that a swimmer has to be at its usual depth for it and not farther down? */
+const lifts = new WeakMap<Habit, boolean>();
+function surfaces(h?: Habit) { if (!h) return false; let up = lifts.get(h); if (up === undefined) { const c: Stage = { side: 1, toward: 0, water: -1, v: 1, first: true }; up = false; for (let t = 0; t < h.for; t += 0.1) if ((h.act(t, c).up ?? 0) > 0.05) up = true; lifts.set(h, up); } return up; }
 
 function able(p: Party, m: Member, h: Habit, water = false) {
   return !h.pair && !!h.water === water && !!h.go === moving(m) && (!h.near || !!nearest(p, m, (o) => h.near![0].includes(o.kind), h.near[1])) && (!h.mate || !!nearest(p, m, (o) => o.kind === m.kind, h.mate * long(m))) && (!h.deep || room(m, 20) > h.deep) && (!!h.go || !leap(h) || !nearest(p, m, () => true, leap(h) + 1.5 * long(m)));
@@ -83,7 +88,7 @@ function grounded(m: Member, h: Habit) {
 function ready(p: Party, m: Member, h: Habit) {
   const w = m.walker, d = m.doing, group = `${m.kind}${m.route}${h.name}`; if (p.time - (p.begun.get(group) ?? -9) < 0.45 || !grounded(m, h)) return false;
   if (!h.go) return h.any ? !d.trip?.stop : d.still > 0.6 && (!!d.trip || p.watched === m || stays(p, m) > h.for - 4);
-  if ((w as unknown as { up?: number }).up && !h.breath) return false; if (h.solo && nearest(p, m, (o) => !!o.doing.now?.habit.solo && o.y < 0, 3 * long(m) + 4)) return false;
+  if (w instanceof Swimmer && w.deep > 0.2 && surfaces(h)) return false; if ((w as unknown as { up?: number }).up && !h.breath) return false; if (h.solo && nearest(p, m, (o) => !!o.doing.now?.habit.solo && o.y < 0, 3 * long(m) + 4)) return false;
   if (h.over) for (let t = h.over[0]; t <= h.over[1]; t += 0.4) { const [x, z] = beside(ROUTES[m.route], m.s + w.speed * t, laneOf(m)); if (height(x, z) > WATER - 0.12) return false; }
   if (h.bends) return true; let far = 0; for (let t = 0; t < h.for; t += 0.25) far += h.go(t) * w.speed * 0.25; if (straight(m) < min(far * 0.6, ROUTES[m.route].l * 1.5)) return false;
   return true;
@@ -144,7 +149,7 @@ function lying(p: Party, m: Member, dt: number): Act | undefined {
 
 /** Chooses, starts and ends acts. Gives what the animal does now; `m.doing.busy` says whether it must stand still for it. */
 export function act(p: Party, m: Member, dt: number): Act | undefined {
-  const d = m.doing, w = m.walker, seen = p.watched === m, habits = mine(m);
+  const d = m.doing, w = m.walker, seen = p.watched === m, habits = mine(m); if (w instanceof Swimmer) w.top = surfaces(d.now?.habit) || surfaces(d.plan?.habit);
   d.still = !m.y || m.route < 0 ? (w.speed < 0.02 && abs(w.turn) < 0.02 && !(w as unknown as { feet?: { swing: boolean }[] }).feet?.some((f) => f.swing) ? d.still + dt : 0) : 0;
   const rest = lying(p, m, dt); if (rest) return rest;
   const h = d.watching(p.time); if (h && !d.game && !d.trip?.stop && (!d.now || small(d.now.habit))) { d.now = undefined; const b = bearing(m, h.at.x, h.at.z); return { turn: 0.9 * d.body.long * clamp(b, -1, 1) * (m.y ? 0.5 : 1), neck: 0.28 * d.body.long, head: 0.13, lift: h.still ? 0.2 : 0 }; }
