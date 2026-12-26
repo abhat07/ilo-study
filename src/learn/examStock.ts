@@ -168,7 +168,8 @@ export async function writeExamStock(moduleId: string): Promise<number> {
     const L = lectures.filter((l) => steps.has(l.id) && !dry.has(l.id)).sort((x, y) => share(x) - share(y) || x.number - y.number)[0];
     if (!L) break;
     const made = await writeBatch(L, steps.get(L.id)!, had.filter((i) => i.lectureId === L.id));
-    if (made.length) had.push(...made); else dry.add(L.id); // nothing new came of it: not again this run
+    had.push(...made);
+    if (made.length < 2) dry.add(L.id); // little new is left in it: not again this run
   }
   return had.length - before;
 }

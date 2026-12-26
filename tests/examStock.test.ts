@@ -36,6 +36,7 @@ describe('exam questions for MCQ practice', () => {
         : { questions: [v(1), v(2, { right: [0, 2] }), v(3, { clear: false }), v(4, { giveaway: true }), v(5, { repeat: true }), v(6, { easy: true })] };
     });
     expect(await writeExamStock('M')).toBe(1);
+    expect(asked).toHaveLength(2); // only one was usable, so it doesn't spend another batch on the lecture this run
     const made = (await (await db()).getAll('items')).filter((i) => i.id !== 'seen');
     expect(made).toMatchObject([{ status: 'exam', type: 'multi', correctIndices: [0, 1], point: 'st_S_0', lectureId: 'L', seenCount: 0 }]);
     expect(asked[0]).toContain('step 2'); expect(asked[0]).not.toContain('step 3'); // only the subtopic you've answered
