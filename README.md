@@ -231,6 +231,9 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
      questions with exactly one right answer.
    * **Calculate** (`number`): type a number ("0.109", "1.2 × 10^-5", "3,200" all work). Checked on the device,
      free: right within the question's tolerance or half the last decimal place given. The worked method is shown after.
+   * **Calculator** (`src/ui/Calc.tsx`): sits beside data and calculation questions and works like Google's. Type or
+     press keys; both go in where the cursor is, and the arrow keys move it. After "=", a sign carries on from the
+     answer (`Ans`) and a number starts again. `%` follows Google: 100 + 10% is 110, 20% + 30% is 0.5. The clock shows recent sums.
    * **Data and graphs** (`src/ui/DataView.tsx`): a small table, or a line, bar or scatter chart drawn from it (first
      column = x axis, numbers or categories such as genotypes; "Show the numbers" opens the table). Made-up numbers
      are labelled "hypothetical data". The AI marker, explainer and helper get the data as text
