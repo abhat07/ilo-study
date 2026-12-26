@@ -1,7 +1,7 @@
 // The camera: a tilted view that always looks the same way, moved by dragging, scrolling or the keyboard, and a close look that glides down to one animal.
 import * as THREE from 'three';
 import { clamp, lerp, smooth, type Mover } from './motion';
-import { limits, plants, STANDINS, STOPS, type P, type Plant } from './world';
+import { bodyOf, limits, plants, STANDINS, STOPS, type P, type Plant } from './world';
 
 const V3 = THREE.Vector3, D = Math.PI / 180;
 export interface Seen { kind: string; walker: Mover; y?: number }
@@ -37,10 +37,21 @@ export class Gaze {
       else if (k === '+' || k === '=') this.zoom(0.88); else if (k === '-') this.zoom(1.14); else if (STOPS[+k - 1]) this.go(+k - 1); else if (k === 'Enter') { const h = this.herd(); if (!h.length) return; const far = (a: Seen) => Math.hypot(a.walker.x - this.x, a.walker.z - this.z); this.look(this.target ? h[(h.indexOf(this.target) + 1) % h.length] : h.reduce((a, b) => (far(b) < far(a) ? b : a))); } else return; e.preventDefault();
     }, { signal });
   }
-  private tilt(far: number) { const l = limits(this.at.x); return lerp(l.low, l.high, smooth(24, 92, far)) * D; }
+  private tilt(far: number, x = this.at.x) { const l = limits(x); return lerp(l.low, l.high, smooth(24, 92, far)) * D; }
   private keep() { const l = limits(this.x); this.x = l.x; this.z = clamp(this.z, l.z0, l.z1); this.far = clamp(this.far, l.near, l.far); }
+  /** Of a place with room to roam, the view that shows the most animals large enough to see what they do. Tried round each of them from three distances; the place itself wins a draw. Never aimed further out than the place is, or the Coast would be all sea. */
+  liveliest(s: (typeof STOPS)[number]) {
+    const { roam } = s, all = this.herd(); if (!roam) return s; const c = new THREE.PerspectiveCamera(this.camera.fov, this.camera.aspect), p = new V3(); let best = { x: s.x, z: s.z, far: s.far }, most = -1;
+    const see = (v: typeof best) => { // counts whole animals: nothing under a twentieth of the picture's height, everything over a seventh, and under water only a third
+      const t = this.tilt(v.far, v.x); c.position.set(v.x, Math.sin(t) * v.far, v.z + Math.cos(t) * v.far); c.lookAt(v.x, 0.8, v.z); c.updateMatrixWorld(); let sum = 0;
+      for (const { kind, walker: w, y = 0 } of all) { const b = bodyOf(kind), [u, d] = [b.front, -b.back].map((f) => { p.set(w.x + Math.cos(w.h) * f, 0.8 + y + w.base + w.air, w.z - Math.sin(w.h) * f).project(c); return [p.x, p.y, p.z]; }); if ([u, d].every((q) => Math.abs(q[0]) < 0.95 && Math.abs(q[1]) < 0.95 && q[2] < 1)) sum += (y < 0 ? 0.3 : 1) * smooth(0.05, 0.14, Math.hypot((u[0] - d[0]) * c.aspect, u[1] - d[1]) / 2); }
+      if (sum > most + 0.01) { most = sum; best = v; }
+    };
+    see(best); for (const { walker: w } of all) { const x = clamp(w.x, s.x - roam, s.x + roam), l = limits(x); if (Math.abs(w.x - x) < 20) for (const far of [40, 60, 80]) see({ x, z: clamp(w.z, s.z, l.z1), far }); }
+    return best;
+  }
   /** Glide to a place on the list: up a little, across, and down. */
-  go(stop: number) { this.travel(STOPS[stop]); }
+  go(stop: number) { this.travel(this.liveliest(STOPS[stop])); }
   /** The same to anywhere, as near as the camera may go. */
   travel(to: { x: number; z: number; far: number }) { const l = limits(to.x), s = { x: l.x, z: clamp(to.z, l.z0, l.z1), far: clamp(to.far, l.near, l.far) }; this.look(); const from = { ...this.at }, d = Math.hypot(s.x - from.x, s.z - from.z); this.trip = { from, to: { x: s.x, z: s.z, far: s.far }, t: 0, long: clamp(1.6 + d / 90, 1.8, 7) }; }
   pan(dx: number, dz: number) { if (this.target) return; this.trip = undefined; this.x += dx; this.z += dz; this.keep(); }

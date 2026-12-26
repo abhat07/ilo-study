@@ -204,8 +204,8 @@ function allStones(): Stone[] {
 }
 
 // ---- the camera
-/** Where the list takes you, left to right. */
-export const STOPS = [{ name: 'Forest', x: -312, z: -52, far: 46 }, { name: 'River bend', x: 6, z: -4, far: 74 }, { name: 'Plain', x: 322, z: 66, far: 96 }, { name: 'Coast', x: 625, z: 48, far: 96 }];
+/** Where the list takes you, left to right. `roam`: on open land the animals spread out, so the view goes to where most of them are, up to so many metres to either side. */
+export const STOPS: { name: string; x: number; z: number; far: number; roam?: number }[] = [{ name: 'Forest', x: -312, z: -52, far: 46 }, { name: 'River bend', x: 6, z: -4, far: 74 }, { name: 'Plain', x: 322, z: 66, far: 96, roam: 110 }, { name: 'Coast', x: 625, z: 26, far: 96, roam: 80 }];
 /** What the camera may do at each x: nearest and furthest z it can look at, closest and widest it can be. Between these it changes smoothly, so panning sideways never sticks. */
 const LIMITS = [[-388, -96, -30, 20, 62, 14, 21], [-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [742, -52, 78, 24, 96, 11, 14.5]];
 /** `low` and `high`: degrees the camera looks down when close and when wide. Flatter where the land is open, so that sky and horizon show. */

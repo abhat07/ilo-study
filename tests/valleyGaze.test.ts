@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Gaze } from '../src/valley/gaze';
-import { WATER } from '../src/valley/world';
+import { limits, STOPS, WATER } from '../src/valley/world';
 
 it('a click finds the animal under the pointer when the browser is zoomed and offsetX is wrong', () => {
   const on: Record<string, (e: unknown) => void> = {}, listen = (n: string, f: (e: unknown) => void) => { on[n] = f; }, el = { ownerDocument: { addEventListener: listen, querySelector: () => null }, tabIndex: 0, style: {}, clientWidth: 1000, clientHeight: 600, addEventListener: listen, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 600 }) };
@@ -26,4 +26,11 @@ it('a close look at a small swimmer keeps the camera above the water', () => {
 it('the camera comes in to a small animal with a long neck too', () => {
   const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, reach = (kind: string, x: number, z: number) => { const s = { kind, y: -0.72, walker: { x, z, h: 0, speed: 1, base: 0, air: 0 } }, g = new Gaze(el as unknown as HTMLElement, () => [s as never]); g.camera.aspect = 1.6; g.look(s as never); return (g as unknown as { reach: number }).reach; };
   expect(reach('plesiosaurus', 710, -27)).toBeLessThan(6); expect(reach('elasmosaurus', 640, -35)).toBeGreaterThan(7.5);
+});
+
+it('on open land the view goes to where the animals are, inside the limits, and stays where it was when nobody lives there', () => {
+  const el = { ownerDocument: { addEventListener() {} }, style: {}, addEventListener() {} }, at = (kind: string, x: number, z: number) => ({ kind, walker: { x, z, h: 0, base: 0, air: 0 } }), view = (who: unknown[], stop: number) => { const g = new Gaze(el as unknown as HTMLElement, () => who as never); g.camera.aspect = 1.6; return g.liveliest(STOPS[stop]); };
+  const herd = [0, 6, 12].map((d) => at('gallimimus', 370 + d, 136 + d / 3)), v = view([at('parasaurolophus', 300, 43), ...herd], 2), l = limits(v.x);
+  expect(v.x).toBeGreaterThan(360); expect(v.z).toBeLessThanOrEqual(l.z1); expect(v.z).toBeGreaterThanOrEqual(l.z0); expect(v.far).toBeLessThanOrEqual(l.far);
+  expect(view([], 2)).toMatchObject({ x: STOPS[2].x, far: STOPS[2].far }); expect(view([at('triceratops', -30, 15)], 1)).toBe(STOPS[1]);
 });
