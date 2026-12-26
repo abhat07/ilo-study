@@ -4,6 +4,6 @@ import { plants } from '../src/valley/world';
 
 it('plants come back from the worker exactly as they were worked out', () => {
   const all = plants();
-  expect(all.length).toBe(86735);
+  expect(all.length).toBe(87370);
   expect(JSON.stringify(unpackPlants(packPlants(all)))).toBe(JSON.stringify(all));
 }, 600_000);

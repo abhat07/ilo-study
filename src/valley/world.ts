@@ -63,8 +63,14 @@ const scarp = (x: number, z: number) => { const e = behind(x, z); if (e < 0) ret
 /** Level ground, exactly y = 0, where animals walk: [x, z, half-width, half-depth]. */
 export const LEVEL: [number, number, number, number][] = [[-306, -72, 62, 42], [-383, -72, 20, 46], [-284, -92, 52, 46], [330, 84, 92, 66], [650, 62, 96, 30]];
 const uneven = (x: number, z: number) => { let e = 60; for (const [a, b, w, h] of LEVEL) e = min(e, hypot(max(0, abs(x - a) - w), max(0, abs(z - b) - h))); return smooth(2, 26, e + (noise(x * 0.06, z * 0.06) - 0.5) * 4 * smooth(3, 10, e)); };
+/** Mountains that shut the valley in on the south, west and north, higher than the camera can go, and run down to the shore at both ends. They begin just behind the last plants and stones, whose places were worked out from the ground's height. */
+export function range(x: number, z: number) {
+  const out = hypot(max(0, -566 - x), max(0, z - 232, -626 - z)); if (!out) return 0;
+  const sharp = (k: number, o: number) => 1 - abs(2 * noise(x * k + o, z * k + o) - 1), spur = sharp(0.015, 5), rib = sharp(0.037, 9), top = (74 + 62 * noise(x * 0.0085 + 2, z * 0.0085)) * lerp(1, 0.55, smooth(880, 1180, x)) * (z < -626 ? 0.72 : 1); // lower where the haze is thick, or they stand out white against the blue
+  return smooth(0, 215, out + (76 * spur + 22 * rib - 38) * smooth(0, 60, out)) * top * (0.8 + 0.22 * spur + 0.1 * rib) * smooth(4, 75, sea(x, z));
+}
 export function height(x: number, z: number, s = spot(x, z)): number {
-  const old = s.leave < 1 ? bend.height(x, z) : 0; if (!s.leave) return old;
+  const old = s.leave < 1 ? bend.height(x, z) : 0, wall = range(x, z); if (!s.leave) return old + wall;
   let y: number;
   if (s.deep > 0 && s.d < 0 && !(x < -330 && behind(x, z) > 0)) y = WATER - s.deep;
   else {
@@ -72,7 +78,7 @@ export function height(x: number, z: number, s = spot(x, z)): number {
     y = up + dry * (uneven(x, z) * (0.35 + 1.7 * layered(x * 0.03, z * 0.03)) + ridge) + (x < -330 ? scarp(x, z) : 0);
     if (s.rock > 0 && x > 0) y += s.rock * smooth(1.5, 7.5, d + (noise(x * 0.16, z * 0.16) - 0.5) * 3.4) * (15 + 9 * noise(x * 0.025, z * 0.025)) * lerp(1, 0.62, smooth(20, 90, d)); // the face stands back from a strip of shore
   }
-  return lerp(old, y, s.leave);
+  return lerp(old, y, s.leave) + wall;
 }
 
 // ---- who walks where. The first five routes are the bend's. Kinds without a model yet are grey stand-ins of about the right length; finished ones have their model's own size.
@@ -327,6 +333,8 @@ export function plants(): Plant[] {
   place(303, 5000, [530, 700, 46, 96], (x, z, s, r, put) => { if (s.d < -0.7 || s.d > 1.6 || sea(x, z) < 14) return; if (noise(x * 0.09 + 5, z * 0.09) > 0.60) put('horsetail', 0.6 + r() * 0.6, 0.5); });
   place(304, 90, [575, 800, 24, 100], (x, z, s, r, put) => { if (s.d > 2.5) put('log', 0.35 + r() * 0.65, 14); });
   place(305, 9000, [430, 620, -330, 10], (x, z, s, r, put) => { if (s.rock < 0.5 || steep(x, z) > 1.3 || s.d < 9) return; if (r() < 0.2 + 0.8 * drifts(x, z)) put('fern', 0.6 + r() * 0.8, 1.5); else if (r() < 0.05) put('conifer', 0.45 + r() * 0.5, 5); });
-  return (cache = out.filter((p) => spared(p, REACH[p.kind] * p.size)));
+  const all = out.filter((p) => spared(p, REACH[p.kind] * p.size)), rnd = random(501); // last, so that nothing above moves: trees along the foot of the southern mountains
+  for (let i = 0; i < 2600; i++) { const x = lerp(-540, 900, rnd()), z = 236 + 75 * rnd() ** 1.5, size = 0.6 + rnd() * 0.75, turn = rnd() * PI * 2, pick = floor(rnd() * 19); if (rnd() > smooth(0.3, 0.6, noise(x * 0.022, z * 0.03 + 7)) || steep(x, z) > 2.8 || !room(x, z, 5.5)) continue; const p: Plant = { kind: 'conifer', x, y: height(x, z) - 0.4, z, size, turn, look: (39.5 + pick * 3 + (floor(x / 42) + 42) % 3) / 97 }; /* one shape to a patch, as each shape is drawn separately */ all.push(p); add(p); }
+  return (cache = all);
 }
 export { layered, noise, random, REACH, WATER, type P, type Place, type Plant };
