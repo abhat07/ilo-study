@@ -86,10 +86,11 @@ export function examProblem(q: ExamOut, passage: string): string | null {
 }
 
 interface Step { s: LearnSection; k: number }
-/** Lesson steps whose subtopic you've answered, by lecture. */
+/** Lesson steps whose subtopic you've answered, by lecture. Only lectures you've started: review can touch a later one's subtopic early, and papers skip those (covered()). */
 export function reachedSteps(sections: LearnSection[], items: Item[]): Map<string, Step[]> {
   const reached = reachedPoints(items), out = new Map<string, Step[]>();
-  for (const s of sections) s.points.forEach((p, k) => {
+  const begun = new Set(items.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId)), started = new Set(sections.filter((s) => begun.has(s.id)).map((s) => s.lectureId));
+  for (const s of sections) if (started.has(s.lectureId)) s.points.forEach((p, k) => {
     if (!p.repeatOf && reached.has(pointOf({ id: '', point: stepKey(s.id, k) }))) out.set(s.lectureId, [...(out.get(s.lectureId) ?? []), { s, k }]);
   });
   return out;
@@ -149,7 +150,7 @@ async function writeBatch(L: Lecture, steps: Step[], had: Item[]): Promise<numbe
 export async function writeExamStock(moduleId: string): Promise<number> {
   const [lectures, sections, items] = await Promise.all([byModule('lectures', moduleId), byModule('sections', moduleId), byModule('items', moduleId)]);
   const steps = reachedSteps(sections, items), had = items.filter((i) => i.status === 'exam');
-  let unseen = had.filter((i) => i.seenCount === 0).length, made = 0;
+  let unseen = had.filter((i) => i.seenCount === 0 && steps.has(i.lectureId!)).length, made = 0;
   const share = (l: Lecture) => had.filter((i) => i.lectureId === l.id).length / steps.get(l.id)!.length;
   const todo = lectures.filter((l) => steps.has(l.id)).sort((a, b) => share(a) - share(b) || a.number - b.number);
   for (const L of todo.slice(0, BATCHES)) {

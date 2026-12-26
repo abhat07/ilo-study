@@ -41,6 +41,15 @@ describe('exam questions for MCQ practice', () => {
     expect(asked[1]).not.toMatch(/right|\[0,1\]/); // the checker never sees the key
   });
 
+  it("writes nothing on a lecture you haven't started, though review has touched its subtopic", async () => {
+    const d = await db(), seen = (await d.get('items', 'seen'))!;
+    await d.put('items', { ...seen, sectionId: undefined, pointIndex: undefined, point: 'st_S_0' });
+    const ask = vi.fn(async () => ({ questions: [] }));
+    setBackend(ask);
+    expect(await writeExamStock('M')).toBe(0);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
   it('rejects a broken question', () => {
     expect(examProblem(q(), PASSAGE)).toBeNull();
     expect(examProblem(q({ right: [0] }), PASSAGE)).toMatch(/different number/);
