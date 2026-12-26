@@ -18,6 +18,7 @@ import { examDate, uploadsComplete } from '../plan/store';
 import { latestScores } from '../learn/progress';
 import { reviewable } from '../learn/points';
 import { fieldNotes, nightAnswers, weatherFrom, type FieldNote, type Weather } from './extras';
+import { QUICK_STEP, quickCount } from '../engine/quick';
 import { LANDMARKS, READY, type Landmark, type Ready } from './ready';
 import { seasonStatus, type SeasonStatus } from './seasons';
 import { SPECIES_BY_ID, type Species } from './species';
@@ -46,6 +47,8 @@ export interface ValleyState {
   /** rewards earned that there is no room for yet, level-ups included */
   waiting: number;
   creatures: number;
+  /** Quick questions answered since the valley opened */
+  quick: number;
   /** XP still to earn before the next animal; nothing once the valley is full */
   toNext?: number;
   game: GameState;
@@ -182,6 +185,13 @@ async function reefLectures(mods: { id: string; short: string }[]): Promise<Due[
   return old.sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1)).flatMap(([k, v]) => forLecture({ lectureId: k.slice(REEF_LEC.length), moduleId: v.moduleId, index: v.index, at: v.at }, mods));
 }
 
+/** Quick questions answered: since the valley opened (what the animals count) and today. */
+export async function quickTally(now = Date.now()): Promise<{ total: number; today: number }> {
+  const d = await db(), start = ((await d.get('kv', START_KEY)) as { at: number } | undefined)?.at ?? now;
+  const attempts = await d.getAll('attempts');
+  return { total: quickCount(attempts.filter((a) => a.at >= start)), today: quickCount(attempts.filter((a) => a.at >= midnight(now))) };
+}
+
 /** Everything earned and saved so far, oldest first. */
 export async function savedRewards(): Promise<Kv> {
   return (await kvPrefix<Rec>('valley:')).filter(([k]) => k !== START_KEY).sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1));
@@ -201,6 +211,7 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   const targetRun = targetStreak(targetDays, now);
   const best = targetRun.best;
   const nights = nightAnswers(attempts.filter((a) => a.at >= start));
+  const quick = quickCount(attempts.filter((a) => a.at >= start));
   const won = bosses.filter(([, v]) => v.won && v.upd >= start).sort(([a, x], [b, y]) => x.upd - y.upd || (a < b ? -1 : 1));
   const exams = (await Promise.all(mods.map(async (m) => ({ short: m.short, date: await examDate(m.id) })))).filter((e) => e.date)
     .map((e) => { const [y, mo, dd] = e.date.split('-').map(Number); return { short: e.short, at: new Date(y, mo - 1, dd).getTime() }; });
@@ -224,6 +235,7 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
     ...(best >= 7 ? [got('target-week', '7 days in a row on target', { place: 'fern-marsh' })] : []),
     ...season.progress.filter((p) => p.earned).map((p) => got(`season:${p.ev.id}`, `${p.ev.name} ${new Date(p.ev.from).getFullYear()}`, { only: p.ev.visitor })),
     ...Array.from({ length: Math.floor(xp / XP_STEP) }, (_, i) => got(`xp:${i + 1}`, `Every ${XP_STEP} XP`, { xp: i + 1 })),
+    ...Array.from({ length: Math.floor(quick / QUICK_STEP) }, (_, i) => got(`quick:${i + 1}`, `Every ${QUICK_STEP} Quick questions`)),
   ];
   await save(due, now);
 
@@ -255,13 +267,13 @@ export async function loadValley(game?: GameState, now = Date.now()): Promise<Va
   while (keys.has(`${GOT_PREFIX}xp:${n}`)) n++;
   const toNext = ranked('', counts).length ? Math.max(1, n * XP_STEP - xp) : undefined;
   const recent = recs.filter(([, r]) => nameOf(r.id)).sort(([, a], [, b]) => (b.upd ?? b.at) - (a.upd ?? a.at)).slice(0, 3).map(([key, r]) => ({ key, name: nameOf(r.id), id: r.id, how: r.how, at: r.upd ?? r.at }));
-  const graded = attempts.filter((a) => !a.elaboration).sort((a, b) => b.at - a.at).slice(0, 50);
+  const graded = attempts.filter((a) => !a.elaboration && !a.quick).sort((a, b) => b.at - a.at).slice(0, 50);
   const perAnswer = graded.length ? graded.reduce((s, a) => s + xpForAttempt(a).total, 0) / graded.length : 15;
   const bossMap = new Map(bosses.map(([k, v]) => [k.slice(BOSS_PREFIX.length), v]));
   return { owned: [...owned.values()], places, pending, waiting, toNext, creatures: [...owned.values()].reduce((s, o) => s + o.count, 0), game: g, season,
     recent, toward: { saved: keys, streak: since.streak, target: targetRun.streak, targetToday: targetDays.has(dayKey(now)), nights, bossesWon: won.length, bosses: bossMap, rematch: pickRematch(bossMap, items, lectures, now), xp: n, perAnswer },
     weather: weatherFrom(items.filter(await reviewable()), g.streakInfo.studiedToday ? 0 : g.streakInfo.missedInARow, new Date(now)),
-    notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)) };
+    notes: fieldNotes(sections, new Map(items.map((i) => [i.id, i])), attempts, latestScores(attempts)), quick };
 }
 
 /** How many of everything you have, for offersFor. */

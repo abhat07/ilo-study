@@ -41,6 +41,8 @@ export interface SessionCtx {
   fix?: string;
   /** a module review: only what's due today, with no time or question limit; it ends when all of it is done */
   review?: boolean;
+  /** Quick (engine/quick.ts) */
+  quick?: boolean;
   /** module review: answers so far per point */
   tries?: Record<string, number>;
   /** module review: points still to do, the one on screen included */
@@ -345,6 +347,19 @@ export function markMcq(it: Item, choice: number): MarkDetail {
 
 // ---------------- recording ----------------
 
+/**
+ * Whether a Quick answer leaves its point's schedule alone (stored as a retry, so syncs and the review target skip it too).
+ * A right one only clears a due point that has no written question: picking an answer doesn't show you can write it.
+ * A miss brings the point back sooner, once a day, unless its written review is due today anyway.
+ */
+export function quickHolds(members: Item[], card: Item['card'], score: number, attempts: Attempt[], now = new Date()): boolean {
+  if (!members.some((m) => m.seenCount > 0)) return false; // first time met: it gets a schedule
+  const due = isDue(card, endOfToday(now));
+  if (score >= 0.5) return hasWritten(members) || !due;
+  const ids = new Set(members.map((m) => m.id)), start = new Date(now).setHours(0, 0, 0, 0);
+  return (hasWritten(members) && due) || attempts.some((a) => ids.has(a.itemId) && a.at >= start && !a.elaboration && a.score < 0.5);
+}
+
 export async function recordAttempt(
   ctx: SessionCtx,
   it: Item,
@@ -361,7 +376,13 @@ export async function recordAttempt(
   // (a module review re-asks by point, maybe through a different question, so it counts its own tries)
   const point = pointOf(it);
   const tries = ctx.tries?.[point] ?? 0;
-  const isRetry = ctx.review ? tries > 0 : ctx.swapped === it.id || !!prev && prev.sessionId === ctx.record.id && prev.score < 0.7 && !prev.retry;
+  const fresh = (await d.get('items', it.id)) ?? it;
+  // the other questions on its point share its schedule: the answer moves the point's schedule (its most-answered question's)
+  const g = groupOf(fresh);
+  const siblings = g ? (await byModule('items', fresh.moduleId)).filter((i) => groupOf(i) === g && i.id !== fresh.id) : [];
+  const members = [fresh, ...siblings];
+  const base = members.reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
+  const isRetry = ctx.quick ? quickHolds(members, base, mark.score, await byModule('attempts', it.moduleId)) : ctx.review ? tries > 0 : ctx.swapped === it.id || !!prev && prev.sessionId === ctx.record.id && prev.score < 0.7 && !prev.retry;
   const attempt: Attempt = {
     id: uid('at_'),
     itemId: it.id,
@@ -379,16 +400,13 @@ export async function recordAttempt(
     mark,
     ...(hinted ? { hinted: true } : {}),
     ...(isRetry ? { retry: true } : {}),
+    ...(ctx.quick ? { quick: true } : {}),
   };
-  const fresh = (await d.get('items', it.id)) ?? it;
-  // the other questions on its point share its schedule: the answer moves the point's schedule (its most-answered question's)
-  const g = groupOf(fresh);
-  const siblings = g ? (await byModule('items', fresh.moduleId)).filter((i) => groupOf(i) === g && i.id !== fresh.id) : [];
-  const base = [fresh, ...siblings].reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
   const exam = await examDate(fresh.moduleId); // awaited before the transaction opens
-  const members = [fresh, ...siblings], byItem = new Map<string, Attempt[]>();
+  const byItem = new Map<string, Attempt[]>();
   if (hasWritten(members)) for (const a of [...(await byModule('attempts', fresh.moduleId)), attempt]) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
   let card = isRetry ? base : byItem.size ? cardAfter(fresh, members, byItem, attempt, base, exam) : review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam);
+  if (ctx.quick && !isRetry && mark.score < 0.5 && members.some((m) => m.seenCount > 0) && new Date(base.due) < new Date(card.due)) card = { ...card, due: base.due }; // a miss never puts a review off
   if (ctx.fix === it.id) { // after a fix-it round the point comes back tomorrow, to check it stuck
     const tomorrow = new Date(); tomorrow.setHours(24, 0, 0, 0);
     if (new Date(card.due) > tomorrow) card = { ...card, due: tomorrow };

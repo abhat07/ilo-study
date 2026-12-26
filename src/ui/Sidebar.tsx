@@ -6,6 +6,7 @@ import { themeFor, themeStyle } from './fun';
 /** Study routes that take the whole window (the back button is how you leave): no sidebar there. */
 export const hidesSidebar = (route: string): boolean => {
   if (/^\/m\/[^/]+\/(review|study)(?:\/|$)/.test(route)) return true;
+  if (route === '/quick' || route.startsWith('/quick/')) return true;
   const lesson = route.match(/^\/m\/[^/]+\/l\/[^/]+(?:\/([^/]+))?/);
   return !!lesson && lesson[1] !== 'page';
 };
@@ -27,6 +28,7 @@ export function Sidebar({ route }: { route: string }) {
     <nav class="sidebar" aria-label="Main">
       <div class="side-scroll">
         <Item href="/" icon="home" label="Home" on={route === '/' || route === ''} />
+        <Item href="/quick" icon="bolt" label="Quick" on={top === 'quick'} />
         <Item href="/plan" icon="plan" label="Plan" on={top === 'plan'} />
         <Item href="/progress" icon="chart" label="Progress" on={top === 'progress'} />
         <Item href="/valley" icon="valley" label="Valley" on={top === 'valley'} />

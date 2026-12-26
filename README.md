@@ -467,7 +467,7 @@ leaves the target on its exam day.
   you haven't met yet are offered once the reviews are finished (the mixed session, `#/m/<id>/study`).
   The target itself asks for up to 30 due reviews a day (split between the modules by how many each has due), fixed
   for the day when you first open the app, so a backlog clears over a few days. The day before a module's exam it asks for
-  all of that module's reviews. An answer today to a question you'd already
+  all of that module's reviews. A Quick answer counts here only if it cleared or moved a due subtopic (see Quick). An answer today to a question you'd already
   answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
   The target (its XP, celebration and streak) needs the reviews as well as the lectures.
 * **Forecast.** The Plan page charts reviews newly due over the next 7 days, split by module. It counts questions
@@ -496,7 +496,7 @@ leaves the target on its exam day.
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to Plan, Progress, Valley, modules and Settings.
+Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Quick questions have a separate optional row in Today and do not change the target. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to Quick, Plan, Progress, Valley, modules and Settings.
 
 Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and the number of animals in your valley. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
@@ -601,6 +601,16 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   Shift+Enter is a new line in a written answer. Enter moves on after the feedback and from a lesson step.
   The confidence buttons still work by tap or click.
 
+### Quick (`src/ui/Quick.tsx`, `#/quick`)
+
+Quick gives you endless instant questions across started lectures, marked on the device with no AI and no XP. It assumes
+you were **Fairly sure**, unless you tap **I guessed**; Quick confidence is left out of calibration. A Quick answer on
+a subtopic that has a written question never clears or delays its written review. It clears a due subtopic only when
+there is no written question; a miss brings it back sooner. The answer is saved when you leave its feedback, so **I was
+right** (a synonym) and **I guessed** can still change it. Every question counts once a day towards an animal every
+50 answers, with progress carried over midnight. Quick answers still count for streaks, night animals and season
+visitors, but not quests.
+
 ## Costs
 
 * Everything uses Haiku 5.5, including marking written answers (about 0.02p each, 25 times cheaper than Sonnet).
@@ -700,6 +710,7 @@ Click a named animal in Home's reward lists, the week report or **Next rewards**
   before the valley opened bring theirs too, announced in one message. A later wrong answer never takes one away.
 * **Every 500 XP** brings an animal: a new kind one time (Genetics and AMB in turn), another member for a herd you own the
   next. If one of those has run out you get the other. The card shows the XP left.
+* **Every 50 Quick questions** brings an animal too. Each question counts once a day, and progress carries over midnight.
 * **When the valley is full**, a reward is saved without an animal (`id` empty) and the card counts it as waiting. When
   there is room, one that waited comes in a day, so they can't take a batch of new kinds at once. New rewards don't wait,
   and level-up choices come back together, as you make those yourself.

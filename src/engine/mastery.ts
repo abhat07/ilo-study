@@ -58,7 +58,7 @@ export function estimateMastery(attempts: Attempt[], items: Map<string, Item>, n
       if (at.transfer && at.firstExposure) transferSuccess = true;
       lastSuccess = Math.max(lastSuccess ?? 0, at.at);
     }
-    if (at.confidence >= 3) {
+    if (at.confidence >= 3 && !at.quick) {
       highConfTotal++;
       if (at.score < 0.5) overconfidentWrong++;
     }
@@ -108,7 +108,7 @@ export function estimateMastery(attempts: Attempt[], items: Map<string, Item>, n
 
 /** Calibration across a set of attempts: mean stated confidence vs actual accuracy, and Brier score. */
 export function calibration(attempts: Attempt[]): { n: number; meanConf: number; accuracy: number; brier: number } {
-  const g = attempts.filter((a) => !a.disputed && !a.elaboration);
+  const g = attempts.filter((a) => !a.disputed && !a.elaboration && !a.quick);
   if (!g.length) return { n: 0, meanConf: 0, accuracy: 0, brier: 0 };
   let c = 0, acc = 0, brier = 0;
   for (const a of g) {
@@ -123,7 +123,7 @@ export function calibration(attempts: Attempt[]): { n: number; meanConf: number;
 
 /** For each confidence level: how often you were right when you said that (only levels you've used). */
 export function calibrationCurve(attempts: Attempt[]): { conf: Confidence; said: number; right: number; n: number }[] {
-  const g = attempts.filter((a) => !a.disputed && !a.elaboration);
+  const g = attempts.filter((a) => !a.disputed && !a.elaboration && !a.quick);
   return ([1, 2, 3, 4] as Confidence[])
     .map((conf) => {
       const at = g.filter((a) => a.confidence === conf);
@@ -137,7 +137,7 @@ export function calibrationCurve(attempts: Attempt[]): { conf: Confidence; said:
  * (from 3 such answers). Worst first. These feel known, so they are the ones least likely to get revised.
  */
 export function blindSpots(attempts: Attempt[], iloIds: string[]): { iloId: string; sure: number; wrong: number }[] {
-  const g = attempts.filter((a) => !a.disputed && !a.elaboration && a.confidence >= 3);
+  const g = attempts.filter((a) => !a.disputed && !a.elaboration && !a.quick && a.confidence >= 3);
   return iloIds
     .map((iloId) => {
       const at = g.filter((a) => a.iloIds.includes(iloId));

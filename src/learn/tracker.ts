@@ -18,7 +18,7 @@ export interface Totals {
 
 export function totals(attempts: Attempt[], lectures: number): Totals {
   const real = attempts.filter((a) => !a.elaboration);
-  const n = real.length;
+  const n = real.length, said = real.filter((a) => !a.quick); // Quick never asks how sure you are
   return {
     minutes: Math.round(real.reduce((s, a) => s + Math.min(a.durationMs, ANSWER_CAP_MS), 0) / 60_000),
     answers: n,
@@ -26,7 +26,7 @@ export function totals(attempts: Attempt[], lectures: number): Totals {
     newItems: real.filter((a) => a.firstExposure).length,
     lectures,
     accuracy: n ? real.filter((a) => a.score >= CORRECT).length / n : null,
-    confidence: n ? real.reduce((s, a) => s + a.confidence, 0) / n : null,
+    confidence: said.length ? said.reduce((s, a) => s + a.confidence, 0) / said.length : null,
   };
 }
 

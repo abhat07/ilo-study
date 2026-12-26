@@ -13,6 +13,8 @@ import { noticesFor } from '../valley/notices';
 import { nextRewards } from '../valley/next';
 import { ComingNext, NewArrivals } from './ValleyRewards';
 import { DinoFile } from './DinoFile';
+import { quickTally } from '../valley/state';
+import { QUICK_STEP } from '../engine/quick';
 
 /** Today's plan in one line, shared by Home and the welcome. */
 export function todayLine(target: Parameters<typeof targetStart>[0]): string {
@@ -28,6 +30,7 @@ export function todayLine(target: Parameters<typeof targetStart>[0]): string {
 export function Home() {
   const data = useLive(load);
   const target = useLive(loadTarget);
+  const quick = useLive(quickTally);
   const ai = useAi();
   const sync = useSync();
   const [update, setUpdate] = useState(updatePending());
@@ -54,6 +57,7 @@ export function Home() {
       <div class="home-columns">
         <section><h2>Today</h2>
           {reviews.map((module) => <a class="home-row" href={`#/m/${module.id}/review`} key={module.id}><i class="module-dot" style={themeStyle(themeFor({ short: module.short }))} /><span>{module.toDo ? `${reviewLabel(module)} · ${module.toDo} to do` : `${module.short} reviews done`}</span><span>{module.toDo ? fmtMin(reviewMinutes(module)) : '✓'}</span></a>)}
+          <a class="home-row" href="#/quick"><i class="module-dot" style={{ background: 'var(--muted)' }} /><span>Quick · {quick?.today ?? 0} of {QUICK_STEP} today</span><span>{quick ? `${QUICK_STEP - quick.total % QUICK_STEP} to an animal` : '…'}</span></a>
           {tasks.map((task) => <a class="home-row" href={`#${task.path}`} key={task.key}><i class="module-dot" style={themeStyle(themeFor({ short: task.short }))} /><span>{task.label}</span><span>{task.done ? '✓' : fmtMin(task.minutes)}</span></a>)}
           {!tasks.length && !reviews.length && <p class="muted">Today’s target is complete.</p>}
         </section>

@@ -25,6 +25,7 @@ export interface XpBreakdown {
 /** XP for one stored attempt. */
 export function xpForAttempt(a: Attempt): XpBreakdown {
   const parts: { label: string; xp: number }[] = [];
+  if (a.quick) return { total: 0, parts }; // Quick earns animals instead (valley/state.ts)
   if (a.elaboration) {
     if (a.response.trim()) parts.push({ label: 'Thought it through', xp: 5 });
     return { total: parts.reduce((s, p) => s + p.xp, 0), parts };
@@ -205,7 +206,7 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
     let dayXp = baseXp + boostXp;
     if (k === today) boostXpToday = boostXp;
     const qs = questsForDay(k).map((q) => {
-      const progress = Math.min(q.target, q.measure(dayAttempts, sessByDay.get(k) ?? []));
+      const progress = Math.min(q.target, q.measure(dayAttempts.filter((a) => !a.quick), sessByDay.get(k) ?? []));
       return { id: q.id, label: q.label, emoji: q.emoji, progress, target: q.target, done: progress >= q.target };
     });
     dayXp += qs.filter((q) => q.done).length * QUEST_XP;
@@ -230,11 +231,11 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
   const answeredWeek = g.filter((a) => now - a.at < 7 * DAY).length;
 
   // badges
-  const recent = g.filter((a) => !a.disputed).slice(-60);
+  const recent = g.filter((a) => !a.disputed && !a.quick).slice(-60);
   const brier = recent.length ? recent.reduce((s, a) => s + (CONF_PROB[a.confidence] - (a.score >= 0.7 ? 1 : 0)) ** 2, 0) / recent.length : 1;
   const best = bestRun(attempts);
   const transferOk = g.filter((a) => a.transfer && a.score >= 0.7).length;
-  const written = g.filter((a) => a.mark.by !== 'auto').length;
+  const written = g.filter((a) => a.mark.by !== 'auto' && !a.quick).length;
   const thinks = attempts.filter((a) => a.elaboration).length;
   const hours = sessions.filter((s) => s.attemptIds.length).map((s) => new Date(s.startedAt).getHours());
   const perfect = sessions.some((s) => {
