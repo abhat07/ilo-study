@@ -30,7 +30,7 @@ export function rockMaterial(pic: (name: string, colour?: boolean) => THREE.Text
       float sunk = smoothstep(540., 560., vAt.x) * smoothstep(.4, 1.3, -.28 - vAt.y); if (sunk > 0.) { // out at sea: crusts and weed on top, bare and dark at the foot
         float patchy = sin(vAt.x * 1.9 + sin(vAt.z * 2.3) * 1.4) * sin(vAt.z * 1.7 + sin(vAt.x * 1.3) * 1.6) * .5 + .5, lit = smoothstep(-.35, .85, rough.y + (g - .25) * 1.2); vec3 crust = mix(vec3(.20, .155, .075), mix(vec3(.085, .105, .040), vec3(.33, .235, .165), smoothstep(.62, .80, patchy)), smoothstep(.30, .50, patchy));
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.05, .046, .036), crust * (.45 + 2.3 * g), lit) * vColor.rgb * mix(.30, 1.25, smoothstep(-.35, .55, vUp)), sunk); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(roughness, .35, wetR), 1., sunk);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rough, 0.)).xyz);').replace('#include <opaque_fragment>', 'if (vAt.x > 540.) outgoingLight = brined(outgoingLight, vAt, 1.);\n#include <opaque_fragment>');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(roughness, .35, wetR), 1., sunk);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rough, 0.)).xyz);').replace('#include <opaque_fragment>', 'outgoingLight = watered(outgoingLight, vAt, 1.);\n#include <opaque_fragment>');
   }; return m;
 }
 /** All the boulders, in patches so that only those in view are drawn. */

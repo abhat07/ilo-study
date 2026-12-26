@@ -38,15 +38,28 @@ export function sea(x: number, z: number) {
 
 /** Metres of sea this far out: a shallow shelf with sand bars, then a ragged edge from which it falls slowly to about 20 m. */
 const shelf = (x: number, z: number, out: number) => { const edge = 84 + 130 * (layered(x * 0.011 + 3, z * 0.011) - 0.45) + 14 * (noise(x * 0.05, z * 0.05) - 0.5); return max(0.03 * out, 0.05 * min(out, 40) + 5.2 * smooth(14, 88, out) - 1.9 * smooth(0.4, 0.8, (noise(x * 0.022 + 8, z * 0.034) * 3 + layered(x * 0.022 + 8, z * 0.034)) / 4) * smooth(20, 48, out) * smooth(edge + 20, edge - 35, out) + 13 * smooth(edge - 30, edge + 120, out)); };
+/** The river mouth: the deep channel winds under the cliff and out past the bars, and the brown water goes the same way before the sea takes it. */
+const CHANNEL = bins([curve([[430, 16, 8], [458, 22, 8], [492, 14, 7.5], [520, 12, 7.5], [545, 11, 7.5], [566, 1, 7.5], [586, -15, 8], [606, -30, 10], [632, -46, 13], [664, -58, 16], [690, -66, 18]])]);
+export const MOUTH_AT: P = [552, 6];
+/** Sand bars: x, z, half-length, half-width, turn. */
+const BARS = [[508, 27, 19, 5.5, 0.05], [574, 13, 13, 4.5, -0.35], [563, -15, 11, 4.5, 0.75]];
+/** How much of the water here is the river's: 1 up to the mouth, thinning out over about 90 m of sea. land.ts tears the edge. */
+export function silt(x: number, z: number) { if (x < 500) return 1; const c = CHANNEL(x, z), past = c.along - 98; /* metres beyond the mouth */ return c.d > 59 ? 0 : smooth(96, 4, past) * lerp(1, smooth(32, 0, c.d), smooth(-10, 40, past)); }
+/** Metres of water once the mouth is shaped: a pale fan, bars just under the surface, a crescent of sand along its outer edge, and the channel through them all. The first metre from the bank stays as it was, so nothing that stands there moves. */
+function mouth(x: number, z: number, d: number, deep: number) {
+  if (x < 455 || x > 625 || z < -75 || z > 50 || d > -0.8) return deep; const r = hypot(x - MOUTH_AT[0], z - MOUTH_AT[1]), rough = noise(x * 0.09 + 4, z * 0.09), k = smooth(455, 485, x) * smooth(59, 45, r + (rough - 0.5) * 9 - (x < 552 ? 60 : 0)) * smooth(0.8, 4.5, -d); if (!k) return deep;
+  let sand = smooth(5.5, 1, abs(r - 40 + (rough - 0.5) * 6)) * smooth(552, 570, x); for (const [a, b, l, w, t] of BARS) { const u = x - a, v = z - b, e = hypot((u * cos(t) - v * sin(t)) / l, (u * sin(t) + v * cos(t)) / w); sand = max(sand, smooth(1.15, 0.45, e + (rough - 0.5) * 0.5)); }
+  const flat = min(deep, 0.5 + 0.45 * noise(x * 0.06, z * 0.06 + 9)), way = CHANNEL(x, z).d; return lerp(deep, max(lerp(flat, 0.16, sand), 1.9 * smooth(6, -8, way)), k); // gentle sides: a steep one shows as a hard line from low down
+}
 /** What a point is. `d`: metres from the nearest water's edge, negative in it. `soft`: 1 where the bank slopes gently, 0 where it is cut. `deep`: metres of water. The rest are 0 to 1. */
 export interface Spot { d: number; soft: number; deep: number; flow: P; sea: number; sand: number; rock: number; leave: number }
-export function spot(x: number, z: number): Spot {
+export function spot(x: number, z: number, /** without the shaping of the river mouth */ plain = false): Spot {
   const w = leave(x, z), old = w < 1 ? bend.shore(x, z) : undefined;
   if (!w) return { d: old!.d, soft: old!.inner ? 1 : 0, deep: max(0, WATER - bedOf(old!.d, old!.inner)), flow: old!.flow, sea: 0, sand: 0, rock: 0, leave: 0 };
   const wob = (noise(x * 0.11, z * 0.11) - 0.5) * 3 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.7, r = river(x, z), p = still(x, z), s = sea(x, z), dr = r.d - wob, dp = p.d - wob * 1.5, d = min(dr, dp, s);
-  const out = max(0, -s), deep = max(min(1.7, max(0, -dr) * 0.16), min(0.7, max(0, -dp) * 0.09), out > 0 ? shelf(x, z, out) : 0);
+  const out = max(0, -s), deep = max(min(1.7, max(0, -dr) * 0.16), min(0.7, max(0, -dp) * 0.09), out > 0 ? shelf(x, z, out) : 0), salty = s < 0 ? 1 - silt(x, z) : 0;
   const beach = smooth(545, 575, x + (layered(x * 0.05, z * 0.05) - 0.43) * 90) * smooth(150, 40, s) * smooth(-28, 2, z) * (1 - 0.92 * dune(x, z)), step = behind(x, z), rock = max(cliff(x, z), smooth(-2, 0, step) * smooth(16, 8, step));
-  const n: Spot = { d, soft: 1, deep, flow: s < 0 ? [1, 0.2] : r.flow, sea: smooth(6, -10, s), sand: clamp(max(beach, smooth(30, -5, s)) * (1 - rock), 0, 1), rock, leave: w };
+  const n: Spot = { d, soft: 1, deep: plain ? deep : mouth(x, z, d, deep), flow: salty ? [lerp(r.flow[0], hypot(...r.flow), salty), lerp(r.flow[1], 0.2 * hypot(...r.flow), salty)] : r.flow, sea: smooth(6, -10, s), sand: clamp(max(beach, smooth(30, -5, s)) * (1 - rock), 0, 1), rock, leave: w };
   if (!old) return n; const soft = lerp(old.inner ? 1 : 0, 1, w);
   return { ...n, d: lerp(old.d, d, w), soft, deep: lerp(max(0, WATER - bedOf(old.d, old.inner)), deep, w), flow: w < 0.5 ? old.flow : n.flow };
 }
@@ -273,12 +286,12 @@ function allStones(): Stone[] {
 // ---- the camera
 /** Rocks and reef heads on the sea bed, in uneven clusters with bare sand between: a few big ones, each with smaller ones round it. Kept apart from `stones`, which the plants were laid out round. */
 export function reefStones(): Stone[] {
-  const out: Stone[] = [], r = random(41), put = (x: number, z: number, size: number) => { const y = height(x, z); if (sea(x, z) > -13 || y > WATER - 1.6 - size * 0.7 || y < -12) return; out.push({ x, y: y + size * 0.1, z, size, turn: r() * PI * 2, look: r() }); };
+  const out: Stone[] = [], r = random(41), put = (x: number, z: number, size: number) => { const y = height(x, z, spot(x, z, true)); /* chosen by the bed before the river mouth was shaped, so that the rest of the reef stays where it is */ if (sea(x, z) > -13 || y > WATER - 1.6 - size * 0.7 || y < -12) return; out.push({ x, y: y + size * 0.1, z, size, turn: r() * PI * 2, look: r() }); };
   for (let i = 0; i < 2600 && out.length < 760; i++) {
     const x = 565 + r() * 265, z = -245 + r() * 240, thick = layered(x * 0.032 + 20, z * 0.032); if (thick < 0.53 || r() > smooth(0.53, 0.68, thick) + 0.04) continue;
     const size = 0.35 + 1.25 * r() ** 2.4; put(x, z, size); for (let n = floor(2 + 7 * r() * size); n > 0; n--) { const a = r() * PI * 2, d = size * (0.8 + 2.6 * r() ** 1.3); put(x + cos(a) * d * 1.5, z + sin(a) * d, size * (0.15 + 0.5 * r() ** 1.6)); }
   }
-  return out;
+  return out.filter((s) => height(s.x, s.z) < s.y - s.size * 0.1 + 0.3); // none on the mouth's sand
 }
 
 /** Where the list takes you, left to right. `roam`: on open land the animals spread out, so the view goes to where most of them are, up to so many metres to either side. */

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { living, valley } from './helpers/valleyLife';
 import { ringAt, SHOALS } from '../src/valley/shoals';
-import { beside, height, lengthOf, on, PLACES, ROUTES, STANDINS, strolled, WATER } from '../src/valley/world';
+import { beside, bodyOf, height, lengthOf, on, PLACES, ROUTES, silt, spot, STANDINS, strolled, VISITS, WATER, WAYS } from '../src/valley/world';
 
 const used = [...new Set(PLACES.map((p) => p.route))].filter((r) => r !== undefined && !(ROUTES[r].y! > 0)) as number[], trails = used.filter((r) => ROUTES[r].path);
 const dots = (r: number, gap = 0.5) => Array.from({ length: Math.floor(lengthOf(ROUTES[r]) / gap) }, (_, i) => on(ROUTES[r], i * gap));
@@ -36,3 +36,21 @@ it('in the forest everyone passes the clearing and goes off again, and they are 
   expect(Math.max(...near)).toBeLessThan(32); expect(Math.max(...there)).toBeLessThan(n); expect(Math.min(...there)).toBeGreaterThan(0);
   for (const [i, m] of h.members.entries()) if (!['psittacosaurus', 'sinosauropteryx'].includes(m.kind)) expect(far[i], m.kind).toBeGreaterThan(50);
 }, 600_000);
+
+it('the sand at the river mouth leaves every swimmer clear water and every walker the ground it had, and the river\'s water stays near its mouth', () => {
+  for (const R of ROUTES) if ((R.y ?? 0) < 0) for (let s = 0; s < lengthOf(R); s += 1) for (const w of [-1, 0, 1]) {
+    const [x, z] = beside(R, s, w * bodyOf(R.kind).wide), now = spot(x, z).deep, was = spot(x, z, true).deep;
+    if (now < was) expect(now, `${R.kind} at ${x.toFixed(0)}, ${z.toFixed(0)}`).toBeGreaterThan(-R.y! + (bodyOf(R.kind).tall ?? 1) + 0.5);
+  }
+  VISITS.forEach((v, i) => { for (const [x, z] of [...WAYS[i].out, ...(WAYS[i].back ?? [])]) for (const w of [-1, 0, 1]) { const at = z + w * bodyOf(ROUTES[v.route].kind).wide; expect(spot(x, at).deep).toBeCloseTo(spot(x, at, true).deep, 2); } });
+  let shaped = 0;
+  for (let x = 460; x < 620; x += 4) for (let z = -70; z < 45; z += 4) {
+    const a = spot(x, z), b = spot(x, z, true);
+    if (Math.abs(a.deep - b.deep) > 0.3) shaped++;
+    if (a.d > -0.8) expect(a.deep).toBe(b.deep); // the banks stay as they were
+    expect(a.d).toBe(b.d);
+  }
+  expect(shaped).toBeGreaterThan(100);
+  expect(silt(520, 15)).toBeGreaterThan(0.95);
+  for (const [x, z] of [[800, -100], [760, -300], [1200, 0], [600, -300], [700, 10]]) expect(silt(x, z)).toBe(0);
+});
