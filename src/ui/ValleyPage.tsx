@@ -39,7 +39,7 @@ export function ValleyPage({ openNext = false }: { openNext?: boolean }) {
 
 function World({ state, next, openNext }: { state?: ValleyState; next: NextReward[]; openNext: boolean }) {
   const host = useRef<HTMLDivElement>(null), shown = useRef(''), nextVisit = useRef<string | undefined>(undefined);
-  const [scene, setScene] = useState<Valley & { homesFor: typeof import('../valley/scene').homesFor }>();
+  const [scene, setScene] = useState<Valley & { homesFor: typeof import('../valley/scene').homesFor; strolled: typeof import('../valley/scene').strolled }>();
   const [error, setError] = useState<'' | 'import' | 'open'>(''), [attempt, setAttempt] = useState(0);
   const [panel, setPanel] = useState<Panel>(openNext ? { kind: 'next' } : undefined);
   const [openDino, setOpenDino] = useState<string>();
@@ -60,11 +60,11 @@ function World({ state, next, openNext }: { state?: ValleyState; next: NextRewar
       shown.current = keyOf(state);
       const [aurora, meteors] = seasonOf(state);
       try {
-        const v = await code.openValley(box, code.homesFor(countIn(state)), {
+        const v = await code.openValley(box, code.strolled(code.homesFor(countIn(state)), Math.random), {
           signal, night: isNightAt(Date.now()), weather: state.weather.level, aurora, meteors, still: matchMedia('(prefers-reduced-motion: reduce)').matches, onLost: () => fail('open'),
           onTarget: (t) => setPanel((p) => (t ? { kind: 'animal', id: t.kind } : p?.kind === 'animal' ? undefined : p)),
         });
-        setScene(Object.assign(v, { homesFor: code.homesFor }));
+        setScene(Object.assign(v, { homesFor: code.homesFor, strolled: code.strolled }));
       } catch (e) { if (!signal.aborted) console.warn(e); fail('open'); }
     })();
     return () => { closer.abort(); setScene(undefined); };
@@ -86,7 +86,7 @@ function World({ state, next, openNext }: { state?: ValleyState; next: NextRewar
     shown.current = keyOf(state);
     const go = nextVisit.current;
     nextVisit.current = undefined;
-    scene.show(scene.homesFor(countIn(state))).then(() => { if (go) scene.visit(go); }, console.warn);
+    scene.show(scene.strolled(scene.homesFor(countIn(state)), Math.random)).then(() => { if (go) scene.visit(go); }, console.warn);
   }, [scene, state]);
 
   const place = (id: string) => { scene?.place(id); setPanel({ kind: 'place', id }); };

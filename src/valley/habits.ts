@@ -97,6 +97,7 @@ export const HABITS: Record<string, Habit[]> = {
       const e = hold(t, 14, 2.4, 1.8), pull = span(t, 3.4, 11.5, 1.6); return { bow: 0.30 * e - 0.08 * pull, neck: 0.30 * e - 0.30 * pull, arms: 1.55 * e - 0.45 * pull, spread: 0.12 * e, turn: 0.22 * c.side * e, jaw: pull * 0.12 * (0.5 - 0.5 * wave(t, 1)), head: 0.12 * e + 0.1 * pull * wave(t, 0.5) };
     } }, graze(12, 3.4, 'eats ferns'), preen(10, 1.5, -0.7),
     { name: 'spreads its claws wide', for: 6, act: (t, c) => { const e = hold(t, 6, 1, 1.4); return { bow: 0.22 * e, arms: 1.0 * e, spread: 0.85 * e, neck: 0.2 * e, jaw: 0.25 * once(t, 1.4, 2.4), turn: c.toward * 0.7 * e, wag: 0.4 * e * wave(t, 0.5) }; } },
+    drink(),
   ],
   parasaurolophus: [
     { name: 'trumpets, and the herd answers', for: 6.5, answer: 60, any: true, act: (t, c) => { const e = hold(t, 6.5, 1.1, 1.3), blow = span(t, 1.2, 3, 0.35) + span(t, 3.5, 5.3, 0.35); return { neck: 0.58 * e + 0.06 * blow, head: 0.20 * e, jaw: 0.10 * blow, turn: 0.16 * c.side * e, bow: 0.02 * e, lift: 0.15 * blow }; } },
@@ -105,6 +106,7 @@ export const HABITS: Record<string, Habit[]> = {
   iguanodon: [
     { name: 'rears up to strip high leaves', on: 'land', is: 'feed', for: 13, act: (t, c) => { const e = hold(t, 13, 2.6, 2.3), bite = once(t % 1.9, 0.9, 0.8) * span(t, 3, 10.6); return { bow: 0.62 * e, neck: 0.18 * e - 0.12 * bite, head: -0.12 * e, jaw: 0.14 * bite + 0.05 * e * max(0, wave(t, 1.3)), turn: 0.25 * c.side * e * wave(t, 0.11) }; } },
     graze(12, 3.1), { name: 'jabs with its thumb spike', for: 5, act: (t, c) => { const e = hold(t, 5, 0.8, 1); return { paw: e * (0.75 + 0.25 * wave(t, 1.1)), rake: 0.45 * e * max(0, wave(t, 1.1)), neck: 0.12 * e, turn: 0.35 * c.side * e, drop: 0.03 * e }; } }, shake(2.6, 2.6, 0.7),
+    drink(),
   ],
   polacanthus: [
     { name: 'crouches behind its armour and sweeps its tail', for: 8, act: (t, c) => { const e = hold(t, 8, 0.7, 1.6); return { drop: 0.26 * e, neck: -0.18 * e, turn: 0.3 * c.side * e, wag: 1.9 * e * wave(t, 0.42), roll: 0.05 * c.side * e }; } },
@@ -136,6 +138,7 @@ export const HABITS: Record<string, Habit[]> = {
   stegosaurus: [
     { name: 'swings its tail spikes', for: 7, act: (t, c) => { const e = hold(t, 7, 1, 1.3); return { wag: 2.0 * e * wave(t, 0.5) + 1.0 * c.side * once(t, 4.2, 0.8), lift: 0.25 * e, bow: -0.05 * e, neck: -0.25 * e, turn: 0.45 * c.side * e, roll: 0.03 * e * wave(t + 0.2, 0.5) }; } },
     graze(14, 2.6, 'browses low ferns'), { name: 'tilts its plates to the light', is: 'groom', for: 8, act: (t, c) => { const e = hold(t, 8, 2, 2); return { roll: 0.09 * c.side * e, neck: 0.16 * e, turn: 0.3 * c.side * e, drop: 0.03 * e }; } }, shake(3, 1.8, 0.45),
+    drink(),
   ],
   velociraptor: [
     { name: 'play-fights with its companion', for: 9, pair: true, act: (t, c) => tag(t, c, 0.24) },

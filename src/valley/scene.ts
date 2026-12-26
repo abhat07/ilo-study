@@ -13,6 +13,7 @@ import { Contact, ground, groundMaterial, River } from './land';
 import { landNumbers, packPlants, unpackPlants, type Land } from './layout';
 import { LANDMARKS, plants, STANDINS, STOPS, usePlants } from './world';
 export { homesFor } from './herd';
+export { strolled } from './world';
 import { hold, shrink, steps, SWAP, worn } from './pictures';
 import { Sky } from './sky';
 import { Splashes } from './splash';

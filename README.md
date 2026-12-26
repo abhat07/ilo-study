@@ -758,6 +758,12 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
   `gaze.ts`). The Forest and River bend buttons always show the same place.
 * **Stops** (`stays.ts`). They keep to their paths, but stop a little inside them, somewhere different each time and facing
   their own way. Some lie down to rest, though never a whole group of three or more at once, nor with a hunter in sight.
+* **Spread out.** In the forest each kind has its own long trail (`trail` in `world.ts`) that passes the clearing and goes off
+  into the trees. The Therizinosaurus and both Iguanodon walk to the pool under the waterfall to drink, the Stegosaurus to
+  the marsh. With all 12 there, usually 3 to 10 are in view from the clearing; look round for the others. Each time you open
+  the valley everyone is somewhere else on their trail. At the river bend the Triceratops herd is loose, the fourth and
+  sixth graze by themselves off to the side, and each Baryonyx
+  and the Sarcosuchus has its own stretch of river. Trails never cross, as animals only watch out for those on their own.
 * **Where they live.** Each kind has a home that fits its fossils (`home` in `life.ts`): forest, river, plain, lagoon, beach, sea or
   sky. The Spinosaurus, Baryonyx and Sarcosuchus keep to river banks, the Stegosaurus to the forest, and the Quetzalcoatlus to
   the plain. `valleyHomes.test.ts` fails if an animal's place on the map doesn't match its home.

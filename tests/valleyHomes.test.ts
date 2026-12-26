@@ -8,7 +8,7 @@ import { valley } from './helpers/valleyLife';
 const near = (chain: [number, number, number][], [x, z]: P) => Math.min(...chain.map(([a, b, r]) => Math.hypot(a - x, b - z) - r));
 /** Does its way to the water end in, or lead through, the water this measures? */
 const visits = (route: number | undefined, wet: (p: P) => boolean) => VISITS.some((v, i) => v.route === route && WAYS[i].out.some((p) => height(...p) < WATER && wet(p)));
-const inland = (p: P) => p[0] < 500, riverside = (p: P) => near(RIVER, p) < 60 && inland(p);
+const inland = (p: P) => p[0] < 500, riverside = (p: P) => near(RIVER, p) < 80 && inland(p);
 const FITS: Record<Ground, (p: P, place: (typeof PLACES)[number], y: number) => boolean> = {
   forest: (p) => p[0] < -200, plain: (p) => p[0] > 200 && p[0] < 440, // no beach, and no wooded bend
   river: riverside, lagoon: (p) => near(LAGOON, p) < 6,

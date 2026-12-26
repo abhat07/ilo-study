@@ -2,9 +2,9 @@
 // The bend in river.ts is approved and frozen. Everything here gives the bend's own numbers where its camera can see, and blends to the new land outside that.
 import { clamp, lerp, smooth } from './motion';
 import * as bend from './river';
-import { lengthOf, layered, noise, on, random, REACH, WATER, type P, type Place, type Plant, type Route } from './river';
+import { layered, noise, random, REACH, WATER, type P, type Place, type Plant } from './river';
 
-const { abs, cos, exp, floor, hypot, max, min, PI, sin } = Math;
+const { abs, asin, atan2, cos, exp, floor, hypot, max, min, PI, sin } = Math;
 
 /** 0 where the bend's camera can see (measured from its limits, on a wide screen), 1 on the new land. */
 export function leave(x: number, z: number) {
@@ -59,7 +59,7 @@ export const FALL = { x: -399, z: -142.5, top: 12.6, wide: 5.2 };
 const scarp = (x: number, z: number) => { const e = behind(x, z); if (e < 0) return 0; const lip = 1 - 0.13 * smooth(5, 1.5, abs(x - FALL.x)) * smooth(-160, -150, z); /* worn down where the water comes over */ return (smooth(0, 1.6, e) * 7.4 + smooth(2.4, 4.4, e) * 5.6 + 1.3 * noise(x * 0.2, z * 0.2) * smooth(3, 7, e)) * lip + smooth(8, 170, e) * 26 * (0.5 + 0.5 * noise(x * 0.012, z * 0.012)); };
 
 /** Level ground, exactly y = 0, where animals walk: [x, z, half-width, half-depth]. */
-export const LEVEL: [number, number, number, number][] = [[-306, -72, 62, 42], [330, 84, 92, 66], [650, 62, 96, 30]];
+export const LEVEL: [number, number, number, number][] = [[-306, -72, 62, 42], [-383, -72, 20, 46], [-284, -92, 52, 46], [330, 84, 92, 66], [650, 62, 96, 30]];
 const uneven = (x: number, z: number) => { let e = 60; for (const [a, b, w, h] of LEVEL) e = min(e, hypot(max(0, abs(x - a) - w), max(0, abs(z - b) - h))); return smooth(2, 26, e + (noise(x * 0.06, z * 0.06) - 0.5) * 4 * smooth(3, 10, e)); };
 export function height(x: number, z: number, s = spot(x, z)): number {
   const old = s.leave < 1 ? bend.height(x, z) : 0; if (!s.leave) return old;
@@ -96,7 +96,27 @@ export const STANDINS: Record<string, { front: number; back: number; wide: numbe
 export const bodyOf = (kind: string) => STANDINS[kind] ?? { front: 4.8, back: 3.5, wide: 1.1 };
 /** Which of those have a real model, and how far each may look round (radians). The rest are still grey stand-ins. */
 export const FINISHED: Record<string, { yaw: number; pitch: number; jaw: number }> = { stegosaurus: { yaw: 0.85, pitch: 0.28, jaw: 0.12 }, diplodocus: { yaw: 0.95, pitch: 0.3, jaw: 0.14 }, parasaurolophus: { yaw: 0.75, pitch: 0.2, jaw: 0.12 }, iguanodon: { yaw: 0.72, pitch: 0.2, jaw: 0.12 }, polacanthus: { yaw: 0.6, pitch: 0.2, jaw: 0.13 }, styracosaurus: { yaw: 0.6, pitch: 0.24, jaw: 0.13 }, gallimimus: { yaw: 0.9, pitch: 0.26, jaw: 0.14 }, yutyrannus: { yaw: 0.8, pitch: 0.25, jaw: 0.2 }, psittacosaurus: { yaw: 0.75, pitch: 0.24, jaw: 0.14 }, sinosauropteryx: { yaw: 0.9, pitch: 0.25, jaw: 0.16 }, velociraptor: { yaw: 0.9, pitch: 0.25, jaw: 0.2 }, spinosaurus: { yaw: 0.8, pitch: 0.25, jaw: 0.16 }, carcharodontosaurus: { yaw: 0.8, pitch: 0.25, jaw: 0.2 }, sarcosuchus: { yaw: 0.35, pitch: 0.12, jaw: 0.2 }, dimetrodon: { yaw: 0.55, pitch: 0.16, jaw: 0.2 }, therizinosaurus: { yaw: 0.9, pitch: 0.25, jaw: 0.14 }, archelon: { yaw: 0.55, pitch: 0.2, jaw: 0.25 }, tanystropheus: { yaw: 0.55, pitch: 0.14, jaw: 0.2 }, elasmosaurus: { yaw: 0.35, pitch: 0.12, jaw: 0.2 }, mosasaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.25 }, ichthyosaurus: { yaw: 0.25, pitch: 0.1, jaw: 0.18 }, metriorhynchus: { yaw: 0.3, pitch: 0.1, jaw: 0.2 }, plesiosaurus: { yaw: 0.35, pitch: 0.12, jaw: 0.18 }, liopleurodon: { yaw: 0.3, pitch: 0.1, jaw: 0.25 }, shonisaurus: { yaw: 0.22, pitch: 0.1, jaw: 0.2 }, pteranodon: { yaw: 0.7, pitch: 0.25, jaw: 0.2 }, rhamphorhynchus: { yaw: 0.6, pitch: 0.2, jaw: 0.2 }, quetzalcoatlus: { yaw: 0.8, pitch: 0.24, jaw: 0.16 } };
-export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
+/** A walking route: a rounded loop, as at the bend, or a trail through the points in `path`, always to the left of what it goes round. A trail's own x, z, l and r come from `trail`. */
+export interface Route extends bend.Route { y?: number; path?: P[] }
+const trails = new WeakMap<Route, P[]>(), STRIDE = 0.1;
+/** A trail as points a tenth of a metre apart: from the middle of each side of `path` to the middle of the next, round the corner in as wide an arc as fits. */
+function steps(r: Route) {
+  let out = trails.get(r); if (out) return out; const p = r.path!, n = p.length, raw: P[] = []; out = [];
+  p.forEach(([x, z], i) => { const [a, b] = p[(i + n - 1) % n], [c, d] = p[(i + 1) % n], e = hypot(a - x, b - z), f = hypot(c - x, d - z), [ux, uz, vx, vz] = [(a - x) / e, (b - z) / e, (c - x) / f, (d - z) / f], k = min(e, f) / 2, m = k / (1 + ux * vx + uz * vz), mx = (ux + vx) * m, mz = (uz + vz) * m, [sx, sz, tx, tz] = [ux * k - mx, uz * k - mz, vx * k - mx, vz * k - mz], turn = atan2(sx * tz - sz * tx, sx * tx + sz * tz);
+    for (let q = 0; q <= 60; q++) { const g = (turn * q) / 60; raw.push([x + mx + sx * cos(g) - sz * sin(g), z + mz + sx * sin(g) + sz * cos(g)]); } });
+  let left = 0; raw.forEach(([a, b], i) => { const [c, d] = raw[(i + 1) % raw.length], l = hypot(c - a, d - b); for (; left < l; left += STRIDE) out!.push([lerp(a, c, left / l), lerp(b, d, left / l)]); left -= l; }); trails.set(r, out); return out;
+}
+export const lengthOf = (r: Route) => (r.path ? steps(r).length * STRIDE : bend.lengthOf(r));
+/** Point on a route, `s` metres round it. */
+export function on(r: Route, s: number): P { if (!r.path) return bend.on(r, s); const p = steps(r), n = p.length, u = (((s / STRIDE) % n) + n) % n, i = floor(u) % n, [a, b] = p[i], [c, d] = p[(i + 1) % n]; return [lerp(a, c, u - floor(u)), lerp(b, d, u - floor(u))]; }
+/** Metres of straight route ahead, as far as it matters. */
+export function straight(r: Route, s: number) {
+  if (!r.path) { const half = lengthOf(r) / 2, u = ((s % half) + half) % half; return u < 2 * r.l ? 2 * r.l - u : 0; }
+  const way = (u: number) => { const [a, b] = on(r, u - 0.5), [c, d] = on(r, u + 0.5); return atan2(d - b, c - a); }, now = way(s); let far = 0; while (far < 2 * r.l && abs(sin((way(s + far) - now) / 2)) < 0.09) far++; return far;
+}
+/** A long trail. `r`: its tightest bend, which decides how slowly it is taken (tests/valleyTrails.test.ts measures it). */
+const trail = (kind: string, r: number, path: P[]): Route => { const xs = path.map((p) => p[0]), zs = path.map((p) => p[1]), [a, b, c, d] = [min(...xs), max(...xs), min(...zs), max(...zs)]; return { x: (a + b) / 2, z: (c + d) / 2, l: max(b - a, d - c) / 2 - r, r, a: 0, kind, path }; };
+export const ROUTES: Route[] = [...bend.ROUTES,
   { x: 330, z: 88, l: 32, r: 26, a: 0, kind: 'diplodocus' }, { x: 338, z: 88, l: 14, r: 7, a: 0, kind: 'velociraptor' }, { x: 262, z: 118, l: 9, r: 9, a: PI / 2, kind: 'stegosaurus' }, { x: 322, z: 41, l: 22, r: 7, a: 0, kind: 'parasaurolophus' },
   { x: -322, z: -72, l: 12, r: 10, a: 0, kind: 'therizinosaurus' }, { x: -268, z: -76, l: 7, r: 9, a: PI / 2, kind: 'parasaurolophus' },
   { x: 724, z: 62, l: 13, r: 7, a: 0, kind: 'archelon' }, { x: 640, z: -35, l: 26, r: 15, a: 0, kind: 'elasmosaurus', y: -1.07 }, { x: 686, z: -88, l: 34, r: 18, a: 0, kind: 'mosasaurus', y: -1.4 }, { x: 640, z: -30, l: 52, r: 26, a: 0.2, kind: 'pteranodon', y: 15 },
@@ -120,14 +140,35 @@ export const ROUTES: (Route & { y?: number })[] = [...bend.ROUTES,
   { x: 26, z: 24, l: 6, r: 4.6, a: PI / 2, kind: 'sarcosuchus' }, // the low mud on the inside of the bend, on the right of the River bend view
   { x: -310, z: -47.6, l: 2.5, r: 2.2, a: 0, kind: 'sinosauropteryx' }, // inside the Yutyrannus's loop, on the open floor before the ferns: the nearest free ground of any fixed view, where a metre is about 42 pixels wide; everything nearer belongs to the Psittacosaurus group
   { x: 655, z: 40, l: 4, r: 4, a: 0, kind: 'archelon' }, { x: 727, z: 42, l: 4, r: 4, a: 0, kind: 'archelon' }, // short loops close to the sea: on sand it is very slow
+  // the forest's trails, 36 to 42. Each passes through the clearing on its own side and goes off into the trees, so that only some of them are there at a time. None crosses another
+  trail('therizinosaurus', 7.4, [[-395, -68], [-366, -68], [-344, -62], [-320, -60], [-313, -77], [-334, -81], [-358, -79], [-378, -91], [-398, -94]]), // to the waterfall
+  trail('iguanodon', 6.9, [[-363, -95], [-344, -92], [-326, -93], [-312, -82], [-299, -86], [-303, -107], [-318, -117], [-340, -113], [-363, -109]]), // along the river behind, and to the other side of the pool
+  trail('stegosaurus', 8.6, [[-291, -57], [-272, -56], [-256, -56], [-238, -58], [-238, -79], [-256, -82], [-270, -74], [-291, -76]]),
+  trail('polacanthus', 8.4, [[-293, -85], [-266, -90], [-248, -93], [-237, -108], [-243, -128], [-264, -132], [-284, -126], [-288, -110]]),
+  trail('yutyrannus', 7.2, [[-392, -36], [-362, -34], [-340, -29], [-320, -32], [-305, -34], [-306, -50], [-330, -46], [-352, -49], [-372, -56], [-392, -57]]),
+  trail('psittacosaurus', 6, [[-297, -36], [-288, -28], [-275, -32], [-273, -46], [-286, -48], [-296, -47]]), // small enough to be lost among the trees, so they keep to the open front
+  trail('sinosauropteryx', 2.9, [[-309, -57], [-303, -53], [-296, -56], [-299, -65], [-299, -76], [-305, -77], [-306, -68]]),
+  // and the bend's, 43 to 47: the herd has the middle, and each of the fishers a stretch of river to itself
+  trail('triceratops', 9.9, [[-61, 30], [-36, 33], [-9, 31], [-9, 5], [-36, 7], [-62, 6]]),
+  trail('baryonyx', 6.4, [[-60, -4], [-36, -4], [-18, -3], [1, -3.5], [0, -17], [-22, -18], [-42, -19], [-61, -18]]), trail('baryonyx', 5.9, [[-2, 52], [14, 52.5], [31, 51.5], [32, 39], [16, 38.5], [-3, 40]]),
+  trail('dimetrodon', 4.1, [[-59, 50.5], [-40, 51.5], [-13, 50.5], [-14, 41.5], [-30, 43], [-44, 41.5], [-60, 41]]),
+  trail('sarcosuchus', 4.3, [[20, 30], [31, 30], [30.5, 14], [28, 0], [26, -10.5], [15.5, -10.5], [18, 2], [21, 14]]),
+  trail('triceratops', 5.8, [[0.5, 30], [13, 30], [12.5, 5.5], [0.5, 5.5]]), // 48: the ones that graze by themselves, between the herd and the Sarcosuchus
 ];
 /** Where an animal leaves its loop for the water and comes back: metres round the loop, then points on the way. It stops at the last point of `out`, in or facing the water and side on to the camera. Without `back` it never stops, but swims through and is on the loop again at `to`. */
 export interface Visit { route: number; from: number; to: number; out: P[]; back?: P[] }
+/** Metres round a route to the place on it nearest this point. */
+const nearest = (route: number, x: number, z: number) => { const r = ROUTES[route], L = lengthOf(r); let best = Infinity, at = 0; for (let s = 0; s < L; s += 0.25) { const [a, b] = on(r, s), d = hypot(a - x, b - z); if (d < best) { best = d; at = s; } } return at; };
 export const VISITS: Visit[] = [
-  { route: 1, from: 54, out: [[4, -19.5], [0, -23.5], [-5, -25.2]], back: [[-10.5, -23.5], [-15, -18.5]], to: 88 }, { route: 17, from: 15, out: [[258.5, 62], [253, 57.5], [247.5, 55.5]], back: [[242, 57], [240.5, 62], [243, 67.5]], to: 42 },
+  // the forest: to the waterfall from both sides of the pool, and to the marsh
+  { route: 36, from: nearest(36, -381, -88.5), out: [[-389, -91.5], [-396.5, -98], [-399, -107], [-396, -114.5]], back: [[-390.5, -113], [-389, -107], [-391, -98], [-396.5, -89]], to: nearest(36, -394, -76) },
+  { route: 37, from: nearest(37, -350, -111), out: [[-360, -107.5], [-367, -108], [-372.6, -113.5]], back: [[-374.5, -106.5], [-371, -101.5], [-363, -98.5]], to: nearest(37, -351, -93) },
+  { route: 38, from: nearest(38, -277, -56.5), out: [[-267, -52], [-260, -46.5], [-255, -40.8]], back: [[-250.5, -43.5], [-247.5, -50]], to: nearest(38, -243, -60.5) },
+  { route: 45, from: nearest(45, 25, 50.8), out: [[35, 47], [42, 45.5], [48, 43.5]], back: [[48, 38.5], [42.5, 36.5], [36, 36.5]], to: nearest(45, 23, 37.2) },
+  { route: 44, from: nearest(44, -9, -17), out: [[-14, -20.5], [-18, -25], [-23, -28]], back: [[-28.5, -26.5], [-34, -20.5]], to: nearest(44, -43, -18.8) }, { route: 17, from: 15, out: [[258.5, 62], [253, 57.5], [247.5, 55.5]], back: [[242, 57], [240.5, 62], [243, 67.5]], to: 42 },
   { route: 18, from: 6, out: [[415.5, 50], [412, 40], [410.8, 32.5], [414.2, 28.2]], back: [[418.8, 28.4], [421, 33], [418, 40], [413, 46.5]], to: 26 }, { route: 21, from: 12, out: [[390, 27.5], [387, 23], [383, 20]], back: [[378, 21.5], [376, 27]], to: 36 },
   { route: 16, from: 122, out: [[311, 29], [306, 25.5], [306.5, 21.4], [311.5, 20.6]], back: [[317, 22], [319, 26.5], [315.5, 30.4]], to: 131 }, // of a herd only the last one goes, and the others wait for it
-  { route: 32, from: 9, out: [[32.8, 14.8], [37, 10.5], [43, 9], [48.5, 11.5], [52, 17.5], [52.5, 23], [51.5, 28.5], [47, 32.5], [41, 33.5], [35.5, 33]], to: 1.5 }, // the deep water is past the middle of the river
+  { route: 47, from: nearest(47, 30.4, 18.5), out: [[32.2, 13], [37, 9.6], [42.7, 8.8], [47.2, 11], [49, 15.5], [48.5, 20], [46, 24.5], [41, 26.5], [36, 26], [32.3, 23]], to: nearest(47, 30.4, 20.5) }, // the deep water is past the middle of the river
   // the turtles: over the sand, a long swim off the beach, each in its own water, and back
   { route: 34, from: 14, out: [[663.5, 33], [664, 27], [664, 20], [666, 13], [672, 7], [680, 4], [686, 8], [682, 12], [672, 11], [658, 8], [642, 6], [626, 5], [618, 9], [623, 13], [636, 12], [644, 16], [647, 23], [647, 31]], to: 34 },
   { route: 35, from: 14, out: [[735.5, 35], [736, 28], [736, 20], [738, 12], [744, 5], [742, -3], [734, -7], [722, -6], [708, -4], [699, 0], [700, 7], [710, 9], [717, 14], [719, 22], [719, 32]], to: 34 },
@@ -143,31 +184,33 @@ export function beside(r: Route, s: number, lane = 0): P { const [x, z] = on(r, 
 const herd = (kind: string, route: number, at: number, slots: [number, number][]) => slots.map(([back, lane]) => ({ kind, route, at: at - back, lane }));
 /** Everyone the valley has room for; the first of each kind come first. `y` lifts or sinks one that doesn't stand on the ground; `afloat`: it begins out on its way to the water, this many metres along. */
 export const PLACES: (Place & { y?: number; afloat?: number })[] = [
-  { kind: 'baryonyx', route: 1, at: 22 }, { kind: 'baryonyx', route: 3, at: 60 },
-  ...herd('triceratops', 15, 40, [[0, 0], [4.5, 5.4], [12.5, 0.1], [19, 5.6], [25.5, 0], [34, 5.3]]),
+  { kind: 'baryonyx', route: 44, at: 40, lane: 0 }, { kind: 'baryonyx', route: 45, at: 20, lane: 0 },
+  ...herd('triceratops', 43, 80, [[0, -2.4], [10, 3], [23, -2.2]]), { kind: 'triceratops', route: 48, at: 4, lane: 0 }, ...herd('triceratops', 43, 80, [[37, 3]]), { kind: 'triceratops', route: 48, at: 32, lane: 0 }, // the fourth and the sixth keep to themselves
   ...herd('parasaurolophus', 16, 60, [[0, 0], [5, 4.5], [13, 0.1], [20, 5.1], [26.5, 0.3]]),
-  ...herd('diplodocus', 5, 60, [[0, 0], [10, 7], [48, 1]]), { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 10, at: 30 },
-  { kind: 'therizinosaurus', route: 9, at: 14 }, { kind: 'parasaurolophus', route: 7, at: 10, lane: 0 }, { kind: 'archelon', route: 34, at: 2 }, { kind: 'archelon', route: 35, at: 0, afloat: 70 }, { kind: 'tanystropheus', at: [615, 47, -2.5] },
+  ...herd('diplodocus', 5, 60, [[0, 0], [10, 7], [48, 1]]), { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 38, at: 8, lane: 0 },
+  { kind: 'therizinosaurus', route: 36, at: 50, lane: 0 }, { kind: 'parasaurolophus', route: 7, at: 10, lane: 0 }, { kind: 'archelon', route: 34, at: 2 }, { kind: 'archelon', route: 35, at: 0, afloat: 70 }, { kind: 'tanystropheus', at: [615, 47, -2.5] },
   { kind: 'elasmosaurus', route: 12, at: 30 }, { kind: 'mosasaurus', route: 13, at: 20 }, { kind: 'pteranodon', route: 14, at: 40, lane: 0 }, ...([[543, -34, -1.1], [538, -29, -0.3], [536.5, -36.5, 0.4]] as [number, number, number][]).map((at) => ({ kind: 'pteranodon', at, y: height(at[0], at[1]) })),
   { kind: 'pteranodon', route: 14, at: 22, lane: 4, y: 17.5 }, { kind: 'spinosaurus', route: 17, at: 20, lane: 0 },
-  { kind: 'dimetrodon', route: 4, at: 10 }, { kind: 'dimetrodon', route: 4, at: 48 },
+  { kind: 'dimetrodon', route: 46, at: 40, lane: 0 }, { kind: 'dimetrodon', route: 46, at: 76, lane: 0 },
   { kind: 'carcharodontosaurus', route: 18, at: 12, lane: 0 },
   ...herd('ichthyosaurus', 19, 40, [[0, 0], [4.4, 0.6], [8.8, -0.2]]),
   ...herd('styracosaurus', 20, 40, [[0, 0], [3.6, 4.4], [9.4, 0.2], [14.2, 4.6]]),
   { kind: 'quetzalcoatlus', route: 21, at: 6, lane: 0 },
   ...herd('gallimimus', 22, 40, [[0, -0.5], [4.2, 3.7], [10.4, -0.3], [15, 3.6], [20.8, -0.5]]),
   { kind: 'plesiosaurus', route: 23, at: 20 },
-  { kind: 'yutyrannus', route: 24, at: 12, lane: 0 },
+  { kind: 'yutyrannus', route: 40, at: 20, lane: 0 },
   { kind: 'liopleurodon', route: 25, at: 10 },
-  ...herd('psittacosaurus', 26, 20, [[0, 0.8], [1.2, -1.7], [5.8, 0.8], [7, -1.7]]),
-  { kind: 'iguanodon', route: 27, at: 10, lane: 0 }, { kind: 'iguanodon', route: 27, at: 41, lane: 0 }, // half a loop apart: a pair, not a herd
+  ...herd('psittacosaurus', 41, 20, [[0, 0.8], [2.2, -1.7], [7.4, 0.9], [10, -1.5]]),
+  { kind: 'iguanodon', route: 37, at: 104, lane: 0 }, { kind: 'iguanodon', route: 37, at: 54, lane: 0 }, // a pair; far enough apart for one to go to the water and come back behind the other
   { kind: 'shonisaurus', route: 28, at: 30 },
-  { kind: 'polacanthus', route: 29, at: 4, lane: 0 },
+  { kind: 'polacanthus', route: 39, at: 20, lane: 0 },
   { kind: 'metriorhynchus', route: 30, at: 5 }, { kind: 'metriorhynchus', route: 30, at: 31.6 }, // half a loop apart, so they never meet
   { kind: 'rhamphorhynchus', route: 31, at: 84, lane: 0 }, { kind: 'rhamphorhynchus', route: 31, at: 47, lane: 1, y: 3.7 }, { kind: 'rhamphorhynchus', route: 31, at: 10, lane: 0.4, y: 4.2 }, // spread round the loop, each at its own height: nothing shows they lived in flocks
-  { kind: 'sarcosuchus', route: 32, at: 4, lane: 0 },
-  { kind: 'sinosauropteryx', route: 33, at: 3, lane: 0 }, { kind: 'sinosauropteryx', route: 33, at: 14.9, lane: 0 }, // half a loop apart
+  { kind: 'sarcosuchus', route: 47, at: 4, lane: 0 },
+  { kind: 'sinosauropteryx', route: 42, at: 20, lane: 0 }, { kind: 'sinosauropteryx', route: 42, at: 6, lane: 0 },
 ];
+/** The same homes with everyone somewhere else along their trail, each group together: they have been walking while nobody looked. */
+export function strolled<T extends Place & { afloat?: number }>(homes: T[], rnd: () => number): T[] { const moved: Record<number, number> = {}; return homes.map((p) => (p.route === undefined || !ROUTES[p.route].path || typeof p.at !== 'number' ? p : { ...p, at: p.at + (moved[p.route] ??= rnd() * lengthOf(ROUTES[p.route])) })); }
 /** Ground kept clear for landmarks: x, z, radius. */
 export const LANDMARKS = { waterfall: [-399, -136, 13], 'fern marsh': [-326, -4, 16], 'nesting ground': [420, 90, 14], 'fossil cliff': [548, -58, 16], 'tidal lagoon': [628, 64, 20] } as const;
 const ground = LAID.filter((r) => r.y === undefined).map((r) => ({ wide: STANDINS[r.kind].wide + 0.4, back: STANDINS[r.kind].back, r: r.r, path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => on(r, i * 1.5)), box: [r.x, r.z, r.l + r.r + 14] }));
@@ -180,9 +223,13 @@ export function toAnimals(x: number, z: number) {
   return b;
 }
 
-const trodden = PLACES.filter((p) => p.lane !== undefined && p.y === undefined && ROUTES[p.route!].y === undefined).map((p) => { const r = ROUTES[p.route!], b = bodyOf(p.kind); return { clear: b.wide + swing(r.r - p.lane!, b.back), box: [r.x, r.z, r.l + r.r + 14], path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i) => beside(r, i * 1.5, p.lane)) }; }).concat(VISITS.map((v, i) => { const b = bodyOf(ROUTES[v.route].kind), [c, d] = v.out[v.out.length - 1], [e, f] = v.out[v.out.length - 2], l = hypot(c - e, d - f), mouth: P[] = v.back ? [1, 2, 3, 4, 5, 6, 7].filter((k) => k < b.front + 1).map((k) => [c + ((c - e) * k) / l, d + ((d - f) * k) / l]) : [], path = [...WAYS[i].out, ...mouth, ...(WAYS[i].back ?? [])].filter((_, k) => k % 4 === 0 || mouth.length), xs = path.map((p) => p[0]), zs = path.map((p) => p[1]), x = (min(...xs) + max(...xs)) / 2, z = (min(...zs) + max(...zs)) / 2; return { clear: b.wide + 1.6, box: [x, z, max(max(...xs) - x, max(...zs) - z) + 14], path }; }));
+/** The tightest bend of a trail within a body's length of here. */
+const tightest = (r: Route, s: number) => { let t = 40; for (let u = s - 6; u < s + 6; u += 2) { const [a, b] = on(r, u - 1), [c, d] = on(r, u), [e, f] = on(r, u + 1); t = min(t, 1 / max(0.02, abs(asin(clamp((c - a) * (f - d) - (d - b) * (e - c), -1, 1))))); } return max(r.r, t); };
+/** A point an animal treads, and the metres it needs to either side there. */
+type Trodden = [number, number, number];
+const trodden = PLACES.filter((p) => p.lane !== undefined && p.y === undefined && ROUTES[p.route!].y === undefined).map((p) => { const r = ROUTES[p.route!], b = bodyOf(p.kind); return { box: [r.x, r.z, r.l + r.r + 14], path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i): Trodden => [...beside(r, i * 1.5, p.lane), b.wide + (r.path ? 0.3 + swing(tightest(r, i * 1.5) - p.lane!, b.back) : swing(r.r - p.lane!, b.back))]) }; }).concat(VISITS.map((v, i) => { const b = bodyOf(ROUTES[v.route].kind), [c, d] = v.out[v.out.length - 1], [e, f] = v.out[v.out.length - 2], l = hypot(c - e, d - f), mouth: P[] = v.back ? [1, 2, 3, 4, 5, 6, 7].filter((k) => k < b.front + 1).map((k) => [c + ((c - e) * k) / l, d + ((d - f) * k) / l]) : [], path = [...WAYS[i].out, ...mouth, ...(WAYS[i].back ?? [])].filter((_, k) => k % 4 === 0 || mouth.length), xs = path.map((p) => p[0]), zs = path.map((p) => p[1]), x = (min(...xs) + max(...xs)) / 2, z = (min(...zs) + max(...zs)) / 2; return { box: [x, z, max(max(...xs) - x, max(...zs) - z) + 14], path: path.map((q): Trodden => [...q, b.wide + 1.6]) }; }));
 /** Metres of free ground between a point and any herd that may come by; 99 when well away. */
-export function toHerds(x: number, z: number) { let b = 99; for (const h of trodden) if (abs(x - h.box[0]) < h.box[2] && abs(z - h.box[1]) < h.box[2]) for (const [a, c] of h.path) b = min(b, hypot(x - a, z - c) - h.clear); return b; }
+export function toHerds(x: number, z: number) { let b = 99; for (const h of trodden) if (abs(x - h.box[0]) < h.box[2] && abs(z - h.box[1]) < h.box[2]) for (const [a, c, clear] of h.path) b = min(b, hypot(x - a, z - c) - clear); return b; }
 const spared = (p: { x: number; z: number }, reach: number) => toHerds(p.x, p.z) > reach + 0.9;
 
 // ---- things that don't grow
@@ -209,7 +256,7 @@ function allStones(): Stone[] {
 
 // ---- the camera
 /** Where the list takes you, left to right. `roam`: on open land the animals spread out, so the view goes to where most of them are, up to so many metres to either side. */
-export const STOPS: { name: string; x: number; z: number; far: number; roam?: number }[] = [{ name: 'Forest', x: -312, z: -52, far: 46 }, { name: 'River bend', x: 12, z: -1, far: 80 }, { name: 'Plain', x: 322, z: 66, far: 96, roam: 110 }, { name: 'Coast', x: 625, z: 26, far: 96, roam: 110 }];
+export const STOPS: { name: string; x: number; z: number; far: number; roam?: number }[] = [{ name: 'Forest', x: -303, z: -54, far: 46 }, { name: 'River bend', x: 12, z: -1, far: 80 }, { name: 'Plain', x: 322, z: 66, far: 96, roam: 110 }, { name: 'Coast', x: 625, z: 26, far: 96, roam: 110 }];
 /** What the camera may do at each x: nearest and furthest z it can look at, closest and widest it can be. Between these it changes smoothly, so panning sideways never sticks. */
 const LIMITS = [[-388, -96, -30, 20, 62, 14, 21], [-352, -96, -22, 20, 58, 15, 24], [-262, -96, -22, 20, 58, 15, 24], [-190, -4, 28, 24, 74, 15, 25], [-100, 2, 40, 24, 88, 15, 25], [-58, -26, 42, 24, 92, 15, 25], [42, -26, 42, 24, 92, 15, 25], [120, 22, 74, 24, 92, 14, 22], [230, 34, 118, 24, 104, 11, 17], [430, 34, 118, 24, 104, 11, 17], [520, 8, 92, 24, 96, 11, 15], [580, -52, 78, 24, 96, 11, 14.5], [742, -52, 78, 24, 96, 11, 14.5]];
 /** `low` and `high`: degrees the camera looks down when close and when wide. Flatter where the land is open, so that sky and horizon show. */
@@ -262,4 +309,4 @@ export function plants(): Plant[] {
   place(305, 9000, [430, 620, -330, 10], (x, z, s, r, put) => { if (s.rock < 0.5 || steep(x, z) > 1.3 || s.d < 9) return; if (r() < 0.2 + 0.8 * drifts(x, z)) put('fern', 0.6 + r() * 0.8, 1.5); else if (r() < 0.05) put('conifer', 0.45 + r() * 0.5, 5); });
   return (cache = out.filter((p) => spared(p, REACH[p.kind] * p.size)));
 }
-export { layered, lengthOf, noise, on, random, REACH, WATER, type P, type Place, type Plant, type Route };
+export { layered, noise, random, REACH, WATER, type P, type Place, type Plant };

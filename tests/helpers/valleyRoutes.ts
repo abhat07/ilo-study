@@ -128,7 +128,7 @@ export function walkabout(count: number, seconds: number, places: Place[] = bend
         const low = p[2] < 0.3; if (!off(m) && (bank || low)) { const s = spot(p[0], p[1]); less('water', s.soft > 0.5 ? s.d : -1, name); if (low) worst.uneven = Math.max(worst.uneven, Math.abs(height(p[0], p[1], s))); }
         for (const g of near) { const dx = g.x - p[0], dz = g.z - p[1]; if (Math.abs(dx) < 6 && Math.abs(dz) < 6 && !clears(act, { kind: g.kind, top: 1.5 * g.size }, p[2], p[3])) less('plant', Math.hypot(dx, dz) - REACH[g.kind] * g.size, `${name} and ${g.kind} at ${g.x.toFixed(0)}, ${g.z.toFixed(0)}`); }
       }
-      for (let k = i + 1; k < seen.length; k++) if (Math.hypot(m.walker.x - herd.members[k].walker.x, m.walker.z - herd.members[k].walker.z) < 14) { const high = busy(m) || busy(herd.members[k]) ? 1 : 0; for (const a of pts) for (const b of seen[k]) less('animal', Math.hypot(a[0] - b[0], a[1] - b[1], high * (a[2] - b[2])), `${name} and ${herd.members[k].kind} ${k} ${herd.members[k].doing.now?.habit.name ?? ''}`); }
+      for (let k = i + 1; k < seen.length; k++) if (Math.hypot(m.walker.x - herd.members[k].walker.x, m.walker.z - herd.members[k].walker.z) < 14 && !(m.doing.duel && herd.members[k].doing.duel) /* horn to horn on purpose: valleyLifeScenes.test.ts watches those */) { const high = busy(m) || busy(herd.members[k]) ? 1 : 0; for (const a of pts) for (const b of seen[k]) less('animal', Math.hypot(a[0] - b[0], a[1] - b[1], high * (a[2] - b[2])), `${name} and ${herd.members[k].kind} ${k} ${herd.members[k].doing.now?.habit.name ?? ''}`); }
     });
   }
   herd.members.forEach((m, i) => { if (m.route >= 0) worst.walked = Math.min(worst.walked, far[i]); });

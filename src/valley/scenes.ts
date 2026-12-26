@@ -77,7 +77,7 @@ export const SCENES: Scene[] = [
       }
       if (hunter) yield* until(p, 70, () => !hunter.doing.trip);
     } },
-  { name: 'a hunter passes', area: 0, cast: (p) => { const all = [...of(p, 'yutyrannus'), ...of(p, 'psittacosaurus'), ...of(p, 'sinosauropteryx')]; return all.length ? all : undefined; },
+  { name: 'a hunter passes', area: 0, cast: (p) => { const hunter = of(p, 'yutyrannus')[0], small = [...of(p, 'psittacosaurus'), ...of(p, 'sinosauropteryx')].filter((m) => !hunter || apart(m, hunter) < 45); return small.length ? [...(hunter ? [hunter] : []), ...small] : hunter && [hunter]; },
     *run(p, cast) {
       const hunter = cast.find((m) => m.kind === 'yutyrannus'), small = cast.filter((m) => m.kind === 'psittacosaurus'), tiny = cast.filter((m) => m.kind === 'sinosauropteryx'), at = hunter?.walker ?? { x: -326, z: -52 };
       if (hunter) { ask(p, hunter, 'follows a trail'); if (small[0]) yield* until(p, 60, () => apart(hunter, small[0]) < 13); } for (const m of cast) m.doing.wary = p.time + 120;
@@ -85,7 +85,7 @@ export const SCENES: Scene[] = [
       yield* until(p, 6);
     } },
   { name: 'two square up', area: 1, cast: (p) => {
-      const all = of(p, 'triceratops'); if (all.length === 1) return all; const b = bodyOf('triceratops'), fresh = (all.find((m) => m.lane !== undefined)?.until ?? 0) > p.time + 24, /* the herd has only just stopped, or it would stand too long */ idle = !fresh ? [] : all.filter((m) => m.mood === 'stand' && m.doing.still > 1 && !m.doing.rest && !m.doing.trip && m.route >= 0);
+      const all = of(p, 'triceratops'); if (all.length === 1) return all; const b = bodyOf('triceratops'), fresh = (all.find((m) => m.lane !== undefined)?.until ?? 0) > p.time + 24, /* the herd has only just stopped, or it would stand too long */ idle = !fresh ? [] : group(p, all.find((m) => m.lane !== undefined)!).filter((m) => m.mood === 'stand' && m.doing.still > 1 && !m.doing.rest && !m.doing.trip && m.route >= 0);
       const round = (a: Member, o: Member) => max(...[[a, o], [o, a]].map(([m, to]) => Math.abs(wrap(towards(m.walker, to.walker) - m.walker.h)))); // the least turning first: they turn slowly
       const pairs = idle.flatMap((a, i) => idle.slice(i + 1).map((o) => [a, o])).filter(([a, o]) => apart(a, o) > 2 * b.front - 0.6 && apart(a, o) < 2 * b.front + 6 && round(a, o) < 2.5).sort((x, y) => round(x[0], x[1]) - round(y[0], y[1]));
       return pairs.find(([a, o]) => turnable(p, a, towards(a.walker, o.walker), o) && turnable(p, o, towards(o.walker, a.walker), a));
@@ -103,7 +103,7 @@ export const SCENES: Scene[] = [
         for (const m of pair) takePlace(m); const [loser, winner] = a.doing.rnd() < 0.5 ? [a, o] : [o, a]; loser.face = homeward(loser); heed(p, winner, loser.walker, 6); yield* until(p, 6, () => (hold(), false)); winner.face = homeward(winner); if (!pair.includes(lead)) leave(); yield* until(p, 25, () => { for (const m of pair) { m.mood = 'stand'; m.until = max(m.until, p.time + 1); } return pair.every((m) => Math.abs(wrap(homeward(m) - m.walker.h)) < 0.15); });
       } finally { if (lead.mood !== 'walk') leave(); for (const m of pair) { m.doing.duel = m.doing.step = false; takePlace(m); m.face = homeward(m); } }
     } },
-  { name: 'two show their claws', area: 1, cast: (p) => { const all = of(p, 'baryonyx').filter((m) => !m.doing.trip && !m.doing.rest && m.route >= 0); return all.length ? all.slice(0, 2) : undefined; },
+  { name: 'two show their claws', area: 1, cast: (p) => { const all = of(p, 'baryonyx').filter((m) => !m.doing.trip && !m.doing.rest && m.route >= 0); return all.length ? all.slice(0, all[1] && apart(all[0], all[1]) < 45 ? 2 : 1) : undefined; },
     *run(p, [a, o]) {
       const claws = 'shows its thumb claws', shown = (m: Member) => m.doing.now?.habit.name === claws; if (o) { heed(p, a, o.walker, 3); heed(p, o, a.walker, 3, false, 0.8); yield* until(p, 4); }
       ask(p, a, claws); yield* until(p, 30, () => shown(a)); if (!o) { yield* until(p, 6); return; } yield* until(p, 2.5); ask(p, o, claws); yield* until(p, 30, () => shown(o)); yield* until(p, 7);

@@ -40,7 +40,7 @@ jobs:
             && changed=$(git diff --name-only --no-renames "$base" HEAD -- src/valley art/valley 'tests/valley*' tests/helpers package.json package-lock.json 'vite.config.*' 'tsconfig*' .github) \
             && [ -z "$changed" ]; then
             echo "No valley changes since $base: skipping the long valley tests"
-            npm test -- --exclude 'tests/valleyHerd*' --exclude 'tests/valleyRiver*' --exclude 'tests/valleyWorldWalk*' --exclude 'tests/valleyLife*' --exclude 'tests/valleyFooting*'
+            npm test -- --exclude 'tests/valleyHerd*' --exclude 'tests/valleyRiver*' --exclude 'tests/valleyWorldWalk*' --exclude 'tests/valleyLife*' --exclude 'tests/valleyFooting*' --exclude 'tests/valleyTrails*'
           else
             echo "Running every test. Changed: ${changed:-unknown}"
             npm test

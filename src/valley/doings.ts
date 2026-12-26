@@ -3,7 +3,7 @@ import { Crawler } from './crawl';
 import { footing, MOUTH, type Habit, type Pastime, type Stage } from './habits';
 import { actsOf, fears, lifeOf, wayOf, type Build } from './life';
 import { clamp, qmul, RX, RZ, smooth, type Act, type Command, type Q } from './motion';
-import { beside, bodyOf, height, lengthOf, random, REACH, ROUTES, VISITS, WATER, WAYS, type P, type Plant } from './world';
+import { beside, bodyOf, height, lengthOf, random, REACH, ROUTES, straight as straightOn, VISITS, WATER, WAYS, type P, type Plant } from './world';
 import { around, laneOf } from './stays';
 import type { Member } from './herd';
 
@@ -53,7 +53,7 @@ export const moving = (m: Member) => !!m.y && m.route >= 0;
 export const mine = (m: Member) => actsOf(m.kind, m.doing.body.tempo);
 const nearest = (p: Party, m: Member, ok: (o: Member) => boolean, r: number) => { let best: Member | undefined, d = r; for (const o of p.members) if (o !== m && ok(o)) { const e = apart(m, o); if (e < d) { d = e; best = o; } } return best; };
 /** Metres of straight route ahead. */
-function straight(m: Member) { const r = ROUTES[m.route], L = lengthOf(r), t = ((m.s % L) + L) % L, half = L / 2, u = t % half; return u < 2 * r.l ? 2 * r.l - u : 0; }
+const straight = (m: Member) => straightOn(ROUTES[m.route], m.s);
 const leading = (p: Party, m: Member) => (m.lane === undefined || m.route < 0 ? m : p.members.find((o) => o.route === m.route && o.lane !== undefined)!);
 /** Metres a swimmer may go down from its usual depth, and a flyer from its usual height, over the next `far` metres. */
 const rooms = new WeakMap<Member, { at: number; far: number; r: number }>();
@@ -196,7 +196,7 @@ export function noticed(p: Party, m: Member) {
 export function play(p: Party, m: Member, slow: number, walk: number): Command | undefined {
   const d = m.doing, habit = mine(m).find((h) => h.pair), w = m.walker; if (!habit) return;
   if (!d.game) {
-    if (p.time < d.games || p.time < FIRST || d.busy || d.trip) return; const mate = p.members.find((o) => o !== m && o.kind === m.kind && o.route === m.route); if (!mate) return; const e = mate.doing, L = lengthOf(ROUTES[m.route]), gap = (((m.s - mate.s) % L) + L) % L;
+    if (p.time < d.games || p.time < FIRST || d.busy || d.trip) return; const mate = p.members.find((o) => o !== m && o.kind === m.kind && o.route === m.route); if (!mate || apart(m, mate) > 45) return; const e = mate.doing, L = lengthOf(ROUTES[m.route]), gap = (((m.s - mate.s) % L) + L) % L;
     if (e.busy || e.trip || gap > L / 2 + 1 || straight(m) < 1 || straight(m) > ROUTES[m.route].l * 2 - 1) return; // this one is in front, on a straight
     if (p.green?.some((g) => hypot(g.x - w.x, g.z - w.z) < bodyOf(m.kind).back + 0.6 + REACH[g.kind] * g.size)) { d.games = p.time + 0.7; return; } // it turns right round here: not among plants
     d.plan = e.plan = d.now = e.now = undefined; const until = p.time + 60; d.game = { mate, front: true, at: 'wait', until, habit }; e.game = { mate: m, front: false, at: 'wait', until, habit };
@@ -219,7 +219,7 @@ export const pastRejoin = (o: Member, v: number) => { const L = lengthOf(ROUTES[
 export function visit(p: Party, m: Member, g: { slow: number; walk: number; turn: number }): Command | undefined {
   const d = m.doing, w = m.walker; if (m.route < 0 || m.y) return;
   if (!d.trip) {
-    const v = VISITS.findIndex((x) => x.route === m.route); if (v < 0 || p.time < FIRST || d.busy || d.game || p.time < d.tripped + (p.watched === m ? 20 : 70) || !myTurn(p, m)) return;
+    const v = VISITS.findIndex((x) => x.route === m.route); if (v < 0 || p.time < FIRST || d.busy || d.game || p.time < d.tripped + (p.watched === m ? 20 : 70) || !myTurn(p, m) || (VISITS[v].back && !mine(m).some((h) => h.water)) /* nothing to do there */) return;
     const L = lengthOf(ROUTES[m.route]), past = (((m.s - VISITS[v].from) % L) + L) % L; if (past > 1.2 || abs(m.inset) > 0.4 || p.members.some((o) => o !== m && o.route === m.route && o.s < m.s)) return;
     m.inset = m.want = 0; m.face = undefined; d.plan = d.now = undefined; d.next = p.time + 1; d.trip = { v, back: false, d: 4, stop: 0 }; // aims a little ahead: a long animal would circle round a point beside it
   }
