@@ -13,7 +13,7 @@ import { Flora, giving, leafy, parting, sight, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
 import { Litter } from './litter';
 import { landNumbers, packPlants, unpackPlants, type Land } from './layout';
-import { LANDMARKS, plants, reefStones, STANDINS, STOPS, usePlants } from './world';
+import { LANDMARKS, plants, fallen, reefStones, STANDINS, STOPS, usePlants } from './world';
 export { homesFor } from './herd';
 export { strolled } from './world';
 import { hold, shrink, steps, SWAP, worn } from './pictures';
@@ -83,7 +83,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   const land = new THREE.Group(), soil = groundMaterial(pic);
   const numbers = await landed; signal.throwIfAborted(); for (const g of ground(numbers)) { const m = new THREE.Mesh(g, soil); m.receiveShadow = true; m.renderOrder = 1; /* after plants and animals: ground they hide costs nothing */ land.add(m); } scene.add(land);
   const laid = performance.now(); await breath();
-  const river = new River(pic, sky, numbers), rocks = rockMaterial(pic); const reef = boulders(rocks, reefStones()), shoals = new Shoals(); scene.add(river.mesh, boulders(rocks), reef, shoals.group, nests(soil)); await breath();
+  const river = new River(pic, sky, numbers), rocks = rockMaterial(pic); const reef = boulders(rocks, reefStones()), shoals = new Shoals(); scene.add(river.mesh, boulders(rocks), boulders(rocks, fallen()), reef, shoals.group, nests(soil)); await breath();
   const bark = pic('bark-colour'), grain = pic('bark-normal', false); for (const t of [bark, grain]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const leafC = pic('leaf-colour'), leafN = pic('leaf-normal', false);
   usePlants(unpackPlants(await grown)); signal.throwIfAborted(); await breath();

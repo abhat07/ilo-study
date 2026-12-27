@@ -294,6 +294,17 @@ export function reefStones(): Stone[] {
   return out.filter((s) => height(s.x, s.z) < s.y - s.size * 0.1 + 0.3); // none on the mouth's sand
 }
 
+/** Blocks fallen from the cliffs, in heaps along their feet, clear of paths, nests and the level ground where animals stand. Kept apart from `stones`, which the plants were laid out round. */
+export function fallen(): Stone[] {
+  const out: Stone[] = [], r = random(907), put = (x: number, z: number, size: number) => { const near = [0, 1, 2, 3, 4].map((k) => height(x + 0.8 * cos(k * 1.26), z + 0.8 * sin(k * 1.26))), y = Math.min(...near); /* on the drawn face, which is coarser than this height, a block would float */ if (Math.max(...near) > 0.7 || y < -2.2 || abs(height(x, z)) < 0.005 || abs(x - FALL.x) < 3.6 || toAnimals(x, z) < size + 0.9 || toNests(x, z) < size + 0.5) return; out.push({ x, y: y + size * 0.1, z, size, turn: r() * PI * 2, look: r() }); };
+  for (const [x0, x1, z0, z1, tries] of [[-425, -345, -150, -100, 1500], [430, 625, -330, 25, 5200]]) for (let i = 0; i < tries; i++) {
+    const x = lerp(x0, x1, r()), z = lerp(z0, z1, r()), y = height(x, z); if (y > 1.8 || y < -1.2 || layered(x * 0.07 + 3, z * 0.07) < 0.38) continue;
+    if (Math.max(height(x, z - 3), height(x - 3, z), height(x + 3, z)) < y + 3.2) continue; // right under a face
+    const size = 0.5 + 0.39 * r() ** 0.7; /* under 0.9 keeps the lighter shape */ put(x, z, size); for (let n = floor(3 + 5 * r()); n > 0; n--) { const a = r() * PI * 2, d = size * (0.8 + 2.4 * r()); put(x + cos(a) * d, z + sin(a) * d, size * (0.2 + 0.5 * r() ** 1.5)); }
+  }
+  return out.filter((s) => spared(s, s.size));
+}
+
 /** Where the list takes you, left to right. `roam`: on open land the animals spread out, so the view goes to where most of them are, up to so many metres to either side. */
 export const STOPS: { name: string; x: number; z: number; far: number; roam?: number }[] = [{ name: 'Forest', x: -303, z: -54, far: 46 }, { name: 'River bend', x: 12, z: -1, far: 80 }, { name: 'Plain', x: 322, z: 66, far: 96, roam: 110 }, { name: 'Coast', x: 625, z: 26, far: 96, roam: 110 }];
 /** What the camera may do at each x: nearest and furthest z it can look at, closest and widest it can be. Between these it changes smoothly, so panning sideways never sticks. */
