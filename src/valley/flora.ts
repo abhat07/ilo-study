@@ -127,28 +127,39 @@ export function parting(m: THREE.MeshStandardMaterial, detailed: boolean) {
       { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (vGone > .004 && vGone > grain) discard; if (${detailed ? 'grain >= vStage - 1.' : 'vStage > 1. ? grain < vStage - 1. : grain >= vStage'}) discard; }`);
   }; return m;
 }
-const CELL = 26, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 55, spire: 55, snag: 999, log: 999 };
+const CELL = 26, /** metres across */ BLOCK = 130, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 55, spire: 55, snag: 999, log: 999 };
+/** Dresses one mesh for a change, or back. Meanwhile it has its own copy of the shape, which adds the patch's `soft`; all the rest of the time patches share one, as three.js goes over every shape in every frame (own ones for all cost about 0.5 ms). */
+function dress(o: THREE.InstancedMesh, soft?: THREE.InstancedBufferAttribute) {
+  const u = o.userData; if (soft && !u.own) { const g = u.shape as THREE.BufferGeometry, own = (u.own = new THREE.BufferGeometry()); for (const [n, a] of Object.entries(g.attributes)) own.setAttribute(n, a); own.setIndex(g.index); own.setAttribute('soft', soft); own.boundingSphere = g.boundingSphere; }
+  o.material = soft ? u.soft : u.plain; o.geometry = soft ? u.own : u.shape;
+}
 /** Seconds a patch takes to change from light shapes to detailed ones. */
 const CHANGE = 0.6;
 interface Cell { at: THREE.Vector3; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; swap: number; end: number; /** 0 no plants, 1 light shapes, 2 detailed ones, and on the way between them */ stage: number; soft: THREE.InstancedBufferAttribute; tall: boolean; distant: boolean; mirrored: boolean; small: boolean }
+/** Patches of one plant next to each other, whose light shapes are drawn as one while none of them needs anything else. Each thing drawn costs the processor time, and looking across the valley there were 3,600. */
+interface Block { cells: Cell[]; far: THREE.InstancedMesh[] }
 export class Flora {
-  readonly group = new THREE.Group(); private cells: Cell[] = [];
+  readonly group = new THREE.Group(); private cells: Cell[] = []; private blocks: Block[] = [];
   /** `relief` makes both materials; far plants get them without surface relief, which is too small to see there. `soft`: the ones worn while something changes. */
   constructor(make: (relief: boolean, soft: boolean) => { leaf: THREE.MeshStandardMaterial; wood: THREE.MeshStandardMaterial }) {
     const mats = { close: [make(true, false), make(true, true)], away: [make(false, false), make(false, true)] };
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), sort = new Map<string, Plant[]>();
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), sort = new Map<string, Plant[]>(), blocks = new Map<string, Cell[]>();
     for (const p of plants()) { const name = p.kind === 'conifer' ? (p.look < 0.38 ? 'monkey' : 'spire') : p.kind, kinds = name === 'snag' || name === 'log' ? 1 : 3, size = leave(p.x, p.z) < 0.5 ? CELL : CELL * 1.6, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / size)},${Math.floor(p.z / size)},${size}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
     const made = new Map<string, { leaf?: THREE.BufferGeometry; wood?: THREE.BufferGeometry }>(), get = (name: string, k: string, far: boolean) => { const id = `${name}${k}${far}`; if (!made.has(id)) { const s = shapes[name](far, 11 + +k * 7); made.set(id, { leaf: s.leaf.idx.length ? s.leaf.build() : undefined, wood: s.wood.idx.length ? s.wood.build() : undefined }); } return made.get(id)!; };
-    /** The same shape for one patch, with the patch's own `soft`. */
-    const own = (g: THREE.BufferGeometry, soft: THREE.InstancedBufferAttribute) => { if (!g.boundingSphere) g.computeBoundingSphere(); const o = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) o.setAttribute(n, a); o.setIndex(g.index); o.setAttribute('soft', soft); o.boundingSphere = g.boundingSphere; return o; };
     for (const [key, list] of sort) {
       const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell: Cell = { at, near: [], far: [], swap: SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, stage: NaN, soft: new THREE.InstancedBufferAttribute(new Float32Array(2), 2, false, list.length) /* one value for the whole patch */, distant: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45), tall: list[0].x < (name === 'treefern' ? -235 : -30) && ['monkey', 'spire', 'treefern'].includes(name) /* between forest and bend the tree ferns are too low to be in the way */ };
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
-        const shape = own(g[part]!, cell.soft), [plain, soft] = mats[far ? 'away' : 'close'], mesh = new THREE.InstancedMesh(shape, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part] }; mesh.castShadow = mesh.receiveShadow = true;
+        const [plain, soft] = mats[far ? 'away' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
         list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size, p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : name === 'log' && p.x < -150 ? C(l * 0.62, l * 0.92, l * 0.42) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
         mesh.computeBoundingSphere(); (far ? cell.far : cell.near).push(mesh); this.group.add(mesh);
       } }
-      this.cells.push(cell);
+      this.cells.push(cell); if (cell.far.length) { const id = [name, k, cell.tall, cell.mirrored, cell.small, Math.floor(at.x / BLOCK), Math.floor(at.z / BLOCK)].join(); if (!blocks.has(id)) blocks.set(id, []); blocks.get(id)!.push(cell); }
+    }
+    for (const cells of blocks.values()) if (cells.length > 1) {
+      const far = cells[0].far.map((one, i) => {
+        const parts = cells.map((c) => c.far[i]), all = new THREE.InstancedMesh(one.geometry, one.material, parts.reduce((n, o) => n + o.count, 0)); let n = 0; all.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(all.count * 3), 3); all.boundingSphere = new THREE.Sphere().makeEmpty();
+        for (const o of parts) { all.instanceMatrix.array.set(o.instanceMatrix.array, n * 16); all.instanceColor.array.set(o.instanceColor!.array, n * 3); all.boundingSphere.union(o.boundingSphere!); n += o.count; } all.castShadow = all.receiveShadow = true; this.group.add(all); return all;
+      }); this.blocks.push({ cells, far });
     }
   }
   /** Pick the detailed or the light shape for each patch. A patch melts from one to the other in `dt` steps; with no time passing it changes at once. */
@@ -157,14 +168,16 @@ export class Flora {
       const d = c.at.distanceTo(eye), want = c.swap > 900 || d < c.swap ? 2 : d > c.end ? 0 : 1; c.distant = d > 600; if (c.small) for (const o of c.far) o.castShadow = d < 42; /* further off, a fern's own shadow is too small to see */
       const now = dt > 0 && c.stage >= 0 ? c.stage + Math.sign(want - c.stage) * min(Math.abs(want - c.stage), dt / CHANGE) : want; if (now !== c.stage) { c.stage = now; c.soft.setXY(0, now, +c.tall); c.soft.needsUpdate = true; }
     }
+    for (const { cells: [c], far, cells } of this.blocks) if (c.small) for (const o of far) o.castShadow = cells.some((x) => x.far[0].castShadow);
     this.show(false);
   }
   /** The mirror in the river needs only what stands near it, in light shapes. Trees over 600 m off are lost in the haze and ripples, and drawing them took about 1 ms a frame looking west. */
   show(mirror: boolean) {
     for (const c of this.cells) {
       const on = c.stage > 0 && (!mirror || (c.mirrored && !c.distant)), only = c.swap > 900, near = only || (c.stage > 1 && !mirror), far = !only && (mirror || c.stage < 2), soft = (c.tall && giving.value > 0) || (!mirror && c.stage % 1 > 0);
-      for (const o of c.near) { o.visible = near && on; o.material = soft ? o.userData.soft : o.userData.plain; } for (const o of c.far) { o.visible = far && on; o.material = soft ? o.userData.soft : o.userData.plain; }
+      for (const o of c.near) { o.visible = near && on; dress(o, soft ? c.soft : undefined); } for (const o of c.far) { o.visible = far && on; dress(o, soft ? c.soft : undefined); }
     }
+    for (const { cells, far } of this.blocks) { const whole = !(cells[0].tall && giving.value > 0) && cells.every((c) => c.stage === 1 && !(mirror && (!c.mirrored || c.distant))); for (const o of far) o.visible = whole; if (whole) for (const c of cells) for (const o of c.far) o.visible = false; }
   }
   /** Puts every patch in the changing materials, or back, so that their programs too can be made before they are first needed. */
   wear(soft: boolean) { for (const c of this.cells) for (const o of [...c.near, ...c.far]) o.material = soft ? o.userData.soft : o.userData.plain; }
