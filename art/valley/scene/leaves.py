@@ -37,6 +37,22 @@ def fern(x0, y0, L, H, pairs, green, wide, brown=0):
                 for s2 in (-1, 1):
                     b = math.radians(62); e = v3(d[0] * math.cos(b) - s2 * d[1] * math.sin(b), d[1] * math.cos(b) + s2 * d[0] * math.sin(b), .10)
                     leaf(base + d * l * q, e, UP, w, .0056, g * (1 + .25 * q), .25, .3, 3, .5)
+def bracken(x0, y0, L, H):
+    """The fern on the ground: widest low down, tapering to a long tip, with side branches set apart so that light shows between them even from a distance."""
+    global R; keep, R = R, np.random.default_rng(23); y = lambda t: y0 + .006 * math.sin(t * 4.2) * t
+    stem([v3(x0 + L * t, y(t), .004) for t in np.linspace(.004, .985, 24)], .0034, .0008, (.115, .125, .042)); t, i = .12, 0
+    while t < .975:
+        u = (t - .12) / .86; half = H * .49 * max(.045, min(1, .74 + u * 2.2) * (1 - u) ** .80) * (1 + .06 * math.sin(i * 1.7))
+        for s in (-1, 1):
+            a = math.radians(70 - 24 * u + R.normal(0, 3)); l = half / math.sin(a) * R.uniform(.88, 1.04); base = v3(x0 + L * (t + s * .0035 * (1 - u)), y(t), .004 + R.uniform(0, .005)); sweep = R.uniform(.22, .42); q = [base]; m = max(5, int(l / .0066)); g = np.array((.066, .138, .028)) * R.uniform(.78, 1.18)
+            for j in range(m): b = a - sweep * j / m; q.append(q[-1] + v3(math.cos(b), s * math.sin(b), -.05) * l / m)
+            stem(q, .0013, .0003, g * .8, 4)
+            for j in range(m):
+                d = q[j + 1] - q[j]; d /= np.linalg.norm(d); k = (j + .5) / m; w = min(l * .25, .0215) * (1 - k) ** .6 * min(1, .5 + k * 4) + .0014
+                for s2 in (-1, 1):
+                    b = math.radians(58); leaf(q[j] + d * l / m * (.5 + .22 * s2), v3(d[0] * math.cos(b) - s2 * d[1] * math.sin(b), d[1] * math.cos(b) + s2 * d[0] * math.sin(b), .10), UP, w, .0062, g * (.88 + .42 * k), .25, .3, 3, .5)
+        t += .0385 * (1 - .52 * u); i += 1
+    R = keep
 def cycad(x0, y0, L, H, pairs):
     stem([v3(x0 + L * t, y0, .006) for t in np.linspace(.004, .97, 20)], .0062, .0018, (.27, .25, .075))
     for i in range(pairs):
@@ -90,7 +106,7 @@ def horsetail(x0, y0, L, H):
             for s in (-1, 1):
                 for w in range(5): a = math.radians(14 + w * 9 + R.normal(0, 3)); leaf(v3(x, y, .001 * w), v3(math.cos(a), s * math.sin(a), .1 * w), UP, H * .17 * (1.1 - .6 * i / k), .0016, (.075, .15, .042), -.2, .1, 4, .4)
 # the sheet is 1 x 1; keep in step with SHEET in src/valley/flora.ts
-fern(.0, .875, 1, .235, 40, (.062, .135, .026), .62)
+bracken(.0, .875, 1, .235)
 fern(.0, .610, 1, .265, 46, (.050, .118, .026), .80, .12)
 cycad(.0, .3625, 1, .21, 62)
 monkey(.0, .125, .5, .24); spray(.5, .125, .36, .24); horsetail(.88, .125, .115, .2)

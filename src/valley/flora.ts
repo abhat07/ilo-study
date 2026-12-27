@@ -13,12 +13,12 @@ export class Shape {
   point(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, c: THREE.Color, b: number) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.uv.push(u, v); this.col.push(c.r, c.g, c.b); this.bend.push(b); return this.pos.length / 3 - 1; }
   /** A leaf picture on a bent strip. `rise` is its angle at the stalk, `drop` how far it has curved down by the tip (radians), `fold` lifts its sides into a V, `roll` tips it over. */
   frond(pic: Pic, at: THREE.Vector3, yaw: number, rise: number, drop: number, long: number, o: { wide?: number; segs?: number; fold?: number; roll?: number; tint?: THREE.Color; shade?: [number, number]; soft?: number; heart?: THREE.Vector3; sag?: number } = {}) {
-    const [u0, v0, uw, vh] = SHEET[pic], segs = o.segs ?? 5, half = ((o.wide ?? 1) * long * vh) / uw / 2, side = new V3(sin(yaw), 0, cos(yaw)), p = at.clone(), across = (o.fold ?? 0) !== 0 ? 3 : 2, [s0, s1] = o.shade ?? [0.5, 1], tint = o.tint ?? new THREE.Color(1, 1, 1); let row: number[] = [];
+    const [u0, v0, uw, vh] = SHEET[pic], segs = o.segs ?? 5, half = ((o.wide ?? 1) * long * vh) / uw / 2, side = new V3(sin(yaw), 0, cos(yaw)), p = at.clone(), across = (o.fold ?? 0) !== 0 ? 3 : 2, [s0, s1] = o.shade ?? [0.5, 1], tint = o.tint ?? new THREE.Color(1, 1, 1), trim = (t: number) => pic !== 'fern' ? 1 : t === 0 && segs > 3 ? 0.5 : min(1, 1.6 - 1.45 * t) /* the strip follows the frond's outline: clear picture costs as much to draw as leaf */; let row: number[] = [];
     for (let i = 0; i <= segs; i++) {
       const t = i / segs, a = rise - drop * t ** (o.sag ?? 1.25), d = new V3(cos(a) * cos(yaw), sin(a), -cos(a) * sin(yaw)); if (i) p.addScaledVector(d, long / segs);
       const up = new V3().crossVectors(side, d).normalize(), s = side.clone().applyAxisAngle(d, o.roll ?? 0), n = up.applyAxisAngle(d, o.roll ?? 0), c = tint.clone().multiplyScalar(lerp(s0, s1, min(1, t * 1.6))), now: number[] = [];
       for (let k = 0; k < across; k++) {
-        const w = (k / (across - 1)) * 2 - 1, q = p.clone().addScaledVector(s, w * half).addScaledVector(n, Math.abs(w) * half * (o.fold ?? 0)), nn = n.clone().addScaledVector(s, -w * (o.fold ?? 0) * 0.8); if (nn.y < 0) nn.negate();
+        const w = ((k / (across - 1)) * 2 - 1) * trim(t), q = p.clone().addScaledVector(s, w * half).addScaledVector(n, Math.abs(w) * half * (o.fold ?? 0)), nn = n.clone().addScaledVector(s, -w * (o.fold ?? 0) * 0.8); if (nn.y < 0) nn.negate();
         if (o.heart) nn.lerp(q.clone().sub(o.heart).normalize(), o.soft ?? 0.5); now.push(this.point(q, nn.normalize(), u0 + t * uw, v0 + ((1 - w) / 2) * vh, c, (o.heart ? 0.2 : 0) + t * t * long));
       }
       if (i) for (let k = 0; k < across - 1; k++) this.idx.push(row[k], row[k + 1], now[k], row[k + 1], now[k + 1], now[k]); row = now;
@@ -37,7 +37,9 @@ export class Shape {
   build() { const g = new THREE.BufferGeometry(), f = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); f('position', this.pos, 3); f('normal', this.nor, 3); f('uv', this.uv, 2); f('color', this.col, 3); f('bend', this.bend, 1); g.setIndex(this.idx); return g; }
 }
 const v = (x: number, y: number, z: number) => new V3(x, y, z), C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
-const DEAD = C(1.9, 0.72, 0.42), OLD = C(1.9, 1.05, 0.6);
+const DEAD = C(1.9, 0.72, 0.42), OLD = C(1.9, 1.05, 0.6), HUSK = C(1.7, 0.95, 0.75), RUSTY = C(1.38, 0.95, 0.6), FRESH = C(1.3, 1.2, 0.85);
+/** How bronze a fern has turned, 0 to 1: whole drifts away from the water, and here and there a single plant. */
+const sere = (p: Plant) => { const lone = (p.look * 53) % 1 > 0.92 ? 0.7 : 0, drift = leave(p.x, p.z) < 0.5 ? 0 : smooth(0.46, 0.62, layered(p.x * 0.028 + 20, p.z * 0.036 + 7)) * smooth(5, 22, spot(p.x, p.z).d) * (0.35 + 0.65 * ((p.look * 29) % 1)); return max(lone, drift); };
 interface Look { leaf: Shape; wood: Shape }
 const GOLD = 2.39996;
 /** The boughs of a conifer, from one list for both shapes: the light one leaves out every other bough and draws the rest wider and straight, so the outline stays the same. */
@@ -60,8 +62,13 @@ function stubs(wood: Shape, r: () => number, at: (t: number) => THREE.Vector3, f
 /** Exported for the test that keeps `berth` in gaze.ts as wide as the trunks. */
 export const shapes: Record<string, (far: boolean, seed: number) => Look> = {
   fern(far, seed) {
-    const leaf = new Shape(), r = random(seed), n = far ? 7 : 13;
-    for (let i = 0; i < n; i++) { const q = i / n, old = !far && i < 2; leaf.frond('fern', v(0, 0.04, 0), i * GOLD + r() * 0.5, old ? 0.35 : lerp(0.62, 1.25, q) + (r() - 0.5) * 0.2, old ? 0.75 : lerp(1.35, 1.5, r()), (0.85 + r() * 0.3) * (old ? 0.85 : 1), { segs: far ? 2 : 5, fold: far ? 0 : 0.18, wide: far ? 1.25 : 1.05, tint: old ? DEAD : undefined, shade: [0.32, 1.05], roll: (r() - 0.5) * 0.3 }); }
+    // three ages: full grown, young with tips still curled, and old, sitting on a skirt of its own dead fronds
+    const leaf = new Shape(), r = random(seed), age = seed === 18 ? 'young' : seed === 25 ? 'old' : 'grown', n = far ? 6 : age === 'grown' ? 12 : 10, dead = far ? (age === 'old' ? 1 : 0) : { young: 0, grown: 2, old: 4 }[age];
+    for (let i = 0; i < n; i++) {
+      const q = i / n, brown = i < dead, long = brown ? 0.8 + r() * 0.3 : (age === 'young' ? 0.7 : 0.95) + r() * 0.35 - 0.22 * q; // the newest stand in the middle and are shorter
+      leaf.frond('fern', v(0, 0.04, 0), i * GOLD + r() * 0.6, brown ? 0.3 - r() * 0.2 : lerp(age === 'young' ? 0.95 : 0.55, 1.35, q) + (r() - 0.5) * 0.25, brown ? 0.45 + r() * 0.3 : lerp(1.55, 0.95, q) + (r() - 0.5) * 0.4, long, { segs: far ? 2 : 4, fold: far ? 0 : 0.18, wide: (far ? 2.3 : 1.85) * (0.85 + r() * 0.3), tint: brown ? (i % 2 ? DEAD : HUSK) : age === 'young' ? FRESH : age === 'old' && i % 3 === 0 ? RUSTY : undefined, shade: brown ? [0.35, 0.85] : [0.28, 1.08], roll: (r() - 0.5) * 0.45 });
+    }
+    if (age === 'young' && !far) for (let i = 0; i < 4; i++) leaf.frond('fern', v(cos(i * GOLD) * 0.05, 0.03, sin(i * GOLD) * 0.05), i * GOLD + r(), 1.5, 5.2, 0.42 + r() * 0.22, { segs: 6, wide: 0.42, sag: 2.6, tint: FRESH, shade: [0.5, 1] }); // croziers
     return { leaf, wood: new Shape() };
   },
   treefern(far, seed) {
@@ -187,7 +194,7 @@ export class Flora {
       const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell: Cell = { at, near: [], far: [], swap: SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, stage: NaN, soft: new THREE.InstancedBufferAttribute(new Float32Array(2), 2, false, list.length) /* one value for the whole patch */, distant: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45), tall: list[0].x < (name === 'treefern' ? -235 : -30) && ['monkey', 'spire', 'young', 'treefern'].includes(name) /* between forest and bend the tree ferns are too low to be in the way */ };
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
         const [plain, soft] = mats[far ? 'away' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
-        list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
+        list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; const dry = name === 'fern' ? sere(p) : 0; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35) * (1 + 0.36 * dry), l * (1 - 0.12 * dry), l * (0.95 - w * 0.2) * (1 - 0.1 * dry)) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
         mesh.computeBoundingSphere(); (far ? cell.far : cell.near).push(mesh); this.group.add(mesh);
       } }
       this.cells.push(cell); if (cell.far.length) { const id = [name, k, cell.tall, cell.mirrored, cell.small, Math.floor(at.x / BLOCK), Math.floor(at.z / BLOCK)].join(); if (!blocks.has(id)) blocks.set(id, []); blocks.get(id)!.push(cell); }

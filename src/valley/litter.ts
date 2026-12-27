@@ -35,7 +35,7 @@ const CELL = 14, key = (i: number, j: number) => i * 65536 + j;
 /** Works out what lies in a square of ground when it is first needed: the whole valley's at once would hold up the opening. */
 export class Strewn {
   private trees = new Map<number, Plant[]>(); private made = new Map<number, Bit[]>();
-  constructor(list = plants()) { for (const p of list) if ((p.kind === 'conifer' && p.size > 0.3) || p.kind === 'treefern') { const k = key(floor(p.x / CELL), floor(p.z / CELL)); if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k)!.push(p); } }
+  constructor(list = plants()) { for (const p of list) if ((p.kind === 'conifer' && p.size > 0.3) || p.kind === 'treefern' || (p.kind === 'fern' && p.x > 120 && (p.look * 41) % 1 < 0.12)) { const k = key(floor(p.x / CELL), floor(p.z / CELL)); if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k)!.push(p); } }
   /** The bits that belong to the trees of one square. */
   cell(i: number, j: number): Bit[] {
     const k = key(i, j), old = this.made.get(k); if (old) return old; const out: Bit[] = [], r = random(((i + 500) * 1009 + j + 500) | 0); this.made.set(k, out);
@@ -43,12 +43,15 @@ export class Strewn {
       const turn = r() * PI * 2, tint = r(), reach = LIES[kind].wide * size; if (min(toAnimals(x, z), toHerds(x, z), toNests(x, z)) < reach + 0.3) return; const s = spot(x, z); if (s.d < reach + 0.6 || s.rock > 0.3) return;
       const h = height(x, z, s), e = 0.6, n = v(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(); if (n.y < 0.8) return; out.push({ kind, x, y: h, z, size, turn, tint, up: [n.x, n.y, n.z] });
     };
-    for (const p of this.trees.get(k) ?? []) {
+    const near = this.trees.get(k) ?? [];
+    for (const p of near) {
+      if (p.kind === 'fern') continue;
       const round = (from: number, to: number) => { const a = r() * PI * 2, d = from + (to - from) * r(); return [p.x + cos(a) * d, p.z + sin(a) * d] as const; };
       if (p.kind === 'treefern') { put('fronds', ...round(0.5, 1.8), 0.7 + r() * 0.5); continue; }
       if (p.size > 0.5) put('roots', p.x, p.z, p.size * 0.95); const wood = leave(p.x, p.z) > 0.5 && p.x < -90 ? 1 : 0.5;
       for (let n = 0; n < 6 * wood; n++) put('sprays', ...round(1.2, 6), 0.8 + r() * 0.6); for (let n = 0; n < 3 * wood; n++) put('twigs', ...round(1, 5), 0.8 + r() * 0.5); if (r() < 0.4) put('branch', ...round(1.5, 5), 0.7 + r() * 0.7);
     }
+    for (const p of near) if (p.kind === 'fern') { const a = r() * PI * 2, d = 0.4 + r() * 0.7; put('fronds', p.x + cos(a) * d, p.z + sin(a) * d, 0.4 + r() * 0.35); } // last year's fronds, lying in the fern drifts
     return out;
   }
 }
