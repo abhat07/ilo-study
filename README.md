@@ -795,7 +795,7 @@ still showing, holding it at an edge of the picture keeps the view turning, so t
 move you the way you face, E and Q take you up and down, and Shift is faster; you also move faster from higher up. Scroll or press + and -
 to go nearer or further. The arrow keys turn, and move forward and back. Low down you walk at a person's height, among the trees; the
 ground lifts you over hills and rock, trunks turn you aside (`slide`), and you can't leave the valley (`ROOM`). No tree hides while you
-fly: only when you follow an animal in the forest do trees in the way fade slowly, and they fade back when you leave it. A conifer bough within 3 m of the camera thins out, so a few needles never fill the picture. Mountains (`range` in `world.ts`) close it to the south, west and
+fly: only when you follow an animal in the forest do trees in the way fade slowly, and they fade back when you leave it. A conifer bough within 3 m of the camera thins out, so a few needles never fill the picture. The forest floor is a bed of shed sprays (the `litter` picture) that changes from fresh and rust-red to old and worn, with moss cushions near the camera; loose sprays, dead fronds, twigs, cones, fallen branches and roots (`litter.ts`) lie round the trees, clear of animal paths, nests and water, and shrink into the ground with distance, so nothing pops. Mountains (`range` in `world.ts`) close it to the south, west and
 north, higher than you can go; the sea is open. Click an animal, or the one under the dot, to follow it:
 its card opens, the mouse circles it, and moving walks on from there. Enter looks at the nearest animal, then the next; Escape stops
 following. 1 to 4 and the place buttons go to a place and face north again.
