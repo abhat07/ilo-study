@@ -25,7 +25,8 @@ function woods(pos: Float32Array, cover: Float32Array) {
     if (at(cover, 4, 2) < 0.25 + 0.5 * odds) continue; out.push(px, at(pos, 3, 1) - 0.5, pz, size * lerp(0.6, 1, at(cover, 4, 2)), shade); } };
   area(-566, 1000, 262, 420, 5); area(-780, -566, -626, 420, 6); area(-780, 640, -830, -626, 7.5); return Float32Array.from(out);
 }
-interface Block { index: Uint32Array; box: number[] }
+/** `sort` says what its squares can show, for `groundMaterial`: 1 for rock, sand or mountains, 2 for water or beach, 3 for both. */
+interface Block { index: Uint32Array; box: number[]; sort: number }
 interface Pool { pos: Float32Array; edge: Float32Array; flow: Float32Array; salt: Float32Array; nor: Float32Array; index: Uint16Array; box: number[] }
 export interface Land { /** The mountains' own trees, five numbers each: x, y, z, size, shade */ woods: Float32Array; pos: Float32Array; nor: Float32Array; edge: Float32Array; kind: Float32Array; cover: Float32Array; ground: Block[]; water: Pool[] }
 /** Each point carries `shore`: metres from the water's edge (negative in it) and how gently the bank slopes; `cover`; and `kind`: sand, rock, metres of sea over it, share of river water. The water's `salt`: how far out at sea, share of river water, metres deep. The blocks share their points, so there are no seams. */
@@ -46,10 +47,12 @@ export function landNumbers(): Land {
     const k = j * w + i, x = XS[i], z = ZS[j]; if (x > -566 && z < 232 && z > -626) continue; const up = kind[k * 4 + 1], scree = loose[k]; if (!up || (x > 380 && sea(x, z) < 0)) continue; const h = pos[k * 3 + 1], hollow = (y(by(XS, i, 9), j) + y(by(XS, i, -9), j) + y(i, by(ZS, j, 9)) + y(i, by(ZS, j, -9))) / 4 - h;
     /* here `cover` holds litter, scree, forest, and how open the place is */ cover[k * 4 + 1] = scree; cover[k * 4 + 2] = up * smooth(0.60, 0.76, nor[k * 3 + 1] + clamp(hollow, -3, 3) * 0.03 + (layered(x * 0.05, z * 0.05) - 0.43) * 0.3) * (1 - smooth(0.1, 0.5, scree)) * smooth(112, 70, h + (layered(x * 0.03, z * 0.03 + 9) - 0.43) * 70); cover[k * 4 + 3] = lerp(1, clamp(0.62 - hollow * 0.11, 0, 1), up);
   }
-  const ground = blocks((i0, i1, j0, j1): Block => {
-    const index: number[] = []; let lo = Infinity, hi = -Infinity; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const h = y(i, j); lo = Math.min(lo, h); hi = Math.max(hi, h); if (i < i1 && j < j1) { const a = j * w + i; index.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); } }
-    return { index: Uint32Array.from(index), box: [XS[i0], lo, ZS[j0], XS[i1], hi, ZS[j1]] };
-  });
+  /** Whether the squares round a point can show rock, or water; a little early, as pictures are worked out just past a square's edges too. The mountains' edge is ragged by up to 5 m. */
+  const sortOf = (k: number, x: number, z: number) => +(kind[k * 4] + kind[k * 4 + 1] > 0.005 || Math.max(-566 - x, z - 232, -626 - z) > -6) + 2 * +(edge[k * 2] < 1 || kind[k * 4 + 2] !== 0);
+  const ground = blocks((i0, i1, j0, j1): Block[] => {
+    const index: number[][] = [[], [], [], []]; let lo = Infinity, hi = -Infinity; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const h = y(i, j); lo = Math.min(lo, h); hi = Math.max(hi, h); if (i < i1 && j < j1) { const a = j * w + i; index[sortOf(a, XS[i], ZS[j]) | sortOf(a + 1, XS[i + 1], ZS[j]) | sortOf(a + w, XS[i], ZS[j + 1]) | sortOf(a + w + 1, XS[i + 1], ZS[j + 1])].push(a, a + w, a + 1, a + 1, a + w, a + w + 1); } }
+    return index.flatMap((n, sort) => (n.length ? [{ index: Uint32Array.from(n), box: [XS[i0], lo, ZS[j0], XS[i1], hi, ZS[j1]], sort }] : []));
+  }).flat();
   const water = blocks((i0, i1, j0, j1): Pool | undefined => {
     const row = i1 - i0 + 1, h = j1 - j0 + 1, at: number[] = [], shore: number[] = [], run: number[] = [], brine: number[] = [], index: number[] = [];
     for (let j = 0; j < h; j++) for (let i = 0; i < row; i++) { const k = (j0 + j) * w + i0 + i; at.push(XS[i0 + i], WATER, ZS[j0 + j]); shore.push(wet[k], soft[k]); run.push(flow[k * 2], flow[k * 2 + 1]); brine.push(salt[k * 3], salt[k * 3 + 1], salt[k * 3 + 2]); if (i && j) { const a = (j - 1) * row + i - 1, t = [a, a + row, a + 1, a + 1, a + row, a + row + 1]; if (t.some((v) => shore[v * 2] < 4)) index.push(...t); } }
