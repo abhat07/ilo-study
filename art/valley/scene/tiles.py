@@ -62,13 +62,24 @@ if NAME == 'mud':
     for _ in range(330): strip(lie(R.uniform(.02, .06), .2, 3, .001), .0026, (.20, .12, .055))
     for _ in range(26): strip(lie(R.uniform(.08, .32), .5, 7, .001), R.uniform(.004, .010), (.15, .105, .065))
     for _ in range(5): dead_frond(R.uniform(.25, .42), (.20, .115, .045), .002)
-elif NAME == 'litter':
-    H = .030 * big + .012 * mid + .004 * fine; bed(H, mixc((.045, .030, .018), (.105, .070, .040), u(mid)) * (1 + .3 * fine[..., None])); B = [(.21, .105, .040), (.15, .075, .030), (.27, .155, .065), (.11, .062, .030), (.19, .125, .06)]
-    for i in range(24000): strip(lie(R.uniform(.03, .085), .25, 3, .004 + .016 * R.random()), .0036, B[R.integers(5)], 0, .5)
-    for i in range(26): dead_frond(R.uniform(.25, .6), B[R.integers(5)], R.uniform(.004, .014))
-    for i in range(110): strip(lie(R.uniform(.08, .45), .45, 8, .008), R.uniform(.004, .013), (.13, .092, .06), 0, .6)
-    for i in range(420): strip(lie(R.uniform(.012, .03), .6, 4, .013), .009, (.060, .105, .022), 0, .4) # scraps still green
-    for i in range(36): stone(R.uniform(.010, .024), [(.17, .10, .05), (.22, .14, .07)], .3) # cones and seeds
+elif NAME == 'litter': # a thick bed of shed conifer sprays, rust-red when fresh and grey-brown when old, with dark gaps, twigs and cones
+    H = .034 * big + .014 * mid + .004 * fine; bed(H, mixc((.030, .020, .013), (.085, .052, .030), u(mid)) * (1 + .3 * fine[..., None]))
+    FRESH, OLD = [(.34, .125, .050), (.29, .100, .042), (.38, .165, .070), (.25, .090, .040)], [(.17, .095, .050), (.13, .075, .042), (.21, .135, .075), (.10, .060, .036)]
+    def spray(L, col, up, tilt):
+        """One shed spray: a bent stalk with flat needles down both sides, as one shape."""
+        K = max(9, int(L * 125)); p = np.array(lie(L, .55, K, up)); p[:, 2] += np.linspace(-.5, .5, K) * tilt; d = np.gradient(p, axis=0); d /= np.linalg.norm(d[:, :2], axis=1)[:, None] + 1e-9; s = np.c_[-d[:, 1], d[:, 0], np.zeros(K)]; vs, fs, m = [], [], 0; g = np.array(col) * R.uniform(.7, 1.25)
+        w = .0016; vs.append(np.concatenate([p - s * w, p + s * w + [0, 0, .002]])); i = np.arange(K - 1); fs.append(np.concatenate([np.c_[i, i + 1, K + i + 1], np.c_[i, K + i + 1, K + i]])); m = 2 * K; cs = [np.tile(g * .6, (2 * K, 1))]
+        for q in (-1, 1):
+            keep = R.random(K) > .14; k = keep.sum(); t = np.linspace(0, 1, K)[keep]; l = (.0125 * np.sin(np.pi * np.minimum(1, t * .86 + .12)) ** .6 * R.uniform(.75, 1.2, k))[:, None]; e = d[keep] * .62 + s[keep] * q * .82; e[:, 2] = R.uniform(-.25, .35, k); a = p[keep]; h = d[keep] * .0021
+            vs.append(np.concatenate([a - h, a + h, a + e * l + h * .5 + [0, 0, .001], a + e * l - h * .2])); j = np.arange(k); fs.append(m + np.concatenate([np.c_[j, k + j, 2 * k + j], np.c_[j, 2 * k + j, 3 * k + j]])); cs.append(np.tile(g * R.uniform(.7, 1.3, k)[:, None], (4, 1))); m += 4 * k
+        put(np.concatenate(vs), np.concatenate(fs), np.concatenate(cs), .3)
+    for i in range(9000): strip(lie(R.uniform(.012, .04), .25, 3, .002 + .006 * R.random()), .0034, OLD[R.integers(4)], 0, .4) # single needles and crumbs below
+    for i in range(5200):
+        up = R.random(); spray(R.uniform(.06, .21), (FRESH if R.random() < .25 + .6 * up else OLD)[R.integers(4)], .004 + .022 * up, R.normal(0, .010))
+    for i in range(5): dead_frond(R.uniform(.22, .36), OLD[R.integers(4)], .020)
+    for i in range(95): strip(lie(R.uniform(.08, .5), .45, 9, .022), R.uniform(.005, .014), [(.13, .092, .06), (.20, .165, .125)][R.integers(2)], 0, .7)
+    for i in range(260): strip(lie(R.uniform(.010, .03), .6, 4, .026), .007, (.075, .115, .026), 0, .4) # scraps still green
+    for i in range(24): stone(R.uniform(.012, .021), [(.20, .115, .055), (.27, .17, .085)], .1) # cones
 elif NAME == 'rock': # weathered sandstone: broken plates, pits, stained hollows
     g = np.arange(N) / N; warp = (.05 * big + .018 * mid); Y = (g[:, None] + warp) % 1; r1 = np.random.default_rng(5); prof = lambda m: np.interp(Y, np.linspace(0, 1, m + 1), (lambda q: np.append(q, q[0]))(r1.uniform(-1, 1, m))); lay = prof(9) * .6 + prof(23) * .4
     k = cracks(N, 5, .022); k = 1 - (1 - k) * np.clip(u(mid) * 1.9 - .5, 0, 1); H = .055 * lay + .035 * big + .020 * mid + .009 * fine + .035 * (k ** .5 - 1)

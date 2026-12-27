@@ -1,6 +1,6 @@
 // The plants: shapes built here from one sheet of leaf pictures (art/valley/scene/leaves.py), drawn many at a time, with lighter shapes further away.
 import * as THREE from 'three';
-import { lerp } from './motion';
+import { lerp, smooth } from './motion';
 import { layered, leave, plants, random, spot, type Plant } from './world';
 
 const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math, WHITE = new THREE.Color(1, 1, 1), MOSS = new THREE.Color(0.55, 0.95, 0.3);
@@ -8,7 +8,7 @@ const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math, WHITE = new THREE.C
 const SHEET = { fern: [0, 0.755, 1, 0.24], treefern: [0, 0.4775, 1, 0.265], cycad: [0, 0.2555, 1, 0.214], monkey: [0, 0.005, 0.46, 0.24], spray: [0.5, 0.005, 0.385, 0.24], tail1: [0.88, 0.098, 0.12, 0.052], tail2: [0.88, 0.152, 0.1, 0.052], tail3: [0.88, 0.044, 0.11, 0.052] } as const;
 type Pic = keyof typeof SHEET;
 /** Collects triangles. Colour carries soft shading; bend is how far the wind moves a point. */
-class Shape {
+export class Shape {
   pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; bend: number[] = []; idx: number[] = [];
   point(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, c: THREE.Color, b: number) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.uv.push(u, v); this.col.push(c.r, c.g, c.b); this.bend.push(b); return this.pos.length / 3 - 1; }
   /** A leaf picture on a bent strip. `rise` is its angle at the stalk, `drop` how far it has curved down by the tip (radians), `fold` lifts its sides into a V, `roll` tips it over. */
@@ -25,11 +25,11 @@ class Shape {
     }
   }
   /** A round, slightly uneven stem through points with given thickness. Bark repeats every metre. */
-  stem(pts: THREE.Vector3[], r: number[], sides: number, o: { rough?: number; tint?: (t: number) => number; flare?: number; seed?: number; cap?: boolean; /** how deeply the foot is fluted, the same for any number of sides */ flute?: number; /** bark repeats up the trunk, each metre */ grain?: number; hue?: THREE.Color; /** metres up to which one side is mossy */ moss?: number } = {}) {
+  stem(pts: THREE.Vector3[], r: number[], sides: number, o: { rough?: number; tint?: (t: number) => number; flare?: number; seed?: number; cap?: boolean; /** how deeply the foot is fluted, the same for any number of sides */ flute?: number; /** bark repeats up the trunk, each metre */ grain?: number; hue?: THREE.Color; /** metres up to which one side is mossy */ moss?: number; /** how mossy a lying stem is on top */ top?: number } = {}) {
     const rnd = random(o.seed ?? 3), lobes = Array.from({ length: sides }, () => 1 + (rnd() - 0.5) * (o.rough ?? 0.15)); let row: number[] = [], run = 0;
     pts.forEach((p, i) => {
       const d = pts[min(i + 1, pts.length - 1)].clone().sub(pts[max(i - 1, 0)]).normalize(), s = new V3().crossVectors(d, Math.abs(d.y) > 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0)).normalize(), u = new V3().crossVectors(d, s), now: number[] = []; if (i) run += p.distanceTo(pts[i - 1]); const g = o.tint?.(i / (pts.length - 1)) ?? 1;
-      for (let k = 0; k <= sides; k++) { const a = (k / sides) * PI * 2, lobe = 1 + (lobes[k % sides] - 1) * (1 + (o.flare ?? 0) * max(0, 1 - i / 2)) + (o.flute ?? 0) * (sin(a * 5 + (o.seed ?? 0)) + 0.6 * sin(a * 8 + 1)) / (1 + run), green = o.moss ? max(0, cos(a)) * max(0, 1 - run / o.moss) : 0, shade = new THREE.Color(g, g, g).multiply(o.hue ?? WHITE).lerp(MOSS, green * 0.75), n = s.clone().multiplyScalar(cos(a)).addScaledVector(u, sin(a)); now.push(this.point(p.clone().addScaledVector(n, r[i] * lobe), n, (k / sides) * max(1, Math.round(r[0] * 5)), run * (o.grain ?? 0.5), shade, 0)); }
+      for (let k = 0; k <= sides; k++) { const a = (k / sides) * PI * 2, lobe = 1 + (lobes[k % sides] - 1) * (1 + (o.flare ?? 0) * max(0, 1 - i / 2)) + (o.flute ?? 0) * (sin(a * 5 + (o.seed ?? 0)) + 0.6 * sin(a * 8 + 1)) / (1 + run), green = o.moss ? max(0, cos(a)) * max(0, 1 - run / o.moss) : o.top ? min(1, o.top * smooth(0.1, 0.75, -sin(a) + 0.35 * sin(run * 2.3 + (o.seed ?? 0)) + 0.2 * sin(run * 6.1 + a * 2))) : 0, shade = new THREE.Color(g, g, g).multiply(o.hue ?? WHITE).lerp(MOSS, green * 0.75), n = s.clone().multiplyScalar(cos(a)).addScaledVector(u, sin(a)); now.push(this.point(p.clone().addScaledVector(n, r[i] * lobe), n, (k / sides) * max(1, Math.round(r[0] * 5)), run * (o.grain ?? 0.5), shade, 0)); }
       if (i) for (let k = 0; k < sides; k++) this.idx.push(row[k], row[k + 1], now[k], row[k + 1], now[k + 1], now[k]); row = now;
       if (o.cap && i === pts.length - 1) { const c = this.point(p.clone().addScaledVector(d, r[i] * 0.3), d, 0.5, run * 0.5, new THREE.Color(g, g, g), 0); for (let k = 0; k < sides; k++) this.idx.push(now[k], now[k + 1], c); }
     });
@@ -66,7 +66,9 @@ export const shapes: Record<string, (far: boolean, seed: number) => Look> = {
   },
   treefern(far, seed) {
     const leaf = new Shape(), wood = new Shape(), r = random(seed), tall = 2.5, lean = v((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5), pts = [0, 0.3, 0.7, 1].map((t) => v(lean.x * t * t, tall * t - 0.15, lean.z * t * t)), top = pts[3].clone(), n = far ? 11 : 21;
-    wood.stem(pts, [0.24, 0.17, 0.15, 0.17], far ? 5 : 9, { rough: 0.3, tint: (t) => 0.62 - 0.25 * t, seed });
+    // a mantle of brown fibre, widest at the foot, set with the stubs of old fronds and closed at the top by a woolly bud
+    const own = random(seed + 90), hue = C(1.12, 0.86, 0.64), bud = [0.1, 0.2].map((y) => top.clone().add(v(0, y, 0))); wood.stem([...pts, ...bud], [0.27, 0.19, 0.17, 0.2, 0.17, 0.07], far ? 6 : 11, { rough: 0.3, tint: (t) => 1.05 - 0.3 * t, seed, hue, cap: true });
+    for (let i = 0; i < (far ? 12 : 90); i++) { const t = lerp(0.22, 1, (i + own()) / (far ? 12 : 90)), a = i * GOLD, b = v(lean.x * t * t, tall * t - 0.15, lean.z * t * t), d = v(cos(a), 0, sin(a)), l = 0.04 + own() * 0.07; wood.stem([b.clone().addScaledVector(d, 0.13), b.clone().addScaledVector(d, 0.19 + l * 0.5).add(v(0, l * 1.6, 0))], [0.036, 0.02], far ? 2 : 4, { rough: 0, tint: (k) => 0.6 + 0.7 * k, hue }); }
     for (let i = 0; i < n; i++) { const q = i / n; leaf.frond('treefern', top, i * GOLD + r() * 0.3, lerp(0.35, 1.15, q) + (r() - 0.5) * 0.12, lerp(1.0, 1.35, r()), 1.75 + r() * 0.45, { segs: far ? 2 : 6, fold: far ? 0 : 0.12, wide: far ? 1.3 : 1.1, shade: [0.3, 1.05], heart: top.clone().add(v(0, -0.9, 0)), soft: 0.35, roll: (r() - 0.5) * 0.25 }); }
     for (let i = 0; i < (far ? 6 : 9); i++) leaf.frond('treefern', top.clone().add(v(0, -0.08, 0)), i * GOLD + 1 + r(), -0.55 - r() * 0.3, 0.75, 1.15 + r() * 0.5, { segs: far ? 1 : 3, wide: far ? 0.95 : 0.7, tint: DEAD, shade: [0.3, 0.75] });
     return { leaf, wood };
@@ -109,6 +111,14 @@ export const shapes: Record<string, (far: boolean, seed: number) => Look> = {
     wood.stem([v(0, 0.75, 0), v(0.05, 1.5, 0.04), v(0.18, 3.6, 0.1), v(0.12, 6, 0.25), v(0.4, 8.2, 0.3), v(0.34, 9, 0.42)], [0.72, 0.5, 0.42, 0.33, 0.22, 0.07], 13, { rough: 0.5, tint: grey, seed, cap: true });
     for (let i = 0; i < 11; i++) { const a = (i / 11) * PI * 2 + r() * 0.4, l = 1.3 + r() * 1.5, w = (r() - 0.5) * 0.9, d = (k: number, y: number, s = 0) => v(cos(a + s) * k, y, sin(a + s) * k); wood.stem([d(0.18, 1.25), d(0.5, 0.75 + r() * 0.2), d(0.85, 0.3 + r() * 0.12, w * 0.15), d(l * 0.75, 0.06, w * 0.4), d(l * 1.15, -0.28, w * 0.7)], [0.3, 0.23, 0.17, 0.11, 0.04], 7, { rough: 0.4, tint: (t) => 1 - 0.35 * t, seed: seed + i }); }
     for (let i = 0; i < 7; i++) { const y = 3 + i * 0.85, a = i * GOLD, l = 0.5 + r() * 1.5, b = v(0.16, y, 0.15); wood.stem([b, b.clone().add(v(cos(a) * l * 0.5, l * 0.16, sin(a) * l * 0.5)), b.clone().add(v(cos(a + 0.2) * l, l * 0.1 + r() * 0.5, sin(a + 0.2) * l))], [0.11, 0.07, 0.02], 5, { tint: grey, seed: seed + 40 + i }); }
+    return { leaf: new Shape(), wood };
+  },
+  rotten(_far, seed) { // a log on the forest floor: red, half sunk, mossy on top, broken off at one end and with its roots at the other
+    const wood = new Shape(), r = random(seed), hue = C(1.45, 0.92, 0.66), tint = (t: number) => 0.8 + 0.25 * sin(t * 19 + seed);
+    wood.stem([v(-2.9, 0.26, 0.1), v(-2.3, 0.2, 0.06), v(-1.4, 0.15, -0.02), v(-0.4, 0.12, -0.1), v(0.7, 0.1, 0), v(1.7, 0.07, 0.09), v(2.5, 0.05, 0.06), v(2.75, 0.02, 0.04)], [0.36, 0.38, 0.35, 0.34, 0.31, 0.28, 0.24, 0.12], 14, { rough: 0.4, tint, hue, seed, cap: true, top: 1 });
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2, l = 0.4 + r() * 0.75; wood.stem([v(-2.7, 0.25, 0.1), v(-3, 0.25 + sin(a) * l * 0.5, 0.1 + cos(a) * l * 0.5), v(-3.05 - r() * 0.4, 0.25 + sin(a + 0.2) * l, 0.1 + cos(a + 0.2) * l * 1.1)], [0.2, 0.11, 0.025], 6, { rough: 0.4, tint, hue, seed: seed + i }); }
+    for (let i = 0; i < 16; i++) { const x = lerp(-2.2, 3.1, r()), z = (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.35), a = r() * PI, l = 0.08 + r() * 0.2; wood.stem([v(x, 0.02, z), v(x + cos(a) * l, 0.03, z + sin(a) * l)], [0.05, 0.025], 4, { rough: 0.5, tint: () => 1.15, hue, seed: seed + 20 + i }); } // crumbled pieces beside it
+    for (const [x, a, l] of [[-0.6, 0.9, 0.5], [0.9, 2.1, 0.35]]) wood.stem([v(x, 0.25, 0), v(x + l * 0.4, 0.25 + sin(a) * l * 0.6, cos(a) * l * 0.5)], [0.09, 0.04], 5, { tint, hue, seed: seed + 9, cap: true });
     return { leaf: new Shape(), wood };
   },
   log(_far, seed) {
@@ -154,7 +164,7 @@ export function parting(m: THREE.MeshStandardMaterial, detailed: boolean) {
       { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (vGone > .004 && vGone > grain) discard; if (${detailed ? 'grain >= vStage - 1.' : 'vStage > 1. ? grain < vStage - 1. : grain >= vStage'}) discard; }`);
   }; return m;
 }
-const CELL = 26, /** metres across */ BLOCK = 130, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 42, spire: 42, young: 42, snag: 999, log: 999 };
+const CELL = 26, /** metres across */ BLOCK = 130, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 42, spire: 42, young: 42, snag: 999, log: 999, rotten: 999 };
 /** Dresses one mesh for a change, or back. Meanwhile it has its own copy of the shape, which adds the patch's `soft`; all the rest of the time patches share one, as three.js goes over every shape in every frame (own ones for all cost about 0.5 ms). */
 function dress(o: THREE.InstancedMesh, soft?: THREE.InstancedBufferAttribute) {
   const u = o.userData; if (soft && !u.own) { const g = u.shape as THREE.BufferGeometry, own = (u.own = new THREE.BufferGeometry()); for (const [n, a] of Object.entries(g.attributes)) own.setAttribute(n, a); own.setIndex(g.index); own.setAttribute('soft', soft); own.boundingSphere = g.boundingSphere; }
@@ -171,13 +181,13 @@ export class Flora {
   constructor(make: (relief: boolean, soft: boolean) => { leaf: THREE.MeshStandardMaterial; wood: THREE.MeshStandardMaterial }) {
     const mats = { close: [make(true, false), make(true, true)], away: [make(false, false), make(false, true)] };
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), sort = new Map<string, Plant[]>(), blocks = new Map<string, Cell[]>();
-    for (const p of plants()) { const name = p.kind === 'conifer' ? (p.size < 0.45 ? 'young' : p.look < 0.38 ? 'monkey' : 'spire') : p.kind, kinds = name === 'snag' || name === 'log' || name === 'young' ? 1 : 3, size = leave(p.x, p.z) < 0.5 ? CELL : CELL * 1.6, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / size)},${Math.floor(p.z / size)},${size}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
+    for (const p of plants()) { const name = p.kind === 'conifer' ? (p.size < 0.45 ? 'young' : p.look < 0.38 ? 'monkey' : 'spire') : p.kind === 'log' && p.x < -150 ? 'rotten' : p.kind, kinds = name === 'snag' || name === 'log' || name === 'rotten' || name === 'young' ? 1 : 3, size = leave(p.x, p.z) < 0.5 ? CELL : CELL * 1.6, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / size)},${Math.floor(p.z / size)},${size}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
     const made = new Map<string, { leaf?: THREE.BufferGeometry; wood?: THREE.BufferGeometry }>(), get = (name: string, k: string, far: boolean) => { const id = `${name}${k}${far}`; if (!made.has(id)) { const s = shapes[name](far, 11 + +k * 7); made.set(id, { leaf: s.leaf.idx.length ? s.leaf.build() : undefined, wood: s.wood.idx.length ? s.wood.build() : undefined }); } return made.get(id)!; };
     for (const [key, list] of sort) {
       const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell: Cell = { at, near: [], far: [], swap: SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, stage: NaN, soft: new THREE.InstancedBufferAttribute(new Float32Array(2), 2, false, list.length) /* one value for the whole patch */, distant: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45), tall: list[0].x < (name === 'treefern' ? -235 : -30) && ['monkey', 'spire', 'young', 'treefern'].includes(name) /* between forest and bend the tree ferns are too low to be in the way */ };
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
         const [plain, soft] = mats[far ? 'away' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
-        list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : name === 'log' && p.x < -150 ? C(l * 0.62, l * 0.92, l * 0.42) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
+        list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
         mesh.computeBoundingSphere(); (far ? cell.far : cell.near).push(mesh); this.group.add(mesh);
       } }
       this.cells.push(cell); if (cell.far.length) { const id = [name, k, cell.tall, cell.mirrored, cell.small, Math.floor(at.x / BLOCK), Math.floor(at.z / BLOCK)].join(); if (!blocks.has(id)) blocks.set(id, []); blocks.get(id)!.push(cell); }
