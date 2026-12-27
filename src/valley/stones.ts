@@ -6,7 +6,7 @@ import { height, NESTS, noise, random, stones, type Stone } from './world';
 
 /** Reads the rock tile from three sides, so nothing is stretched on a steep face. `p`: metres, `n`: which way the surface looks. */
 export const ROCK = `uniform sampler2D rockC, rockN;
-  void rocky(vec3 p, vec3 n, out vec3 col, out vec3 nor){ vec3 k = pow(abs(n), vec3(5.)); k /= k.x + k.y + k.z; col = vec3(0.); nor = n; vec3 dx = dFdx(p), dy = dFdy(p), t;
+  /* even: p before any bending, for how finely to read. Bent spacing costs many more samples */ void rocky(vec3 p, vec3 even, vec3 n, out vec3 col, out vec3 nor){ vec3 k = pow(abs(n), vec3(5.)); k /= k.x + k.y + k.z; col = vec3(0.); nor = n; vec3 dx = dFdx(even), dy = dFdy(even), t;
     if (k.x > .02) { col += textureGrad(rockC, p.zy, dx.zy, dy.zy).rgb * k.x; t = textureGrad(rockN, p.zy, dx.zy, dy.zy).xyz * 2. - 1.; nor += vec3(0., t.y, t.x) * k.x; }
     if (k.y > .02) { col += textureGrad(rockC, p.xz, dx.xz, dy.xz).rgb * k.y; t = textureGrad(rockN, p.xz, dx.xz, dy.xz).xyz * 2. - 1.; nor += vec3(t.x, 0., t.y) * k.y; }
     if (k.z > .02) { col += textureGrad(rockC, p.xy, dx.xy, dy.xy).rgb * k.z; t = textureGrad(rockN, p.xy, dx.xy, dy.xy).xyz * 2. - 1.; nor += vec3(t.x, t.y, 0.) * k.z; } nor = normalize(nor); }`;
@@ -25,7 +25,7 @@ export function rockMaterial(pic: (name: string, colour?: boolean) => THREE.Text
     Object.assign(s.uniforms, tiles, { seaLight });
     s.vertexShader = `varying float vUp; varying vec3 vAt, vWay;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz; vWay = normalize(mat3(instanceMatrix) * normal); vUp = position.y;');
     s.fragmentShader = `varying float vUp; varying vec3 vAt, vWay; vec3 rough; ${ROCK}${BRINE}\n${s.fragmentShader}`.replace('#include <color_fragment>', `
-      vec3 rc; rocky(vAt / 2.1, normalize(vWay), rc, rough); float g = dot(rc, vec3(.333)), mossy = smoothstep(-130., -230., vAt.x), wetR = smoothstep(.35, .02, vAt.y + .28 + (g - .25) * .5);
+      vec3 rc; rocky(vAt / 2.1, vAt / 2.1, normalize(vWay), rc, rough); float g = dot(rc, vec3(.333)), mossy = smoothstep(-130., -230., vAt.x), wetR = smoothstep(.35, .02, vAt.y + .28 + (g - .25) * .5);
       rc *= vColor.rgb; rc = mix(rc, vec3(.060, .090, .022) * (.4 + 3. * g), smoothstep(.75, .95, rough.y + (g - .28) * 1.1) * mix(.25, .95, mossy)); diffuseColor.rgb = rc * mix(1.15, .42, wetR);
       float sunk = smoothstep(540., 560., vAt.x) * smoothstep(.4, 1.3, -.28 - vAt.y); if (sunk > 0.) { // out at sea: crusts and weed on top, bare and dark at the foot
         float patchy = sin(vAt.x * 1.9 + sin(vAt.z * 2.3) * 1.4) * sin(vAt.z * 1.7 + sin(vAt.x * 1.3) * 1.6) * .5 + .5, lit = smoothstep(-.35, .85, rough.y + (g - .25) * 1.2); vec3 crust = mix(vec3(.20, .155, .075), mix(vec3(.085, .105, .040), vec3(.33, .235, .165), smoothstep(.62, .80, patchy)), smoothstep(.30, .50, patchy));
