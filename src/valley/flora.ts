@@ -46,7 +46,7 @@ function boughs(leaf: Shape, r: () => number, at: (t: number) => THREE.Vector3, 
   for (let i = 0; i < o.n; i++) {
     const q = ((i + 0.5) / o.n) ** 0.88, inner = i % 5 === 4 /* short ones hide the trunk */, yaw = i * GOLD + (r() - 0.5) * 0.5, y = lerp(o.from, o.to, q) + (r() - 0.5) * 0.012, tier = 0.86 + 0.2 * sin(q * 41 + yaw), l = (0.72 + o.reach * (1 - q) ** 0.8) * tier * (0.74 + r() * 0.42) * min(1, 0.55 + q * 5) * (inner ? 0.55 : 1), rise = (inner ? -0.45 : lerp(-0.12, 0.95, q ** 2.2)) + (r() - 0.5) * 0.22, drop = lerp(0.6, 0.25, q), roll = (r() - 0.5) * 0.8, gone = r() < o.gaps, light = lerp(0.85, 1.12, q);
     if (gone || (far && i % 2)) continue;
-    leaf.frond('spray', at(y), yaw, far ? rise - drop * 0.55 : rise, far ? 0 : drop, l, { segs: far ? 1 : 2, wide: (far ? 2.1 : 1.35) * (inner ? 1.4 : 1), fold: -0.65, shade: [(far ? 0.55 : 0.22) * light, 1.22 * light], heart: at(y - o.heart), soft: 0.5, roll, tint: o.tint });
+    leaf.frond('spray', at(y), yaw, far ? rise - drop * 0.55 : rise, far ? 0 : drop, l, { segs: far ? 1 : 2, wide: (far ? 2 : 1.35) * (inner ? 1.4 : 1), fold: -0.65, shade: [(far ? 0.55 : 0.22) * light, 1.22 * light], heart: at(y - o.heart), soft: 0.5, roll, tint: o.tint });
   }
 }
 /** A conifer's trunk through [height, radius] pairs, dark inside the crown, which starts at `crown`. Light shapes keep the foot, the crown's start and the tip. */
@@ -89,8 +89,8 @@ export const shapes: Record<string, (far: boolean, seed: number) => Look> = {
   spire(far, seed) { // redwood-like: drooping boughs in loose tiers. Seeds 11, 18, 25: full almost to the ground, a tall bare trunk, and an old one with a dead top
     const leaf = new Shape(), wood = new Shape(), r = random(seed), age = ((seed - 11) / 7) % 3, tall = 20, at = (t: number) => v(sin(t * 3 + seed) * 0.25 * t, tall * t - 0.3, 0), from = [0.11, 0.36, 0.24][age], to = [0.985, 0.985, 0.93][age];
     trunk(wood, at, far, [[0, 0.95], [0.02, 0.68], [0.05, 0.55], [0.13, 0.47], [from, lerp(0.47, 0.3, from)], [from + 0.12, 0.3], [0.7, 0.2], [0.93, 0.07], [1, 0.03]], from, { flute: 0.13, grain: 0.2, hue: [C(1.1, 0.95, 0.84), C(1.24, 0.93, 0.76), C(1.08, 1, 0.94)][age], moss: 5, seed });
-    boughs(leaf, r, at, far, { n: [176, 146, 144][age], from, to, reach: [3.5, 3.2, 3.7][age], gaps: [0.04, 0.12, 0.24][age], heart: 0.05 });
-    stubs(wood, r, at, 0.1, from + 0.06, far, 0.45); if (age === 2) stubs(wood, r, at, 0.9, 0.98, far, 0.1);
+    boughs(leaf, r, at, far, { n: [164, 136, 134][age], from, to, reach: [3.5, 3.2, 3.7][age], gaps: [0.04, 0.12, 0.24][age], heart: 0.05 });
+    stubs(wood, r, at, 0.13, from + 0.06, far, 0.45); if (age === 2) stubs(wood, r, at, 0.9, 0.98, far, 0.1);
     return { leaf, wood };
   },
   young(far, seed) { // a conifer of any kind in its first years: a bushy cone down to the ground
@@ -154,7 +154,7 @@ export function parting(m: THREE.MeshStandardMaterial, detailed: boolean) {
       { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (vGone > .004 && vGone > grain) discard; if (${detailed ? 'grain >= vStage - 1.' : 'vStage > 1. ? grain < vStage - 1. : grain >= vStage'}) discard; }`);
   }; return m;
 }
-const CELL = 26, /** metres across */ BLOCK = 130, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 55, spire: 55, young: 55, snag: 999, log: 999 };
+const CELL = 26, /** metres across */ BLOCK = 130, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 42, spire: 42, young: 42, snag: 999, log: 999 };
 /** Dresses one mesh for a change, or back. Meanwhile it has its own copy of the shape, which adds the patch's `soft`; all the rest of the time patches share one, as three.js goes over every shape in every frame (own ones for all cost about 0.5 ms). */
 function dress(o: THREE.InstancedMesh, soft?: THREE.InstancedBufferAttribute) {
   const u = o.userData; if (soft && !u.own) { const g = u.shape as THREE.BufferGeometry, own = (u.own = new THREE.BufferGeometry()); for (const [n, a] of Object.entries(g.attributes)) own.setAttribute(n, a); own.setIndex(g.index); own.setAttribute('soft', soft); own.boundingSphere = g.boundingSphere; }
@@ -204,7 +204,7 @@ export class Flora {
       const on = c.stage > 0 && (!mirror || (c.mirrored && !c.distant)), only = c.swap > 900, near = only || (c.stage > 1 && !mirror), far = !only && (mirror || c.stage < 2), soft = (c.tall && giving.value > 0) || (!mirror && c.stage % 1 > 0);
       for (const o of c.near) { o.visible = near && on; dress(o, soft ? c.soft : undefined); } for (const o of c.far) { o.visible = far && on; dress(o, soft ? c.soft : undefined); }
     }
-    for (const { cells, far } of this.blocks) { const whole = !(cells[0].tall && giving.value > 0) && cells.every((c) => c.stage === 1 && !(mirror && (!c.mirrored || c.distant))); for (const o of far) o.visible = whole; if (whole) for (const c of cells) for (const o of c.far) o.visible = false; }
+    for (const { cells, far } of this.blocks) { const whole = !(cells[0].tall && giving.value > 0) && cells.every((c) => (mirror ? c.stage > 0 && c.mirrored && !c.distant /* the mirror has light shapes only, near or far */ : c.stage === 1)); for (const o of far) o.visible = whole; if (whole) for (const c of cells) for (const o of c.far) o.visible = false; }
   }
   /** Puts every patch in the changing materials, or back, so that their programs too can be made before they are first needed. */
   wear(soft: boolean) { for (const c of this.cells) for (const o of [...c.near, ...c.far]) o.material = soft ? o.userData.soft : o.userData.plain; }

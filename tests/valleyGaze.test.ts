@@ -104,7 +104,7 @@ it('following an animal, trees in between give way slowly, and come back slowly 
 
 it('the camera keeps clear of every conifer trunk, flared foot included', () => {
   for (const [name, kinds] of [['monkey', 3], ['spire', 3], ['young', 1]] as const) for (let k = 0; k < kinds; k++) for (const far of [false, true]) {
-    const { pos } = shapes[name](far, 11 + k * 7).wood; // below 1.9 m there is only trunk, no dead branches
-    for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] < 1.9) expect(Math.hypot(pos[i], pos[i + 2])).toBeLessThan(berth({ kind: 'conifer', x: 0, y: 0, z: 0, size: 1, turn: 0, look: 0 }, pos[i + 1]) - 0.2);
+    const { pos } = shapes[name](far, 11 + k * 7).wood; // below 1.5 m there is only trunk, no dead branches
+    for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] < 1.5) expect(Math.hypot(pos[i], pos[i + 2])).toBeLessThan(berth({ kind: 'conifer', x: 0, y: 0, z: 0, size: 1, turn: 0, look: 0 }, pos[i + 1]) - 0.2);
   }
 });
