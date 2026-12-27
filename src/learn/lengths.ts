@@ -51,10 +51,10 @@ Rules:
 Return the options for each question you were given, in the same order.`;
 
 export interface NewOption { n: number; text: string; right: boolean }
-/** The new options in their stored places; null unless each number comes once and only the marked answer is judged right. */
-export function inPlace(it: Pick<Item, 'correctIndex'>, options: NewOption[]): string[] | null {
+/** The new texts in their options' stored places; null unless each number comes once and exactly the marked options are judged right. */
+export function inPlace(right: number[], count: number, options: NewOption[]): string[] | null {
   const sorted = [...options].sort((a, b) => a.n - b.n);
-  return sorted.every((o, k) => o.n === k + 1 && o.right === (k === it.correctIndex)) ? sorted.map((o) => o.text) : null;
+  return sorted.length === count && sorted.every((o, k) => o.n === k + 1 && o.right === right.includes(k)) ? sorted.map((o) => o.text) : null;
 }
 
 /** Applies a rewrite if it keeps the same four options and they now pass the length check; null otherwise. */
@@ -98,7 +98,7 @@ export async function evenOptions(moduleId: string): Promise<number | null> {
   const given = new Map((out.questions ?? []).map((q) => [q.n, q.options]));
   let n = 0;
   for (const [k, it] of todo.entries()) {
-    const next = applyEvenOptions(it, inPlace(it, given.get(k + 1) ?? []) ?? []);
+    const next = applyEvenOptions(it, inPlace([it.correctIndex], 4, given.get(k + 1) ?? []) ?? []);
     if (!next) continue;
     await d.put('items', next);
     n++;

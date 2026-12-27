@@ -565,6 +565,10 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   have like that are retired, and the Mac write-ahead run rewrites just their four options to a similar length (the
   question, the order and the right answer stay; a rewrite that moves the right answer is thrown away), then reactivates them; a rewrite that still fails stays retired,
   and so does a question whose ILO you've since removed.
+* **Marked answers and reasons are checked** (`src/learn/keys.ts`). Each Mac write-ahead run reads up to 200 multiple-choice
+  and select-all questions per module, ones you've answered first. Two readings answer without seeing the marked answer; if
+  both give the same different one, the question is retired. Reasons that don't fit their option are rewritten. The check never
+  moves options or changes which is marked right, and a question that is rewritten later is checked again.
 * **Marking like a tutor** (Haiku 5.5 first, about 0.02p; `src/engine/marking.ts`): judged on the science and the ILO,
   synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
   detailed tutor feedback in the same call. The marks, class and feedback show as soon as they're written; the

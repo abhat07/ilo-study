@@ -26,7 +26,9 @@ import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions, auditRubrics } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
 import { writeSiblings, writeVariants } from '../src/learn/variants';
+import { checkKeys } from '../src/learn/keys';
 import { evenOptions } from '../src/learn/lengths';
+import { repairOptions } from '../src/learn/repairOptions';
 import { writeHints } from '../src/learn/hints';
 import { daysToExam } from '../src/plan/deadline';
 import { examDate } from '../src/plan/store';
@@ -41,6 +43,8 @@ const EVIDENCE_PER_RUN = 6;
 const SIMPLE_PER_RUN = 20;
 /** Hints written for up to three batches per module each run. */
 const HINT_BATCHES = 3;
+/** batches of the answer and reason check per module per run (25 questions each) */
+const KEY_BATCHES = 8;
 
 export interface RunOptions {
   remote: Remote;
@@ -76,6 +80,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   };
   log('Fetching your synced data…');
   await syncOnce(remote, device);
+  await repairOptions(); // before the checks below, which would retire them
   const d = await db();
   const want = modules.map((m) => m.toLowerCase());
   const all = (await d.getAll('modules')).filter((m) => !want.length || want.includes(m.id.toLowerCase()) || want.includes(m.name.toLowerCase()));
@@ -267,6 +272,17 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         if (even) log(`${mod.name}: ${even} multiple-choice question${even === 1 ? '' : 's'} given options of similar length`);
         await syncOnce(remote, device);
       }
+      // choice questions: the marked answer read again without seeing it, and each reason checked against its option
+      let keysChecked = 0;
+      for (let k = 0; k < KEY_BATCHES; k++) {
+        const r = await unlessDeclined(`answer check for ${mod.name}`, () => checkKeys(mod.id), null);
+        if (!r?.checked) break;
+        keysChecked += r.checked;
+        for (const i of r.retired) log(`${mod.name}: retired, its marked answer looks wrong: "${i.prompt}"`);
+        if (r.reasons) log(`${mod.name}: reasons corrected on ${r.reasons} choice question${r.reasons === 1 ? '' : 's'}`);
+        await syncOnce(remote, device);
+      }
+      if (keysChecked) log(`${mod.name}: answers and reasons checked on ${keysChecked} choice question${keysChecked === 1 ? '' : 's'}`);
       // a lecture whose questions you've nearly all seen: a few more on its ILOs
       for (const L of await lowLectures(mod.id)) {
         const n = await unlessDeclined(`review questions for ${mod.name} · Lecture ${L.number}`, () => topUpPool(mod.id, 1, L.iloIds), 0);

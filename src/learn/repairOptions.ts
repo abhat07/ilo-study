@@ -26,6 +26,22 @@ const LOST: Record<string, string> = {
   it_aafadf45f1604b60: 'Gain-of-function MLO alleles are required',
 };
 
+/** Right answer marked, but reasons that never fitted: id -> how the old first reason starts, the new reasons */
+const REASONS: Record<string, [string, string[]]> = {
+  it_61a74299cb27458c: ['Correct: NGS is being used', [
+    'Correct: bisulfite turns unmethylated cytosine into uracil, which is read as T, while 5-methylcytosine is protected and still reads as C.',
+    'Wrong: this is the wrong way round. Methylated cytosines are the ones left unchanged.',
+    'Wrong: this describes digestion with methylation-sensitive restriction enzymes. Bisulfite changes bases and does not cut at CpG sites.',
+    'Wrong: this describes antibody methods such as MeDIP. Bisulfite sequencing works by changing the sequence that is read.',
+  ]],
+  it_ed8f6caf338c4a9f: ['Correct: the passage says', [
+    'Correct: a mutagen causes mutations. Aflatoxin, for example, binds DNA and can lead to a mutation at replication.',
+    'Wrong: this describes a DNA repair enzyme, which helps to prevent mutations.',
+    'Wrong: this describes an antibiotic such as penicillin, which acts on the bacterial cell wall and not on DNA.',
+    'Wrong: this describes DNA replication, a normal process in which mutations can arise.',
+  ]],
+};
+
 export async function repairOptions(): Promise<number> {
   const tx = (await db()).transaction('items', 'readwrite'); // one go, so an answer given meanwhile isn't overwritten
   let n = 0;
@@ -33,6 +49,12 @@ export async function repairOptions(): Promise<number> {
     const it = await tx.store.get(id);
     if (!it?.distractorWhy[0]?.startsWith(start)) continue;
     await tx.store.put({ ...it, distractorWhy: order.map((k) => it.distractorWhy[k]), correctIndex: right, answer: it.options[right], hint: undefined, editedAt: Date.now() });
+    n++;
+  }
+  for (const [id, [start, reasons]] of Object.entries(REASONS)) {
+    const it = await tx.store.get(id);
+    if (!it?.distractorWhy[0]?.startsWith(start)) continue;
+    await tx.store.put({ ...it, distractorWhy: reasons, editedAt: Date.now() });
     n++;
   }
   for (const [id, wrong] of Object.entries(LOST)) {

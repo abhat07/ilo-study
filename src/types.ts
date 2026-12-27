@@ -134,6 +134,8 @@ export interface Item {
   variantAt?: number;
   /** the write-ahead computer has checked it stands on its own (no lecture-only wording or missing context) */
   qualityChecked?: boolean;
+  /** choice questions: the fingerprint of the question, key and reasons the write-ahead computer last checked (learn/keys.ts) */
+  keyChecked?: string;
   /** the write-ahead computer has checked that each marking point is asked for */
   rubricChecked?: boolean;
   /** the write-ahead computer has checked that this question can be answered in words without drawing */
