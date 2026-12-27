@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { berth, Gaze, ROOM } from '../src/valley/gaze';
+import { shapes } from '../src/valley/flora';
 import { height, limits, plants, STOPS, WATER } from '../src/valley/world';
 
 it('a click finds the animal under the pointer when the browser is zoomed and offsetX is wrong', () => {
@@ -100,3 +101,10 @@ it('following an animal, trees in between give way slowly, and come back slowly 
   for (let i = 0; i < 180; i++) { g.step(1 / 60); expect(g.giving - was).toBeLessThan(0.02); expect(g.camera.position.y).toBeGreaterThan(0); was = g.giving; } expect(was).toBeCloseTo(1);
   const line = g.sight.clone(); key('w'); for (let i = 0; i < 60; i++) { g.step(1 / 60); expect(was - g.giving).toBeLessThan(0.02); was = g.giving; expect(g.giving).toBeGreaterThan(0); expect(g.sight.equals(line)).toBe(true); } for (let i = 0; i < 60; i++) g.step(1 / 60); expect(g.giving).toBe(0);
 }, 600_000);
+
+it('the camera keeps clear of every conifer trunk, flared foot included', () => {
+  for (const [name, kinds] of [['monkey', 3], ['spire', 3], ['young', 1]] as const) for (let k = 0; k < kinds; k++) for (const far of [false, true]) {
+    const { pos } = shapes[name](far, 11 + k * 7).wood; // below 1.9 m there is only trunk, no dead branches
+    for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] < 1.9) expect(Math.hypot(pos[i], pos[i + 2])).toBeLessThan(berth({ kind: 'conifer', x: 0, y: 0, z: 0, size: 1, turn: 0, look: 0 }, pos[i + 1]) - 0.2);
+  }
+});
