@@ -76,12 +76,41 @@ const scarp = (x: number, z: number) => { const e = behind(x, z); if (e < 0) ret
 /** Level ground, exactly y = 0, where animals walk: [x, z, half-width, half-depth]. */
 export const LEVEL: [number, number, number, number][] = [[-306, -72, 62, 42], [-383, -72, 20, 46], [-284, -92, 52, 46], [330, 84, 92, 66], [650, 62, 96, 30]];
 const uneven = (x: number, z: number) => { let e = 60; for (const [a, b, w, h] of LEVEL) e = min(e, hypot(max(0, abs(x - a) - w), max(0, abs(z - b) - h))); return smooth(2, 26, e + (noise(x * 0.06, z * 0.06) - 0.5) * 4 * smooth(3, 10, e)); };
-/** Mountains that shut the valley in on the south, west and north, higher than the camera can go, and run down to the shore at both ends. They begin just behind the last plants and stones, whose places were worked out from the ground's height. */
-export function range(x: number, z: number) {
+/** The mountains as they were when the trees along their foot were placed. Only that placing still uses it, so that no tree moves (`steep` in plants). */
+function mound(x: number, z: number) {
   const out = hypot(max(0, -566 - x), max(0, z - 232, -626 - z)); if (!out) return 0;
-  const sharp = (k: number, o: number) => 1 - abs(2 * noise(x * k + o, z * k + o) - 1), spur = sharp(0.015, 5), rib = sharp(0.037, 9), top = (74 + 62 * noise(x * 0.0085 + 2, z * 0.0085)) * lerp(1, 0.55, smooth(880, 1180, x)) * (z < -626 ? 0.72 : 1); // lower where the haze is thick, or they stand out white against the blue
+  const sharp = (k: number, o: number) => 1 - abs(2 * noise(x * k + o, z * k + o) - 1), spur = sharp(0.015, 5), rib = sharp(0.037, 9), top = crest(x, z);
   return smooth(0, 215, out + (76 * spur + 22 * rib - 38) * smooth(0, 60, out)) * top * (0.8 + 0.22 * spur + 0.1 * rib) * smooth(4, 75, sea(x, z));
 }
+const crest = (x: number, z: number) => (74 + 62 * noise(x * 0.0085 + 2, z * 0.0085)) * lerp(1, 0.55, smooth(880, 1180, x)) * (z < -626 ? 0.72 : 1); // lower where the haze is thick, or they stand out white against the blue
+/** Metres along the foot of the mountains, from the south-east round to the north-east, and metres out from it. */
+function foot(x: number, z: number): P { const a = max(0, -566 - x), b = max(0, z - 232), c = max(0, -626 - z), out = hypot(a, b + c); return [b ? -566 - 110 * atan2(a, b) + max(0, x + 566) : c ? -1597 - 110 * atan2(c, a) - max(0, x + 566) : -971 + z, out]; }
+/** The slope before anything has cut into it: ribs that run down it, two broken cliffs with a bench between, and beds that stand out as ledges. */
+function slope(x: number, z: number, u: number, out: number) {
+  const bend = u + (layered(x * 0.012 + 30, z * 0.012) - 0.43) * 70 * smooth(10, 80, out) + (noise(x * 0.06, z * 0.06 + 20) - 0.5) * 12 * smooth(5, 30, out);
+  const rib = (k: number, o: number, l: number) => 1 - Math.sqrt((2 * noise(bend * k + o, out * l + o) - 1) ** 2 + 0.003), big = rib(0.0135, 5, 0.004), mid = rib(0.036, 9, 0.009), small = rib(0.1, 3, 0.02);
+  const wild = (out + (62 * big + 26 * mid + 7 * small - 47) * smooth(4, 60, out)) / 215 + (noise(x * 0.011 + 60, z * 0.011) - 0.5) * 0.14 * smooth(0.1, 0.35, out / 215), t = z > 232 && x > -566 ? lerp(wild, min(wild, 0.255), smooth(0.24, 0.42, noise(x * 0.022, z * 0.03 + 7)) * smooth(104, 78, out)) : wild /* the cliffs stand back where the trees along the foot grow */, cliffs = smooth(0.26, 0.31, t) * smooth(0.46, 0.41, t) + smooth(0.62, 0.67, t) * smooth(0.88, 0.8, t);
+  const y = max(0, 0.19 * min(1, max(0, t) / 0.28) + 0.42 * clamp((t - 0.27) / 0.16, 0, 1) + 0.09 * clamp((t - 0.42) / 0.22, 0, 1) + 0.3 * clamp((t - 0.63) / 0.2, 0, 1)) * crest(x, z) * (0.84 + 0.2 * big + 0.1 * mid + 0.04 * small);
+  const bed = 12.5, at = (y + x * 0.13 - z * 0.07 + 5 * noise(x * 0.02, z * 0.02 + 5)) / bed, f = at - floor(at); return y + (bed * (smooth(0.2, 0.85, f) - f) * 0.55 - 10 * max(0, rib(0.062, 14, 0.012) - 0.62) / 0.38 + 5 * (rib(0.1, 27, 0.03) - 0.6)) * cliffs; // ledges, clefts and broken corners
+}
+/** Gullies, 60 to 130 m apart: where each comes out of the rock (metres along and out), and the height and reach of the fan of scree beneath it. In the south they keep to the gaps between the trees, as nothing grows where stones keep falling. */
+interface Gully { u: number; out: number; deep: number; high: number; reach: number }
+const GULLY = 95, gullies = new Map<number, Gully>();
+function gully(i: number): Gully {
+  let g = gullies.get(i); if (g) return g; const r = random(9000 + i), out = 62 + 34 * r(), deep = 13 + 9 * r(), look = [0.2, 0.35, 0.5, 0.65, 0.8].map((k) => { const u = (i + k) * GULLY; return { u, trees: u > -540 ? noise(u * 0.022, 265 * 0.03 + 7) : r() }; }), u = look.reduce((a, b) => (b.trees < a.trees ? b : a)).u;
+  const [x, z] = u > -566 ? [u, 232 + out] : u > -739 ? [-566 - out * sin((-566 - u) / 110), 232 + out * cos((-566 - u) / 110)] : u > -1597 ? [-566 - out, u + 971] : u > -1770 ? [-566 - out * cos((-1597 - u) / 110), -626 - out * sin((-1597 - u) / 110)] : [-2336 - u, -626 - out];
+  const high = clamp(slope(x, z, u, out) - deep * 0.5, 6, 40), reach = min(high / 0.52, out - 3); g = { u, out, deep, high: min(high, reach * 0.66), reach }; gullies.set(i, g); return g;
+}
+/** Mountains that shut the valley in on the south, west and north, higher than the camera can go, and run down to the shore at both ends. They begin just behind the last plants and stones, whose places were worked out from the ground's height. `scree`: 0 to 1, how much of the ground is fallen stone. */
+export function mountain(x: number, z: number): { y: number; scree: number } {
+  const [u, out] = foot(x, z); if (!out) return { y: 0, scree: 0 }; let y = slope(x, z, u, out), cut = 0, fan = 0;
+  for (let i = floor(u / GULLY) - 1, end = i + 3; i < end; i++) { const g = gully(i), way = g.u + (noise(out * 0.022, i * 7.3) - 0.5) * 46 * smooth(g.out, g.out + 45, out), up = out - g.out, off = abs(u - way);
+    if (up > -25) { const v = max(0, 1 - off / (11 + 0.11 * max(0, up))) ** 1.25 * smooth(-22, 12, up) * smooth(150, 100, out); cut = max(cut, v * g.deep); }
+    if (up < 14) { const d = hypot(u - g.u, up) / g.reach; if (d < 1) fan = max(fan, g.high * (1 - d) ** 1.12); } }
+  const floorY = y - cut, over = fan - floorY; y = over > 4 ? fan : over < -4 ? floorY : floorY + (over + 4) ** 2 / 16; // laid against the rock without a crease
+  const end = smooth(4, 75, sea(x, z)); return { y: y * end * smooth(0, 7, out), scree: max(smooth(-1.5, 1.5, over) * smooth(0.3, 2.5, fan), smooth(5, 11, cut) * smooth(125, 95, out) * 0.9) };
+}
+const range = (x: number, z: number) => mountain(x, z).y;
 export function height(x: number, z: number, s = spot(x, z)): number {
   const old = s.leave < 1 ? bend.height(x, z) : 0, wall = range(x, z); if (!s.leave) return old + wall;
   let y: number;
@@ -331,7 +360,7 @@ export function plants(): Plant[] {
     for (let i = 0; i < tries; i++) { const x = lerp(x0, x1, rnd()), z = lerp(z0, z1, rnd()); if (leave(x, z) < 0.5) continue; const s = spot(x, z); if (s.d < -1) continue;
       f(x, z, s, rnd, (kind, size, gap) => { if (!room(x, z, gap) || toAnimals(x, z) < 1 + REACH[kind] * size) return false; for (const [a, b, r] of marks) if (hypot(x - a, z - b) < r) return false; if (hard(x, z, kind === 'fern' ? 0.1 : 0.8) || toNests(x, z) < 0.5) return false; const p = { kind, x, y: height(x, z, s), z, size, turn: rnd() * PI * 2, look: rnd() }; out.push(p); add(p); return true; }); }
   };
-  const steep = (x: number, z: number) => abs(height(x + 1, z) - height(x - 1, z)) + abs(height(x, z + 1) - height(x, z - 1));
+  const was = (x: number, z: number) => height(x, z) - range(x, z) + mound(x, z), steep = (x: number, z: number) => abs(was(x + 1, z) - was(x - 1, z)) + abs(was(x, z + 1) - was(x, z - 1));
   // forest: tall trees close together round the clearing, a few giants, tree ferns under them, saplings, dead wood, then ferns on the floor
   const glade = (x: number, z: number) => { const w = (noise(x * 0.09, z * 0.09) - 0.5) * 9; return min(1, max(smooth(44, 34, abs(x + 306)) * smooth(26, 17, abs(z + 70)), smooth(52, 38, abs(x + 318)) * smooth(15, 7, abs(z + 6)), smooth(20, 14, abs(x + 314)) * smooth(-62, -56, z) * smooth(8, 2, z), smooth(1.12, 0.92, hypot((x + 388 + w) / 25, (z + 98) / 44)))); };
   place(105, 1500, [-400, -205, -200, 20], (x, z, s, r, put) => { if (s.d < 5 || behind(x, z) > -3 || r() < glade(x, z) * 1.4) return; put('conifer', 1.45 + r() * 0.6, 10); });
@@ -358,7 +387,7 @@ export function plants(): Plant[] {
   place(304, 90, [575, 800, 24, 100], (x, z, s, r, put) => { if (s.d > 2.5) put('log', 0.35 + r() * 0.65, 14); });
   place(305, 9000, [430, 620, -330, 10], (x, z, s, r, put) => { if (s.rock < 0.5 || steep(x, z) > 1.3 || s.d < 9) return; if (r() < 0.2 + 0.8 * drifts(x, z)) put('fern', 0.6 + r() * 0.8, 1.5); else if (r() < 0.05) put('conifer', 0.45 + r() * 0.5, 5); });
   const all = out.filter((p) => spared(p, REACH[p.kind] * p.size)), rnd = random(501); // last, so that nothing above moves: trees along the foot of the southern mountains
-  for (let i = 0; i < 2600; i++) { const x = lerp(-540, 900, rnd()), z = 236 + 75 * rnd() ** 1.5, size = 0.6 + rnd() * 0.75, turn = rnd() * PI * 2, pick = floor(rnd() * 19); if (rnd() > smooth(0.3, 0.6, noise(x * 0.022, z * 0.03 + 7)) || steep(x, z) > 2.8 || !room(x, z, 5.5)) continue; const p: Plant = { kind: 'conifer', x, y: height(x, z) - 0.4, z, size, turn, look: (39.5 + pick * 3 + (floor(x / 42) + 42) % 3) / 97 }; /* one shape to a patch, as each shape is drawn separately */ all.push(p); add(p); }
+  for (let i = 0; i < 2600; i++) { const x = lerp(-540, 900, rnd()), z = 236 + 75 * rnd() ** 1.5, size = 0.6 + rnd() * 0.75, turn = rnd() * PI * 2, pick = floor(rnd() * 19); if (rnd() > smooth(0.3, 0.6, noise(x * 0.022, z * 0.03 + 7)) || steep(x, z) > 2.8 || !room(x, z, 5.5)) continue; const p: Plant = { kind: 'conifer', x, y: min(height(x, z), height(x, z - size) + 0.3, height(x - size, z) + 0.3, height(x + size, z) + 0.3) - 0.4 /* no root in the air on the downhill side */, z, size, turn, look: (39.5 + pick * 3 + (floor(x / 42) + 42) % 3) / 97 }; /* one shape to a patch, as each shape is drawn separately */ all.push(p); add(p); }
   return (cache = all);
 }
 export { layered, noise, random, REACH, WATER, type P, type Place, type Plant };
