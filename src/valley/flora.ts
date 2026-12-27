@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { lerp } from './motion';
 import { layered, leave, plants, random, spot, type Plant } from './world';
 
-const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math;
+const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math, WHITE = new THREE.Color(1, 1, 1), MOSS = new THREE.Color(0.55, 0.95, 0.3);
 /** Where each picture sits on the sheet: left, bottom, width, height. Its stalk is on the left. Same numbers as leaves.py. */
 const SHEET = { fern: [0, 0.755, 1, 0.24], treefern: [0, 0.4775, 1, 0.265], cycad: [0, 0.2555, 1, 0.214], monkey: [0, 0.005, 0.46, 0.24], spray: [0.5, 0.005, 0.385, 0.24], tail1: [0.88, 0.098, 0.12, 0.052], tail2: [0.88, 0.152, 0.1, 0.052], tail3: [0.88, 0.044, 0.11, 0.052] } as const;
 type Pic = keyof typeof SHEET;
@@ -25,11 +25,11 @@ class Shape {
     }
   }
   /** A round, slightly uneven stem through points with given thickness. Bark repeats every metre. */
-  stem(pts: THREE.Vector3[], r: number[], sides: number, o: { rough?: number; tint?: (t: number) => number; flare?: number; seed?: number; cap?: boolean } = {}) {
+  stem(pts: THREE.Vector3[], r: number[], sides: number, o: { rough?: number; tint?: (t: number) => number; flare?: number; seed?: number; cap?: boolean; /** how deeply the foot is fluted, the same for any number of sides */ flute?: number; /** bark repeats up the trunk, each metre */ grain?: number; hue?: THREE.Color; /** metres up to which one side is mossy */ moss?: number } = {}) {
     const rnd = random(o.seed ?? 3), lobes = Array.from({ length: sides }, () => 1 + (rnd() - 0.5) * (o.rough ?? 0.15)); let row: number[] = [], run = 0;
     pts.forEach((p, i) => {
       const d = pts[min(i + 1, pts.length - 1)].clone().sub(pts[max(i - 1, 0)]).normalize(), s = new V3().crossVectors(d, Math.abs(d.y) > 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0)).normalize(), u = new V3().crossVectors(d, s), now: number[] = []; if (i) run += p.distanceTo(pts[i - 1]); const g = o.tint?.(i / (pts.length - 1)) ?? 1;
-      for (let k = 0; k <= sides; k++) { const a = (k / sides) * PI * 2, lobe = 1 + (lobes[k % sides] - 1) * (1 + (o.flare ?? 0) * max(0, 1 - i / 2)), n = s.clone().multiplyScalar(cos(a)).addScaledVector(u, sin(a)); now.push(this.point(p.clone().addScaledVector(n, r[i] * lobe), n, (k / sides) * max(1, Math.round(r[0] * 5)), run * 0.5, new THREE.Color(g, g, g), 0)); }
+      for (let k = 0; k <= sides; k++) { const a = (k / sides) * PI * 2, lobe = 1 + (lobes[k % sides] - 1) * (1 + (o.flare ?? 0) * max(0, 1 - i / 2)) + (o.flute ?? 0) * (sin(a * 5 + (o.seed ?? 0)) + 0.6 * sin(a * 8 + 1)) / (1 + run), green = o.moss ? max(0, cos(a)) * max(0, 1 - run / o.moss) : 0, shade = new THREE.Color(g, g, g).multiply(o.hue ?? WHITE).lerp(MOSS, green * 0.75), n = s.clone().multiplyScalar(cos(a)).addScaledVector(u, sin(a)); now.push(this.point(p.clone().addScaledVector(n, r[i] * lobe), n, (k / sides) * max(1, Math.round(r[0] * 5)), run * (o.grain ?? 0.5), shade, 0)); }
       if (i) for (let k = 0; k < sides; k++) this.idx.push(row[k], row[k + 1], now[k], row[k + 1], now[k + 1], now[k]); row = now;
       if (o.cap && i === pts.length - 1) { const c = this.point(p.clone().addScaledVector(d, r[i] * 0.3), d, 0.5, run * 0.5, new THREE.Color(g, g, g), 0); for (let k = 0; k < sides; k++) this.idx.push(now[k], now[k + 1], c); }
     });
@@ -40,6 +40,18 @@ const v = (x: number, y: number, z: number) => new V3(x, y, z), C = (r: number, 
 const DEAD = C(1.9, 0.72, 0.42), OLD = C(1.9, 1.05, 0.6);
 interface Look { leaf: Shape; wood: Shape }
 const GOLD = 2.39996;
+/** The boughs of a conifer, from one list for both shapes: the light one leaves out every other bough and draws the rest wider and straight, so the outline stays the same. */
+function boughs(leaf: Shape, r: () => number, at: (t: number) => THREE.Vector3, far: boolean, o: { n: number; from: number; to: number; reach: number; gaps: number; heart: number; tint?: THREE.Color }) {
+  for (let i = 0; i < o.n; i++) {
+    const q = ((i + 0.5) / o.n) ** 0.88, yaw = i * GOLD + (r() - 0.5) * 0.5, y = lerp(o.from, o.to, q) + (r() - 0.5) * 0.012, tier = 0.86 + 0.2 * sin(q * 41 + yaw), l = (0.5 + o.reach * (1 - q) ** 0.8) * tier * (0.74 + r() * 0.42) * min(1, 0.55 + q * 5), rise = lerp(-0.12, 0.95, q ** 2.2) + (r() - 0.5) * 0.22, drop = lerp(0.6, 0.25, q), roll = (r() - 0.5) * 0.8, gone = r() < o.gaps, light = lerp(0.85, 1.12, q);
+    if (gone || (far && i % 2)) continue;
+    leaf.frond('spray', at(y), yaw, far ? rise - drop * 0.55 : rise, far ? 0 : drop, l, { segs: far ? 1 : 2, wide: far ? 1.75 : 1.3, fold: -0.65, shade: [0.2 * light, 1.2 * light], heart: at(y - o.heart), soft: 0.5, roll, tint: o.tint });
+  }
+}
+/** Dead broken branches on the bare part of a trunk. `thick` is the trunk's radius there. */
+function stubs(wood: Shape, r: () => number, at: (t: number) => THREE.Vector3, from: number, to: number, far: boolean, thick: number) {
+  for (let i = 0; i < 12; i++) { const a = i * GOLD + r(), l = 0.35 + 1.5 * r() ** 2, b = at(lerp(from, to, (i + r()) / 12)).add(v(cos(a) * thick * 0.7, 0, sin(a) * thick * 0.7)), tip = b.clone().add(v(cos(a) * l, l * (r() - 0.55) * 0.6, sin(a) * l)); wood.stem([b, tip], [0.045, 0.012], far ? 2 : 3, { rough: 0, tint: () => 1.15 }); }
+}
 const shapes: Record<string, (far: boolean, seed: number) => Look> = {
   fern(far, seed) {
     const leaf = new Shape(), r = random(seed), n = far ? 7 : 13;
@@ -59,17 +71,26 @@ const shapes: Record<string, (far: boolean, seed: number) => Look> = {
     for (let i = 0; i < n; i++) { const q = i / n, old = i < (far ? 2 : 5); leaf.frond('cycad', top, i * GOLD + r() * 0.3, old ? 0.05 : lerp(0.3, 1.32, q) + (r() - 0.5) * 0.12, old ? 0.9 : 0.55 + r() * 0.45, 1.3 + r() * 0.35, { segs: far ? 2 : 5, fold: far ? 0 : 0.42, wide: far ? 1.25 : 1.1, tint: old ? OLD : undefined, shade: [0.38, 1.05], sag: 1.6 }); }
     return { leaf, wood };
   },
-  monkey(far, seed) { // monkey puzzle: bare trunk, flat umbrella of rope-like branches
-    const leaf = new Shape(), wood = new Shape(), r = random(seed), tall = 17, lean = (r() - 0.5) * 1.2, at = (t: number) => v(lean * t * t, tall * t - 0.3, lean * 0.4 * t), bare = 0.4 + r() * 0.12, rows = far ? 6 : 10;
-    wood.stem([0, 0.04, 0.3, 0.65, 1].map(at), [0.62, 0.42, 0.34, 0.25, 0.06], far ? 6 : 12, { rough: 0.22, flare: 1, tint: (t) => 0.95 - 0.35 * t, seed });
-    for (let j = 0; j < rows; j++) { const q = j / (rows - 1), y = lerp(bare, 0.985, q ** 0.8), n = far ? 6 : 8, long = lerp(2.6, 4.2, sin(min(1, q * 1.5) * PI * 0.5)) * (1 - 0.55 * max(0, q - 0.62) / 0.38), heart = at(y - 0.12);
-      for (let i = 0; i < n; i++) { if (q < 0.4 && r() < 0.45) continue; const yaw = (i / n) * PI * 2 + j * 0.7 + r() * 0.5, l = long * (0.82 + r() * 0.3), rise = lerp(-0.12, 0.5, q) + (r() - 0.5) * 0.15; for (let k = 0; k < 2; k++) leaf.frond('monkey', at(y), yaw + (k ? 0.12 : 0), rise, -0.55 * q - 0.18, l, { segs: far ? 1 : 3, wide: far ? 1.35 : 1.15, roll: k ? 1.25 : 0.1, shade: [0.4, 1.1], heart, soft: 0.55, sag: 1.6 }); } }
+  monkey(far, seed) { // monkey puzzle: bare trunk, then rope-like branches in rings. Seeds 11, 18, 25: a round crown, a flat old umbrella, and one with gaps
+    const leaf = new Shape(), wood = new Shape(), r = random(seed), age = ((seed - 11) / 7) % 3, tall = 17, lean = (r() - 0.5) * 1.2, at = (t: number) => v(lean * t * t, tall * t - 0.3, lean * 0.4 * t), bare = [0.34, 0.66, 0.5][age], rows = [11, 8, 9][age], reach = [3.3, 4.6, 3.9][age];
+    wood.stem([0, 0.025, 0.07, 0.3, 0.65, 1].map(at), [0.66, 0.47, 0.41, 0.34, 0.25, 0.05], far ? 6 : 12, { rough: 0, flute: 0.1, tint: (t) => 1.05 - 0.35 * t, hue: C(0.98, 1.02, 1.04), moss: 4, seed });
+    for (let j = 0; j < rows; j++) { const q = j / (rows - 1), y = lerp(bare, 0.985, q ** 0.85), n = 8, long = reach * (age === 1 ? lerp(1, 0.42, q ** 2.2) : lerp(0.8, 1, min(1, q * 4)) * lerp(1, 0.34, max(0, q - 0.25) / 0.75)), heart = at(y - 0.1);
+      for (let i = 0; i < n; i++) { const gone = r() < (age === 2 ? 0.3 : q < 0.25 ? 0.25 : 0.06), yaw = ((i + (j % 2) / 2) / n) * PI * 2 + (r() - 0.5) * 0.4, l = long * (0.8 + r() * 0.35), rise = lerp(-0.3, 0.85, q ** 1.4) + (r() - 0.5) * 0.16, curl = lerp(0.65, 0.1, q); if (gone || (far && (i + j) % 2)) continue;
+        for (let k = 0; k < 2; k++) leaf.frond('monkey', at(y), yaw + (k ? 0.12 : 0), rise + (far ? curl * 0.5 : 0), far ? 0 : -curl, l, { segs: far ? 1 : 3, wide: far ? 1.5 : 1.15, roll: k ? 1.25 : 0.1, shade: [0.26, 1.2], heart, soft: 0.55, sag: 1.6 }); } }
+    stubs(wood, r, at, 0.16, bare, far, 0.38);
     return { leaf, wood };
   },
-  spire(far, seed) { // redwood-like: a tall narrow cone of drooping sprays
-    const leaf = new Shape(), wood = new Shape(), r = random(seed), tall = 20, n = far ? 58 : 150, at = (t: number) => v(sin(t * 3 + seed) * 0.25 * t, tall * t - 0.3, 0);
-    wood.stem([0, 0.035, 0.3, 0.7, 1].map(at), [0.85, 0.52, 0.4, 0.2, 0.03], far ? 6 : 12, { rough: 0.3, flare: 1.6, tint: (t) => 1 - 0.45 * t, seed });
-    for (let i = 0; i < n; i++) { const q = ((i + 0.5) / n) ** 0.86, y = lerp(0.15, 0.99, q), l = (0.55 + 3.1 * (1 - q) ** 0.72) * (0.72 + r() * 0.45) * min(1, 0.6 + q * 4); leaf.frond('spray', at(y), i * GOLD, lerp(0.05, 0.75, q ** 2), lerp(0.75, 0.35, q), l, { segs: 2, wide: far ? 1.5 : 1.25, fold: far ? 0 : -0.3, shade: [0.32, 1.1], heart: at(y - 0.05), soft: 0.5, roll: (r() - 0.5) * 0.7 }); }
+  spire(far, seed) { // redwood-like: drooping boughs in loose tiers. Seeds 11, 18, 25: full almost to the ground, a tall bare trunk, and an old one with a dead top
+    const leaf = new Shape(), wood = new Shape(), r = random(seed), age = ((seed - 11) / 7) % 3, tall = 20, at = (t: number) => v(sin(t * 3 + seed) * 0.25 * t, tall * t - 0.3, 0), from = [0.11, 0.36, 0.24][age], to = [0.985, 0.985, 0.9][age];
+    wood.stem([0, 0.02, 0.05, 0.13, 0.4, 0.7, 1].map(at), [0.95, 0.68, 0.55, 0.47, 0.36, 0.2, 0.03], far ? 6 : 14, { rough: 0, flute: 0.13, grain: 0.2, tint: (t) => 1.1 - 0.4 * t, hue: [C(1.2, 0.93, 0.76), C(1.42, 0.9, 0.66), C(1.12, 1, 0.92)][age], moss: 5, seed });
+    boughs(leaf, r, at, far, { n: [140, 118, 112][age], from, to, reach: [3.5, 3.2, 3.7][age], gaps: [0.04, 0.12, 0.24][age], heart: 0.05 });
+    stubs(wood, r, at, 0.1, from + 0.06, far, 0.45); if (age === 2) stubs(wood, r, at, 0.86, 0.98, far, 0.14);
+    return { leaf, wood };
+  },
+  young(far, seed) { // a conifer of any kind in its first years: a bushy cone down to the ground
+    const leaf = new Shape(), wood = new Shape(), r = random(seed), at = (t: number) => v(sin(t * 4) * 0.2 * t, 15 * t - 0.3, 0);
+    wood.stem([0, 0.3, 1].map(at), [0.36, 0.24, 0.03], far ? 4 : 7, { tint: () => 0.8, seed });
+    boughs(leaf, r, at, far, { n: 84, from: 0.05, to: 0.985, reach: 4.6, gaps: 0.05, heart: 0.08, tint: C(1.12, 1.12, 0.9) });
     return { leaf, wood };
   },
   horsetail(far, seed) {
@@ -127,7 +148,7 @@ export function parting(m: THREE.MeshStandardMaterial, detailed: boolean) {
       { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (vGone > .004 && vGone > grain) discard; if (${detailed ? 'grain >= vStage - 1.' : 'vStage > 1. ? grain < vStage - 1. : grain >= vStage'}) discard; }`);
   }; return m;
 }
-const CELL = 26, /** metres across */ BLOCK = 130, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 55, spire: 55, snag: 999, log: 999 };
+const CELL = 26, /** metres across */ BLOCK = 130, SWITCH: Record<string, number> = { fern: 28, horsetail: 28, treefern: 40, cycad: 38, monkey: 55, spire: 55, young: 55, snag: 999, log: 999 };
 /** Dresses one mesh for a change, or back. Meanwhile it has its own copy of the shape, which adds the patch's `soft`; all the rest of the time patches share one, as three.js goes over every shape in every frame (own ones for all cost about 0.5 ms). */
 function dress(o: THREE.InstancedMesh, soft?: THREE.InstancedBufferAttribute) {
   const u = o.userData; if (soft && !u.own) { const g = u.shape as THREE.BufferGeometry, own = (u.own = new THREE.BufferGeometry()); for (const [n, a] of Object.entries(g.attributes)) own.setAttribute(n, a); own.setIndex(g.index); own.setAttribute('soft', soft); own.boundingSphere = g.boundingSphere; }
@@ -144,13 +165,13 @@ export class Flora {
   constructor(make: (relief: boolean, soft: boolean) => { leaf: THREE.MeshStandardMaterial; wood: THREE.MeshStandardMaterial }) {
     const mats = { close: [make(true, false), make(true, true)], away: [make(false, false), make(false, true)] };
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), sort = new Map<string, Plant[]>(), blocks = new Map<string, Cell[]>();
-    for (const p of plants()) { const name = p.kind === 'conifer' ? (p.look < 0.38 ? 'monkey' : 'spire') : p.kind, kinds = name === 'snag' || name === 'log' ? 1 : 3, size = leave(p.x, p.z) < 0.5 ? CELL : CELL * 1.6, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / size)},${Math.floor(p.z / size)},${size}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
+    for (const p of plants()) { const name = p.kind === 'conifer' ? (p.size < 0.45 ? 'young' : p.look < 0.38 ? 'monkey' : 'spire') : p.kind, kinds = name === 'snag' || name === 'log' || name === 'young' ? 1 : 3, size = leave(p.x, p.z) < 0.5 ? CELL : CELL * 1.6, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / size)},${Math.floor(p.z / size)},${size}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
     const made = new Map<string, { leaf?: THREE.BufferGeometry; wood?: THREE.BufferGeometry }>(), get = (name: string, k: string, far: boolean) => { const id = `${name}${k}${far}`; if (!made.has(id)) { const s = shapes[name](far, 11 + +k * 7); made.set(id, { leaf: s.leaf.idx.length ? s.leaf.build() : undefined, wood: s.wood.idx.length ? s.wood.build() : undefined }); } return made.get(id)!; };
     for (const [key, list] of sort) {
-      const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell: Cell = { at, near: [], far: [], swap: SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, stage: NaN, soft: new THREE.InstancedBufferAttribute(new Float32Array(2), 2, false, list.length) /* one value for the whole patch */, distant: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45), tall: list[0].x < (name === 'treefern' ? -235 : -30) && ['monkey', 'spire', 'treefern'].includes(name) /* between forest and bend the tree ferns are too low to be in the way */ };
+      const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell: Cell = { at, near: [], far: [], swap: SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, stage: NaN, soft: new THREE.InstancedBufferAttribute(new Float32Array(2), 2, false, list.length) /* one value for the whole patch */, distant: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45), tall: list[0].x < (name === 'treefern' ? -235 : -30) && ['monkey', 'spire', 'young', 'treefern'].includes(name) /* between forest and bend the tree ferns are too low to be in the way */ };
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
         const [plain, soft] = mats[far ? 'away' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
-        list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size, p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : name === 'log' && p.x < -150 ? C(l * 0.62, l * 0.92, l * 0.42) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
+        list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35), l, l * (0.95 - w * 0.2)) : name === 'log' && p.x < -150 ? C(l * 0.62, l * 0.92, l * 0.42) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
         mesh.computeBoundingSphere(); (far ? cell.far : cell.near).push(mesh); this.group.add(mesh);
       } }
       this.cells.push(cell); if (cell.far.length) { const id = [name, k, cell.tall, cell.mirrored, cell.small, Math.floor(at.x / BLOCK), Math.floor(at.z / BLOCK)].join(); if (!blocks.has(id)) blocks.set(id, []); blocks.get(id)!.push(cell); }

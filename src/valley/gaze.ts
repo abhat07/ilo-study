@@ -10,7 +10,7 @@ let tall: Map<string, Plant[]> | undefined; const BIN = 24;
 /** Tall plants within about 24 m or more: the whole valley has too many to go through each time. */
 function near(x: number, z: number) { if (!tall) { tall = new Map(); for (const p of plants()) if (TALL[p.kind]) { const k = `${Math.floor(p.x / BIN)},${Math.floor(p.z / BIN)}`; if (!tall.has(k)) tall.set(k, []); tall.get(k)!.push(p); } } const out: Plant[] = [], i = Math.floor(x / BIN), j = Math.floor(z / BIN); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) out.push(...(tall.get(`${i + a},${j + b}`) ?? [])); return out; }
 /** How near the camera comes to the middle of a trunk, from `y` metres up: its thickness there (`shapes` in flora.ts) and room for the picture's nearest corners. */
-export function berth(p: Plant, y: number) { const h = Math.max(0, y - p.y) / p.size, [foot, stem, tall] = p.kind === 'conifer' ? [1.05, 0.55, 20] : p.kind === 'treefern' ? [0.28, 0.22, 2.6] : p.kind === 'snag' ? [1.1, 0.55, 9] : [0, 0, 0]; return h > tall ? 0 : (h < 1.5 ? lerp(foot, stem, h / 1.5) : lerp(stem, 0.05, (h - 1.5) / (tall - 1.5))) * p.size + 0.5; }
+export function berth(p: Plant, y: number) { const h = Math.max(0, y - p.y) / p.size, [foot, stem, tall] = p.kind === 'conifer' ? [1.05, 0.55, 22] : p.kind === 'treefern' ? [0.28, 0.22, 2.6] : p.kind === 'snag' ? [1.1, 0.55, 9] : [0, 0, 0]; return h > tall ? 0 : (h < 1.5 ? lerp(foot, stem, h / 1.5) : lerp(stem, 0.05, (h - 1.5) / (tall - 1.5))) * p.size + 0.5; }
 const stuck = (x: number, z: number, y: number) => near(x, z).some((t) => Math.hypot(x - t.x, z - t.z) < berth(t, y) - 0.01);
 /** Moves `p` by x and z, sliding round trunks at the same pace. */
 export function slide(p: THREE.Vector3, x: number, z: number) {

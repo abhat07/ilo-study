@@ -61,19 +61,27 @@ def monkey(x0, y0, L, H):
         w = rope(b, (math.cos(a), s * math.sin(a), R.uniform(-.1, .12)), l, .0088, (.050, .100, .032), (.35, -s * .28, 0), .0062)
         if l > .09: c = w[len(w) // 2]; rope(c, (math.cos(a * .2), s * math.sin(a * .2), .05), l * .42, .0080, (.055, .110, .035), (.1, 0, 0), .0062)
 def spray(x0, y0, L, H):
-    """Flat drooping spray of short needles, as in redwoods."""
-    main = [v3(x0 + L * t, y0 + .010 * math.sin(3 * t), 0) for t in np.linspace(.01, .95, 30)]; stem(main, .0045, .001, (.13, .085, .05))
-    for i, t in enumerate(np.linspace(.07, .97, 27)):
-        s = 1 if i % 2 else -1; b = v3(x0 + L * t * .97, y0 + .010 * math.sin(3 * t), 0); a = math.radians(R.uniform(46, 62) * (1 - .35 * t)); l = max(.03, H * .5 * (1.03 - .75 * t ** 1.6) * min(1, .5 + t * 3) / max(.5, math.sin(a)) * R.uniform(.8, 1.)); d = v3(math.cos(a), s * math.sin(a), R.uniform(-.06, .10))
-        twig(b, d, l, 1)
-def twig(b, d, l, deep):
-    stem([b, b + d * l * .5, b + d * l], .0016, .0005, (.12, .10, .04), 4); m = int(l / .0030); g = np.array((.038, .082, .030)) * R.uniform(.8, 1.25)
-    for j in range(m):
-        q = (j + .5) / m
-        for s in (-1, 1):
-            a = math.radians(R.uniform(48, 64)); e = v3(d[0] * math.cos(a) - s * d[1] * math.sin(a), d[1] * math.cos(a) + s * d[0] * math.sin(a), R.uniform(-.1, .25)); leaf(b + d * l * q, e, UP, .0135 * (1 - .6 * q ** 3), .0027, g * (1 + .5 * q ** 2), .1, .2, 3, .5)
-        if deep and j % 9 == 5 and q < .8:
-            s = 1 if (j // 9) % 2 else -1; a = math.radians(44); twig(b + d * l * q, v3(d[0] * math.cos(a) - s * d[1] * math.sin(a), d[1] * math.cos(a) + s * d[0] * math.sin(a), .03), l * .42 * (1 - q * .6), 0)
+    """A conifer bough: a dark limb with separate feathery side sprays that sweep forward, and gaps between them."""
+    global R; keep, R = R, np.random.default_rng(11) # its own chance, so the other plants stay as they are when it changes
+    mid = lambda t: v3(x0 + L * t, y0 + .012 * math.sin(3.1 * t) - .004, -.006); stem([mid(t) for t in np.linspace(.005, .93, 30)], .0036, .0008, (.050, .034, .022))
+    for s in (-1, 1):
+        t = .05 if s > 0 else .085
+        while t < .93:
+            prof = min(1, .42 + t * 2.6) * (1 - .80 * max(0, t - .22) / .78) * R.choice([.62, .85, 1, 1.05], p=[.18, .27, .3, .25]); feather(mid(t), s, math.radians(R.uniform(50, 66) - 18 * t), max(.022, H * .68 * prof), R.uniform(-.004, .006)); t += R.uniform(.095, .150) * (1 - .35 * t)
+    feather(mid(.90), 1, .02, L * .10, .003); R = keep
+def feather(b, s, a, l, z):
+    """One side spray: it bends towards the tip of the bough and carries short twigs, longest near its foot."""
+    m = max(5, int(l / .0100)); bend = R.uniform(.35, .65); p, q = b.copy(), []
+    for i in range(m + 1): u = i / m; w = a - bend * u; q.append(p.copy()); p = p + v3(math.cos(w), s * math.sin(w), 0) * l / m
+    q = [k + v3(0, 0, z * min(1, i / 3)) for i, k in enumerate(q)]; stem(q, .0013, .0004, (.052, .040, .022), 4); g = np.array((.036, .080, .028)) * R.uniform(.78, 1.25)
+    for i in range(m):
+        d = q[i + 1] - q[i]; d /= np.linalg.norm(d); u = i / m; needles(q[i], d, l / m, g * (.75 + .7 * u), .0105 * (1 - .4 * u), z)
+        side = 1 if i % 2 else -1; c = math.radians(R.uniform(38, 50)); e = v3(d[0] * math.cos(c) - side * d[1] * math.sin(c), d[1] * math.cos(c) + side * d[0] * math.sin(c), 0); k = l * .24 * (1 - u) ** .8 * R.uniform(.6, 1.1)
+        if k > .008: stem([q[i], q[i] + e * k], .0008, .0003, (.050, .045, .022), 4); needles(q[i], e, k, g * (.85 + .7 * u), .0085, z + .002)
+def needles(b, d, l, g, long, z):
+    n = max(2, int(l / .0026))
+    for j in range(n):
+        for s in (-1, 1): a = math.radians(R.uniform(38, 58)); e = v3(d[0] * math.cos(a) - s * d[1] * math.sin(a), d[1] * math.cos(a) + s * d[0] * math.sin(a), R.uniform(-.05, .3)); leaf(b + d * l * (j + .5) / n + v3(0, 0, .002), e, UP, long * R.uniform(.75, 1.1), .0023, g * R.uniform(.8, 1.2) * (1 + .45 * j / n), .15, .2, 3, .5)
 def horsetail(x0, y0, L, H):
     for y, l in ((y0, 1.), (y0 + H * .27, .72), (y0 - H * .27, .84)):
         k = 13; stem([v3(x0 + L * l * t, y, 0) for t in np.linspace(.0, 1, 26)], .0036, .0012, (.10, .15, .05))
