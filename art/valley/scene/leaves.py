@@ -99,12 +99,20 @@ def needles(b, d, l, g, long, z):
     for j in range(n):
         for s in (-1, 1): a = math.radians(R.uniform(38, 58)); e = v3(d[0] * math.cos(a) - s * d[1] * math.sin(a), d[1] * math.cos(a) + s * d[0] * math.sin(a), R.uniform(-.05, .3)); leaf(b + d * l * (j + .5) / n + v3(0, 0, .002), e, UP, long * R.uniform(.75, 1.1), .0023, g * R.uniform(.8, 1.2) * (1 + .45 * j / n), .15, .2, 3, .5)
 def horsetail(x0, y0, L, H):
-    for y, l in ((y0, 1.), (y0 + H * .27, .72), (y0 - H * .27, .84)):
-        k = 13; stem([v3(x0 + L * l * t, y, 0) for t in np.linspace(.0, 1, 26)], .0036, .0012, (.10, .15, .05))
-        for i in range(1, k):
-            x = x0 + L * l * i / k; stem([v3(x - .0016, y, 0), v3(x + .0016, y, 0)], .0044, .0042, (.045, .04, .025))
-            for s in (-1, 1):
-                for w in range(5): a = math.radians(14 + w * 9 + R.normal(0, 3)); leaf(v3(x, y, .001 * w), v3(math.cos(a), s * math.sin(a), .1 * w), UP, H * .17 * (1.1 - .6 * i / k), .0016, (.075, .15, .042), -.2, .1, 4, .4)
+    """Three pictures: bare jointed stems of uneven height, slim or they look like bamboo (above and below), and between them one feathery stem with a whorl of thin branches at each joint."""
+    def bare(y, stems, r=.0021):
+        for off, l, lean, cone in stems:
+            at = lambda t: v3(x0 + L * l * t, y + off + lean * t ** 2, r); k = max(6, round(13 * l)); stem([at(t) for t in np.linspace(0, 1, 26)], r, r * .62, (.085, .155, .045), 10)
+            for i in range(1, k): # each joint: a black-toothed sheath above a pale ring
+                t = i / k; w = r * (1 - .38 * t); stem([at(t - .004), at(t + .012)], w * 1.12, w * 1.18, (.052, .056, .026), 10); stem([at(t - .012), at(t - .004)], w * 1.04, w * 1.08, (.135, .185, .070), 10)
+            if not cone: stem([at(1 - .002), at(1 + .030 / l)], r * .62, .0003, (.10, .10, .045), 10) # a pointed bud
+            if cone: stem([at(1 + q) for q in np.linspace(0, .080 / l, 7)], r * .6, r * .3, (.05, .04, .02), 10); [stem([at(1 + q), at(1 + q + .011 / l)], r * g, r * g * .9, (.135, .105, .050) if j % 2 else (.085, .068, .032), 10) for j, (q, g) in enumerate(zip(np.linspace(.01, .075, 6) / l, (.95, 1.25, 1.35, 1.25, .95, .55)))]
+    bare(y0 + H * .27, ((-.0165, .70, -.0025, False), (-.0085, .93, -.002, False), (.0005, .88, .005, True), (.0085, .62, .004, False), (.0160, .78, .002, False))); bare(y0 - H * .27, ((-.0165, .50, -.003, False), (-.0080, .82, -.005, False), (.0, .72, -.003, False), (.0080, .90, .002, True), (.0165, .66, .0025, False)))
+    l, k, y = .86, 12, y0; stem([v3(x0 + L * l * t, y, 0) for t in np.linspace(0, 1, 26)], .0026, .0010, (.10, .15, .05))
+    for i in range(1, k + 1):
+        x = x0 + L * l * i / k; stem([v3(x - .0012, y, 0), v3(x + .0012, y, 0)], .0032, .0030, (.045, .04, .025)) if i < k else None
+        for s in (-1, 1):
+            for w in range(4): a = math.radians(24 + w * 13 + R.normal(0, 3)); leaf(v3(x, y, .001 * w), v3(math.cos(a), s * math.sin(a), .1 * w), UP, H * .150 * min(1, .55 + i / 5) * (1.15 - .75 * i / k), .0021, (.075, .15, .042), -.35, .1, 5, .35)
 # the sheet is 1 x 1; keep in step with SHEET in src/valley/flora.ts
 bracken(.0, .875, 1, .235)
 fern(.0, .610, 1, .265, 46, (.050, .118, .026), .80, .12)

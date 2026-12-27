@@ -5,7 +5,7 @@ import { layered, leave, plants, random, spot, type Plant } from './world';
 
 const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math, WHITE = new THREE.Color(1, 1, 1), MOSS = new THREE.Color(0.55, 0.95, 0.3);
 /** Where each picture sits on the sheet: left, bottom, width, height. Its stalk is on the left. Same numbers as leaves.py. */
-const SHEET = { fern: [0, 0.755, 1, 0.24], treefern: [0, 0.4775, 1, 0.265], cycad: [0, 0.2555, 1, 0.214], monkey: [0, 0.005, 0.46, 0.24], spray: [0.5, 0.005, 0.385, 0.24], tail1: [0.88, 0.098, 0.12, 0.052], tail2: [0.88, 0.152, 0.1, 0.052], tail3: [0.88, 0.044, 0.11, 0.052] } as const;
+const SHEET = { fern: [0, 0.755, 1, 0.24], treefern: [0, 0.4775, 1, 0.265], cycad: [0, 0.2555, 1, 0.214], monkey: [0, 0.005, 0.46, 0.24], spray: [0.5, 0.005, 0.385, 0.24], tail1: [0.88, 0.103, 0.11, 0.044], tail2: [0.88, 0.1575, 0.114, 0.0425], tail3: [0.88, 0.048, 0.114, 0.045] } as const;
 type Pic = keyof typeof SHEET;
 /** Collects triangles. Colour carries soft shading; bend is how far the wind moves a point. */
 export class Shape {
@@ -13,7 +13,7 @@ export class Shape {
   point(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, c: THREE.Color, b: number) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.uv.push(u, v); this.col.push(c.r, c.g, c.b); this.bend.push(b); return this.pos.length / 3 - 1; }
   /** A leaf picture on a bent strip. `rise` is its angle at the stalk, `drop` how far it has curved down by the tip (radians), `fold` lifts its sides into a V, `roll` tips it over. */
   frond(pic: Pic, at: THREE.Vector3, yaw: number, rise: number, drop: number, long: number, o: { wide?: number; segs?: number; fold?: number; roll?: number; tint?: THREE.Color; shade?: [number, number]; soft?: number; heart?: THREE.Vector3; sag?: number } = {}) {
-    const [u0, v0, uw, vh] = SHEET[pic], segs = o.segs ?? 5, half = ((o.wide ?? 1) * long * vh) / uw / 2, side = new V3(sin(yaw), 0, cos(yaw)), p = at.clone(), across = (o.fold ?? 0) !== 0 ? 3 : 2, [s0, s1] = o.shade ?? [0.5, 1], tint = o.tint ?? new THREE.Color(1, 1, 1), trim = (t: number) => pic !== 'fern' ? 1 : t === 0 && segs > 3 ? 0.5 : min(1, 1.6 - 1.45 * t) /* the strip follows the frond's outline: clear picture costs as much to draw as leaf */; let row: number[] = [];
+    const [u0, v0, uw, vh] = SHEET[pic], segs = o.segs ?? 5, half = ((o.wide ?? 1) * long * vh) / uw / 2, side = new V3(sin(yaw), 0, cos(yaw)), p = at.clone(), across = (o.fold ?? 0) !== 0 ? 3 : 2, [s0, s1] = o.shade ?? [0.5, 1], tint = o.tint ?? new THREE.Color(1, 1, 1), trim = (t: number) => pic !== 'fern' ? 1 : t === 0 && segs > 3 ? 0.5 : min(1, 1.1 - 0.48 * t - 0.5 * t * t) /* the strip follows the frond's outline: clear picture costs as much to draw as leaf */; let row: number[] = [];
     for (let i = 0; i <= segs; i++) {
       const t = i / segs, a = rise - drop * t ** (o.sag ?? 1.25), d = new V3(cos(a) * cos(yaw), sin(a), -cos(a) * sin(yaw)); if (i) p.addScaledVector(d, long / segs);
       const up = new V3().crossVectors(side, d).normalize(), s = side.clone().applyAxisAngle(d, o.roll ?? 0), n = up.applyAxisAngle(d, o.roll ?? 0), c = tint.clone().multiplyScalar(lerp(s0, s1, min(1, t * 1.6))), now: number[] = [];
@@ -37,7 +37,7 @@ export class Shape {
   build() { const g = new THREE.BufferGeometry(), f = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); f('position', this.pos, 3); f('normal', this.nor, 3); f('uv', this.uv, 2); f('color', this.col, 3); f('bend', this.bend, 1); g.setIndex(this.idx); return g; }
 }
 const v = (x: number, y: number, z: number) => new V3(x, y, z), C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
-const DEAD = C(1.9, 0.72, 0.42), OLD = C(1.9, 1.05, 0.6), HUSK = C(1.7, 0.95, 0.75), RUSTY = C(1.38, 0.95, 0.6), FRESH = C(1.3, 1.2, 0.85);
+const DEAD = C(1.9, 0.72, 0.42), OLD = C(1.9, 1.05, 0.6), HUSK = C(1.7, 0.95, 0.75), STRAW = C(1.4, 0.98, 1.05), RUSTY = C(1.38, 0.95, 0.6), FRESH = C(1.3, 1.2, 0.85);
 /** How bronze a fern has turned, 0 to 1: whole drifts away from the water, and here and there a single plant. */
 const sere = (p: Plant) => { const lone = (p.look * 53) % 1 > 0.92 ? 0.7 : 0, drift = leave(p.x, p.z) < 0.5 ? 0 : smooth(0.46, 0.62, layered(p.x * 0.028 + 20, p.z * 0.036 + 7)) * smooth(5, 22, spot(p.x, p.z).d) * (0.35 + 0.65 * ((p.look * 29) % 1)); return max(lone, drift); };
 interface Look { leaf: Shape; wood: Shape }
@@ -63,12 +63,12 @@ function stubs(wood: Shape, r: () => number, at: (t: number) => THREE.Vector3, f
 export const shapes: Record<string, (far: boolean, seed: number) => Look> = {
   fern(far, seed) {
     // three ages: full grown, young with tips still curled, and old, sitting on a skirt of its own dead fronds
-    const leaf = new Shape(), r = random(seed), age = seed === 18 ? 'young' : seed === 25 ? 'old' : 'grown', n = far ? 6 : age === 'grown' ? 12 : 10, dead = far ? (age === 'old' ? 1 : 0) : { young: 0, grown: 2, old: 4 }[age];
+    const leaf = new Shape(), r = random(seed), age = seed === 18 ? 'young' : seed === 25 ? 'old' : 'grown', n = far ? 6 : age === 'grown' ? 11 : 10, dead = far ? (age === 'old' ? 1 : 0) : { young: 0, grown: 2, old: 4 }[age];
     for (let i = 0; i < n; i++) {
       const q = i / n, brown = i < dead, long = brown ? 0.8 + r() * 0.3 : (age === 'young' ? 0.7 : 0.95) + r() * 0.35 - 0.22 * q; // the newest stand in the middle and are shorter
-      leaf.frond('fern', v(0, 0.04, 0), i * GOLD + r() * 0.6, brown ? 0.3 - r() * 0.2 : lerp(age === 'young' ? 0.95 : 0.55, 1.35, q) + (r() - 0.5) * 0.25, brown ? 0.45 + r() * 0.3 : lerp(1.55, 0.95, q) + (r() - 0.5) * 0.4, long, { segs: far ? 2 : 4, fold: far ? 0 : 0.18, wide: (far ? 2.3 : 1.85) * (0.85 + r() * 0.3), tint: brown ? (i % 2 ? DEAD : HUSK) : age === 'young' ? FRESH : age === 'old' && i % 3 === 0 ? RUSTY : undefined, shade: brown ? [0.35, 0.85] : [0.28, 1.08], roll: (r() - 0.5) * 0.45 });
+      leaf.frond('fern', v(0, 0.04, 0), i * GOLD + r() * 0.6, brown ? 0.3 - r() * 0.2 : lerp(age === 'young' ? 0.95 : 0.55, 1.35, q) + (r() - 0.5) * 0.25, brown ? 0.45 + r() * 0.3 : lerp(1.55, 0.95, q) + (r() - 0.5) * 0.4, long, { segs: far ? 2 : 4, fold: far ? 0 : 0.18, wide: (far ? 2.05 : 1.75) * (0.85 + r() * 0.3), tint: brown ? (i % 2 ? DEAD : HUSK) : age === 'young' ? FRESH : age === 'old' && i % 3 === 0 ? RUSTY : undefined, shade: brown ? [0.35, 0.85] : [0.28, 1.08], roll: (r() - 0.5) * 0.45 });
     }
-    if (age === 'young' && !far) for (let i = 0; i < 4; i++) leaf.frond('fern', v(cos(i * GOLD) * 0.05, 0.03, sin(i * GOLD) * 0.05), i * GOLD + r(), 1.5, 5.2, 0.42 + r() * 0.22, { segs: 6, wide: 0.42, sag: 2.6, tint: FRESH, shade: [0.5, 1] }); // croziers
+    if (age === 'young' && !far) for (let i = 0; i < 3; i++) leaf.frond('fern', v(cos(i * GOLD) * 0.05, 0.03, sin(i * GOLD) * 0.05), i * GOLD + r(), 1.5, 5.2, 0.42 + r() * 0.22, { segs: 6, wide: 0.42, sag: 2.6, tint: FRESH, shade: [0.5, 1] }); // croziers
     return { leaf, wood: new Shape() };
   },
   treefern(far, seed) {
@@ -109,8 +109,11 @@ export const shapes: Record<string, (far: boolean, seed: number) => Look> = {
     return { leaf, wood };
   },
   horsetail(far, seed) {
-    const leaf = new Shape(), r = random(seed), n = far ? 10 : 26;
-    for (let i = 0; i < n; i++) { const a = r() * PI * 2, d = r() ** 0.5 * 0.5, pic = (['tail1', 'tail2', 'tail3'] as const)[i % 3], yaw = r() * PI, l = 0.75 + r() * 0.75; for (let k = 0; k < (far ? 1 : 2); k++) leaf.frond(pic, v(cos(a) * d, -0.05, sin(a) * d), yaw, PI / 2 - 0.05 - r() * 0.12, (r() - 0.35) * 0.35, l, { segs: far ? 1 : 3, wide: far ? 0.42 : 0.27, roll: k * PI / 2, shade: [0.4, 1.1], heart: v(0, -0.6, 0), soft: 0.6 }); }
+    const leaf = new Shape(), r = random(seed), all = 13;
+    for (let i = 0; i < all; i++) { // two in three are bare jointed stems, a few together in one picture; the rest are feathery; and last year's lean brown at the edge of the clump
+      const a = i * GOLD + r(), d = ((i + 0.5) / all) ** 0.5 * 0.52, old = i > all - 3, soft = i % 3 === 1, pic = soft ? 'tail1' : i % 2 ? 'tail2' : 'tail3', yaw = r() * PI, l = (soft ? 0.7 : 0.95) + r() * (soft ? 0.45 : 0.6), lean = (r() - 0.35) * 0.3, rise = old ? 0.75 + r() * 0.4 : PI / 2 - 0.05 - r() * 0.12, wide = soft ? 0.55 : 0.68;
+      if (!(far && i % 6 === 5)) for (let k = 0; k < (far ? 1 : 2); k++) leaf.frond(pic, v(cos(a) * d, -0.05, sin(a) * d), old ? a * -1 : yaw, rise, lean, l, { segs: far ? 1 : 2, wide: far ? wide * 1.75 : wide, roll: k * PI / 2, shade: [0.4, 1.1], tint: old ? STRAW : undefined, heart: v(0, -0.6, 0), soft: 0.6 });
+    }
     return { leaf, wood: new Shape() };
   },
   snag(_far, seed) { // a dead conifer standing on its roots, as in the user's wetland painting
