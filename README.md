@@ -563,7 +563,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   the model is told to write all four alike, and on the device a question whose longest option is noticeably longer
   than its shortest (over 25% and 8+ characters longer) is rejected, whichever option it is. Questions you already
   have like that are retired, and the Mac write-ahead run rewrites just their four options to a similar length (the
-  question, the order and the right answer stay), then reactivates them; a rewrite that still fails stays retired,
+  question, the order and the right answer stay; a rewrite that moves the right answer is thrown away), then reactivates them; a rewrite that still fails stays retired,
   and so does a question whose ILO you've since removed.
 * **Marking like a tutor** (Haiku 5.5 first, about 0.02p; `src/engine/marking.ts`): judged on the science and the ILO,
   synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
@@ -608,7 +608,7 @@ same day, and nothing is marked until you finish. A paper left unfinished at the
 stop after its exam. The first day (26 December 2026) had one mixed paper.
 
 * **Where the questions come from** (`src/learn/examStock.ts`). The write-ahead computer (subscription, no API cost) keeps about
-  40 unused ones per module, two days' worth, on lesson steps whose subtopic you've answered in lectures you've started, in the
+  40 unused ones per module, two days' worth, on lesson steps whose subtopic you've answered in lesson sections you've opened, in the
   style of the module's past papers and never with their content. Options are short, bare claims, and wrong ones are nearly true.
   A second reading answers each question without seeing the key, and one it disagrees with, or finds too easy, debatable, a repeat
   or a giveaway, is dropped. So a module with few lectures started runs out of new questions, and has no paper on some days. They

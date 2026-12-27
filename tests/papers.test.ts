@@ -183,7 +183,7 @@ describe('context questions for lessons written before they existed', () => {
 // ---- evidence cards, links between modules, unlocking, essay reminder, "for a first" feedback
 import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
-import { unlocked } from '../src/engine/session';
+import { unlocked } from '../src/learn/points';
 import { essayReady } from '../src/ui/EssayNudge';
 import type { LectureRow } from '../src/learn/overview';
 import { markFrom } from '../src/engine/marking';

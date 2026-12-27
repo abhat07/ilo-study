@@ -24,7 +24,10 @@ const SCHEMA = {
         type: 'object',
         properties: {
           n: { type: 'integer' },
-          options: { type: 'array', items: { type: 'string' } },
+          options: {
+            type: 'array',
+            items: { type: 'object', properties: { n: { type: 'integer' }, text: { type: 'string' }, right: { type: 'boolean' } }, required: ['n', 'text', 'right'], additionalProperties: false },
+          },
         },
         required: ['n', 'options'],
         additionalProperties: false,
@@ -41,10 +44,18 @@ ${QUESTION_QUALITY}
 
 Rules:
 - Change only the options. Keep the question exactly as it is.
-- Keep the same order and the same number of options (four). The right option stays in its place and each wrong option stays wrong for the same reason.
+- Return all four options, each with its own number n: text n rewrites option n and still makes option n's claim, so it stays right or wrong for the reason given beside it.
+- Then judge each text you wrote: right is true only if it correctly answers the question.
 - Make every option similar in length and detail: none may be more than 25% longer than the shortest, nor 8 or more characters longer. Add real content to a short option (a reason, a mechanism, a condition) and trim a long one without losing the science.
 - Never make one option the only one with a qualifier such as "only", "always", "never" or "all".
 Return the options for each question you were given, in the same order.`;
+
+export interface NewOption { n: number; text: string; right: boolean }
+/** The new options in their stored places; null unless each number comes once and only the marked answer is judged right. */
+export function inPlace(it: Pick<Item, 'correctIndex'>, options: NewOption[]): string[] | null {
+  const sorted = [...options].sort((a, b) => a.n - b.n);
+  return sorted.every((o, k) => o.n === k + 1 && o.right === (k === it.correctIndex)) ? sorted.map((o) => o.text) : null;
+}
 
 /** Applies a rewrite if it keeps the same four options and they now pass the length check; null otherwise. */
 export function applyEvenOptions(it: Item, options: string[]): Item | null {
@@ -74,11 +85,11 @@ export async function evenOptions(moduleId: string): Promise<number | null> {
     .filter((i) => i.status === 'retired' && i.type === 'mcq' && !i.paper && !orphan(i) && !SPOKEN.test(i.prompt) && uneven(i.options) && (i.flagReason === LENGTH_REASON || i.flagReason === OLD_REASON))
     .slice(0, LENGTH_BATCH);
   if (!todo.length) return null;
-  const out = await orSkip(callJSON<{ questions: { n: number; options: string[] }[] }>({
+  const out = await orSkip(callJSON<{ questions: { n: number; options: NewOption[] }[] }>({
     purpose: 'multiple choice option lengths',
     tier: 'BULK',
     system: LENGTH_SYSTEM,
-    user: todo.map((it, k) => `${k + 1}. ${it.prompt}\n   OPTIONS (the right one is ${it.correctIndex + 1}): ${it.options.map((o, j) => `${j + 1}) ${o}`).join(' | ')}`).join('\n\n'),
+    user: todo.map((it, k) => `${k + 1}. ${it.prompt}\n   OPTIONS (the right one is ${it.correctIndex + 1}): \n${it.options.map((o, j) => `   ${j + 1}) ${o} [${it.distractorWhy[j] ?? ''}]`).join('\n')}`).join('\n\n'),
     schema: SCHEMA,
     maxTokens: 8_000,
     expectedOutputTokens: 1000,
@@ -87,7 +98,7 @@ export async function evenOptions(moduleId: string): Promise<number | null> {
   const given = new Map((out.questions ?? []).map((q) => [q.n, q.options]));
   let n = 0;
   for (const [k, it] of todo.entries()) {
-    const next = applyEvenOptions(it, given.get(k + 1) ?? []);
+    const next = applyEvenOptions(it, inPlace(it, given.get(k + 1) ?? []) ?? []);
     if (!next) continue;
     await d.put('items', next);
     n++;

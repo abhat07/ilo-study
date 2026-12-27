@@ -9,7 +9,7 @@ it("the briefing counts the reviews left now, not this morning's goal or the com
   const d = await db(), now = Date.now();
   await d.put('modules', { id: 'M', short: 'GEN', name: 'Genetics', createdAt: 1, updatedAt: 1, iloStatus: 'confirmed' } as any);
   await d.put('lectures', { id: 'L', moduleId: 'M', title: 'L', iloIds: ['O'], fileIds: [], order: 1 } as any);
-  await d.put('sections', { id: 'L|O', moduleId: 'M', lectureId: 'L', iloId: 'O', order: 0, points: [], chunkIds: [], itemIds: [] } as any);
+  await d.put('sections', { id: 'L|O', moduleId: 'M', lectureId: 'L', iloId: 'O', order: 0, points: [], chunkIds: [], itemIds: [], seenAt: 1 } as any);
   for (const [id, due] of [['a', now - 1000], ['b', now - 1000], ['c', now + 9 * 86_400_000]] as const) await d.put('items', {
     id, moduleId: 'M', lectureId: 'L', sectionId: 'L|O', pointIndex: -1, iloIds: ['O'], type: 'cloze', level: 1, status: 'active', seenCount: 1, cacheKey: id, prompt: 'p', answer: 'a',
     source: { quote: '' }, options: [], rubric: [], card: { ...newCard(), reps: 2, state: 2, due: new Date(due), last_review: new Date(now - 4 * 86_400_000) },

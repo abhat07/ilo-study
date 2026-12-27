@@ -20,7 +20,7 @@ describe('exam questions for MCQ practice', () => {
     await d.put('files', { id: 'f', moduleId: 'M', name: 'a.pdf', kind: 'pdf', status: 'active' } as any);
     await d.put('chunks', { id: 'c', moduleId: 'M', fileId: 'f', fileName: 'a.pdf', locator: { kind: 'page', page: 1 }, text: PASSAGE, status: 'active', iloIds: ['I'], hash: 'h' } as any);
     await d.put('lectures', { id: 'L', moduleId: 'M', number: 1, title: 'PCR', fileIds: ['f'], iloIds: ['I'] } as any);
-    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'I', points: Array.from({ length: 6 }, (_, k) => ({ text: 'step ' + k, label: 'l' + k, chunkId: 'c' })), itemIds: [] } as any);
+    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'I', points: Array.from({ length: 6 }, (_, k) => ({ text: 'step ' + k, label: 'l' + k, chunkId: 'c' })), itemIds: [], readTo: 1 } as any);
     await d.put('items', { id: 'seen', moduleId: 'M', iloIds: ['I'], type: 'cloze', status: 'active', seenCount: 1, sectionId: 'S', pointIndex: 0, cacheKey: 'learn|S', card: newCard(), options: [], prompt: 'p' } as any);
   });
   afterEach(() => { setBackend(undefined as any); vi.restoreAllMocks(); });
@@ -46,6 +46,7 @@ describe('exam questions for MCQ practice', () => {
   it("writes nothing on a lecture you haven't started, though review has touched its subtopic", async () => {
     const d = await db(), seen = (await d.get('items', 'seen'))!;
     await d.put('items', { ...seen, sectionId: undefined, pointIndex: undefined, point: 'st_S_0' });
+    await d.put('sections', { ...(await d.get('sections', 'S'))!, readTo: undefined });
     const ask = vi.fn(async () => ({ questions: [] }));
     setBackend(ask);
     expect(await writeExamStock('M')).toBe(0);

@@ -24,6 +24,7 @@ import { confetti, ModContext, themeFor, themeStyle, toast } from './ui/fun';
 import { mapModule, scrubRemovedFiles } from './ingest/pipeline';
 import { retireBadQuestions } from './engine/generate';
 import { dropDrawings } from './learn/diagrams';
+import { repairOptions } from './learn/repairOptions';
 import { mendGaps } from './learn/sections';
 import { relinkSplit } from './learn/split';
 import { applyTheme, settings } from './settings';
@@ -46,6 +47,7 @@ void scrubRemovedFiles().finally(startAutoSync);
 void ensureModules()
   .then(async (mods) => { for (const mod of mods) await dropDrawings(mod.id); })
   .then(retireBadQuestions)
+  .then(repairOptions)
   .then(mendGaps)
   .then(relinkSplit)
   .catch(console.warn);

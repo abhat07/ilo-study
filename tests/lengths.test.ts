@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEvenOptions } from '../src/learn/lengths';
+import { applyEvenOptions, inPlace } from '../src/learn/lengths';
 import type { Item } from '../src/types';
 
 const item = (over: Partial<Item> = {}) =>
@@ -28,4 +28,11 @@ describe('applyEvenOptions', () => {
     expect(applyEvenOptions(item(), ['It survives heat', 'It copies DNA', 'It needs primers'])).toBeNull();
     expect(applyEvenOptions(item(), ['It survives heat', 'It survives heat', 'It needs primers', 'It proofreads'])).toBeNull();
   });
+});
+
+describe('inPlace', () => {
+  const opt = (n: number, right = false) => ({ n, text: 'o' + n, right });
+  it('puts options back in their stored places', () => expect(inPlace({ correctIndex: 1 }, [opt(2, true), opt(1), opt(4), opt(3)])).toEqual(['o1', 'o2', 'o3', 'o4']));
+  it('refuses a rewrite whose right option has moved', () => expect(inPlace({ correctIndex: 1 }, [opt(1, true), opt(2), opt(3), opt(4)])).toBeNull());
+  it('refuses missing or repeated numbers', () => expect(inPlace({ correctIndex: 0 }, [opt(1, true), opt(1), opt(3), opt(4)])).toBeNull());
 });

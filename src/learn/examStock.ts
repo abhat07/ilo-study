@@ -19,7 +19,7 @@ import { normalise, quoteInPassage } from '../ingest/text';
 import { styleGuide } from '../papers/store';
 import { moduleAims } from '../plan/store';
 import type { Chunk, Item, Lecture, LearnSection } from '../types';
-import { pointOf, stepKey } from './points';
+import { homeOf, openedSections, pointOf, stepKey } from './points';
 import { lectureMaterial, materialText } from './sections';
 
 /** Unused questions kept ready per module: two days' papers. */
@@ -96,11 +96,11 @@ export function examProblem(q: ExamOut, passage: string): string | null {
 }
 
 interface Step { s: LearnSection; k: number }
-/** Lesson steps whose subtopic you've answered, by lecture. Only lectures you've started: review can touch a later one's subtopic early, and papers skip those (covered()). */
+/** Lesson steps whose subtopic you've answered, by lecture. Only in lesson sections you've opened: papers skip the rest (reviewable()). */
 export function reachedSteps(sections: LearnSection[], items: Item[]): Map<string, Step[]> {
   const reached = reachedPoints(items), out = new Map<string, Step[]>();
-  const begun = new Set(items.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId)), started = new Set(sections.filter((s) => begun.has(s.id)).map((s) => s.lectureId));
-  for (const s of sections) if (started.has(s.lectureId)) s.points.forEach((p, k) => {
+  const opened = openedSections(sections);
+  for (const s of sections) if (opened.has(s.id)) s.points.forEach((p, k) => {
     if (!p.repeatOf && reached.has(pointOf({ id: '', point: stepKey(s.id, k) }))) out.set(s.lectureId, [...(out.get(s.lectureId) ?? []), { s, k }]);
   });
   return out;
@@ -160,9 +160,9 @@ async function writeBatch(L: Lecture, steps: Step[], had: Item[]): Promise<Item[
 /** Tops up a module's unused stock, the lecture with the fewest for its size first. Returns how many were added. */
 export async function writeExamStock(moduleId: string): Promise<number> {
   const [lectures, sections, items, past] = await Promise.all([byModule('lectures', moduleId), byModule('sections', moduleId), byModule('items', moduleId), papers()]);
-  const steps = reachedSteps(sections, items), used = new Set(past.flatMap((x) => x.p.ids)), dry = new Set<string>();
+  const steps = reachedSteps(sections, items), used = new Set(past.flatMap((x) => x.p.ids)), dry = new Set<string>(), opened = openedSections(sections);
   const had = items.filter((i) => i.status === 'exam'), before = had.length;
-  const unused = () => had.filter((i) => !used.has(i.id) && steps.has(i.lectureId!)).length;
+  const unused = () => had.filter((i) => !used.has(i.id) && steps.has(i.lectureId!) && opened.has(homeOf(i)!)).length;
   const share = (l: Lecture) => had.filter((i) => i.lectureId === l.id).length / steps.get(l.id)!.length;
   for (let b = 0; b < BATCHES && unused() < EXAM_STOCK; b++) {
     const L = lectures.filter((l) => steps.has(l.id) && !dry.has(l.id)).sort((x, y) => share(x) - share(y) || x.number - y.number)[0];

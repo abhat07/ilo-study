@@ -11,7 +11,7 @@ import { settings } from '../settings';
 import { daysToExam } from '../plan/deadline';
 import { examDate } from '../plan/store';
 import { loadTarget } from '../plan/target';
-import { SESSION_TARGET_MS, askable, endSession, nextItem, reviewLeft, startSession, startedSections, unlocked, type SessionCtx, type SessionSummary } from '../engine/session';
+import { SESSION_TARGET_MS, askable, endSession, nextItem, reviewLeft, startSession, type SessionCtx, type SessionSummary } from '../engine/session';
 import { Bar, Spinner, TopBar, go } from './common';
 import { syncNow } from '../sync/sync';
 import { confetti, toast } from './fun';
@@ -87,9 +87,8 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
       void startMilestones();
       startXp.current = gameRef.current.xp;
       // recap: only this lecture's questions you have already met
-      const started = await startedSections();
       const inCovered = await reviewable();
-      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && (i.seenCount > 0 || (!!i.sectionId && inCovered(i))) /* a lesson's held-back written questions are first asked in review, recap included */ : review ? inCovered : (i) => unlocked(i, started) && inCovered(i), review);
+      const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && (i.seenCount > 0 || (!!i.sectionId && inCovered(i))) /* a lesson's held-back written questions are first asked in review, recap included */ : inCovered, review);
       ctxRef.current = ctx;
       const today = review ? (await loadTarget())?.modules.find((m) => m.id === moduleId) : undefined;
       if (today?.toDo && today.toDo < (today.dueNow ?? 0)) ctx.limit = today.toDo; // its part of the day, while another exam comes first

@@ -126,12 +126,18 @@ export const unlocked = (i: Item, started: Set<string>) => {
   return i.needs.every((id) => begun.has(iloOf(id)));
 };
 
-/** What review may ask, for every module, from what's stored: covered(), minus lesson questions you haven't reached yet (a lesson's held-back written ones are reached once their step is read and their subtopic answered), ones still waiting on other lessons, and modules whose exam is over. */
+/** Lesson sections you've opened (read a step of). Not answered: review and older papers could reach a section's questions before its lesson. */
+export const openedSections = (sections: LearnSection[]) => new Set(sections.filter((s) => s.seenAt || readToOf(s) > 0).map((s) => s.id));
+/** The lesson section a question belongs to, inside the lesson or joined to one of its steps. */
+export const homeOf = (i: Item) => i.sectionId ?? (i.point?.startsWith('st_') ? i.point.slice(3, i.point.lastIndexOf('_')) : undefined);
+
+/** What review may ask, for every module, from what's stored: covered(), minus questions on a lesson section you haven't opened, lesson questions you haven't reached yet (a lesson's held-back written ones are reached once their step is read and their subtopic answered), ones still waiting on other lessons, and modules whose exam is over. */
 export async function reviewable(): Promise<(i: Item) => boolean> {
   const d = await db();
   const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
-  const started = new Set(items.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!));
-  const ok = covered(sections, lectures, started);
+  const started = openedSections(sections), stored = new Set(sections.map((s) => s.id));
+  const inLecture = covered(sections, lectures, started);
+  const ok = (i: Item) => { const home = homeOf(i); return inLecture(i) && (!home || !stored.has(home) || started.has(home)); };
   // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
   const reached = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
   const held = new Set<string>();

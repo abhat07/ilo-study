@@ -5,7 +5,7 @@ import { __resetDbForTests, db } from '../src/db';
 import { mockRespond } from '../src/ai/mock';
 import { setBackend, type JsonCall } from '../src/ai/client';
 import { newCard } from '../src/engine/scheduler';
-import { unlocked } from '../src/engine/session';
+import { unlocked } from '../src/learn/points';
 import { foldRepeats } from '../src/learn/dedupe';
 import { buildLectures } from '../src/learn/lectures';
 import { evenOptions } from '../src/learn/lengths';

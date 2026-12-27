@@ -59,14 +59,6 @@ export async function masteryMap(moduleId: string): Promise<Record<string, numbe
   return out;
 }
 
-/** Lesson sections you've started (answered at least one of their questions), across all modules. */
-export async function startedSections(): Promise<Set<string>> {
-  const all = await (await db()).getAll('items');
-  return new Set(all.filter((i) => i.sectionId && i.seenCount > 0).map((i) => i.sectionId!));
-}
-
-export { unlocked } from '../learn/points';
-
 export async function startSession(moduleId: string, filter?: (i: Item) => boolean, review = false): Promise<SessionCtx> {
   await joinSubtopics(moduleId); // questions that arrived since
   const record: SessionRecord = { id: uid('se_'), moduleId, startedAt: Date.now(), attemptIds: [], masteryBefore: await masteryMap(moduleId) };

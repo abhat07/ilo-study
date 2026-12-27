@@ -57,6 +57,16 @@ describe('quality check of older questions', () => {
   });
 });
 
+it("the check never swaps a choice question's options or answer", async () => {
+  (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests();
+  const d = await db();
+  await d.put('items', item({ id: 'm', type: 'mcq', options: ['right', 'x', 'y', 'z'], answer: 'right' }));
+  setBackend(async () => ({ questions: [{ n: 1, action: 'fix', prompt: 'New?', answer: 'x', accepted_answers: [], options: ['x', 'right', 'y', 'z'] }] }));
+  expect(await auditQuestions('M')).toBe(1);
+  expect(await d.get('items', 'm')).toMatchObject({ prompt: 'New?', options: ['right', 'x', 'y', 'z'], answer: 'right' });
+  setBackend(undefined as any);
+});
+
 describe('marking point check', () => {
   beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
   afterEach(() => setBackend(undefined as any));

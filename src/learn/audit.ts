@@ -28,9 +28,8 @@ const SCHEMA = {
           prompt: { type: 'string' },
           answer: { type: 'string' },
           accepted_answers: { type: 'array', items: { type: 'string' } },
-          options: { type: 'array', items: { type: 'string' } },
         },
-        required: ['n', 'action', 'prompt', 'answer', 'accepted_answers', 'options'],
+        required: ['n', 'action', 'prompt', 'answer', 'accepted_answers'],
         additionalProperties: false,
       },
     },
@@ -44,7 +43,7 @@ export const AUDIT_SYSTEM = `You check exam-practice questions for a second-year
 ${QUESTION_QUALITY}
 
 Return only questions that mention the passage, lecture, lecturer or a slide; copy spoken phrasing; leave out context the answer depends on; or test the lecturer's own words, metaphors or examples rather than the science.
-- action "fix": rewrite it so it stands on its own and tests the same science, adding the context it needs from the SOURCE. Keep the same type. For a cloze, the prompt keeps exactly one "____" and its answer must fit with only one scientifically correct answer. Give prompt; answer and accepted_answers only if they change (else "" and []); options only if they change, in the same order and number (else []).
+- action "fix": rewrite it so it stands on its own and tests the same science, adding the context it needs from the SOURCE. Keep the same type. For a cloze, the prompt keeps exactly one "____" and its answer must fit with only one scientifically correct answer. Give prompt; answer and accepted_answers only if they change (else "" and []). A question's options can't be changed: fix its prompt only if every option still fits it and stays right or wrong, else retire it.
 - action "retire": it can't be saved, e.g. it only tests the lecturer's wording or an aside (prompt "", answer "", [] for the rest).
 Most questions are fine; return questions: [] when none break the rules.`;
 
@@ -116,7 +115,7 @@ export async function auditRubrics(moduleId: string): Promise<number | null> {
 export async function auditQuestions(moduleId: string): Promise<number | null> {
   const todo = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && !i.paper && !i.qualityChecked).slice(0, AUDIT_BATCH);
   if (!todo.length) return null;
-  const out = await orSkip(callJSON<{ questions: { n: number; action: 'fix' | 'retire'; prompt: string; answer: string; accepted_answers: string[]; options: string[] }[] }>({
+  const out = await orSkip(callJSON<{ questions: { n: number; action: 'fix' | 'retire'; prompt: string; answer: string; accepted_answers: string[] }[] }>({
     purpose: 'question audit',
     tier: 'BULK',
     system: AUDIT_SYSTEM,
@@ -140,9 +139,8 @@ export async function auditQuestions(moduleId: string): Promise<number | null> {
         ...next,
         hint: undefined,
         prompt: q.prompt.trim(),
-        ...(q.answer.trim() ? { answer: q.answer.trim() } : {}),
+        ...(q.answer.trim() && !it.options.length ? { answer: q.answer.trim() } : {}),
         ...(q.accepted_answers.length ? { acceptedAnswers: q.accepted_answers } : {}),
-        ...(q.options.length === it.options.length && q.options.length ? { options: q.options } : {}),
       };
       n++;
     }

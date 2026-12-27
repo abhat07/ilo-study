@@ -202,7 +202,7 @@ describe('the exam is a hard deadline', () => {
   it('once the exam is over, the module is no longer reviewed or planned', async () => {
     const d = await db();
     await d.put('lectures', { id: 'L', moduleId: 'M', iloIds: ['O1'] } as any);
-    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'O1', points: [], itemIds: [] } as any);
+    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'O1', points: [], itemIds: [], seenAt: 1 } as any);
     const q = item({ id: 'q', sectionId: 'S', lectureId: 'L', pointIndex: 0, seenCount: 1 });
     await d.put('items', q);
     await setExamDate('M', iso(0));
