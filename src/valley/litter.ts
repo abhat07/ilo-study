@@ -1,9 +1,9 @@
 // What lies loose on the forest floor: shed sprays, dead fronds, twigs, cones, fallen branches, and the roots round the big trunks. Scenery only: not in plants(), so animals and the camera take no notice of it.
 import * as THREE from 'three';
 import { Shape } from './flora';
-import { height, leave, plants, random, spot, toAnimals, toHerds, toNests, type Plant } from './world';
+import { height, layered, leave, plants, random, spot, toAnimals, toHerds, toNests, type Plant } from './world';
 
-const V3 = THREE.Vector3, { cos, sin, PI, hypot, floor, max, min } = Math, GOLD = 2.39996;
+const V3 = THREE.Vector3, { abs, cos, sin, PI, hypot, floor, max, min } = Math, GOLD = 2.39996;
 const v = (x: number, y: number, z: number) => new V3(x, y, z), C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const RUST = C(5.2, 0.95, 0.75), DRY = C(3.4, 1.05, 0.9), WOOD = C(1.25, 1.05, 0.86), DARK = C(1.2, 0.92, 0.72);
 /** Metres from the camera at which each kind has shrunk to nothing, and how far it spreads from its middle at size 1. */
@@ -54,6 +54,7 @@ export class Strewn {
     }
     for (const p of near) if (p.kind === 'fern') { const a = r() * PI * 2, d = 0.4 + r() * 0.7; put('fronds', p.x + cos(a) * d, p.z + sin(a) * d, 0.4 + r() * 0.35); } // last year's fronds, lying in the fern drifts
     for (const p of near) if (p.kind === 'horsetail') { const q = (p.look * 37) % 1, a = r() * PI * 2, d = 0.3 + r() * 0.8, at = [p.x + cos(a) * d, p.z + sin(a) * d] as const; if (q < 0.42) put('stalks', ...at, 0.8 + r() * 0.6, 0.15); else if (q < 0.5) put('branch', ...at, 0.6 + r() * 0.5, 0.3); else if (q < 0.58) put('fronds', ...at, 0.5 + r() * 0.4, 0.3); }
+    for (let n = 0; n < 26; n++) { const x = (i + r()) * CELL, z = (j + r()) * CELL, s = spot(x, z), drift = (at: number) => abs(s.d - at + (layered(x * 0.2, z * 0.2) - 0.5) * 2.5) < 0.7; if (s.leave < 0.5 && s.soft > 0.5 && (drift(3.6) || drift(7.2))) put(r() < 0.25 ? 'branch' : 'twigs', x, z, 0.6 + r() * 0.6); } // left by the river where it last stood high
     return out;
   }
 }

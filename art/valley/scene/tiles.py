@@ -53,15 +53,20 @@ def cracks(res, cells, width):
     for a, b in p:
         dx = np.abs(X - a) % 1; dy = np.abs(Y - b) % 1; d = np.hypot(np.minimum(dx, 1 - dx), np.minimum(dy, 1 - dy)); near = d < d1; d2 = np.where(near, d1, np.minimum(d2, d)); d1 = np.where(near, d, d1)
     return np.clip((d2 - d1) / width, 0, 1)
+def plates(res, cells, wobble, seed):
+    """Dried plates: how far each point is from its plate's edge, in metres."""
+    r = np.random.default_rng(seed); m = int(cells ** .5); a, b = np.meshgrid(np.arange(m), np.arange(m)); p = (np.c_[a.ravel(), b.ravel()] + .5 + r.uniform(-.48, .48, (m * m, 2))) / m; g = (np.arange(res) + .5) / res; X, Y = np.meshgrid(g, g); w = fbm(res, 6, 3, 1., seed) * wobble; X, Y = X + w, Y + np.roll(w, res // 3, 0)
+    D = np.stack([np.stack([(X - q[0] + .5) % 1 - .5, (Y - q[1] + .5) % 1 - .5], -1) for q in p]).astype(np.float32); d = (D ** 2).sum(-1); near = d.argmin(0)[None]; N0 = np.take_along_axis(D, near[..., None], 0); gap = np.sqrt(((D - N0) ** 2).sum(-1)); e = (d - np.take_along_axis(d, near, 0)) / (2 * gap + 1e-9); e[gap < 1e-6] = 9; return e.min(0) * S0
 N = 560; big, mid, fine = fbm(N, 2, 4, .7, 1), fbm(N, 7, 5, .4, 2), fbm(N, 40, 4, .1, 3); mixc = lambda a, b, t: np.array(a) * (1 - t[..., None]) + np.array(b) * t[..., None]; u = lambda q: np.clip(q * .9 + .5, 0, 1)
 if NAME == 'mud':
-    k = cracks(N, 95, .017); open_ = np.clip(u(big) * 1.8 - .55, 0, 1); edge = 1 - (1 - k) * open_; H = .016 * big + .010 * mid + .0035 * fine + .013 * (edge ** .5 - 1) + .003 * edge * np.clip(1 - k, 0, 1)
-    bed(H, mixc((.150, .108, .070), (.265, .205, .140), u(mid * .7 + big * .5)) * (.42 + .58 * edge[..., None]) * (1 + .22 * fine[..., None])); G = [(.24, .21, .17), (.17, .15, .13), (.30, .25, .19), (.20, .13, .09)]
-    for _ in range(520): stone(.004 + .016 * R.random() ** 4, G)
-    for _ in range(9): stone(R.uniform(.02, .04), G, .55)
-    for _ in range(330): strip(lie(R.uniform(.02, .06), .2, 3, .001), .0026, (.20, .12, .055))
-    for _ in range(26): strip(lie(R.uniform(.08, .32), .5, 7, .001), R.uniform(.004, .010), (.15, .105, .065))
-    for _ in range(5): dead_frond(R.uniform(.25, .42), (.20, .115, .045), .002)
+    # dried in plates: wide cracks round big plates, hairlines across them, edges curled up a little. The app fades the cracks out in places, so they cover most of the tile
+    e, e2 = plates(N, 110, .035, 5), plates(N, 480, .025, 9); k, k2 = np.clip(e / (.0085 * (1 + .5 * mid)), 0, 1), np.clip(e2 / .0055, 0, 1); open_ = np.clip(u(big) * 2.2 - .35, 0, 1); hair = open_ * np.clip(u(mid) * 2.4 - .8, 0, 1) * .6; edge = (1 - (1 - k) * open_) * (1 - (1 - k2) * hair); plate = np.clip(e / .045, 0, 1)
+    H = .012 * big + .007 * mid + .0040 * fine + .021 * (edge ** .5 - 1) + .006 * open_ * (1 - plate) ** 2 * k
+    bed(H, mixc((.172, .124, .080), (.262, .202, .138), u(mid * .7 + big * .4)) * (.25 + .75 * edge[..., None]) * (1 + .20 * fine[..., None]) * (1 + .16 * (open_ * (1 - plate) * k)[..., None])); G = [(.24, .21, .17), (.17, .15, .13), (.30, .25, .19), (.20, .13, .09)]
+    for _ in range(420): stone(.003 + .013 * R.random() ** 4, G)
+    for _ in range(5): stone(R.uniform(.018, .03), G, .55)
+    for _ in range(240): strip(lie(R.uniform(.02, .06), .2, 3, .001), .0026, (.20, .12, .055))
+    for _ in range(18): strip(lie(R.uniform(.08, .32), .5, 7, .001), R.uniform(.004, .009), (.15, .105, .065))
 elif NAME == 'litter': # a thick bed of shed conifer sprays, rust-red when fresh and grey-brown when old, with dark gaps, twigs and cones
     H = .034 * big + .014 * mid + .004 * fine; bed(H, mixc((.030, .020, .013), (.085, .052, .030), u(mid)) * (1 + .3 * fine[..., None]))
     FRESH, OLD = [(.34, .125, .050), (.29, .100, .042), (.38, .165, .070), (.25, .090, .040)], [(.17, .095, .050), (.13, .075, .042), (.21, .135, .075), (.10, .060, .036)]
