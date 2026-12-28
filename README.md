@@ -409,7 +409,8 @@ got right; your prediction against the answer; and how sure you felt against how
 * **Evidence cards** (`src/learn/evidence.ts`): mark schemes reward named experimental evidence. The write-ahead
   computer picks the 2–6 key experiments of each lecture with a lesson (6 lectures per run, subscription) and each
   becomes a card tagged "🔬 evidence to cite", asked one way or the other: "What did <experiment> show, and how was
-  it done?" or "What experimental evidence supports <idea>?". Its quote is checked against the lecture.
+  it done?" or "What experimental evidence supports <idea>?". Its quote is checked against the lecture. The Mac run
+  then splits its marking points into one fact each and drops any the question doesn't ask for (`auditRubrics`).
 * **Fresh data on review** (`src/learn/variants.ts`): once you get a data, calculation or new-scenario question right,
   the computer (subscription) writes a new version testing the same idea with different numbers, data or context. It
   replaces the old one in review, keeping its answers and schedule, so review can't be passed from memory of the numbers.

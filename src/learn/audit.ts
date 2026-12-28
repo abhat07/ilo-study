@@ -5,7 +5,8 @@
  * on its own with the context it needs; one that can't be saved is retired. Its answers so far still count.
  * Every question looked at is marked, so each is checked once. Past-paper questions are left as they are.
  * A second check (auditRubrics) drops marking points the question never asks for. The cheap model only suggests; the
- * stronger one must agree to each, and a question that would lose over half its points is left alone.
+ * stronger one must agree to each, and a question that would lose over half its points is left alone. An evidence card's
+ * points are first split into one sentence each, so the marker has no bundle of facts to split up itself.
  */
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
@@ -72,11 +73,18 @@ A first check suggested removing the points listed under SUGGESTED. It is often 
 const rubricBlock = (it: Item, n: number) =>
   `${n}. QUESTION: ${it.prompt}${it.data ? `\nDATA: ${dataText(it.data)}` : ''}${it.guide ? `\nGUIDE: ${it.guide}` : ''}\nMODEL ANSWER: ${it.answer}\nMARKING POINTS:\n${it.rubric.map((p, k) => `${k + 1}. ${p.point} (${p.marks})`).join('\n')}`;
 
+/** An evidence card's "What was done" and "What it found and showed" points, one sentence each (not split after an initial: T. H. Morgan). */
+export const splitEvidence = (rubric: Item['rubric']): Item['rubric'] => rubric.flatMap((r) => {
+  const [, head, text] = /^(What was done: |What it found and showed: )(.+)$/s.exec(r.point) ?? [];
+  return text ? text.split(/(?<!\b[A-Z]\.)(?<=[.?!])\s+(?=[A-Z0-9'"])/).map((s) => ({ ...r, point: head + s })) : [r];
+});
+
 /** Drop marking points a written question never asks for. Returns how many questions changed (null: none left to check). */
 export async function auditRubrics(moduleId: string): Promise<number | null> {
   const items = await byModule('items', moduleId);
-  const todo = items.filter((i) => i.status === 'active' && i.type === 'short' && !i.paper && !i.evidence && i.rubric.length > 0 && !i.rubricChecked)
-    .sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0) || Number(!!a.sectionId) - Number(!!b.sectionId)).slice(0, AUDIT_BATCH);
+  const todo = items.filter((i) => i.status === 'active' && i.type === 'short' && !i.paper && i.rubric.length > 0 && !i.rubricChecked)
+    .sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0) || Number(!!a.sectionId) - Number(!!b.sectionId)).slice(0, AUDIT_BATCH)
+    .map((i) => (i.evidence ? { ...i, rubric: splitEvidence(i.rubric) } : i));
   if (!todo.length) return null;
   const out = await orSkip(callJSON<{ questions: { n: number; drop: number[] }[] }>({
     purpose: 'marking point check', tier: 'BULK', system: RUBRIC_AUDIT_SYSTEM,

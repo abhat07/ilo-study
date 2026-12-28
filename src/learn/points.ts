@@ -78,7 +78,7 @@ export function cardAfter(it: Item, members: Item[], byItem: Map<string, Attempt
 }
 
 /** A group's card, from every answer that counts to any of its questions (a lone question: its own answers). */
-function groupCard(members: Item[], byItem: Map<string, Attempt[]>): Item['card'] {
+export function groupCard(members: Item[], byItem: Map<string, Attempt[]>): Item['card'] {
   const hist = scheduleHistory(members, byItem);
   const from = Math.min(...members.map((m) => m.createdAt)); // not the time now: every sync would see a change and upload again
   return hist.length ? replayCard(hist, from, members.some((m) => m.core)) : newCard(new Date(from));

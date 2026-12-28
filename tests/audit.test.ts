@@ -129,20 +129,27 @@ describe('marking point check', () => {
     }
   });
 
-  it('leaves paper, evidence and non-short items untouched and checks answered items first', async () => {
+  it('splits an evidence card into one fact per point before checking them', async () => {
+    const d = await db();
+    await d.put('items', item({ id: 'a', type: 'short', evidence: true, rubric: pts('Names the right evidence: Smith et al. (2001) X. Y', 'What was done: T. H. Morgan crossed E. coli hosts. Colonies were counted.', 'What it found and showed: It worked. Linear DNA would not amplify.') }));
+    checks([5], [{ point: 5, asked_by: '', remove: true }]);
+    expect(await auditRubrics('M')).toBe(1);
+    expect(await points()).toEqual(['Names the right evidence: Smith et al. (2001) X. Y', 'What was done: T. H. Morgan crossed E. coli hosts.', 'What was done: Colonies were counted.', 'What it found and showed: It worked.']);
+    expect(await auditRubrics('M')).toBeNull();
+  });
+
+  it('leaves paper and non-short items untouched and checks answered items first', async () => {
     const d = await db();
     const points = [{ point: 'State the result', marks: 1 }];
     await d.put('items', item({ id: 'a-new', type: 'short', prompt: 'NEW question', seenCount: 0, rubric: points }));
     await d.put('items', item({ id: 'answered', type: 'short', prompt: 'ANSWERED question', seenCount: 2, rubric: points }));
     await d.put('items', item({ id: 'paper', type: 'short', paper: { id: 'p', label: 'GEN', figs: [] }, rubric: points }));
-    await d.put('items', item({ id: 'evidence', type: 'short', evidence: true, rubric: points }));
     await d.put('items', item({ id: 'mcq', type: 'mcq', rubric: points }));
     let firstQuestion = '';
     setBackend(async (request: any) => { firstQuestion = request.user; return { questions: [] }; });
     expect(await auditRubrics('M')).toBe(0);
     expect(firstQuestion.indexOf('QUESTION: ANSWERED question')).toBeLessThan(firstQuestion.indexOf('QUESTION: NEW question'));
     expect((await d.get('items', 'paper'))!.rubricChecked).toBeUndefined();
-    expect((await d.get('items', 'evidence'))!.rubricChecked).toBeUndefined();
     expect((await d.get('items', 'mcq'))!.rubricChecked).toBeUndefined();
   });
 });

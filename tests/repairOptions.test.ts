@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
 import { db } from '../src/db';
+import { newCard } from '../src/engine/scheduler';
 import { repairOptions } from '../src/learn/repairOptions';
 
 it('puts mixed-up reasons and the right answer back once, and retires the lost ones', async () => {
@@ -15,5 +16,31 @@ it('puts mixed-up reasons and the right answer back once, and retires the lost o
   expect(fixed).toMatchObject({ correctIndex: 0, answer: 'unknown flank', seenCount: 4 });
   expect(fixed!.distractorWhy.map((w) => w.slice(0, 7))).toEqual(['Correct', 'Wrong: ', 'c', 'd']);
   expect((await d.get('items', 'it_aafadf45f1604b60'))!.status).toBe('retired');
+  expect(await repairOptions()).toBe(0);
+});
+
+it('marks the answers given while the options were mixed up again, and rebuilds the schedule', async () => {
+  const d = await db(), id = 'it_963d888ade1b4d16', at = Date.UTC(2026, 11, 25, 20);
+  const card = { ...newCard(new Date(at)), due: new Date(2027, 5, 1), reps: 5 };
+  const q = { id, moduleId: 'M2', iloIds: [], type: 'mcq', status: 'active', createdAt: at - 1e6, seenCount: 2, options: ['background', 'primers', 'c', 'd'], correctIndex: 0, distractorWhy: ['Correct: x', 'Wrong: y', '', ''], card };
+  await d.put('items', q as any);
+  const answer = (k: string, response: string, score: number, more = {}) => d.put('attempts', { id: k, itemId: id, moduleId: 'M2', iloIds: [], at: at + (more as any).retry * 1000 || at, response, score, confidence: 4, mark: { by: 'auto', score }, ...more } as any);
+  await answer('a', 'background', 0);
+  await answer('b', 'primers', 1, { retry: true });
+  await answer('c', 'an older wording', 1, { retry: true });
+  expect(await repairOptions()).toBe(3); // two marks and one schedule
+  expect(await d.get('attempts', 'a')).toMatchObject({ score: 1, mark: { score: 1, reasoning: 'Correct: x' }, markedAt: expect.any(Number) });
+  expect((await d.get('attempts', 'b'))!.score).toBe(0);
+  expect((await d.get('attempts', 'c'))!.score).toBe(1);
+  const fixed = (await d.get('items', id))!;
+  expect(fixed.card.reps).toBe(1);
+  expect(+fixed.card.due).toBeLessThan(+card.due);
+  expect(await repairOptions()).toBe(0);
+  // marks that arrived by sync, with the old schedule still here
+  await d.put('items', { ...fixed, card });
+  expect(await repairOptions()).toBe(1);
+  // answered since: the live schedule stands
+  await answer('later', 'background', 1, { at: Date.UTC(2027, 0, 3) });
+  await d.put('items', { ...fixed, card });
   expect(await repairOptions()).toBe(0);
 });

@@ -4,6 +4,11 @@
  * and these were the broken ones. The options stay put; the reasons and the right answer move to match them.
  */
 import { db, notifyChange } from '../db';
+import { capToExam } from '../engine/scheduler';
+import { markMcq } from '../engine/session';
+import { examDate } from '../plan/store';
+import type { Attempt } from '../types';
+import { groupCard, pointOf } from './points';
 
 /** id -> how its first reason starts while still broken, which stored reason belongs to each option, the right option */
 const MIXED: Record<string, [string, number[], number]> = {
@@ -64,6 +69,48 @@ export async function repairOptions(): Promise<number> {
     n++;
   }
   await tx.done;
+  n += await remarkMixed();
   if (n) notifyChange();
+  return n;
+}
+
+/** Answers were marked against the wrong option on these until the repair above. */
+const MISMARKED = ['it_b30bd850ad994644', 'it_331c49c2fe1844fd', 'it_963d888ade1b4d16', 'it_18f7672f451a4653'];
+const REPAIRED = Date.UTC(2026, 11, 28);
+
+/**
+ * Marks those answers again and rebuilds their points' schedules. A sync brings the new marks but not the schedule, so a
+ * device that got the marks that way still rebuilds, unless the point has been answered since the repair.
+ */
+async function remarkMixed(): Promise<number> {
+  const d = await db();
+  const found = (await Promise.all(MISMARKED.map((id) => d.get('items', id)))).filter((i) => !!i);
+  const exams = new Map<string, string>();
+  for (const { moduleId } of found) exams.set(moduleId, await examDate(moduleId)); // read before the transaction opens
+  const tx = d.transaction(['items', 'attempts'], 'readwrite');
+  const items = tx.objectStore('items'), attempts = tx.objectStore('attempts');
+  let n = 0;
+  for (const { id, moduleId } of found) {
+    const it = (await items.get(id))!, byItem = new Map<string, Attempt[]>();
+    let remarked = false;
+    for (let a of await attempts.index('byModule').getAll(moduleId)) {
+      if (a.elaboration) continue;
+      const pick = a.itemId === id ? it.options.indexOf(a.response) : -1; // -1 too when the options have been reworded since
+      const mark = pick >= 0 ? markMcq(it, pick) : a.mark;
+      if (mark.score !== a.score) {
+        a = { ...a, score: mark.score, mark, markedAt: Date.now() };
+        await attempts.put(a);
+        remarked = true;
+        n++;
+      }
+      byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
+    }
+    const members = (await items.index('byModule').getAll(moduleId)).filter((i) => pointOf(i) === pointOf(it));
+    const last = Math.max(0, ...members.flatMap((m) => (byItem.get(m.id) ?? []).map((a) => a.at)));
+    if (!last || (!remarked && last >= REPAIRED)) continue;
+    const card = capToExam(groupCard(members, byItem), exams.get(moduleId)!, pointOf(it));
+    for (const m of members) if (+new Date(m.card.due) !== +new Date(card.due) || m.card.reps !== card.reps) { await items.put({ ...m, card }); n++; }
+  }
+  await tx.done;
   return n;
 }
