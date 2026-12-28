@@ -10,7 +10,7 @@ const near = (chain: [number, number, number][], [x, z]: P) => Math.min(...chain
 const visits = (route: number | undefined, wet: (p: P) => boolean) => VISITS.some((v, i) => v.route === route && WAYS[i].out.some((p) => height(...p) < WATER && wet(p)));
 const inland = (p: P) => p[0] < 500, riverside = (p: P) => near(RIVER, p) < 80 && inland(p);
 const FITS: Record<Ground, (p: P, place: (typeof PLACES)[number], y: number) => boolean> = {
-  forest: (p) => p[0] < -200, plain: (p) => p[0] > 200 && p[0] < 440, // no beach, and no wooded bend
+  forest: (p) => p[0] < -200, plain: (p) => (p[0] > 200 && p[0] < 440) || (p[0] <= 200 && p[1] > 75), // no beach, and no wooded bend, but the open ground along the south too
   river: riverside, lagoon: (p) => near(LAGOON, p) < 6,
   beach: (p, place) => sea(...p) > 0 && sea(...p) < 30 && p[0] > 540 && visits(place.route, (q) => sea(...q) < -5),
   sea: (p, _, y) => y < 0 && sea(...p) < 0, sky: (p, _, y) => y > 0 && p[0] > 500,

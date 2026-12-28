@@ -1,12 +1,13 @@
 import { expect } from 'vitest';
 import { Herd, homesFor, numbered, type Member } from '../../src/valley/herd';
+import { LIFE } from '../../src/valley/life';
 import { plants, ROUTES } from '../../src/valley/world';
 import { moverOf } from './valleyActs';
 import { Meter } from './valleyBusy';
 
 export type Homes = ReturnType<typeof homesFor>;
-const east = (p: Homes[number]) => (typeof p.at === 'number' ? ROUTES[p.route ?? 0].x : p.at[0]);
-/** Everyone whose home lies between these two, from west to east: the forest, the bend, the plain and the coast. */
+const east = (p: Homes[number]) => (LIFE[p.kind].home[0] === 'plain' ? 300 : typeof p.at === 'number' ? ROUTES[p.route ?? 0].x : p.at[0]);
+/** Everyone whose home lies between these two, from west to east: the forest, the bend, the plain (with those from there who walk the open south) and the coast. */
 export const AREAS: Record<string, readonly number[]> = { forest: [-9999, -100], bend: [-100, 100], plain: [100, 500], coast: [500, 9999] };
 export const living = (area: string, homes: Homes = homesFor(() => 99)) => homes.filter((p) => east(p) >= AREAS[area][0] && east(p) < AREAS[area][1]);
 export const first = (n: number) => numbered().slice(0, n);

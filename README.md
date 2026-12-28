@@ -759,7 +759,8 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
 * **Ground and water.** An act that needs dry ground, such as nosing about or lying down, is chosen only where there is
   some for all of it, and one that needs water only in water (`footing` in `habits.ts`, `grounded` in `doings.ts`).
 * **The Plain and Coast buttons** go to where the animals are at that moment, so that a few can be seen well (`liveliest` in
-  `gaze.ts`). The Forest and River bend buttons always show the same place.
+  `gaze.ts`). The Forest and River bend buttons show the same view each time, unless nobody is in it:
+  then River bend moves along to its animals, and Forest follows the nearest one, since trees hide the others (`go`).
   The Coast button opens on the beach. Move out over the sea and the camera rises and looks down through the water, like a
   drone (`limits` in `world.ts`).
 * **The sea.** Clear shallows over sand, weed and rocks, then a slope down to deep blue. Light fades and turns bluer the
@@ -779,6 +780,9 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
   and the Sarcosuchus has its own stretch of river. Trails never cross, as animals only watch out for those on their own.
   Land animals walk on slopes too: each foot stands at its own height, and the body tips with the ground. A trail may
   climb 12 cm in a metre at most (`STEEP` in `world.ts`).
+  Along the bare south, from in front of the forest to the plain, the second Parasaurolophus, Gallimimus, Diplodocus and
+  Styracosaurus each walk a loop of 160 to 300 m by themselves, and the two Velociraptor go from glade to glade among the
+  ferns behind the plain.
 * **Where they live.** Each kind has a home that fits its fossils (`home` in `life.ts`): forest, river, plain, lagoon, beach, sea or
   sky. The Spinosaurus, Baryonyx and Sarcosuchus keep to river banks, the Stegosaurus to the forest, and the Quetzalcoatlus to
   the plain. `valleyHomes.test.ts` fails if an animal's place on the map doesn't match its home.

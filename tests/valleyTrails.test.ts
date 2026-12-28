@@ -10,7 +10,7 @@ it('no two routes in use come near each other: animals only watch those on their
   used.forEach((a, i) => { for (const b of used.slice(i + 1)) { const A = dots(a, 1), B = dots(b, 1), gap = Math.min(...A.map(([x, z]) => Math.min(...B.map(([p, q]) => Math.hypot(p - x, q - z))))); if (ROUTES[a].path || ROUTES[b].path) expect(gap, `${ROUTES[a].kind} and ${ROUTES[b].kind}`).toBeGreaterThan(7); } });
 }, 120_000);
 it('a trail is closed, on ground no steeper than the walks are tested on or in deep enough water, goes round to the left, and bends no tighter than it says', () => {
-  expect(trails.length).toBe(20);
+  expect(trails.length).toBe(25);
   for (const r of trails) {
     const R = ROUTES[r], L = lengthOf(R); let tight = 1e9, round = 0;
     for (let s = 0; s < L; s += 0.5) {
