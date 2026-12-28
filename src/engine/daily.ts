@@ -35,7 +35,7 @@ const WORD_WAIT_MS = 8000;
 export type Answer = number[] | string | string[];
 /** `exam`: what it adds to the paper, below zero for wrong ticks. `mark.score` is the same but never below zero, for the review schedule. */
 export interface PaperMark { exam: number; mark: MarkDetail; why?: string }
-export interface DailyPaper { at: number; upd: number; ids: string[]; ans: Record<string, Answer>; ms: Record<string, number>; done?: number; marks?: Record<string, PaperMark>; pct?: number }
+export interface DailyPaper { at: number; upd: number; ids: string[]; ans: Record<string, Answer>; ms: Record<string, number>; checked?: string[]; done?: number; marks?: Record<string, PaperMark>; pct?: number }
 
 export const isTick = (i: Item) => i.type === 'mcq' || i.type === 'multi';
 export const rightOf = (i: Item): number[] => (i.type === 'mcq' ? [i.correctIndex] : i.correctIndices ?? []);
@@ -115,7 +115,14 @@ export async function startPaper(moduleId: string, now = Date.now()): Promise<Da
 }
 
 /** Nothing is saved for a paper that hasn't been started. */
-export const saveAnswers = (id: string, ans: DailyPaper['ans'], ms: DailyPaper['ms']) => change(id, (old) => old && { ...old, ans, ms, upd: Date.now() });
+export const saveAnswers = (id: string, ans: DailyPaper['ans'], ms: DailyPaper['ms'], checked: string[] = []) => change(id, (old) => {
+  if (!old) return old;
+  // A checked answer cannot be changed by another open tab or an older save.
+  const next = { ...ans };
+  for (const key of old.checked ?? []) if (old.ans[key] !== undefined) next[key] = old.ans[key];
+  const locked = [...new Set([...(old.checked ?? []), ...checked.filter((key) => old.ids.includes(key) && answered(next[key]))])];
+  return { ...old, ans: next, ms, checked: locked, upd: Date.now() };
+});
 
 export async function paperItems(p: DailyPaper): Promise<Item[]> {
   const d = await db();

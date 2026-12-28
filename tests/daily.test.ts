@@ -150,6 +150,16 @@ describe('a paper from start to reward', () => {
 
   it('leaving before you start saves nothing', async () => { await saveAnswers(day, {}, {}); expect(await paperFor(day)).toBeUndefined(); });
 
+  it('keeps checked answers when an older tab saves different selections', async () => {
+    await put([known(), ...Array.from({ length: 20 }, (_, k) => exam('q' + k))]);
+    const p = (await startPaper('M'))!, [first, second] = p.ids;
+    await saveAnswers(day, { [first]: [0] }, {}, [first]);
+    await saveAnswers(day, { [first]: [1], [second]: [1] }, {});
+    const saved = (await paperFor(day))!;
+    expect(saved.checked).toEqual([first]);
+    expect(saved.ans).toEqual({ [first]: [0], [second]: [1] });
+  });
+
   it('each module has its own paper and reward, and today counts what is left', async () => {
     await modules();
     await put([known(), known({ id: 'k2', moduleId: 'N' }), ...['M', 'N'].flatMap((m) => Array.from({ length: 22 }, (_, k) => exam(m + k, 1, { moduleId: m })))]);

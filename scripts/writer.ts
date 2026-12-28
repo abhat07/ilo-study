@@ -274,9 +274,12 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       }
       // choice questions: the marked answer read again without seeing it, and each reason checked against its option
       let keysChecked = 0;
+      const triedKeys = new Set<string>();
       for (let k = 0; k < KEY_BATCHES; k++) {
-        const r = await unlessDeclined(`answer check for ${mod.name}`, () => checkKeys(mod.id), null);
-        if (!r?.checked) break;
+        const r = await unlessDeclined(`answer check for ${mod.name}`, () => checkKeys(mod.id, triedKeys), null);
+        if (!r) break;
+        for (const id of r.attempted) triedKeys.add(id);
+        if (!r.checked) continue; // a declined batch must not block the rest of the bank
         keysChecked += r.checked;
         for (const i of r.retired) log(`${mod.name}: retired, its marked answer looks wrong: "${i.prompt}"`);
         if (r.reasons) log(`${mod.name}: reasons corrected on ${r.reasons} choice question${r.reasons === 1 ? '' : 's'}`);

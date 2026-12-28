@@ -479,7 +479,49 @@ describe('starting again (progress reset)', () => {
   });
 });
 
-import { mergeSection } from '../src/sync/merge';
+import { kvWinner, mergeSection } from '../src/sync/merge';
+
+describe('daily paper feedback across devices', () => {
+  const paper = (over: Record<string, unknown> = {}) => ({
+    at: T0, upd: T0, ids: ['a', 'b', 'c'], ans: {}, ms: {}, checked: [], ...over,
+  });
+  const row = (value: unknown, key = 'mcq:M:2026-11-20') => ({ key, value });
+  const bothWays = (a: ReturnType<typeof row>, b: ReturnType<typeof row>) => {
+    const merged = kvWinner(a, b);
+    expect(kvWinner(b, a)).toEqual(merged);
+    return merged;
+  };
+
+  it('unions checked answers and keeps them over a later stale save', () => {
+    const mac = row(paper({ upd: T0 + 1, ans: { a: [1] }, checked: ['a'] }));
+    const phone = row(paper({ upd: T0 + 2, ans: { a: [2], b: [3] }, checked: ['b'] }));
+    expect(bothWays(mac, phone).value).toMatchObject({ ans: { a: [1], b: [3] }, checked: ['a', 'b'] });
+    const stale = row(paper({ upd: T0 + 3, ans: { a: [2] } }));
+    expect(bothWays(mac, stale).value).toMatchObject({ ans: { a: [1] }, checked: ['a'] });
+  });
+
+  it('chooses a consistent answer when both devices checked differently', () => {
+    const first = row(paper({ upd: T0 + 1, ans: { a: [1] }, checked: ['a'] }));
+    const later = row(paper({ upd: T0 + 2, ans: { a: [2] }, checked: ['a'] }));
+    expect(bothWays(first, later).value).toMatchObject({ ans: { a: [2] }, checked: ['a'] });
+  });
+
+  it('preserves a completed paper and its marks over a later unfinished save', () => {
+    const done = row(paper({ upd: T0 + 1, done: T0 + 1, ans: { a: [1] }, checked: ['a'], marks: { a: 1 }, pct: 80 }));
+    const stale = row(paper({ upd: T0 + 2, ans: { a: [2] } }));
+    expect(bothWays(done, stale)).toEqual(done);
+  });
+
+  it('uses the generic winner for different question lists and non-MCQ records', () => {
+    const first = row(paper({ upd: T0 + 1, checked: ['a'], ans: { a: [1] } }));
+    const later = row(paper({ upd: T0 + 2, ids: ['b', 'a', 'c'], ans: { b: [2] } }));
+    expect(bothWays(first, later)).toEqual(later);
+    const otherFirst = row(first.value, 'target:day:2026-11-20');
+    const otherLater = row(later.value, 'target:day:2026-11-20');
+    expect(bothWays(otherFirst, otherLater)).toEqual(otherLater);
+  });
+});
+
 describe('lesson sections edited on two devices', () => {
   const base = { id: 'L1|A-01', moduleId: 'M', lectureId: 'L1', iloId: 'A-01', order: 0, title: 't', intro: '', points: [], visual: { kind: 'none', title: '', columns: [], items: [] }, chunkIds: [], v: 3 } as any;
   it('keeps questions the computer added when the phone saved reading progress later', () => {

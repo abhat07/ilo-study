@@ -570,6 +570,9 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   and select-all questions per module, ones you've answered first. Two readings answer without seeing the marked answer; if
   both give the same different one, the question is retired. Reasons that don't fit their option are rewritten. The check never
   moves options or changes which is marked right, and a question that is rewritten later is checked again.
+  Missing, blank or whitespace-only explanations go first, even if the question was checked before. The scheduled
+  check fills every option's explanation before recording it as checked. An empty or invalid repair is retried
+  on a later run, with the options and answer key left unchanged.
 * **Marking like a tutor** (Haiku 5.5 first, about 0.02p; `src/engine/marking.ts`): judged on the science and the ILO,
   synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
   detailed tutor feedback in the same call. The marks, class and feedback show as soon as they're written; the
@@ -609,7 +612,8 @@ A paper a day for each module, like Section 1 of its exam: 20 five-option tick-b
 8 with TWO and 4 with THREE. `#/mcq` lists today's papers and the finished ones; `#/mcq/<module>` is the paper. Unused questions
 come first, one per subtopic while there are enough, and one that has been in a paper rests for 7 days. Easier review questions
 are never used to fill a gap: until 20 exam questions are ready, that module says "Being written". You can leave and come back the
-same day, and nothing is marked until you finish. A paper left unfinished at the end of the day is dropped, and a module's papers
+same day. Check each answered question to see feedback straight away. Checked answers are locked, including on resume. You can
+skip blank questions and jump between questions. A paper left unfinished at the end of the day is dropped, and a module's papers
 stop after its exam. The first day (26 December 2026) had one mixed paper.
 
 * **Where the questions come from** (`src/learn/examStock.ts`). The write-ahead computer (subscription, no API cost) keeps about
@@ -622,6 +626,12 @@ stop after its exam. The first day (26 December 2026) had one mixed paper.
   table. Of five options: ONE right, +1 and −0.25; TWO, +0.5 and −0.33; THREE, +0.33 and −0.5. Ticking everything or nothing is
   0. A question can go below zero, but the total can't go below 0%. The real papers say only that wrong choices lose marks; the
   amounts come from the student.
+* **Feedback** shows each option in the order you saw it, with its correct or incorrect status and explanation when available.
+  Other question types show the app's local mark and the correct answer or order. Checking does not call AI. Finish after
+  checking all answered questions to see the paper score and review.
+* **Across devices**, checked answers and their feedback are kept when the same paper is saved on two devices.
+  A stale save cannot unlock a checked answer or replace a finished paper. If both devices checked the same question
+  differently, a consistent ordering of the saved answers breaks the tie. Papers with different question lists are not combined.
 * **AI** is asked only when a fill-the-gap word isn't one the app knows, when you finish (the same saved Haiku check as review).
   If it is off, offline or over the limit, the app's own mark stands.
 * **Reward**, for each paper, from its mark: 60% another of a kind you have; 70% the same, your choice of three; 80% a new kind; 90% a new

@@ -26,6 +26,7 @@ import { capPoints, sharePointCards } from '../learn/points';
 import { REPEAT_REASON } from '../learn/repeats';
 import { readToOf } from '../learn/progress';
 import { examsFrom } from '../plan/store';
+import type { DailyPaper } from '../engine/daily';
 
 export type SyncFile = Omit<SourceFile, 'blob'>;
 export type SyncImage = Omit<SlideImage, 'blob'>;
@@ -171,9 +172,26 @@ type KvRow = { key: string; value: unknown };
 export function kvWinner(x: KvRow, y: KvRow): KvRow {
   const t = (r: KvRow) => (r.value ?? {}) as { at?: number; upd?: number };
   const [a, b] = [t(x), t(y)];
-  if ((a.at ?? 0) !== (b.at ?? 0)) return (a.at ?? 0) < (b.at ?? 0) ? x : y;
-  if ((a.upd ?? 0) !== (b.upd ?? 0)) return (a.upd ?? 0) > (b.upd ?? 0) ? x : y;
-  return JSON.stringify(x.value) >= JSON.stringify(y.value) ? x : y;
+  const winner = (a.at ?? 0) !== (b.at ?? 0) ? ((a.at ?? 0) < (b.at ?? 0) ? x : y)
+    : (a.upd ?? 0) !== (b.upd ?? 0) ? ((a.upd ?? 0) > (b.upd ?? 0) ? x : y)
+      : JSON.stringify(x.value) >= JSON.stringify(y.value) ? x : y;
+  if (!x.key.startsWith('mcq:')) return winner;
+  const p = x.value as DailyPaper | undefined, q = y.value as DailyPaper | undefined;
+  if (!p || !q || !Array.isArray(p.ids) || !Array.isArray(q.ids) || !p.ans || !q.ans || JSON.stringify(p.ids) !== JSON.stringify(q.ids)) return winner;
+  // A finished paper and its marks must survive a later save from a stale device.
+  if (!!p.done !== !!q.done) return p.done ? x : y;
+  if (p.done && q.done) return winner;
+  const base = winner.value as DailyPaper, checked = p.ids.filter((id) => p.checked?.includes(id) || q.checked?.includes(id));
+  if (!checked.length) return winner;
+  const ans = { ...base.ans };
+  for (const id of checked) {
+    // Two devices may have checked different answers. Choose consistently even after another merge.
+    const source = p.checked?.includes(id) && q.checked?.includes(id)
+      ? (JSON.stringify(p.ans[id] ?? '') >= JSON.stringify(q.ans[id] ?? '') ? p : q)
+      : p.checked?.includes(id) ? p : q;
+    if (source.ans[id] !== undefined) ans[id] = source.ans[id];
+  }
+  return { ...winner, value: { ...base, ans, checked } };
 }
 
 /** Does this copy of an answer replace the other? The newest mark wins; on the same mark, a dispute not settled yet does.
