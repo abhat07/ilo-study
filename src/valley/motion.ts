@@ -75,6 +75,10 @@ export function solve(l: Limb, H: V, A: V, pole: V): [Q, Q, number] {
   return [turnTo(sub(l.K, l.H), sub(K, H)), turnTo(sub(l.A, l.K), sub(add(H, d), K)), over];
 }
 
+/** A foot, and the ground under it: height, slope along x and z now and when it has settled, and the place they were taken. */
+interface Tread { at: V; ball: V; swing: boolean; y?: number; gx?: number; gz?: number; tx?: number; tz?: number; on?: V }
+/** Lies flat on ground that rises this much along x and along z, for something that faces `h`. */
+export const flatOn = (gx: number, gz: number, h: number): Q => { const a = cos(h), b = sin(h); return qmul(RZ(Math.atan(gx * a - gz * b)), RX(-Math.atan(gx * b + gz * a))); };
 /** Something with a skeleton that moves over the ground. */
 export abstract class Mover {
   readonly names: Record<string, number> = {};
@@ -85,8 +89,10 @@ export abstract class Mover {
   readonly joints: Joint[]; protected seed: number;
   /** The act now, eased so that it can begin or break off at any moment. */
   readonly act = Object.fromEntries(PARTS.map((k) => [k, 0])) as Record<(typeof PARTS)[number], number>;
-  /** Metres off the ground; the ground's own height under it, and its tilt. Used where it is drawn. */
-  air = 0; base = 0; lay: Q = [0, 0, 0, 1];
+  /** Metres off the ground; the ground's own height under it, and how far the body tips with it; the ground's whole tilt, for the shade. Used where it is drawn. */
+  air = 0; base = 0; lay: Q = [0, 0, 0, 1]; bed: Q = [0, 0, 0, 1];
+  /** Height of the ground it walks on, at a place in the valley. Left out, all is flat at 0. */
+  land?: (x: number, z: number) => number;
   /** How far down the mouth is on its way to `mouth`, 0 to 1. */
   low = 0; private lowV = 0; private dip: Dip = {}; private acting = false; private wave: number[] = [];
 
@@ -103,8 +109,25 @@ export abstract class Mover {
 
   step(dt: number, cmd: Command) {
     dt = min(dt, 0.1); const n = max(1, Math.ceil(dt * 125)); for (let i = 0; i < n; i++) this.move(dt / n, cmd); // small fixed-size steps keep the springs steady at any frame rate
+    if (this.land) this.tread(dt, this.land);
     if (cmd.act?.fwd) this.carry(cmd.act.fwd * dt); this.ease(dt, cmd.act); this.pose(cmd); if (this.acting) this.gesture(dt);
   }
+  /** Finds the ground under each foot: all the time in the air, but only once where it comes down, as `height` is slow. Then the sole rolls flat on it. */
+  private tread(dt: number, land: (x: number, z: number) => number) {
+    for (const f of (this as unknown as { feet: Tread[] }).feet) {
+      if (f.swing) { f.y = land(f.at[0], f.at[2]); continue; }
+      if (f.on !== f.ball) { const [x, , z] = f.ball, g = 0.2, first = !f.on; f.on = f.ball; f.y = land(x, z); f.tx = (land(x + g, z) - f.y) / g; f.tz = (land(x, z + g) - f.y) / g; if (first) { f.gx = f.tx; f.gz = f.tz; } }
+      const k = 1 - Math.exp(-14 * dt); f.gx! += (f.tx! - f.gx!) * k; f.gz! += (f.tz! - f.gz!) * k;
+    }
+  }
+  /** A foot worked out for flat ground, set on the slope under it: where it is from the body, and how the sole is tipped. */
+  protected onto(f: Tread): { at: V; tip: Q } {
+    const p = this.toRoot(f.at); if (!this.base && !f.y && !f.gx && !f.gz) return { at: p, tip: [0, 0, 0, 1] };
+    const c = f.swing ? p : this.toRoot(f.ball), q = flatOn(f.gx ?? 0, f.gz ?? 0, this.h), back = qinv(this.lay);
+    return { at: rot(back, add([c[0], (f.y ?? 0) - this.base, c[2]], rot(q, [p[0] - c[0], p[1], p[2] - c[2]]))), tip: qmul(back, q) };
+  }
+  /** Where the hips go when the body tips with the ground: they stay above the feet, all the way (1) or partly, instead of leaning away from the hill, and may sink a little (a share of their height, for each metre of slope, and a trace of it wherever the ground is uneven) so that every leg reaches. */
+  protected upright(p: V, stay = 1, sink = 0): V { if (!this.base) return p; const u = rot(qinv(this.lay), [0, 1, 0]); return [p[0] + u[0] * p[1] * stay, p[1] * (1 + (u[1] - 1) * stay - (hypot(u[0], u[2]) + 0.025 * min(1, abs(this.base) * 5)) * sink), p[2] + u[2] * p[1] * stay]; }
   /** Moves the body and its feet together: only right while it is off the ground. */
   private carry(d: number) {
     const dx = cos(this.h) * d, dz = -sin(this.h) * d; this.x += dx; this.z += dz;

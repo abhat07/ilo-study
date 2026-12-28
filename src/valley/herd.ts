@@ -1,11 +1,14 @@
 // Who walks where: each animal follows its own loop, keeps its place in a herd, or stands on its spot. No drawing code. The routes in use never cross, so only animals on the same loop need to watch each other.
-import { act, ask, Doing, due, FIRST, measure, noticed, pastRejoin, play, settle, toWater, visit, wants } from './doings';
+import { Crawler } from './crawl';
+import { act, ask, Doing, due, FIRST, landOf, measure, noticed, pastRejoin, play, settle, toWater, visit, wants } from './doings';
 import { build, lifeOf } from './life';
 import { quiet, under } from './quiet';
 import { Drama } from './scenes';
 import { choose, DRIFT, face, homeward, laneOf } from './stays';
 import { clamp, Mover, type Command } from './motion';
 import { Swimmer } from './swim';
+import { Walker } from './walk';
+import { Walker4 } from './walk4';
 import { beside, bodyOf, FINISHED, lengthOf, PLACES, random, ROUTES, STANDINS, swing, VISITS, WATER, WAYS } from './world';
 import type { Place, Plant } from './river';
 
@@ -40,6 +43,7 @@ export class Herd {
     places.slice(0, count).forEach((p, i) => {
       const rnd = random(100 + (p.n ?? i) * 17), walker = make(p.kind, (p.n ?? i) + 1), route = p.route ?? -1, s = typeof p.at === 'number' ? p.at : 0;
       if (route >= 0) { const [x, z] = beside(ROUTES[route], s, p.lane), [a, b] = beside(ROUTES[route], s + 0.5, p.lane); walker.place(x, z, atan2(z - b, a - x)); } else { const [x, z, h] = p.at as [number, number, number]; walker.place(x, z, h); }
+      if (!p.y && !ROUTES[route]?.y && (walker instanceof Walker || walker instanceof Walker4 || walker instanceof Crawler)) walker.land = landOf(p.kind);
       if (walker instanceof Swimmer) walker.dive = ROUTES[route]?.dive ?? 0;
       this.members.push({ kind: p.kind, walker, route, s, rnd, mood: route >= 0 ? 'walk' : 'stand', until: 15 + rnd() * 45, held: false, inset: 0, want: 0, faced: 0, y: p.y ?? ROUTES[route]?.y ?? 0, look: { yaw: 0, pitch: 0, jaw: 0, next: rnd() * 3 }, lane: p.lane, back: 0, slack: 1.5 + ((p.n ?? i) * 1.7) % 3, doing: new Doing(p.n ?? i, build(p.kind, walker.joints, (p.y ?? ROUTES[route]?.y ?? 0) < 0)) });
     });

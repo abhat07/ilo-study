@@ -155,7 +155,7 @@ export class Walker4 extends Mover {
     const y0 = c.line + c.hips.yaw - c.bend / 2, y1 = c.line + c.chest.yaw + c.bend / 2, X = (n: string) => J[N[n]].pos[0];
     // the middle of the trunk swings the other way, so that turning the hips does not throw the chest sideways
     const a = X('spine1') - X('pelvis'), b = X('spine3') - X('spine1'), ym = (y0 + y1) / 2 - (c.hips.yaw + c.chest.yaw) / 2 - (c.hips.yaw * a) / b, bends = [ym - y0, (y1 - ym) * 0.55, (y1 - ym) * 0.45], share = [0.42, 0.33, 0.25];
-    this.t[N.pelvis] = [0.010 * this.k * cos(2 * c.h) * w, J[N.pelvis].pos[1] + c.hips.bob - act.drop, c.hips.sway]; this.q[N.pelvis] = qmul(RY(y0), qmul(RZ(c.pitch + act.bow), RX(c.hips.roll + act.roll)));
+    this.t[N.pelvis] = this.upright([0.010 * this.k * cos(2 * c.h) * w, J[N.pelvis].pos[1] + c.hips.bob - act.drop, c.hips.sway], 0.5, 0.5); this.q[N.pelvis] = qmul(RY(y0), qmul(RZ(c.pitch + act.bow), RX(c.hips.roll + act.roll)));
     ['spine1', 'spine2', 'spine3'].forEach((n, i) => this.set(n, qmul(RY(bends[i]), qmul(RZ(-0.0025 * breath), RX((c.chest.roll - c.hips.roll) * share[i])))));
     const br = 0.5 + 0.5 * breath, k = lerp(0.020, 0.016, w); this.s[N.ribs] = [1 + k * 0.15 * br, 1 + k * 0.5 * br, 1 + k * 1.7 * br]; this.t[N.belly] = add(sub(J[N.belly].pos, J[J[N.belly].parent].pos), [0, this.belly.o - 0.010 * this.k * br, (c.hips.sway + c.chest.sway) * -0.22]);
 
@@ -169,7 +169,7 @@ export class Walker4 extends Mover {
     const gz = clamp((cmd.lookYaw ?? 0) - this.look.y, -0.2, 0.2); for (const e of ['L', 'R']) this.set('eye' + e, qmul(RY(gz), RZ(0.05 * id * this.drift(8))));
 
     // the shoulder blade swings with the arm, which is most of what lets so short a leg take a long step
-    const at = this.feet.map((f) => this.toRoot(f.at)), off = this.reared = smooth(0.05, 0.22, act.bow); // tipped back this far, the front feet are off the ground
+    const on = this.feet.map((f) => this.onto(f)), at = on.map((o) => o.at), off = this.reared = smooth(0.05, 0.22, act.bow); // tipped back this far, the front feet are off the ground
     at[1] = add(at[1], [act.rake, act.paw * 0.3 * this.leg[1].H[1] / 1.4, 0]);
     this.leg.forEach((l, i) => { if (!l.front) return; const n = N['blade' + l.nm], f = this.feet[i]; this.q[n] = RZ(this.gait.blade * clamp((at[i][0] - l.B[0]) / this.gait.arm, -1.15, 1.15)); this.t[n] = add(sub(J[n].pos, J[J[n].parent].pos), [0, (0.022 * (f.load - 1) * w + 0.008 * w) * this.k, 0]); });
     this.leg.forEach((l, i) => { if (l.front) return; const n = N['flank' + l.nm], knee = clamp((at[i][0] - l.B[0]) / (0.5 * this.k), 0, 1), elbow = clamp((this.leg[i + 1].B[0] - at[i + 1][0]) / (0.5 * this.k), 0, 1); this.t[n] = add(sub(J[n].pos, J[J[n].parent].pos), [-this.gait.flank[0] * elbow, 0, l.side * (this.gait.flank[1] * elbow + this.gait.flank[2] * knee * elbow)]); });
@@ -177,7 +177,7 @@ export class Walker4 extends Mover {
     this.over = 0;
     this.feet.forEach((f, i) => {
       const l = this.leg[i], nm = l.nm, n = l.is.names, up = J[N[n[2] + nm]].parent, pw = this.wq[up], H = this.wp[N[n[2] + nm]], yaw = f.yaw - this.h;
-      let met = qmul(RY(yaw), RZ(f.toe - (i === 1 ? 0.7 * act.paw : 0))), A = add(at[i], rot(met, sub(l.A, l.B)));
+      let met = qmul(on[i].tip, qmul(RY(yaw), RZ(f.toe - (i === 1 ? 0.7 * act.paw : 0)))), A = add(at[i], rot(met, sub(l.A, l.B)));
       if (l.front && off > 0) { const hang = qmul(pw, RZ(-0.45 * act.bow)), to = add(H, mul(rot(hang, sub(l.A, l.H)), 0.86)); A = [lerp(A[0], to[0], off), lerp(A[1], to[1], off), lerp(A[2], to[2], off)]; met = mix(met, qmul(hang, RZ(-0.55)), off); } // they hang from the chest, wrists loose
       let [th, shn, over] = solve(l, H, A, rot(qmul(pw, RY(yaw * 0.5)), l.p0));
       if (act.float > 0) { const k = act.float, stroke = 0.16 * sin(this.time * 2.6 + i * 2.4); th = mix(th, qmul(pw, RZ(-1.15 + stroke)), k); shn = mix(shn, qmul(pw, RZ(-1.4 + stroke * 1.3)), k); met = mix(met, qmul(pw, RZ(-1.6 + stroke)), k); over *= 1 - k; } // swimming: legs back along the body
@@ -188,7 +188,7 @@ export class Walker4 extends Mover {
         const s = this.wq[N.spine3], all = qmul(qinv(s), th), j = N[n[0] + nm], rest = sub(J[j].pos, J[N.spine3].pos), moved = sub(rot(qinv(s), sub(H, this.wp[N.spine3])), rest);
         third = part(all, 1 / 3); two = part(all, 2 / 3); this.t[j] = add(rest, mul(moved, 1 / 3)); this.t[j + 1] = add(rest, mul(moved, 2 / 3));
       }
-      [third, two, lt, part(ls, 0.5), ls, part(lf, 0.5), lf, qmul(qinv(met), qmul(RY(yaw), RZ(f.tip)))].forEach((q, k2) => this.set(n[k2] + nm, q));
+      [third, two, lt, part(ls, 0.5), ls, part(lf, 0.5), lf, qmul(qinv(met), qmul(on[i].tip, qmul(RY(yaw), RZ(f.tip))))].forEach((q, k2) => this.set(n[k2] + nm, q));
     });
     let up = this.wq[N.pelvis]; this.tail.forEach((s, i) => { const want = qmul(RY(s.y - this.h), qmul(RZ(s.p + act.bow * follow(i)), RX((c.hips.roll + act.roll) * 0.7 * (1 - (i + 1) / this.tail.length)))); this.set(`tail${i + 1}`, qmul(qinv(up), want)); up = want; });
     this.fk();

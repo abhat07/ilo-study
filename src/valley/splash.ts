@@ -42,8 +42,8 @@ export class Splashes {
   }
   /** Watches an animal that is doing something: its mouth, its back and the end of its tail against the water, and its feet when they dig. */
   watch(m: Member & { body: Body }, dt: number) {
-    const w = m.walker, d = m.doing, busy = d.now || d.trip, feet = (w as unknown as { feet?: { swing: boolean; ball: V }[] }).feet, dry = !m.y && w.base > -0.01 && w.air < 0.03;
-    if (feet && dry) { const was = this.down.get(m), hard = w.act.paw > 0.05 || w.speed > 1.12 * GAIT[m.kind].walk; if (was && hard) feet.forEach((f, i) => { if (!f.swing && was[i] && height(f.ball[0], f.ball[2]) > WATER + 0.1) this.burst(f.ball[0], 0.03, f.ball[2], 0.3, 0.12 + 0.12 * bodyOf(m.kind).wide, true); }); this.down.set(m, feet.map((f) => f.swing)); }
+    const w = m.walker, d = m.doing, busy = d.now || d.trip, feet = (w as unknown as { feet?: { swing: boolean; ball: V; y?: number }[] }).feet, dry = !m.y && (w.base > -0.01 || !d.trip) && w.air < 0.03;
+    if (feet && dry) { const was = this.down.get(m), hard = w.act.paw > 0.05 || w.speed > 1.12 * GAIT[m.kind].walk; if (was && hard) feet.forEach((f, i) => { if (!f.swing && was[i] && height(f.ball[0], f.ball[2]) > WATER + 0.1) this.burst(f.ball[0], 0.03 + (f.y ?? 0), f.ball[2], 0.3, 0.12 + 0.12 * bodyOf(m.kind).wide, true); }); this.down.set(m, feet.map((f) => f.swing)); }
     if (dry && w.act.paw > 0.05) { const n = w.names.fingersL ?? w.names.toesL, p = w.toWorld(w.wp[n]), low = p[1] < 0.12, was = this.paws.get(m); if (low && was === false) this.burst(p[0], 0.03, p[2], 0.4, 0.3, true, w.h + PI); this.paws.set(m, low); } if (!busy || dt <= 0) { this.last.delete(m); return; }
     const wide = min(2.4, bodyOf(m.kind).wide * 1.5 + 0.12), y0 = m.y + w.base + w.air, tail = w.names[`tail${Object.keys(w.names).filter((n) => /^tail\d+$/.test(n)).length}`], at = (p: V): V => { const q = w.toWorld(p); return [q[0], q[1] + y0 + sin(2 * Math.atan2(w.lay[2], w.lay[3])) * p[0], q[2]]; };
     const now = [w.reach(MOUTH[m.kind].tip), w.wp[w.names.pelvis], w.wp[tail ?? 0]].map(at), was = this.last.get(m), t = this.u.time.value, sizes = [0.45, 1, 0.55];

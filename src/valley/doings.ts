@@ -1,6 +1,7 @@
 // When each animal does what habits.ts lists: picks the next act, holds the animal still for it, lets others answer, brings two together to play, and sends some to the water and back. No drawing code. herd.ts asks it each step.
 import { Crawler } from './crawl';
 import { Swimmer } from './swim';
+import { Walker } from './walk';
 import { footing, MOUTH, type Habit, type Pastime, type Stage } from './habits';
 import { actsOf, fears, lifeOf, wayOf, type Build } from './life';
 import { clamp, qmul, RX, RZ, smooth, type Act, type Command, type Q } from './motion';
@@ -15,6 +16,8 @@ const bearing = (m: Member, x: number, z: number) => wrap(atan2(-(z - m.walker.z
 /** Nobody starts anything before this many seconds: a valley opened with "reduce motion" on stays as it is after three. */
 export const FIRST = 15;
 /** Metres of a swimming animal under the water: its back just clear. */
+/** How much of the ground's slope the body takes, along and across it, on two legs and on four: the legs make up the rest. */
+const TWO = [0.6, 0.5], FOUR = [1, 0.5];
 const draught = (m: Member) => lifeOf(m.kind).floats?.draught ?? 9;
 /** With a mate that takes turns, only when that one is in or nearly home, and has been since this one was. */
 const myTurn = (p: Party, m: Member) => !lifeOf(m.kind).turns || !p.members.some((o) => o !== m && o.kind === m.kind && (o.doing.trip ? WAYS[o.doing.trip.v].out.length / 4 - o.doing.trip.d > HOMING : o.doing.tripped < m.doing.tripped));
@@ -243,11 +246,18 @@ export function visit(p: Party, m: Member, g: { slow: number; walk: number; turn
   const f = lifeOf(m.kind).floats, swims = w.base < WATER - draught(m) + 0.12, [x, z] = at(min(end, t.d + max(2.4, 1.6 * g.walk))), err = bearing(m, x, z), top = swims ? f?.turn ?? g.turn * 1.7 : g.turn, turn = clamp(err * 0.8, -top, top), stopping = !t.back && !!WAYS[t.v].back && end - t.d < 2.5;
   return { speed: (stopping ? g.slow : swims ? f?.pace ?? g.walk * 1.5 : abs(err) > 0.35 ? g.slow : g.walk) * clamp(1.75 - abs(err), 0.12, 1), turn };
 }
-/** Keeps an animal on the ground, or afloat, while it is off its level loop. Gives what swimming adds to its pose. */
+/** The ground an animal walks on: `height`, but never lower than it floats. Today's trails are level to within a few millimetres, and count as flat. */
+export const landOf = (kind: string) => { const line = WATER - (lifeOf(kind).floats?.draught ?? 9); return (x: number, z: number) => { const y = height(x, z); return abs(y) < 0.008 ? 0 : max(y, line); }; };
+const felt = new WeakMap<Member, { x: number; z: number; h: number; y: number[] }>();
+/** Keeps an animal on the ground, or afloat: at the height of the land under it, and tipped with it. Its feet find their own places (`tread` in motion.ts). Gives what swimming adds to its pose. */
 export function settle(m: Member, dt: number, a?: Act): Act | undefined {
-  const w = m.walker, d = m.doing; if (!d.trip && !w.base) return a; const b = bodyOf(m.kind), f = b.front * 0.32, k = b.back * 0.25, side = b.wide * 0.8, float = lifeOf(m.kind).floats, line = WATER - draught(m), up = (x: number, z: number) => { const p = w.toWorld([x, 0, z]), y = height(p[0], p[2]); return max(y, line); };
-  const y = d.trip ? [up(f, 0), up(-k, 0), up(0, side), up(0, -side)] : [0, 0, 0, 0], ease = 1 - Math.exp(-4 * dt), pitch = atan((y[0] - y[1]) / (f + k)), roll = -atan((y[2] - y[3]) / (2 * side)), q: Q = qmul(RZ(pitch), RX(roll));
-  w.base += ((y[0] * k + y[1] * f) / (f + k) - w.base) * ease; if (!d.trip && abs(w.base) < 1e-4) w.base = 0; w.lay = w.base ? w.lay.map((v, i) => v + (q[i] - v) * ease) as Q : [0, 0, 0, 1]; const n = hypot(...w.lay); w.lay = w.lay.map((v) => v / n) as Q;
+  const w = m.walker, d = m.doing, land = w.land; if (!land) return a; const b = bodyOf(m.kind), f = b.front * 0.32, k = b.back * 0.25, side = b.wide * 0.8, float = lifeOf(m.kind).floats, line = WATER - draught(m);
+  let at = felt.get(m); if (!at || hypot(w.x - at.x, w.z - at.z) > 0.15 || abs(w.h - at.h) > 0.05) { // a little ahead, as the body follows a quarter of a second late
+    const s = w.speed * 0.25, up = (x: number, z: number) => { const p = w.toWorld([x + s, 0, z]); return land(p[0], p[2]); }; felt.set(m, at = { x: w.x, z: w.z, h: w.h, y: [up(f, 0), up(-k, 0), up(0, side), up(0, -side)] });
+  }
+  const { y } = at; if (!w.base && !y.some(Boolean)) return a;
+  const ease = 1 - Math.exp(-4 * dt), [tip, lean] = d.trip ? [1, 1] : w instanceof Walker ? TWO : FOUR, up = (y[0] - y[1]) / (f + k), over = (y[2] - y[3]) / (2 * side), pitch = atan(up * tip), roll = -atan(over * lean), near = (a: Q, b: Q) => { const c = a.map((v, i) => v + (b[i] - v) * ease), n = hypot(...c); return c.map((v) => v / n) as Q; };
+  w.base += ((y[0] * k + y[1] * f) / (f + k) - w.base) * ease; w.lay = near(w.lay, qmul(RZ(pitch), RX(roll))); w.bed = near(w.bed, qmul(RZ(atan(up)), RX(-atan(over)))); if (!y.some(Boolean) && abs(w.base) < 1e-4) { w.base = 0; w.lay = [0, 0, 0, 1]; w.bed = [0, 0, 0, 1]; }
   if (!float) return a; const p = w.toWorld([0, 0, 0]), deep = smooth(line + 0.10, line - 0.12, height(p[0], p[2])); if (!d.trip || deep <= 0) return a;
   if (w instanceof Crawler) return { ...a, float: deep }; // it rows, and needs no help from its tail
   const beat = 2.1 * w.time; return { ...a, float: deep, wag: (a?.wag ?? 0) + 1.15 * deep * sin(beat), turn: (a?.turn ?? 0) - 0.10 * deep * sin(beat - 0.6), neck: (a?.neck ?? 0) + 0.05 * deep }; // the tail does the work

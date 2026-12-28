@@ -777,6 +777,8 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
   the valley everyone is somewhere else on their trail. At the river bend the Triceratops herd is loose, the fourth and
   sixth graze by themselves off to the side, and each Baryonyx
   and the Sarcosuchus has its own stretch of river. Trails never cross, as animals only watch out for those on their own.
+  Land animals walk on slopes too: each foot stands at its own height, and the body tips with the ground. A trail may
+  climb 12 cm in a metre at most (`STEEP` in `world.ts`).
 * **Where they live.** Each kind has a home that fits its fossils (`home` in `life.ts`): forest, river, plain, lagoon, beach, sea or
   sky. The Spinosaurus, Baryonyx and Sarcosuchus keep to river banks, the Stegosaurus to the forest, and the Quetzalcoatlus to
   the plain. `valleyHomes.test.ts` fails if an animal's place on the map doesn't match its home.

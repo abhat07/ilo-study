@@ -167,6 +167,8 @@ export function straight(r: Route, s: number) {
   if (!r.path) { const half = lengthOf(r) / 2, u = ((s % half) + half) % half; return u < 2 * r.l ? 2 * r.l - u : 0; }
   const way = (u: number) => { const [a, b] = on(r, u - 0.5), [c, d] = on(r, u + 0.5); return atan2(d - b, c - a); }, now = way(s); let far = 0; while (far < 2 * r.l && abs(sin((way(s + far) - now) / 2)) < 0.09) far++; return far;
 }
+/** The steepest a trail on land may be, up, down or across: metres for each metre. The walks are tested on this much. */
+export const STEEP = 0.12;
 /** A long trail. `r`: its tightest bend, which decides how slowly it is taken (tests/valleyTrails.test.ts measures it). */
 const trail = (kind: string, r: number, path: P[]): Route => { const xs = path.map((p) => p[0]), zs = path.map((p) => p[1]), [a, b, c, d] = [min(...xs), max(...xs), min(...zs), max(...zs)]; return { x: (a + b) / 2, z: (c + d) / 2, l: max(b - a, d - c) / 2 - r, r, a: 0, kind, path }; };
 export const ROUTES: Route[] = [...bend.ROUTES,
