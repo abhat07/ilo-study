@@ -15,9 +15,9 @@ const wrap = (a: number) => atan2(sin(a), cos(a)), apart = (a: Member, b: Member
 const bearing = (m: Member, x: number, z: number) => wrap(atan2(-(z - m.walker.z), x - m.walker.x) - m.walker.h);
 /** Nobody starts anything before this many seconds: a valley opened with "reduce motion" on stays as it is after three. */
 export const FIRST = 15;
-/** Metres of a swimming animal under the water: its back just clear. */
 /** How much of the ground's slope the body takes, along and across it, on two legs and on four: the legs make up the rest. */
 const TWO = [0.6, 0.5], FOUR = [1, 0.5];
+/** Metres of a swimming animal under the water: its back just clear. */
 const draught = (m: Member) => lifeOf(m.kind).floats?.draught ?? 9;
 /** With a mate that takes turns, only when that one is in or nearly home, and has been since this one was. */
 const myTurn = (p: Party, m: Member) => !lifeOf(m.kind).turns || !p.members.some((o) => o !== m && o.kind === m.kind && (o.doing.trip ? WAYS[o.doing.trip.v].out.length / 4 - o.doing.trip.d > HOMING : o.doing.tripped < m.doing.tripped));
