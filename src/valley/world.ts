@@ -208,7 +208,7 @@ export const ROUTES: Route[] = [...bend.ROUTES,
   trail('baryonyx', 6.4, [[-60, -4], [-36, -4], [-18, -3], [1, -3.5], [0, -17], [-22, -18], [-42, -19], [-61, -18]]), trail('baryonyx', 5.9, [[-2, 52], [14, 52.5], [31, 51.5], [32, 39], [16, 38.5], [-3, 40]]),
   trail('dimetrodon', 4.1, [[-59, 50.5], [-40, 51.5], [-13, 50.5], [-14, 41.5], [-30, 43], [-44, 41.5], [-60, 41]]),
   trail('sarcosuchus', 4.3, [[20, 30], [31, 30], [30.5, 14], [28, 0], [26, -10.5], [15.5, -10.5], [18, 2], [21, 14]]),
-  trail('triceratops', 5.8, [[0.5, 30], [13, 30], [12.5, 5.5], [0.5, 5.5]]), // 48: the ones that graze by themselves, between the herd and the Sarcosuchus
+  trail('triceratops', 5.8, [[0.5, 30], [13, 30], [12.5, 5.5], [0.5, 5.5]]), // 48: between the herd and the Sarcosuchus; nobody walks it now
   // the sea's, 49 to 55, from the beach out past the drop-off. Small ones keep to the shallows, big ones have the open water, and each has its own depth: only a few are in any one view
   { ...trail('ichthyosaurus', 6.4, [[612, -24.5], [638, -23.5], [664, -24.5], [664, -38.5], [638, -39.5], [613, -38.5]]), y: -0.87, dive: 0.7 }, // west of the sandbank at x 685
   { ...trail('metriorhynchus', 6.1, [[710, -23], [732, -22], [756, -24], [758, -37], [734, -38], [709, -38]]), y: -0.9, dive: 0.5 },
@@ -217,6 +217,8 @@ export const ROUTES: Route[] = [...bend.ROUTES,
   { ...trail('plesiosaurus', 8, [[624, -77], [642, -77], [643, -98], [642, -122], [625, -124], [624, -100]]), y: -0.72, dive: 0.35 }, // under the headland
   { ...trail('shonisaurus', 13, [[663, -82], [694, -84], [724, -92], [758, -93], [790, -97], [790, -130], [754, -134], [716, -132], [684, -127], [663, -123]]), y: -1.7, dive: 2.2 }, // from the shelf out over the drop-off and back
   { ...trail('mosasaurus', 16, [[690, -150], [722, -148], [756, -150], [790, -150], [790, -186], [756, -188], [722, -186], [690, -186]]), y: -1.4, dive: 3 }, // the farthest out
+  // 56: over the bare, rolling ground south of the bend
+  trail('triceratops', 9.9, [[-5, 106], [14, 115], [38, 118], [60, 115], [72, 103], [62, 89], [38, 83], [12, 84], [-6, 92]]),
 ];
 /** Where an animal leaves its loop for the water and comes back: metres round the loop, then points on the way. It stops at the last point of `out`, in or facing the water and side on to the camera. Without `back` it never stops, but swims through and is on the loop again at `to`. */
 export interface Visit { route: number; from: number; to: number; out: P[]; back?: P[] }
@@ -246,9 +248,10 @@ export function beside(r: Route, s: number, lane = 0): P { const [x, z] = on(r, 
 /** One after another: [metres behind the leader, lane]. Those in the same lane need a body length between them. */
 const herd = (kind: string, route: number, at: number, slots: [number, number][]) => slots.map(([back, lane]) => ({ kind, route, at: at - back, lane }));
 /** Everyone the valley has room for; the first of each kind come first. `y` lifts or sinks one that doesn't stand on the ground; `afloat`: it begins out on its way to the water, this many metres along. */
-export const PLACES: (Place & { y?: number; afloat?: number })[] = [
+/** `was`: the loop it had when the plants on herd ground were taken out. It has moved since, but none may come back. */
+export const PLACES: (Place & { y?: number; afloat?: number; was?: number })[] = [
   { kind: 'baryonyx', route: 44, at: 40, lane: 0 }, { kind: 'baryonyx', route: 45, at: 20, lane: 0 },
-  ...herd('triceratops', 43, 80, [[0, -2.4], [10, 3], [23, -2.2]]), { kind: 'triceratops', route: 48, at: 4, lane: 0 }, ...herd('triceratops', 43, 80, [[37, 3]]), { kind: 'triceratops', route: 48, at: 32, lane: 0 }, // the fourth and the sixth keep to themselves
+  ...herd('triceratops', 43, 80, [[0, -2.4], [10, 3], [23, -2.2]]), { kind: 'triceratops', route: 56, at: 4, lane: 0, was: 48 }, ...herd('triceratops', 43, 80, [[37, 3]]), { kind: 'triceratops', route: 56, at: 100, lane: 0, was: 48 }, // the fourth and the sixth keep to themselves
   ...herd('parasaurolophus', 16, 60, [[0, 0], [5, 4.5], [13, 0.1], [20, 5.1], [26.5, 0.3]]),
   ...herd('diplodocus', 5, 60, [[0, 0], [10, 7], [48, 1]]), { kind: 'velociraptor', route: 6, at: 5 }, { kind: 'velociraptor', route: 6, at: 40 }, { kind: 'stegosaurus', route: 38, at: 8, lane: 0 },
   { kind: 'therizinosaurus', route: 36, at: 50, lane: 0 }, { kind: 'parasaurolophus', route: 7, at: 10, lane: 0 }, { kind: 'archelon', route: 34, at: 2 }, { kind: 'archelon', route: 35, at: 0, afloat: 70 }, { kind: 'tanystropheus', at: [615, 47, -2.5] },
@@ -290,7 +293,7 @@ export function toAnimals(x: number, z: number) {
 const tightest = (r: Route, s: number) => { let t = 40; for (let u = s - 6; u < s + 6; u += 2) { const [a, b] = on(r, u - 1), [c, d] = on(r, u), [e, f] = on(r, u + 1); t = min(t, 1 / max(0.02, abs(asin(clamp((c - a) * (f - d) - (d - b) * (e - c), -1, 1))))); } return max(r.r, t); };
 /** A point an animal treads, and the metres it needs to either side there. */
 type Trodden = [number, number, number];
-const trodden = PLACES.filter((p) => p.lane !== undefined && p.y === undefined && ROUTES[p.route!].y === undefined).map((p) => { const r = ROUTES[p.route!], b = bodyOf(p.kind); return { box: [r.x, r.z, r.l + r.r + 14], path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i): Trodden => [...beside(r, i * 1.5, p.lane), b.wide + (r.path ? 0.3 + swing(tightest(r, i * 1.5) - p.lane!, b.back) : swing(r.r - p.lane!, b.back))]) }; }).concat(VISITS.map((v, i) => { const b = bodyOf(ROUTES[v.route].kind), [c, d] = v.out[v.out.length - 1], [e, f] = v.out[v.out.length - 2], l = hypot(c - e, d - f), mouth: P[] = v.back ? [1, 2, 3, 4, 5, 6, 7].filter((k) => k < b.front + 1).map((k) => [c + ((c - e) * k) / l, d + ((d - f) * k) / l]) : [], path = [...WAYS[i].out, ...mouth, ...(WAYS[i].back ?? [])].filter((_, k) => k % 4 === 0 || mouth.length), xs = path.map((p) => p[0]), zs = path.map((p) => p[1]), x = (min(...xs) + max(...xs)) / 2, z = (min(...zs) + max(...zs)) / 2; return { box: [x, z, max(max(...xs) - x, max(...zs) - z) + 14], path: path.map((q): Trodden => [...q, b.wide + 1.6]) }; }));
+const trodden = PLACES.filter((p) => p.lane !== undefined && p.y === undefined && ROUTES[p.route!].y === undefined).map((p) => { const r = ROUTES[p.was ?? p.route!], b = bodyOf(p.kind); return { box: [r.x, r.z, r.l + r.r + 14], path: Array.from({ length: Math.ceil(lengthOf(r) / 1.5) }, (_, i): Trodden => [...beside(r, i * 1.5, p.lane), b.wide + (r.path ? 0.3 + swing(tightest(r, i * 1.5) - p.lane!, b.back) : swing(r.r - p.lane!, b.back))]) }; }).concat(VISITS.map((v, i) => { const b = bodyOf(ROUTES[v.route].kind), [c, d] = v.out[v.out.length - 1], [e, f] = v.out[v.out.length - 2], l = hypot(c - e, d - f), mouth: P[] = v.back ? [1, 2, 3, 4, 5, 6, 7].filter((k) => k < b.front + 1).map((k) => [c + ((c - e) * k) / l, d + ((d - f) * k) / l]) : [], path = [...WAYS[i].out, ...mouth, ...(WAYS[i].back ?? [])].filter((_, k) => k % 4 === 0 || mouth.length), xs = path.map((p) => p[0]), zs = path.map((p) => p[1]), x = (min(...xs) + max(...xs)) / 2, z = (min(...zs) + max(...zs)) / 2; return { box: [x, z, max(max(...xs) - x, max(...zs) - z) + 14], path: path.map((q): Trodden => [...q, b.wide + 1.6]) }; }));
 /** Metres of free ground between a point and any herd that may come by; 99 when well away. */
 export function toHerds(x: number, z: number) { let b = 99; for (const h of trodden) if (abs(x - h.box[0]) < h.box[2] && abs(z - h.box[1]) < h.box[2]) for (const [a, c, clear] of h.path) b = min(b, hypot(x - a, z - c) - clear); return b; }
 const spared = (p: { x: number; z: number }, reach: number) => toHerds(p.x, p.z) > reach + 0.9;

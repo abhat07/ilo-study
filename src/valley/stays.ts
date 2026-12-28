@@ -17,11 +17,11 @@ export function around<T extends { x: number; z: number }>(all: T[], x: number, 
   const out: T[] = []; for (let i = floor((x - r) / SIDE); i <= floor((x + r) / SIDE); i++) for (let j = floor((z - r) / SIDE); j <= floor((z + r) / SIDE); j++) { const at = g.get(key(i, j)); if (at) out.push(...at); } return out;
 }
 let hard: { x: number; z: number; r: number }[] | undefined;
-/** Is there room for the whole animal here, from snout to tail tip, on level ground and clear of plants, rocks and nests? */
+/** Is there room for the whole animal here, from snout to tail tip, on level or very gentle ground and clear of plants, rocks and nests? */
 export function free(green: Plant[], kind: string, x: number, z: number, h: number) {
   hard ??= [...stones().map((s) => ({ x: s.x, z: s.z, r: s.size })), ...NESTS.map(([a, b, r]) => ({ x: a, z: b, r: r * 1.75 }))];
-  const b = bodyOf(kind), mid = (b.front - b.back) / 2, reach = (b.front + b.back) / 2 + 3, cx = x + mid * cos(h), cz = z - mid * sin(h), near = [...around(green, cx, cz, reach).map((g) => ({ x: g.x, z: g.z, r: REACH[g.kind] * g.size })), ...around(hard, cx, cz, reach + 3)], n = ceil((b.front + b.back) / 0.6);
-  for (let i = 0; i <= n; i++) { const f = -b.back + (i / n) * (b.front + b.back), w = f < -0.3 * b.back ? b.wide * 0.4 + 0.22 * min(abs(f), 7) : b.wide + 0.2 * Math.max(0, f - b.wide), a = x + f * cos(h), c = z - f * sin(h); if (abs(height(a, c)) > 0.005) return false; for (const g of near) if (hypot(g.x - a, g.z - c) < g.r + w + 0.5) return false; }
+  const b = bodyOf(kind), mid = (b.front - b.back) / 2, reach = (b.front + b.back) / 2 + 3, cx = x + mid * cos(h), cz = z - mid * sin(h), near = [...around(green, cx, cz, reach).map((g) => ({ x: g.x, z: g.z, r: REACH[g.kind] * g.size })), ...around(hard, cx, cz, reach + 3)], n = ceil((b.front + b.back) / 0.6), y = height(x, z), level = abs(y) < 0.005;
+  for (let i = 0; i <= n; i++) { const f = -b.back + (i / n) * (b.front + b.back), w = f < -0.3 * b.back ? b.wide * 0.4 + 0.22 * min(abs(f), 7) : b.wide + 0.2 * Math.max(0, f - b.wide), a = x + f * cos(h), c = z - f * sin(h); if (abs(height(a, c) - (level ? 0 : y)) > (level ? 0.005 : 0.02 + 0.03 * abs(f))) return false; for (const g of near) if (hypot(g.x - a, g.z - c) < g.r + w + 0.5) return false; }
   return true;
 }
 /** The way its loop runs where it is. */

@@ -775,7 +775,7 @@ Dimetrodon does push-ups, and the Parasaurolophus trumpets and the herd answers.
   into the trees. The Therizinosaurus and both Iguanodon walk to the pool under the waterfall to drink, the Stegosaurus to
   the marsh. With all 12 there, usually 3 to 10 are in view from the clearing; look round for the others. Each time you open
   the valley everyone is somewhere else on their trail. At the river bend the Triceratops herd is loose, the fourth and
-  sixth graze by themselves off to the side, and each Baryonyx
+  sixth graze by themselves on the bare, rolling ground behind it (turn round to see them), and each Baryonyx
   and the Sarcosuchus has its own stretch of river. Trails never cross, as animals only watch out for those on their own.
   Land animals walk on slopes too: each foot stands at its own height, and the body tips with the ground. A trail may
   climb 12 cm in a metre at most (`STEEP` in `world.ts`).
