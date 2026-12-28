@@ -405,6 +405,10 @@ export function plants(): Plant[] {
   place(305, 9000, [430, 620, -330, 10], (x, z, s, r, put) => { if (s.rock < 0.5 || steep(x, z) > 1.3 || s.d < 9) return; if (r() < 0.2 + 0.8 * drifts(x, z)) put('fern', 0.6 + r() * 0.8, 1.5); else if (r() < 0.05) put('conifer', 0.45 + r() * 0.5, 5); });
   const all = out.filter((p) => spared(p, REACH[p.kind] * p.size)), rnd = random(501); // last, so that nothing above moves: trees along the foot of the southern mountains
   for (let i = 0; i < 2600; i++) { const x = lerp(-540, 900, rnd()), z = 236 + 75 * rnd() ** 1.5, size = 0.6 + rnd() * 0.75, turn = rnd() * PI * 2, pick = floor(rnd() * 19); if (rnd() > smooth(0.3, 0.6, noise(x * 0.022, z * 0.03 + 7)) || steep(x, z) > 2.8 || !room(x, z, 5.5)) continue; const p: Plant = { kind: 'conifer', x, y: min(height(x, z), height(x, z - size) + 0.3, height(x - size, z) + 0.3, height(x + size, z) + 0.3) - 0.4 /* no root in the air on the downhill side */, z, size, turn, look: (39.5 + pick * 3 + (floor(x / 42) + 42) % 3) / 97 }; /* one shape to a patch, as each shape is drawn separately */ all.push(p); add(p); }
+  const tuft = random(502); // and after those, ferns on the shelf halfway up the fall's cliff and on its lip, either side of the water
+  for (const [foot, top, gap] of [[6.5, 7.6, 0.36], [12.2, 13.9, 0.8]]) for (const side of [-1, 1]) for (let off = side < 0 ? 3.3 : 5.2; off < 12; off += gap * (0.6 + 0.8 * tuft())) {
+    const x = FALL.x + side * off, size = 0.65 + 0.6 * tuft() ** 1.5, turn = tuft() * PI * 2, look = tuft(), back = 0.25 + tuft() * 0.5; let z = -139; while (z > -150 && height(x, z) < foot) z -= 0.1; z -= back;
+    const y = min(height(x, z), height(x, z + 0.25), height(x - 0.25, z), height(x + 0.25, z)); if (y < foot - 0.2 || y > top || abs(setBack(x, z)) > 0.05 || !room(x, z, 0.3)) continue; const p: Plant = { kind: 'fern', x, y: y + 0.12 /* the drawn rock is coarser than this height, and stands a little proud of it here */, z, size, turn, look }; all.push(p); add(p); }
   return (cache = all);
 }
 export { layered, noise, random, REACH, WATER, type P, type Place, type Plant };
