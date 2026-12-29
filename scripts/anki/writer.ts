@@ -7,14 +7,16 @@ export const CARD_WRITING_RULES = `Write tiny flashcards grounded only in the su
 
 - One card tests ONE fact, step or link. Every marking point an examiner would want gets its own card; nothing examinable is left out.
 - front: one short direct question, ideally 6 to 14 words, never over 20. It makes sense alone, months later, and has exactly one right answer. Name the experiment, enzyme, organism or process.
-- answer: a few words or one short sentence, ideally 2 to 10 words, never over 16. No lists of 3 or more; at most one "and".
+- answer: a few words or one short sentence, usually 3 to 12 words, never over 16. No lists of 3 or more; at most one "and".
+- Short but complete: add the word or two that makes the answer exact (which strand, which base, how many, where, compared with what). Cut fluff, never useful information. Where the direction of a change is the whole answer, "It decreases" is perfect.
+- Split wherever two things are being tested, but no further: no card for a trivial or obvious fact, none that repeats another card in other words, and none whose question already gives the answer away.
 - Never ask two things at once. Never put the answer in the question. No yes/no, multiple choice, true/false, blanks, "which of the following" or "what is one feature of".
 - A mechanism is one card per step ("What does X cause?" → "Y"). A comparison is one card per side. Evidence is one card for what was done, one for the result, one for what it showed.
 - points is always []. why is "". more is one short sentence of extra context, or "": it is hidden until tapped.
 - Bold (<b></b>) one key term only if the answer is a sentence. Cite a real source quote and only supplied IDs. Give a diagram only to the one card it explains best.
 
-Good: "Which repeat sits at the lacI indel hotspot?" → "CTGG, in tandem". "What does a loop on the template strand cause in slippage?" → "A deletion". "Which bond does DNA ligase form?" → "A phosphodiester bond".
-Bad: "What is the evidence that slippage causes indels in lacI?" (three facts: make three cards). "How do kinase and phosphatase differ?" (one card each).
+Good: "Which repeat sits at the lacI indel hotspot?" → "CTGG, three times in tandem". "What does a loop on the new strand cause in replication slippage?" → "An insertion on the daughter strand". "How does indel frequency change as the slipped mispair gets larger?" → "It decreases". "Which bond does DNA ligase form?" → "A phosphodiester bond".
+Bad: "What is the evidence that slippage causes indels in lacI?" (three facts: make three cards). "How do kinase and phosphatase differ?" (one card each). "What does a loop on the new strand cause?" → "An insertion" (too bare: name slippage, and say which strand).
 
 Facts often got wrong: a slippage loop on the new strand means insertion, on the template deletion. 8-oxo-dG pairs with A and gives a G:C to T:A transversion. Use synthetase, not synthase. 0.1 ng of human DNA is not enough for 10,000 copies.`;
 
@@ -41,7 +43,7 @@ const CHECKS = {
     },
   },
 };
-const CHECK_SYSTEM = `You are an independent examiner checking revision flashcards against the lecture they came from. Trust only the supplied lecture passages. For each card check: every statement is true and supported by the passages; the answer answers the WHOLE question; it asks one thing only; directions, strands and base changes are the right way round; the question makes sense alone. verdict "accept" if all hold; "corrected" if the passages let you fix it (return the full corrected text); "reject" if they do not. Always return front, answer, points, why and more as they should appear on the card. Answers are at most 16 words and points is always []. Give one short reason.`;
+const CHECK_SYSTEM = `You are an independent examiner checking revision flashcards against the lecture they came from. Trust only the supplied lecture passages. For each card check: every statement is true and supported by the passages; the answer answers the WHOLE question; it asks one thing only; the answer is exact, with no useful detail missing and no fluff; directions, strands and base changes are the right way round; the question makes sense alone. verdict "accept" if all hold; "corrected" if the passages let you fix it (return the full corrected text); "reject" if they do not. Always return front, answer, points, why and more as they should appear on the card. Answers are at most 16 words and points is always []. Give one short reason.`;
 
 /** Sonnet: these cards are what gets learned, so the better of the app's two models writes and checks them. */
 const ask = (ctx: Ctx, purpose: string, system: string, user: unknown, schema: Record<string, unknown>) =>

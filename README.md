@@ -473,7 +473,7 @@ leaves the target on its exam day.
 
 `npm run anki:install` makes `~/Applications/ILO Anki.app`, which ILO's buttons open through an `ilo-anki://` link. It runs
 `scripts/anki/run.mjs` once and stops; the 6-hourly write-ahead job runs it too, as a backup. Each card tests one fact, with an answer of a
-few words (16 at most) and no marking points. A finished lecture's 30–60 cards go
+few words (16 at most, but with the detail that makes it exact) and no marking points. A finished lecture's 30–60 cards go
 into **Year 2 exams** in Anki, starting at ILO's current memory of the questions they came from. Links between lectures arrive the day
 after both are finished. Once a day it rewrites up to 5 cards you keep missing; flag a card red to ask for a fix, orange to undo one.
 At each run, a card due on or after its module's exam day and not seen in the 5 days before it moves into those days (weakest first,
