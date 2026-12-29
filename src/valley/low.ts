@@ -156,7 +156,7 @@ export class Press {
   }
   private at = new THREE.Vector2(); private eye = new V3();
   /** How much of the shade under an animal here the picture carries, 0 to 1; `Contact` draws the rest. */
-  share(x: number, z: number) { return within(x, z) * smooth(WIDE / 2 - 1, WIDE / 2 - 9, max(abs(x - this.at.x), abs(z - this.at.y))) * smooth(56, 46, hypot(x - this.eye.x, z - this.eye.z)); }
+  share(x: number, z: number) { return within(x, z) * smooth(WIDE / 2 - 1, WIDE / 2 - 9, max(abs(x - this.at.x), abs(z - this.at.y))) * smooth(42, 32, hypot(x - this.eye.x, z - this.eye.z)); }
   clear() { this.marks.length = 0; }
   dispose() { for (const { t } of this.targets) t.dispose(); }
   private put(x: number, z: number, yaw: number, long: number, wide: number, push: number, squash: number, shade: number, onward: number) { if (this.n >= this.how.count) return; this.quad.setMatrixAt(this.n, this.m.compose(v(x, 0, z), this.q.setFromAxisAngle(v(0, 1, 0), yaw), v(long, 1, wide))); this.how.setXYZW(this.n++, push, squash, shade, onward); }
