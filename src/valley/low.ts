@@ -34,7 +34,7 @@ function tuft(s: Shape, r: () => number, o: { pic: Pic; crowns: number; spread: 
 export const LOW = ['mat', 'run', 'hard', 'tall', 'moss', 'tail', 'stone'] as const;
 export type Kind = (typeof LOW)[number];
 const shapes: Record<Exclude<Kind, 'stone'>, (s: Shape, r: () => number, far: boolean) => void> = {
-  mat(s, r, far) { tuft(s, r, { pic: 'fernlet', crowns: far ? 2 : 5, spread: 0.5, n: far ? 5 : 6, long: [0.32, 0.58], rise: [0.42, 1.25], drop: 1.0, wide: far ? 1.8 : 1.3, segs: 2, dead: far ? 0 : 1 }); },
+  mat(s, r, far) { tuft(s, r, { pic: 'fernlet', crowns: far ? 3 : 5, spread: 0.5, n: far ? 5 : 6, long: [0.36, 0.64], rise: [0.42, 1.25], drop: 1.0, wide: far ? 1.7 : 1.3, segs: 2, dead: far ? 0 : 1 }); },
   run(s, r, far) { tuft(s, r, { pic: 'plumelet', crowns: far ? 3 : 8, spread: 0.6, n: far ? 2 : 3, long: [0.2, 0.4], rise: [0.35, 1.2], drop: 1.2, wide: far ? 1.0 : 0.72, segs: far ? 1 : 2, tint: C(1.1, 1.04, 0.95) }); },
   hard(s, r, far) { tuft(s, r, { pic: 'bladelet', crowns: far ? 1 : 2, spread: 0.36, n: far ? 6 : 10, long: [0.36, 0.62], rise: [0.35, 1.25], drop: 1.15, wide: far ? 0.7 : 0.55, segs: 2, tint: C(0.98, 0.9, 0.95), dead: far ? 0 : 1 }); },
   tall(s, r, far) { tuft(s, r, { pic: 'fern', crowns: 1, spread: 0, n: far ? 7 : 13, long: [0.8, 1.15], rise: [0.5, 1.35], drop: 1.35, wide: far ? 2 : 1.6, segs: far ? 2 : 5, tint: C(1, 0.95, 0.95), dead: far ? 0 : 3 }); },
@@ -50,7 +50,7 @@ function pebbles(r: () => number) {
 }
 
 // ---- where they stand
-const CELL = 8, TRIES = 200;
+const CELL = 8, TRIES = 230;
 interface Cell { at: THREE.Vector3; m: Record<Kind, Float32Array>; c: Record<Kind, Float32Array> }
 export interface Sprig { kind: Kind; x: number; y: number; z: number; size: number; turn: number; tint: [number, number, number] }
 /** What grows in one square of ground: the same every time it is asked. */
@@ -59,7 +59,7 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
   for (let n = 0; n < TRIES; n++) {
     const x = (i + r()) * CELL, z = (j + r()) * CELL, q = r(), pick = r(), old = r(), turn = r() * PI * 2, light = r(); read(bed, x, z, b); const [cover, bronze, margin, y, big] = b;
     if (cover + margin < 0.03) continue; const fine = noise(x * 1.1 + 7, z * 1.1), here = smooth(0.22, 0.78, cover + (fine - 0.5) * 0.5);
-    if (q > 0.93 && old < (margin > 0.1 ? 0.7 * margin + 0.1 : 0.55 * smooth(0.12, 0.25, cover) * smooth(0.65, 0.4, cover) * smooth(0.5, 0.65, noise(x * 0.3 + 5, z * 0.3 + 60)))) { out.push({ kind: 'stone', x, y, z, size: 0.6 + light, turn, tint: [0.85 + light * 0.3, 0.85 + light * 0.3, 0.85 + light * 0.3] }); continue; }
+    if (q > 0.93 && old < (margin > 0.1 ? 0.7 * margin + 0.1 : 0.55 * smooth(0.12, 0.25, cover) * smooth(0.65, 0.4, cover) * smooth(0.5, 0.65, noise(x * 0.3 + 5, z * 0.3 + 60)))) { out.push({ kind: 'stone', x, y, z, size: 0.6 + light + (light * 13 % 1 > 0.88 ? 1.6 : 0) /* now and then a big one */, turn, tint: [0.85 + light * 0.3, 0.85 + light * 0.3, 0.85 + light * 0.3] }); continue; }
     if (q > here * 0.92) continue; const tall = big > 0.3 && pick < 0.17 * big, wet = margin > 0.25 && pick > 1 - 0.85 * margin * smooth(0.45, 0.68, noise(x * 0.45 + 31, z * 0.45));
     const kind: Kind = tall ? 'tall' : wet ? 'tail' : pick < 0.42 ? 'mat' : pick < 0.68 ? 'run' : pick < 0.86 ? 'hard' : 'moss', edge = 0.6 + 0.4 * smooth(0.2, 0.7, cover), size = (tall ? 0.55 + 0.6 * light : (0.72 + 0.75 * old * old + 0.1 * light) * (0.9 + 0.4 * big)) * edge;
     const t = min(1, max(0, bronze + (old - 0.5) * 0.7)), dead = kind !== 'moss' && kind !== 'tail' && light * 7 % 1 > 0.93, l = (0.72 + 0.5 * light) * (kind === 'moss' ? 0.9 : 1), k = kind === 'tail' ? t * 0.4 : t;
@@ -70,13 +70,13 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
 
 // ---- drawing
 /** Metres from the camera: where near shapes give way to light ones, and where those have shrunk into the ground's own picture of them. */
-const SWAP = 13, END = 54, MIX = 3, SHADE = 14;
+const SWAP = 14, END = 60, MIX = 4, SHADE = 14;
 const ROOM = { near: 7000, far: 9000 }, STEP = 2, TURN = 0.12, SPARE = 11;
 const VERTEX = `attribute float bend; uniform float wind; uniform vec3 eyeAt; uniform sampler2D press; uniform vec2 pressAt; varying float vShade;`;
 /** `span`: grows in from the first two numbers and is gone between the last two. */
 const GROW = (span: [number, number, number, number]) => `
   vec3 root = instanceMatrix[3].xyz; float away = distance(eyeAt, root) + 2.5 * (fract(root.x * 7.31 + root.z * 3.77) - .5); transformed *= smoothstep(${span[0].toFixed(1)}, ${span[1].toFixed(1)}, away) * smoothstep(${span[3].toFixed(1)}, ${span[2].toFixed(1)}, away);
-  transformed *= smoothstep(0., .1, fract(root.x * 3.17 + root.z * 5.71) + .1 - .55 * smoothstep(4., 11., eyeAt.y - root.y)); /* fewer from higher up, where the ground's own picture of the bed is enough */
+  transformed *= smoothstep(0., .1, fract(root.x * 3.17 + root.z * 5.71) + .1 - .42 * smoothstep(5., 14., eyeAt.y - root.y)); /* fewer from higher up, where the ground's own picture of the bed is enough */
   { float gust = sin(wind * .55 + root.x * .07 + root.z * .05) * .5 + .6; transformed.xz += bend * .028 * gust * vec2(sin(wind * 1.7 + root.x * 1.3 + position.x), cos(wind * 1.35 + root.z * 1.7 + position.z)); }
   { mat3 stands = mat3(instanceMatrix); vec3 at = stands * transformed; float stiff = step(.87, uv.x) * step(uv.y, .21); /* horsetails tip over whole; ferns give way leaf by leaf */ vec2 where = (root.xz + at.xz * (1. - stiff) - pressAt) / ${WIDE.toFixed(1)} + .5; vec4 weight = textureLod(press, where, 0.) * step(max(abs(where.x - .5), abs(where.y - .5)), .495); /* rg: which way the fronds are pushed, b: one over the height left free, a: shade */
     float up = max(at.y, 0.), high = mix(up, .8, stiff), left = up / sqrt(1. + high * high * weight.b * weight.b), lean = length(weight.rg); vec2 to = weight.rg / max(1., lean); vec3 now = vec3(at.xz + to * ((up - left) * .8 + min(up, .5) * .45), at.y - up + left).xzy;
@@ -91,7 +91,7 @@ function dressed(m: THREE.Material, span: [number, number, number, number], stil
   }; return m;
 }
 /** 0 to 1: the lowest are the first to go as the camera climbs (GROW). Each square lists its highest first, so those that have gone needn't be sent. */
-const rank = (s: { x: number; z: number }) => { const k = s.x * 3.17 + s.z * 5.71; return k - floor(k); }, left = (up: number) => 1 - 0.55 * smooth(4, 11, up);
+const rank = (s: { x: number; z: number }) => { const k = s.x * 3.17 + s.z * 5.71; return k - floor(k); }, left = (up: number) => 1 - 0.42 * smooth(5, 14, up);
 export class Low {
   readonly group = new THREE.Group(); readonly press = new Press(); private cells = new Map<number, Cell>(); private near = {} as Record<Kind, THREE.InstancedMesh>; private far = {} as Record<Kind, THREE.InstancedMesh>; private last = new V3(Infinity, 0, 0); private faced = new V3(); private shade = {} as Record<Kind, number>;
   constructor(private bed: Float32Array, private ground: (x: number, z: number) => number, leaf: THREE.Texture, renderer: THREE.WebGLRenderer) {
@@ -127,7 +127,7 @@ export class Low {
     }
     list.sort((a, b) => a.d - b.d); const half = CELL * 0.71 + STEP + 0.6;
     for (const { cell, d } of list) for (const kind of LOW) for (const [o, on] of [[this.near[kind], d < (kind === 'stone' ? 40 : SWAP + MIX) + half], [this.far[kind], d > SWAP - 1 - half]] as const) {
-      const all = cell.c[kind].length / 3, n = kind === 'stone' ? all : Math.ceil(all * min(left(eye.y - cell.at.y - STEP) + 0.12, o === this.far[kind] ? 0.62 /* thinner far off: the ground there wears the same bed */ : 1)); if (!on || !o || !n || o.count + n > o.instanceMatrix.count) continue; (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
+      const all = cell.c[kind].length / 3, n = kind === 'stone' ? all : Math.ceil(all * min(left(eye.y - cell.at.y - STEP) + 0.12, o === this.far[kind] ? 0.8 /* thinner far off: the ground there wears the same bed */ : 1)); if (!on || !o || !n || o.count + n > o.instanceMatrix.count) continue; (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
     }
     for (const o of [...Object.values(this.near), ...Object.values(this.far)]) { o.visible = o.count > 0; for (const a of [o.instanceMatrix, o.instanceColor!]) { a.clearUpdateRanges(); a.addUpdateRange(0, o.count * a.itemSize); a.needsUpdate = true; } }
   }

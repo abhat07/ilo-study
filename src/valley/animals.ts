@@ -313,7 +313,7 @@ function waded(m: THREE.Material) {
   m.onBeforeCompile = (s) => {
     s.uniforms.seaLight = seaLight; s.vertexShader = `varying vec3 vSea;\n${s.vertexShader}`.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.)).xyz;');
     s.uniforms.bedMap = shared.bedMap; s.fragmentShader = `varying vec3 vSea;${BRINE}${BEDGLSL}\n${s.fragmentShader}`.replace('#include <opaque_fragment>', `{ vec4 bed = bedAt(vSea.xz); float over = ${OVER('vSea.y', 'bed')}; if (bed.r > .01 && over < 2.2) { /* standing in ferns: their green light from below, and less light down among them */
-        float down = .3 + .7 * smoothstep(.35, -.75, inverseTransformDirection(normal, viewMatrix).y); outgoingLight *= 1. - .45 * bed.r * smoothstep(.45, .02, over); outgoingLight += diffuseColor.rgb * vec3(.12, .165, .04) * seaLight * bed.r * down * smoothstep(2.2, .3, over) * smoothstep(-.05, .4, over); } }
+        float down = .3 + .7 * smoothstep(.35, -.75, inverseTransformDirection(normal, viewMatrix).y); outgoingLight *= 1. - .45 * bed.r * smoothstep(.45, .02, over); outgoingLight += diffuseColor.rgb * vec3(.085, .125, .032) * seaLight * bed.r * down * smoothstep(2.2, .3, over) * smoothstep(-.05, .4, over); } }
       float sunk = ${WATER.toFixed(2)} - vSea.y; if (sunk > -.03) { outgoingLight = stained(outgoingLight, vSea - vec3(0., .7 * smoothstep(0., .03, sunk), 0.), 1.); outgoingLight = mix(outgoingLight, vec3(.42, .42, .38) * seaLight, .3 * smoothstep(.016, .0, abs(sunk)) * smoothstep(-.4, .7, sin(vSea.x * 9. + sin(vSea.z * 7.) * 2.) + .5 * sin(vSea.z * 23.))); }
       #include <opaque_fragment>`);
   };
