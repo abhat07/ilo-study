@@ -48,6 +48,7 @@ describe('write-ahead on a computer', () => {
     expect(calls).toContain('lesson section');
     expect(r.predictions).toBe(1);
     expect(calls).toContain('prediction');
+    for (const p of ['core concepts', 'point groups', 'variant check']) expect(calls).not.toContain(p); // only ILO's own reviews used these
     expect(r.briefing).toBeUndefined(); // the briefing card is off screen, so the computer no longer writes it
 
     use(phone);

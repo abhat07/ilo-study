@@ -1,4 +1,5 @@
 /** Hints written ahead for active questions, shown only when the student asks. */
+import { REVIEWS_IN_ANKI } from '../anki';
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, RefusedError } from '../ai/client';
 import type { Item } from '../types';
@@ -65,9 +66,9 @@ async function ask(items: Item[]): Promise<Map<string, string>> {
   return got.size && missing.length ? new Map([...got, ...(await ask(missing))]) : got;
 }
 
-/** Write one batch of hints for a module. Null means there are none left to write. */
+/** Write one batch of hints for a module. Evidence and link questions are only material for Anki cards now, so they get none. Null means there are none left to write. */
 export async function writeHints(moduleId: string): Promise<number | null> {
-  const todo = (await byModule('items', moduleId)).filter((it) => it.status === 'active' && it.hint === undefined)
+  const todo = (await byModule('items', moduleId)).filter((it) => it.status === 'active' && it.hint === undefined && !(REVIEWS_IN_ANKI && (it.evidence || it.crossLink?.length)))
     .sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0)
       || (a.lectureId ? b.lectureId ? a.lectureId.localeCompare(b.lectureId, undefined, { numeric: true }) : -1 : b.lectureId ? 1 : 0))
     .slice(0, HINT_BATCH);

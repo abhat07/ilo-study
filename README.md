@@ -405,19 +405,13 @@ got right; your prediction against the answer; and how sure you felt against how
   becomes a card tagged "🔬 evidence to cite", asked one way or the other: "What did <experiment> show, and how was
   it done?" or "What experimental evidence supports <idea>?". Its quote is checked against the lecture. The Mac run
   then splits its marking points into one fact each and drops any the question doesn't ask for (`auditRubrics`).
-* **Fresh data on review** (`src/learn/variants.ts`): once you get a data, calculation or new-scenario question right,
-  the computer (subscription) writes a new version testing the same idea with different numbers, data or context. It
-  replaces the old one in review, keeping its answers and schedule, so review can't be passed from memory of the numbers.
-* **A second question for a missed step** (`writeSiblings`, same file): when a lesson step you missed has only one
-  question, the computer (subscription) adds another on the same idea from a different angle, up to 10 a module each
-  run, with the same answer-key check, so its next review needn't repeat the one you got wrong.
+* **Not written while reviews are in Anki:** fresh-data versions of questions you got right, second questions for missed steps
+  (both `src/learn/variants.ts`), review groups (`groupPoints`), core-concept flags (`src/learn/core.ts`) and extra review questions.
+  Only ILO's own reviews used them, so the Mac run skips them (`REVIEWS_IN_ANKI` in `scripts/writer.ts`).
 * **Links between modules** (`src/learn/crosslinks.ts`): mark schemes reward synthesis across modules. The computer
   reads both modules' lesson outlines and writes up to 8 questions where they genuinely connect ("🔗 AMB ↔ GEN"),
   again when either module gains 3 more sections.
-* Both only come up in mixed review once you've started the lesson sections they draw on (`needs`, `unlocked`).
-* **New questions get a turn** (`selectNext`): every 4th mixed-review question is a new exam-style one (evidence
-  card, link, past-paper question, or a context, data, calculation or select-all question) when one is waiting, so a
-  backlog of overdue reviews can't hold them back. The daily target counts Anki's due cards.
+* ILO no longer asks evidence or link questions itself: the Anki card writer uses them as material.
 * **"⬆️ For a first"**: under the tutor paragraph, a checklist of every gap between a 3+ mark written answer and a first
   (70%+): doing all of them should earn a first. The marker also sees your earlier misses on the same ILO and names a
   mistake you keep repeating. A rewrite or add-on is marked knowing the earlier class, percentage and checklist, so it
@@ -644,8 +638,7 @@ stop after its exam. The first day (26 December 2026) had one mixed paper.
   the device, free.
 * The write-ahead computer's jobs (lessons, predictions, past-paper style guides, context questions for
   older lessons and lecture-essay writing) use your Claude subscription at no API cost. Essay marking uses Sonnet at an estimated 1.5–2p per essay.
-* Mixed-review questions are only written when you start a mixed review and its pool runs low, not in the
-  background (lessons have their own).
+* No review questions are written: reviews are in Anki, and lessons and MCQ practice have their own.
 * Prompt caching (above). Matching passages to ILOs sends the ILO list as a
   cached prefix too.
 * Passages are only re-matched when the ILOs themselves change (added, removed or reworded); confirming the same

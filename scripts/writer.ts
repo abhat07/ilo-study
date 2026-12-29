@@ -1,8 +1,9 @@
 /**
  * One write-ahead run (started by scripts/write-ahead.mjs): pull the synced data into a throwaway database,
- * write every lesson and review question still missing with the app's own code (only the AI call goes to
+ * write every lesson, essay and practice question still missing with the app's own code (only the AI call goes to
  * Claude Code instead of the API), and sync after each lecture so nothing is lost if the run is cut short.
  */
+import { REVIEWS_IN_ANKI } from '../src/anki';
 import { byModule, db, kvSet } from '../src/db';
 import { RefusedError, setBackend, type JsonCall } from '../src/ai/client';
 import { syncOnce } from '../src/sync/sync';
@@ -152,7 +153,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         if (await unlessDeclined(`simple explanations for ${s.title}`, () => writeSimple(s), false)) { report.simple!++; simpleWritten++; }
       }
       if (simpleWritten) await syncOnce(remote, device);
-      // lessons written before exam-style questions: add context questions (lesson if unstarted, else review)
+      // lessons written before exam-style questions: add context questions (into the lesson if unstarted)
       const old = (await byModule('sections', mod.id)).filter(needsContext).sort((a, b) => a.lectureId.localeCompare(b.lectureId) || a.order - b.order);
       for (const s of old.slice(0, contextLeft)) {
         log(`${mod.name}: context questions for "${s.title}"…`);
@@ -226,38 +227,41 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         log(!rep.steps && !rep.questions ? `${mod.name} · Lecture ${rep.lecture.number}: checked for repeats, none found` : `${mod.name} · Lecture ${rep.lecture.number}: ${rep.steps} repeated step${rep.steps === 1 ? '' : 's'} and ${rep.questions} repeated question${rep.questions === 1 ? '' : 's'} hidden`);
         await syncOnce(remote, device);
       }
-      // every question joins a subtopic of its ILO, which is what spaced repetition schedules (free)
+      // every question joins a subtopic of its ILO, which decides the written questions a lesson asks (free)
       const folded = await joinSubtopics(mod.id);
       if (folded) log(`${mod.name}: ${folded} question${folded === 1 ? '' : 's'} joined a subtopic of their ILO`);
-      // data and context questions you got right: a new version with fresh data or scenario replaces each
-      const fresh = await unlessDeclined(`new versions of data questions for ${mod.name}`, () => writeVariants(mod.id, 10), 0);
-      if (fresh) {
-        log(`${mod.name}: ${fresh} data or context question${fresh === 1 ? '' : 's'} you got right now come back with fresh data`);
-        await syncOnce(remote, device);
-      }
-      // lesson steps you missed that have only one question: a second one, so the next review needn't repeat it
-      const second = await unlessDeclined(`second questions for missed steps in ${mod.name}`, () => writeSiblings(mod.id, 10), 0);
-      if (second) {
-        log(`${mod.name}: ${second} missed step${second === 1 ? '' : 's'} now ha${second === 1 ? 's' : 've'} a second question`);
-        report.questions += second;
-        await syncOnce(remote, device);
-      }
-      // questions on the same point: one review schedule, taking turns (a few ILOs a run)
-      let grouped = 0, ilos = 0;
-      for (; ilos < 8; ilos++) {
-        const n = await groupPoints(mod.id);
-        if (n === null) break;
-        grouped += n;
-      }
-      if (ilos) {
-        if (grouped) log(`${mod.name}: ${grouped} questions grouped by the point they test (${ilos} ILO${ilos === 1 ? '' : 's'})`);
-        await syncOnce(remote, device);
-      }
-      // big essay-worthy ideas: reviewed more often, more and deeper extras
-      const cored = await unlessDeclined(`core concepts for ${mod.name}`, () => markCore(mod.id), 0);
-      if (cored) {
-        log(`${mod.name}: ${cored} question${cored === 1 ? '' : 's'} changed core-concept status`);
-        await syncOnce(remote, device);
+      // only ILO's own reviews used these
+      if (!REVIEWS_IN_ANKI) {
+        // data and context questions you got right: a new version with fresh data or scenario replaces each
+        const fresh = await unlessDeclined(`new versions of data questions for ${mod.name}`, () => writeVariants(mod.id, 10), 0);
+        if (fresh) {
+          log(`${mod.name}: ${fresh} data or context question${fresh === 1 ? '' : 's'} you got right now come back with fresh data`);
+          await syncOnce(remote, device);
+        }
+        // lesson steps you missed that have only one question: a second one, so the next review needn't repeat it
+        const second = await unlessDeclined(`second questions for missed steps in ${mod.name}`, () => writeSiblings(mod.id, 10), 0);
+        if (second) {
+          log(`${mod.name}: ${second} missed step${second === 1 ? '' : 's'} now ha${second === 1 ? 's' : 've'} a second question`);
+          report.questions += second;
+          await syncOnce(remote, device);
+        }
+        // questions on the same point: one review schedule, taking turns (a few ILOs a run)
+        let grouped = 0, ilos = 0;
+        for (; ilos < 8; ilos++) {
+          const n = await groupPoints(mod.id);
+          if (n === null) break;
+          grouped += n;
+        }
+        if (ilos) {
+          if (grouped) log(`${mod.name}: ${grouped} questions grouped by the point they test (${ilos} ILO${ilos === 1 ? '' : 's'})`);
+          await syncOnce(remote, device);
+        }
+        // big essay-worthy ideas: reviewed more often, more and deeper extras
+        const cored = await unlessDeclined(`core concepts for ${mod.name}`, () => markCore(mod.id), 0);
+        if (cored) {
+          log(`${mod.name}: ${cored} question${cored === 1 ? '' : 's'} changed core-concept status`);
+          await syncOnce(remote, device);
+        }
       }
       // multiple choice with options of uneven length: retired, then the options rewritten to a similar length (a few batches a run)
       let even = 0, touched = false;
@@ -287,7 +291,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       }
       if (keysChecked) log(`${mod.name}: answers and reasons checked on ${keysChecked} choice question${keysChecked === 1 ? '' : 's'}`);
       // a lecture whose questions you've nearly all seen: a few more on its ILOs
-      for (const L of await lowLectures(mod.id)) {
+      for (const L of REVIEWS_IN_ANKI ? [] : await lowLectures(mod.id)) {
         const n = await unlessDeclined(`review questions for ${mod.name} · Lecture ${L.number}`, () => topUpPool(mod.id, 1, L.iloIds), 0);
         if (n) log(`${mod.name} · Lecture ${L.number}: ${n} more review question${n === 1 ? '' : 's'}`);
         report.questions += n;
