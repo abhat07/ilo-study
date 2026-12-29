@@ -809,6 +809,8 @@ The animal you follow does something within five seconds. Nothing starts in the 
 guesswork from living relatives, as behaviour rarely fossilises. A new kind needs an entry in `LIFE`, with its home, and two acts of its own;
 the tests (`valleyLife.test.ts`, `valleyHomes.test.ts`, `valleyHabits.test.ts`) fail until it has them.
 
+**The ground at River bend** is a fern bed on a muddy bank (`bed.ts`, `low.ts`). One map says how thickly low plants lie at each point; the plants, the ground under and beyond them, and the green light on the animals' legs all read it, so they agree. Near the camera there are real plants, mostly ankle-high, with taller ferns in clumps, horsetails and pebbles by the pools; further off, lighter shapes; beyond about 60 m the ground wears a picture of the same bed taken from above when the valley opens. Plants bend away from legs and low bellies, stay down behind a footstep for about 9 seconds and are up again after 34 (`Press`). They are scenery: animals and the camera take no notice of them. To cover more of the valley, widen `BED` and `within` in `bed.ts`, and `sortOf` in `layout.ts`.
+
 **Looking round** (`gaze.ts`) works as in most games. Move the mouse, or a finger on the trackpad, over the valley to look round, up and down,
 from where you stand; nothing needs pressing. A click, or W, A, S or D, hides the pointer so that you can turn without end; another click
 gives it back and holds the view still (Esc does too, but may also leave full screen). Dragging always looks round. While the pointer is
