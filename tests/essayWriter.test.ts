@@ -35,4 +35,10 @@ describe('lecture essay writing order', () => {
     await d.put('kv', { at: 3 }, 'essay:q:started:0');
     expect((await essaysToWrite(['M', 'N'])).map(({ lecture, n }) => [lecture.id, n])).toEqual([['missed', 1], ['missed elsewhere', 1], ['finished', 0]]);
   });
+  it('writes the next two lectures of each module before you start them, after everything else, and no further', async () => {
+    vi.mocked(lectureOverview).mockImplementation(async () => [row('started', 2, false, true), row('next', 3, false, false), row('after', 4, false, false), row('later', 5, false, false)] as any);
+    expect((await essaysToWrite(['M'])).map((x) => x.lecture.id)).toEqual(['started', 'next', 'after']);
+    await (await db()).put('kv', { at: 3 }, 'essay:q:next:0'); // once written, it doesn't move on to a third
+    expect((await essaysToWrite(['M'])).map((x) => x.lecture.id)).toEqual(['started', 'after']);
+  });
 });

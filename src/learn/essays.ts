@@ -116,14 +116,20 @@ export async function essayCall(lecture: Lecture, earlier: EssayQ[], past: strin
   };
 }
 
-/** The lectures, across these modules, whose next question isn't written: missed essays first, then finished lectures, then started ones. */
+/** Lectures per module, not started yet, whose essay is written ahead. */
+const ESSAYS_AHEAD = 2;
+
+/** The lectures, across these modules, whose next question isn't written: missed essays first, then finished lectures, then started ones, then the next few. */
 export async function essaysToWrite(moduleIds: string[]): Promise<{ lecture: Lecture; n: number }[]> {
   const recs = essayRecs(await loadTries());
   const out: { lecture: Lecture; n: number; order: number }[] = [];
-  for (const { lecture, st } of (await Promise.all(moduleIds.map((id) => lectureOverview(id)))).flat()) {
+  const rows = await Promise.all(moduleIds.map((id) => lectureOverview(id)));
+  // the next ones too, so a lecture done in one sitting has its essay waiting
+  const next = new Set(rows.flatMap((r) => r.filter(({ lecture, st }) => lecture.iloIds.length && !st.done && !st.started).slice(0, ESSAYS_AHEAD)).map((r) => r.lecture.id));
+  for (const { lecture, st } of rows.flat()) {
     const rec = recs.get(lecture.id), n = rec?.tries ?? 0;
-    if (!lecture.iloIds.length || (rec && rec.best >= ESSAY_PASS) || (!rec && !st.done && !st.started) || (await loadQuestion(lecture.id, n))) continue;
-    out.push({ lecture, n, order: rec ? 0 : st.done ? 1 : 2 });
+    if (!lecture.iloIds.length || (rec && rec.best >= ESSAY_PASS) || (!rec && !st.done && !st.started && !next.has(lecture.id)) || (await loadQuestion(lecture.id, n))) continue;
+    out.push({ lecture, n, order: rec ? 0 : st.done ? 1 : st.started ? 2 : 3 });
   }
   return out.sort((a, b) => a.order - b.order || a.lecture.number - b.lecture.number);
 }
