@@ -52,7 +52,7 @@ export async function deliver(d: DeliverDeps): Promise<number> {
     const byId = new Map(d.items.map((i) => [i.id, i]));
     const pack = fresh.map((e): PackageCard => {
       const svg = e.card.diagramItemId ? byId.get(e.card.diagramItemId)?.diagram?.svg : undefined;
-      e.seed = seedFor(e.card, d.items.filter((i) => i.moduleId === e.card.moduleId), d.now);
+      e.seed = e.memory ?? seedFor(e.card, d.items.filter((i) => i.moduleId === e.card.moduleId), d.now);
       e.fields = fieldsOf(e.card, !!svg);
       e.state = 'pending';
       e.at = d.now;

@@ -1,19 +1,23 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { addWritten, deliver, lecturesOf, statusOf, type DeliverDeps, type PackageCard } from '../scripts/anki/deliver';
 import { cardProblems, emptyLedger, fieldsOf, html, linkReady, localDay, seedFor, setProblems, tidyCard, type Api, type Card } from '../scripts/anki/core';
 import { editedByStudent, frozen, trouble } from '../scripts/anki/improve';
 import { beforeExams } from '../scripts/anki/beforeExam';
 import { fixQuestions } from '../scripts/anki/fixQuestions';
-import { nextToWrite, parseArgs, publish } from '../scripts/anki/job';
+import { nextToWrite, parseArgs, publish, runAnki } from '../scripts/anki/job';
 // @ts-expect-error a plain script, no types
 import { parseAnkiUrl } from '../scripts/nodeApp.mjs';
 import { MemoryRemote } from '../src/sync/remote';
 import type { Item } from '../src/types';
+import { IDBFactory } from 'fake-indexeddb';
+import { __resetDbForTests } from '../src/db';
+import { DATA_PATH, exportSnapshot } from '../src/sync/sync';
 
 const DAY = 86_400_000, NOW = new Date(2026, 11, 29, 18).getTime();
 const card = (id: string, x: Partial<Card> = {}): Card => ({
   id: `ilo-LIFE50016-L1-${id}`, moduleId: 'LIFE50016', lectureIds: ['LIFE50016-L1'], iloIds: ['A1'], front: `Why does the ${id} step need an enzyme?`,
-  answer: 'Because it is slow.', points: ['It is slow'], why: 'slow → enzyme', source: { file: 'L1', locator: 's2', quote: 'it is slow' }, questionIds: ['q1'], seedQuestionIds: ['q1'], oldCardIds: [], kind: 'mechanism', ...x,
+  answer: 'Because it is slow.', points: [], why: 'slow → enzyme', source: { file: 'L1', locator: 's2', quote: 'it is slow' }, questionIds: ['q1'], seedQuestionIds: ['q1'], oldCardIds: [], kind: 'mechanism', ...x,
 });
 const item = (id: string, x: object = {}) => ({ id, moduleId: 'LIFE50016', seenCount: 1, status: 'active', card: { stability: 4, difficulty: 6, reps: 3, lapses: 1, last_review: new Date(NOW - 2 * DAY).toISOString() }, ...x }) as unknown as Item;
 
@@ -30,6 +34,8 @@ function fakeAnki() {
           case 'findNotes': return all.map((n) => n.noteId);
           case 'notesInfo': return all.map((n) => ({ noteId: n.noteId, cards: [n.noteId + 1000], tags: [], fields: Object.fromEntries(Object.entries(n.pack.fields).map(([k, value]) => [k, { value }])) }));
           case 'deckNames': return ['Default'];
+          case 'sync': return null;
+          case 'suspend': s.writes.push(`suspend ${p.cards}`); return true;
           case 'findCards': return s.due;
           case 'getReviewsOfCards': return s.reviews;
           case 'importPackage':
@@ -148,7 +154,7 @@ describe('card rules', () => {
   it('finds faults in a card and a set', () => {
     const ids = new Set(['q1', 'A1']);
     expect(cardProblems(card('a'), 'LIFE50016-L1', ids, ['Here it is\nslow.'])).toEqual([]);
-    expect(cardProblems(card('a', { front: 'Which of the following is an enzyme here?', points: [], questionIds: ['zz'], source: { file: '', locator: '', quote: 'made up' } }), 'LIFE50016-L1', ids, ['text'])).toHaveLength(4);
+    expect(cardProblems(card('a', { front: 'Which of the following is an enzyme here?', points: [], questionIds: ['zz'], source: { file: '', locator: '', quote: 'made up' } }), 'LIFE50016-L1', ids, ['text'])).toHaveLength(3);
     expect(setProblems([card('a'), card('a')], ['A1', 'A2'])).toHaveLength(3);
   });
   it('keeps simple formatting and nothing else', () => {
@@ -243,5 +249,25 @@ describe('the job', () => {
     expect(fixed.rubric[0]).toMatchObject({ marks: 2, point: expect.stringContaining('new strand gives an insertion') });
     expect(fixed.explanation).toContain('new strand gives an insertion');
     expect(fixQuestions([fixed], 6)).toEqual([]);
+  });
+});
+
+describe('splitting long cards', () => {
+  it('adds the short ones with the long card\'s memory, then suspends it, and a repeat changes nothing', async () => {
+    (globalThis as any).indexedDB = new IDBFactory();
+    __resetDbForTests();
+    const remote = new MemoryRemote();
+    await remote.put(DATA_PATH, new Uint8Array(await new Response(new Blob([JSON.stringify(await exportSnapshot())]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), null, 'x');
+    const { s, d } = setup();
+    addWritten(d.ledger, [card('long')], NOW);
+    await deliver(d);
+    const short = ['one', 'two'].map((x) => ({ ...card(`long-${x}`), from: 'ilo-LIFE50016-L1-long' }));
+    const run = () => runAnki('split', ['x'], { api: d.api, remote, ledger: d.ledger, save() {}, build: d.build, readCards: () => short, now: () => NOW, log() {} } as any);
+    await run();
+    const [long, ...rest] = d.ledger.entries;
+    expect(rest.map((e) => [e.state, e.seed?.stability, e.seed?.lastReview])).toEqual([['confirmed', 4, long.seed!.lastReview], ['confirmed', 4, long.seed!.lastReview]]);
+    expect([long.state, s.writes.filter((w) => w.startsWith('suspend'))]).toEqual(['replaced', [`suspend ${long.cardId}`]]);
+    await run();
+    expect(d.ledger.entries).toHaveLength(3);
   });
 });

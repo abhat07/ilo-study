@@ -9,7 +9,7 @@ import { examsFrom, fastPass } from '../../src/plan/store';
 import { ANKI_PATH, type AnkiFile } from '../../src/anki';
 import type { Lecture } from '../../src/types';
 import type { JsonCall } from '../../src/ai/client';
-import { AnkiOffline, assertWritable } from './anki';
+import { AnkiOffline, assertWritable, reviewsOf, scheduling } from './anki';
 import { addWritten, deliver, lecturesOf, statusOf, waiting, type PackageCard } from './deliver';
 import { cardProblems, emptyLedger, localDay, setProblems, tidyCard, type Api, type Card, type Ctx, type Ledger } from './core';
 import { writeCards } from './writer';
@@ -21,13 +21,13 @@ export { ankiConnect } from './anki';
 export { emptyLedger };
 
 const REASONS = ['finish', 'send', 'refresh', 'upload', 'open'];
-const MODES = ['scheduled', ...REASONS, 'load', 'first', 'suspend-old', 'undo', 'fix-questions'];
+const MODES = ['scheduled', ...REASONS, 'load', 'first', 'suspend-old', 'undo', 'fix-questions', 'split'];
 /** Command line → mode and arguments. The URL handler can only reach the REASONS (parseAnkiUrl in nodeApp.mjs). */
 export function parseArgs(argv: string[]): { mode: string; rest: string[] } {
   const [mode = 'scheduled', ...rest] = argv;
   if (!MODES.includes(mode)) throw new Error(`Unknown Anki job "${mode}".`);
   if (REASONS.includes(mode) && rest.some((x) => !/^[A-Za-z0-9_-]+$/.test(x))) throw new Error('That is not a lecture id.');
-  if ((mode === 'load' && rest.length !== 1) || (mode === 'first' && rest.length !== 2)) throw new Error(`Usage: ${mode} cards.json${mode === 'first' ? ' card-id' : ''}`);
+  if (((mode === 'load' || mode === 'split') && rest.length !== 1) || (mode === 'first' && rest.length !== 2)) throw new Error(`Usage: ${mode} cards.json${mode === 'first' ? ' card-id' : ''}`);
   return { mode, rest };
 }
 
@@ -158,6 +158,33 @@ export async function runAnki(mode: string, rest: string[], d: Deps): Promise<vo
     log(`${await deliver(await deliverDeps())} added or confirmed.`);
     await sync();
     return;
+  }
+  if (mode === 'split') {
+    // short cards replace the long ones they came from (from = the old id), starting from the old card's memory in Anki
+    const cards = d.readCards(rest[0]).map(tidyCard) as (Card & { from: string })[];
+    const old = new Map(ledger.entries.map((e) => [e.id, e]));
+    const bad = cards.flatMap((c) => [...cardProblems(c, c.lectureIds[0], new Set([...c.iloIds, ...c.questionIds, ...c.seedQuestionIds])), ...(old.has(c.from) ? [] : ['unknown long card'])].map((p) => `${c.id}: ${p}`));
+    if (bad.length || new Set(cards.map((c) => c.id)).size !== cards.length) throw new Error(`The cards need fixing first:\n${bad.join('\n') || 'repeated id'}`);
+    await sync();
+    const parents = [...new Set(cards.map((c) => c.from))].map((id) => old.get(id)!);
+    const sent = parents.filter((e) => e.state === 'confirmed' && e.cardId);
+    const memory = await scheduling(api, sent.map((e) => e.cardId!)), reviews = await reviewsOf(api, sent);
+    for (const { from, ...card } of cards) {
+      const e = old.get(from)!, m = e.cardId ? memory.get(e.cardId) : undefined;
+      if (old.has(card.id) || !['written', 'confirmed'].includes(e.state)) continue;
+      const last = Math.max(e.seed?.lastReview ?? 0, ...(reviews.get(from) ?? []).map((r) => Math.floor(r.id / 1000)));
+      ledger.entries.push({ id: card.id, state: 'written', at: d.now(), card, ...(e.force || e.state === 'confirmed' ? { force: true } : {}),
+        ...(m?.fsrsMemory && last ? { memory: { stability: m.fsrsMemory.stabilityDays, difficulty: m.fsrsMemory.difficulty, lastReview: last, reps: Math.max(1, m.repetitions), lapses: e.seed?.lapses ?? 0 } } : {}) });
+    }
+    for (const e of parents) if (e.state === 'written') e.state = 'replaced';
+    log(`${await deliver(await deliverDeps())} short cards added and checked.`);
+    // only once the short ones are safely in: the long ones are kept, suspended
+    await assertWritable(api);
+    if (sent.length) await api.invoke('suspend', { cards: sent.map((e) => e.cardId) });
+    for (const e of sent) e.state = 'replaced';
+    d.save();
+    await sync();
+    return log(`${sent.length} long cards suspended.`);
   }
   if (mode === 'suspend-old') {
     await assertWritable(api);

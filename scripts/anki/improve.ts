@@ -88,7 +88,7 @@ export async function improve(ctx: Ctx): Promise<{ changed: number; notes: strin
     if (!why || e.improvedAt) continue;
     if (editedByStudent(fieldsNow(e), e.fields!)) { e.edited = true; continue; } // theirs now: leave it
     const same = live.filter((x) => x.card.iloIds.some((o) => e.card.iloIds.includes(o)) && failing(x));
-    if (!red && same.length >= 3) {
+    if (!red && same.length >= Math.max(3, live.filter((x) => x.card.iloIds.some((o) => e.card.iloIds.includes(o))).length / 3)) {
       const o = e.card.iloIds[0];
       if (!reported.has(o)) { reported.add(o); notes.push(`${o}: ${same.length} cards are failing. That is a gap in the lesson, not the cards: read it again in ILO.`); }
       continue;

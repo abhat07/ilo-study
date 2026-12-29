@@ -9,7 +9,7 @@ from anki.cards import FSRSMemoryState
 DECAY, DAY = 0.1542, 86400
 FIELDS = ['ID', 'Front', 'Answer', 'Points', 'Why', 'More', 'Image', 'Source', 'Meta', 'Spare1', 'Spare2']
 FRONT = '<div class="meta">{{Meta}}</div><div class="front">{{Front}}</div>'
-BACK = ('{{FrontSide}}<hr><div class="answer">{{Answer}}</div><div class="label">Must say</div>{{Points}}'
+BACK = ('{{FrontSide}}<hr><div class="answer">{{Answer}}</div>{{#Points}}<div class="label">Must say</div>{{Points}}{{/Points}}'
         '{{#Why}}<div class="why">{{Why}}</div>{{/Why}}{{#Image}}<div class="pic">{{Image}}</div>{{/Image}}'
         '{{#More}}<details><summary>More</summary><div>{{More}}</div></details>{{/More}}<div class="source">{{Source}}</div>')
 CSS = '''.card{font-family:-apple-system,system-ui,sans-serif;font-size:20px;line-height:1.45;text-align:left;color:#27241f;background:#faf8f3;max-width:640px;margin:0 auto;padding:16px}
@@ -37,6 +37,10 @@ def model_of(c):
         t['qfmt'], t['afmt'], m['css'] = FRONT, BACK, CSS
         c.models.add_template(m, t)
         c.models.add(m)
+        m = c.models.by_name('ILO')
+    if m['tmpls'][0]['afmt'] != BACK:
+        m['tmpls'][0]['afmt'] = BACK
+        c.models.update_dict(m)
         m = c.models.by_name('ILO')
     if [f['name'] for f in m['flds']] != FIELDS:
         raise SystemExit('The ILO note type in the seed collection has the wrong fields.')

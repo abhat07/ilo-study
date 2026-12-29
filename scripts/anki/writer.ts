@@ -3,20 +3,20 @@ import type { JsonCall } from '../../src/ai/client';
 import type { Lecture } from '../../src/types';
 import { cardProblems, lectureNumber, setProblems, tidyCard, type Card, type Ctx } from './core';
 
-export const CARD_WRITING_RULES = `Write self-contained retrieval cards grounded only in the supplied lecture passages. Use British English. Each front is one direct question (usually 8–20 words, up to 45 for a scenario) that makes sense on its own; the answer starts with a direct answer and is at most 25 words. Use 1–3 short, checkable points, each explicitly asked for by the front. Keep causal chains whole and split when the question changes. Roughly half mechanism, one fifth application, one fifth fact, one tenth evidence. No options, MCQ lures, true/false, ordering, blanks, yes/no, unrelated fact piles, or essay plans. Every mechanism has a one-line cause → step → result why-chain. Bold only the key term in the answer (one phrase) and at most one phrase in a point. Use a fuller explanation only when it adds understanding. Cite a real source quote and only supplied IDs. Preserve accurate useful material from old cards, but correct their gaps and errors. Put a diagram on the front only when reading it is the task; otherwise use a supplied diagram on the back only when it explains this card's mechanism.
+export const CARD_WRITING_RULES = `Write tiny flashcards grounded only in the supplied lecture passages, in British English. The student reads the question and says the answer in under 2 seconds.
 
-Good model cards:
-{front:"Why does cutting with two different enzymes stop a vector closing on itself?",answer:"Its two ends are <b>not complementary</b>, so they cannot anneal to each other for ligase to join.",points:["The two enzymes leave different overhangs","The vector's own ends cannot base-pair","Only an insert with both matching ends fits, so its direction is fixed"],why:"two enzymes → two different ends → no self-closure → insert goes in one way round",more:"One enzyme leaves identical ends, so the vector recloses easily unless it is treated with phosphatase."}
-{front:"How does an aflatoxin-modified guanine turn G:C into T:A?",answer:"The guanine is lost, <b>adenine is inserted</b> opposite the gap, and the next round fixes T:A.",points:["Guanine is lost, leaving an apurinic site","Adenine goes in opposite it at replication","The next round makes it T:A, a transversion"],why:"bulky adduct → AP site → A inserted → T:A"}
+- One card tests ONE fact, step or link. Every marking point an examiner would want gets its own card; nothing examinable is left out.
+- front: one short direct question, ideally 6 to 14 words, never over 20. It makes sense alone, months later, and has exactly one right answer. Name the experiment, enzyme, organism or process.
+- answer: a few words or one short sentence, ideally 2 to 10 words, never over 16. No lists of 3 or more; at most one "and".
+- Never ask two things at once. Never put the answer in the question. No yes/no, multiple choice, true/false, blanks, "which of the following" or "what is one feature of".
+- A mechanism is one card per step ("What does X cause?" → "Y"). A comparison is one card per side. Evidence is one card for what was done, one for the result, one for what it showed.
+- points is always []. why is "". more is one short sentence of extra context, or "": it is hidden until tapped.
+- Bold (<b></b>) one key term only if the answer is a sentence. Cite a real source quote and only supplied IDs. Give a diagram only to the one card it explains best.
 
-Avoid these rejected examples and faults:
-- “What is the direction of information flow in the central dogma?” → “from DNA to protein” (RNA is missing).
-- “What is a sticky end, and how does its overhang help ligase?” answered only what a sticky end is (the second part is unanswered).
-- A mutagen question must not receive an unrelated point about liver metabolism.
-- Never make a point merely repeat the answer. Never bold a filler first word such as “The” or “Each”.
-- Slippage loop on the new strand means insertion; on the template means deletion.
-- 8-oxo-dG pairs with A and gives a G:C to T:A transversion. Use synthetase, not synthase.
-- Give the lecture context for vector insert sizes. Do not claim 0.1 ng is enough for the 10,000 copies needed.`;
+Good: "Which repeat sits at the lacI indel hotspot?" → "CTGG, in tandem". "What does a loop on the template strand cause in slippage?" → "A deletion". "Which bond does DNA ligase form?" → "A phosphodiester bond".
+Bad: "What is the evidence that slippage causes indels in lacI?" (three facts: make three cards). "How do kinase and phosphatase differ?" (one card each).
+
+Facts often got wrong: a slippage loop on the new strand means insertion, on the template deletion. 8-oxo-dG pairs with A and gives a G:C to T:A transversion. Use synthetase, not synthase. 0.1 ng of human DNA is not enough for 10,000 copies.`;
 
 const strings = { type: 'array', items: { type: 'string' } };
 const CARD = {
@@ -41,7 +41,7 @@ const CHECKS = {
     },
   },
 };
-const CHECK_SYSTEM = `You are an independent examiner checking revision flashcards against the lecture they came from. Trust only the supplied lecture passages. For each card check: every statement is true and supported by the passages; the answer answers the WHOLE question; each point is something the question asks for and does not just repeat the answer; directions, strands and base changes are the right way round; the question makes sense alone. verdict "accept" if all hold; "corrected" if the passages let you fix it (return the full corrected text); "reject" if they do not. Always return front, answer, points, why and more as they should appear on the card. Answers are at most 25 words, with 1 to 3 points. Give one short reason.`;
+const CHECK_SYSTEM = `You are an independent examiner checking revision flashcards against the lecture they came from. Trust only the supplied lecture passages. For each card check: every statement is true and supported by the passages; the answer answers the WHOLE question; it asks one thing only; directions, strands and base changes are the right way round; the question makes sense alone. verdict "accept" if all hold; "corrected" if the passages let you fix it (return the full corrected text); "reject" if they do not. Always return front, answer, points, why and more as they should appear on the card. Answers are at most 16 words and points is always []. Give one short reason.`;
 
 /** Sonnet: these cards are what gets learned, so the better of the app's two models writes and checks them. */
 const ask = (ctx: Ctx, purpose: string, system: string, user: unknown, schema: Record<string, unknown>) =>
@@ -78,7 +78,7 @@ async function oldCards(ctx: Ctx, lecture: Lecture) {
   } catch { return []; } // Anki closed: they are a help, not a need
 }
 
-/** Write and check one lecture's 14 to 18 cards (plus up to 2 links). Throws, saving nothing, when the set isn't good enough. */
+/** Write and check one lecture's 30 to 60 cards (plus up to 2 links). Throws, saving nothing, when the set isn't good enough. */
 export async function writeCards(ctx: Ctx, lecture: Lecture): Promise<Card[]> {
   const S = ctx.snapshot.stores;
   const passages = passagesOf(ctx, lecture);
@@ -103,7 +103,7 @@ export async function writeCards(ctx: Ctx, lecture: Lecture): Promise<Card[]> {
   };
   const system = `${CARD_WRITING_RULES}
 
-Write 14 to 18 distinct cards that together cover every outcome of this lecture. Use the written and evidence questions even if never asked. Avoid the pastFaults.
+Write 30 to 60 distinct cards that together cover every outcome of this lecture and every lesson point. Use the written and evidence questions even if never asked. Avoid the pastFaults.
 Ids are "ilo-${lecture.id}-" plus a short slug. lectureIds is ["${lecture.id}"]. seedQuestionIds lists only questions that test the card's main answer. diagramItemId is the id of a question with a diagram that explains this card, or "". source.quote is copied word for word from a passage.
 Only if finishedLectures is not empty, you may add up to 2 more cards of kind "link" that join an idea from this lecture to one from a finished lecture; their lectureIds list both lectures. Return no card you are unsure of.`;
   const valid = new Set([...mine.map((i) => i.id), ...input.linkQuestions.map((i) => i.id), ...S.ilos.map((i) => i.id)]);
@@ -140,13 +140,13 @@ This is a second try. Return ONLY replacements for the failed cards and cards fo
   const fronts = new Set<string>();
   good = good.filter((c) => !taken.has(c.id) && !fronts.has(c.front.toLowerCase()) && !!fronts.add(c.front.toLowerCase()));
   // over the limit: keep links, drop the last cards whose outcomes are covered by others
-  for (let i = good.length - 1; i >= 0 && good.filter((c) => c.kind !== 'link').length > 18; i--) {
+  for (let i = good.length - 1; i >= 0 && good.filter((c) => c.kind !== 'link').length > 60; i--) {
     if (good[i].kind !== 'link' && good[i].iloIds.every((o) => good.some((c, j) => j !== i && c.iloIds.includes(o)))) good.splice(i, 1);
   }
   const links = good.filter((c) => c.kind === 'link').slice(2);
   good = good.filter((c) => !links.includes(c));
-  // a short lecture may support fewer than 14 sound cards; under 10, or a missing outcome, is a failure
-  const left = setProblems(good, outcomes.map((o) => o.id), 10);
+  // a short lecture may support fewer than 30 sound cards; under 20, or a missing outcome, is a failure
+  const left = setProblems(good, outcomes.map((o) => o.id), 20);
   if (left.length) throw new Error(`Cards for lecture ${lectureNumber(lecture.id)} (${lecture.title}) weren't good enough: ${left.join('; ')}.`);
   return good;
 }

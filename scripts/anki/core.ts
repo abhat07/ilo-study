@@ -23,6 +23,8 @@ export interface Entry {
   force?: boolean;
   noteId?: number; cardId?: number; sentAt?: number;
   seed?: Memory | null;
+  /** split from a longer card: starts from that card's memory in Anki */
+  memory?: Memory;
   /** what Anki was last given, to notice the student's own edits */
   fields?: Fields;
   edited?: boolean;
@@ -84,7 +86,7 @@ export function fieldsOf(c: Card, hasDiagram: boolean): Fields {
   const lectures = c.lectureIds.map((id) => `${SHORT[id.replace(/-L\d+$/, '')] ?? ''} · Lecture ${lectureNumber(id)}`).join(' + ');
   return {
     ID: c.id, Front: html(c.front), Answer: html(c.answer),
-    Points: `<ol>${c.points.map((p) => `<li>${html(p)}</li>`).join('')}</ol>`,
+    Points: c.points.length ? `<ol>${c.points.map((p) => `<li>${html(p)}</li>`).join('')}</ol>` : '',
     Why: html(c.why), More: html(c.more), Image: hasDiagram ? `<img src="${svgName(c)}" alt="Diagram">` : '',
     Source: html(`${c.source.file}, ${where(c.source.locator)}`), Meta: html(lectures), Spare1: '', Spare2: '',
   };
@@ -120,11 +122,10 @@ export function cardProblems(c: Card, lectureId: string, validIds: Set<string>, 
   const bad: string[] = [];
   if (!/^ilo-[A-Za-z0-9_-]+$/.test(c.id ?? '') || !c.id.startsWith(`ilo-${lectureId}-`)) bad.push('the id must start with its lecture');
   if (!DECKS[c.moduleId]) bad.push('unknown module');
-  if (!c.front?.trim() || words(c.front) < 5 || words(c.front) > 45) bad.push('front must be 5 to 45 words');
-  if (!c.answer?.trim() || words(c.answer) > 25) bad.push('answer must be at most 25 words');
-  if (!Array.isArray(c.points) || c.points.length < 1 || c.points.length > 3 || c.points.some((p) => !p?.trim())) bad.push('needs 1 to 3 points');
+  if (!c.front?.trim() || words(c.front) < 3 || words(c.front) > 25) bad.push('front must be 3 to 25 words');
+  if (!c.answer?.trim() || words(c.answer) > 16) bad.push('answer must be at most 16 words');
+  if (!Array.isArray(c.points) || c.points.length) bad.push('one fact a card: no points');
   if (OPTIONS.test([c.front, c.answer, ...(c.points ?? [])].join(' '))) bad.push('multiple-choice wording');
-  if (c.kind === 'mechanism' && !c.why?.trim()) bad.push('a mechanism needs its why line');
   if (!c.iloIds?.length) bad.push('no learning outcome');
   for (const id of [...(c.iloIds ?? []), ...(c.questionIds ?? []), ...(c.seedQuestionIds ?? [])]) if (!validIds.has(id)) bad.push(`unknown id ${id}`);
   if (!c.lectureIds?.includes(lectureId)) bad.push('not assigned to its lecture');
@@ -134,7 +135,7 @@ export function cardProblems(c: Card, lectureId: string, validIds: Set<string>, 
   return bad;
 }
 /** What's wrong with a lecture's whole set. */
-export function setProblems(cards: Card[], outcomes: string[], min = 14, max = 18): string[] {
+export function setProblems(cards: Card[], outcomes: string[], min = 30, max = 60): string[] {
   const bad: string[] = [];
   const own = cards.filter((c) => c.kind !== 'link');
   if (own.length < min || own.length > max) bad.push(`needs ${min} to ${max} cards, has ${own.length}`);

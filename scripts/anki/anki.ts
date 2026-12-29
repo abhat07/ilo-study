@@ -95,7 +95,7 @@ export function memoryProblem(seed: Memory | null | undefined, got: Scheduling |
 export interface Review { id: number; ease: number; time: number; type: number }
 /** The student's own answers on sent cards: the carried-over checkpoint row is older than the sending, so it never counts. */
 export async function reviewsOf(api: Api, entries: Entry[]): Promise<Map<string, Review[]>> {
-  const sent = entries.filter((e) => e.state === 'confirmed' && e.cardId && e.sentAt);
+  const sent = entries.filter((e) => (e.state === 'confirmed' || e.state === 'replaced') && e.cardId && e.sentAt);
   const out = new Map<string, Review[]>();
   for (let i = 0; i < sent.length; i += 200) {
     const part = sent.slice(i, i + 200);
