@@ -156,7 +156,7 @@ export class Press {
   }
   private at = new THREE.Vector2(); private eye = new V3();
   /** How much of the shade under an animal here the picture carries, 0 to 1; `Contact` draws the rest. */
-  share(x: number, z: number) { return within(x, z) * smooth(WIDE / 2 - 1, WIDE / 2 - 9, max(abs(x - this.at.x), abs(z - this.at.y))) * smooth(42, 32, hypot(x - this.eye.x, z - this.eye.z)); }
+  share(x: number, z: number) { return within(x, z) * smooth(WIDE / 2 - 1, WIDE / 2 - 9, max(abs(x - this.at.x), abs(z - this.at.y))) * smooth(42, 32, hypot(x - this.eye.x, z - this.eye.z)) * smooth(26, 18, this.eye.y); }
   clear() { this.marks.length = 0; }
   dispose() { for (const { t } of this.targets) t.dispose(); }
   private put(x: number, z: number, yaw: number, long: number, wide: number, push: number, squash: number, shade: number, onward: number) { if (this.n >= this.how.count) return; this.quad.setMatrixAt(this.n, this.m.compose(v(x, 0, z), this.q.setFromAxisAngle(v(0, 1, 0), yaw), v(long, 1, wide))); this.how.setXYZW(this.n++, push, squash, shade, onward); }
@@ -167,7 +167,7 @@ export class Press {
     for (const b of beasts) { if (b.y || b.walker.air > 0.1 || !within(b.walker.x, b.walker.z)) continue; const [, , , sole, across] = b.shade; for (const f of (b.walker as unknown as { feet?: Tread[] }).feet ?? []) { const up = this.was.get(f); this.was.set(f, f.swing); if (up && !f.swing) this.marks.push({ x: f.ball[0], z: f.ball[2], yaw: f.yaw, long: sole * 0.5 + 0.2, wide: across * 0.5 + 0.2, at: this.time }); } }
   }
   draw(renderer: THREE.WebGLRenderer, beasts: Beast[], /** a still picture: read this one */ now: boolean) {
-    const { x, y: z } = this.at, far = (a: number, b: number) => Math.abs(a - x) > WIDE / 2 + 6 || Math.abs(b - z) > WIDE / 2 + 6; this.targets.reverse(); const [mine, last] = this.targets, use = now ? mine : last; mine.at.set(x, z); shared.pressAt.value.copy(use.at); shared.press.value = use.t.texture; this.n = 0;
+    const { x, y: z } = this.at, far = (a: number, b: number) => this.eye.y > 27 || hypot(a - this.eye.x, b - this.eye.z) > 44 /* too far to see a frond give way */ || Math.abs(a - x) > WIDE / 2 + 6 || Math.abs(b - z) > WIDE / 2 + 6; this.targets.reverse(); const [mine, last] = this.targets, use = now ? mine : last; mine.at.set(x, z); shared.pressAt.value.copy(use.at); shared.press.value = use.t.texture; this.n = 0;
     {
       for (const b of beasts) { const w = b.walker; if (b.y || w.air > 0.1 || far(w.x, w.z)) continue; const [f, long, wide, sole, across] = b.shade, belly = BELLY[b.kind] ?? 0.9, low = belly < 0.5, share = this.share(w.x, w.z), s = bodyOf(b.kind), ahead = low ? (s.front - s.back) / 2 : f, l = low ? (s.front + s.back) / 2 + 0.2 : long * 0.5;
         this.put(w.x + cos(w.h) * ahead, w.z - sin(w.h) * ahead, w.h, l, low ? s.wide + 0.35 : wide * 0.6, low ? 0.8 : 0.15, 1 / belly, 0.66 * share, low ? -1 /* firm to near its edge: no stem may stand up through a flank */ : 0);
