@@ -127,7 +127,7 @@ export function computeStreak(
       if (a.graded >= DAILY_GOAL) boost = boostFor(streak);
       status = 'study';
       missedInARow = 0;
-    } else if (isToday || (unknownAfter !== undefined && t > midnight(unknownAfter))) {
+    } else if (isToday || (unknownAfter !== undefined && t >= midnight(unknownAfter))) {
       status = 'today';
     } else if (restDayOn(rest, t) === new Date(t).getDay()) {
       status = 'rest';

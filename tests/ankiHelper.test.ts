@@ -196,7 +196,7 @@ describe('the job', () => {
     await publish(remote, { days: { '2026-12-29': { LIFE50016: 4 } }, due: { LIFE50016: 1 }, lectures: {}, problem: null }, 1);
     await publish(remote, { lectures: {}, problem: 'closed' }, 2);
     const f = JSON.parse(new TextDecoder().decode((await remote.get('sync/anki.json'))!.bytes));
-    expect(f).toMatchObject({ v: 1, ok: false, problem: 'closed', days: { '2026-12-29': { LIFE50016: 4 } } });
+    expect(f).toMatchObject({ v: 1, at: 2, readAt: 1, ok: false, problem: 'closed', days: { '2026-12-29': { LIFE50016: 4 } } });
   });
   it('corrects the reversed question once and leaves others alone', () => {
     const q = item('it_fcf7262090ee4ee3', { rubric: [{ point: 'A loop on the template strand gives an insertion and a loop on the new strand gives a deletion', marks: 2 }], explanation: 'So. A loop on the new strand gives a deletion, and a loop on the template gives an insertion.' });

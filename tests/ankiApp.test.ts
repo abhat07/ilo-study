@@ -48,6 +48,13 @@ describe('Anki replaces ILO spaced reviews', () => {
     expect(reviewCounts([item('q')], [], now, 'M')).toMatchObject({ dueNow: 12, dueMinutes: 5, reviewsToday: 7 });
   });
 
+  it('never calls a day missed when Anki was last read during it, or only the status was updated since', () => {
+    const noon = (d: number) => new Date(2026, 11, d, 12).getTime();
+    const anki = { ...status(noon(28), { '2026-12-26': { M: 5 } }, {}), readAt: noon(27) };
+    const { streakInfo } = computeGame([], [], noon(28), [], [], [], anki);
+    expect(streakInfo.missedInARow).toBe(0);
+    expect(streakInfo.streak).toBe(1);
+  });
   it('counts genuine Anki answers for streaks, and treats days after a stale snapshot as unknown', () => {
     const now = new Date(2026, 11, 29, 12).getTime();
     const lastKnown = new Date(2026, 11, 27, 12).getTime();

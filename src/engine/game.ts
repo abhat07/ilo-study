@@ -207,7 +207,7 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
     const answers = Object.values(modules).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
     if (answers) { const day = activity.get(k) ?? { answers: 0, graded: 0 }; day.answers += answers; activity.set(k, day); }
   }
-  const streakInfo = computeStreak(activity, rest, now, REVIEWS_IN_ANKI && anki ? anki.at : undefined);
+  const streakInfo = computeStreak(activity, rest, now, REVIEWS_IN_ANKI && anki ? anki.readAt ?? anki.at : undefined);
   const boostOn = new Map(streakInfo.days.map((d) => [d.key, d.boost]));
 
   let xp = 0;

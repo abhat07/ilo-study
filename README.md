@@ -417,7 +417,7 @@ got right; your prediction against the answer; and how sure you felt against how
 * Both only come up in mixed review once you've started the lesson sections they draw on (`needs`, `unlocked`).
 * **New questions get a turn** (`selectNext`): every 4th mixed-review question is a new exam-style one (evidence
   card, link, past-paper question, or a context, data, calculation or select-all question) when one is waiting, so a
-  backlog of overdue reviews can't hold them back. The daily target still counts only overdue reviews.
+  backlog of overdue reviews can't hold them back. The daily target counts Anki's due cards.
 * **"⬆️ For a first"**: under the tutor paragraph, a checklist of every gap between a 3+ mark written answer and a first
   (70%+): doing all of them should earn a first. The marker also sees your earlier misses on the same ILO and names a
   mistake you keep repeating. A rewrite or add-on is marked knowing the earlier class, percentage and checklist, so it

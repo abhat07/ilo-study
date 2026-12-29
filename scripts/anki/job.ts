@@ -82,11 +82,11 @@ const readFile = async (remote: Remote): Promise<{ data: AnkiFile | null; sha: s
   if (!f) return { data: null, sha: null };
   try { return { data: JSON.parse(new TextDecoder().decode(f.bytes)), sha: f.sha }; } catch { return { data: null, sha: f.sha }; }
 };
-/** Write sync/anki.json, keeping the last known counts when Anki couldn't be read. `at` is when Anki was last read. */
+/** Write sync/anki.json, keeping the last known counts and when they were read if Anki wasn't read this time. */
 export async function publish(remote: Remote, part: Partial<AnkiFile> & Pick<AnkiFile, 'lectures' | 'problem'>, now: number): Promise<void> {
   for (let i = 0; ; i++) {
     const { data, sha } = await readFile(remote);
-    const next: AnkiFile = { v: 1, at: now, ok: !part.problem, problem: part.problem, days: part.days ?? data?.days ?? {}, due: part.due ?? data?.due ?? {}, lectures: part.lectures };
+    const next: AnkiFile = { v: 1, at: now, readAt: part.days ? now : data?.readAt ?? 0, ok: !part.problem, problem: part.problem, days: part.days ?? data?.days ?? {}, due: part.due ?? data?.due ?? {}, lectures: part.lectures };
     try { await remote.put(ANKI_PATH, new TextEncoder().encode(JSON.stringify(next)), sha, 'Anki status'); return; } catch (e) {
       if (!(e instanceof ConflictError) || i >= 4) throw e;
     }

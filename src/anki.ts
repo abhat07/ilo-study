@@ -12,6 +12,8 @@ export const ankiDayKey = (t: number) => {
 export interface AnkiFile {
   v: 1;
   at: number;
+  /** when Anki itself was last read: `days` is only complete up to here */
+  readAt?: number;
   ok: boolean;
   problem: string | null;
   days: Record<string, Record<string, number>>;
@@ -35,7 +37,7 @@ const valid = (x: unknown): x is AnkiFile => {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return false;
   const a = x as AnkiFile;
   const record = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
-  return a.v === 1 && Number.isFinite(a.at) && typeof a.ok === 'boolean' && (a.problem === null || typeof a.problem === 'string')
+  return a.v === 1 && Number.isFinite(a.at) && (a.readAt === undefined || Number.isFinite(a.readAt)) && typeof a.ok === 'boolean' && (a.problem === null || typeof a.problem === 'string')
     && record(a.days) && Object.values(a.days).every((m) => record(m) && Object.values(m).every((n) => Number.isFinite(n) && n >= 0))
     && record(a.due) && Object.values(a.due).every((n) => Number.isFinite(n) && n >= 0)
     && record(a.lectures) && Object.values(a.lectures).every((l) => record(l) && ['writing', 'pending', 'sent'].includes(l.state) && Number.isFinite(l.cards) && Number.isFinite(l.at));
