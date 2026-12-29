@@ -164,7 +164,7 @@ export function leafy(m: THREE.MeshStandardMaterial, through: number, /** plants
           ${YIELD}
         #endif
       #endif`);
-    s.fragmentShader = `#ifdef GIVES\nvarying float vShade;\n#endif\n${s.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef GIVES\ndiffuseColor.rgb *= 1. - .45 * vShade;\n#endif').replace('#include <lights_physical_pars_fragment>', SHINE(through)).replace('#include <shadowmap_pars_fragment>', once('vViewPosition.z > 40.')).replace('#include <lights_fragment_maps>', dull('true'))
+    s.fragmentShader = `#ifdef GIVES\nvarying float vShade;\n#endif\n${s.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef GIVES\ndiffuseColor.rgb *= 1. - .45 * vShade;\n#endif').replace('#include <lights_physical_pars_fragment>', SHINE(through)).replace('#include <shadowmap_pars_fragment>', once('vViewPosition.z > 26.')).replace('#include <lights_fragment_maps>', dull('true'))
       .replace('#include <alphatest_fragment>', `{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .10; diffuseColor.a *= vMapUv.y < .25 ? smoothstep(.7, 3., vViewPosition.z) : 1.; /* conifer boughs thin out right at the lens, or a few needles fill the picture */ }\n#include <alphatest_fragment>`);
   }; return m;
 }

@@ -70,7 +70,7 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
 
 // ---- drawing
 /** Metres from the camera: where near shapes give way to light ones, and where those have shrunk into the ground's own picture of them. */
-const SWAP = 15, END = 70, MIX = 4, SHADE = 14;
+const SWAP = 14, END = 64, MIX = 4, SHADE = 14;
 /** Horsetails and stones mark the pools' rims, and are seen from the air: they stay to here, and don't thin with height. */
 const RIM = 96, /** where the first of the far plants end; the last do at END */ FIRST = 28;
 const ROOM = { near: 7000, far: 9000 }, STEP = 2, TURN = 0.12, SPARE = 11;
@@ -128,7 +128,7 @@ export class Low {
     want.sort((a, b) => a.d - b.d); let more = now ? Infinity : 3; /* new squares a frame, nearest first: all at once would show as a hitch */ for (const { i, j, d } of want) { const known = this.cells.has(id(i, j)); if (!known && more-- <= 0) { this.last.x = Infinity; continue; } list.push({ cell: this.cell(i, j), d }); }
     const half = CELL * 0.71 + STEP + 0.6;
     for (const { cell, d } of list) for (const kind of LOW) for (const [o, on] of [[this.near[kind], d < (kind === 'stone' ? 26 : SWAP + MIX) + half], [this.far[kind], d > (kind === 'stone' ? 18 : SWAP - 1) - half && d < (kind === 'stone' || kind === 'tail' ? RIM : END) + half]] as const) {
-      const all = cell.c[kind].length / 3, n = kind === 'stone' || kind === 'tail' ? all : Math.ceil(all * min(left(eye.y - cell.at.y - STEP) + 0.12, o === this.far[kind] ? 1.04 - max(0, d - half - FIRST) / (END - FIRST) : 1)); if (!on || !o || n <= 0) continue; if (o.count + n > o.instanceMatrix.count) { console.warn(`No room for more ${kind}`); continue; } (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
+      const all = cell.c[kind].length / 3, n = kind === 'stone' || kind === 'tail' ? all : Math.ceil(all * min(left(eye.y - cell.at.y - STEP) + 0.12, o === this.far[kind] ? 0.9 - max(0, d - half - FIRST) / (END - FIRST) : 1)); if (!on || !o || n <= 0) continue; if (o.count + n > o.instanceMatrix.count) { console.warn(`No room for more ${kind}`); continue; } (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
     }
     for (const o of [...Object.values(this.near), ...Object.values(this.far)]) { o.visible = o.count > 0; for (const a of [o.instanceMatrix, o.instanceColor!]) { a.clearUpdateRanges(); a.addUpdateRange(0, o.count * a.itemSize); a.needsUpdate = true; } }
   }
