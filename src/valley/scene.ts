@@ -147,7 +147,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   }
   renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
   /** `turn`: the test page asks for a mirror frame or a shadow frame, to time each by itself. */
-  function paint(dt: number, turn = !mirrorsTurn) { if (still) dt = 0; send(dt); mirrorsTurn = turn; river.time.value += dt; low.press.draw(renderer, camera.position, camera.getWorldDirection(ahead), beasts()); if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
+  function paint(dt: number, turn = !mirrorsTurn) { if (still) dt = 0; send(dt); mirrorsTurn = turn; river.time.value += dt; if (!mirrorsTurn || !dt) low.press.draw(renderer, camera.position, camera.getWorldDirection(ahead), beasts()); if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
   let last = 0, begun = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];
   function frame(now: number) {
     const was = last, ms = Math.min(100, now - last); last = now; advance(ms / 1000); paint(ms / 1000); if (now - was < 400 && now - begun > 3000) times.push(ms); /* the first seconds are the page settling */ /* longer means the page was hidden, not that the Mac is slow */ if (times.length > 120) times.shift();

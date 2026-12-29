@@ -14,7 +14,7 @@ const v = (x: number, y: number, z: number) => new V3(x, y, z), C = (r: number, 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 /** The bed as a picture (cover, bronze, damp margin, height), the bed from above, and where the animals press on it. Filled when a valley opens. */
 export const shared = { bedMap: { value: blank() as THREE.Texture }, bedTop: { value: blank() as THREE.Texture }, press: { value: blank() as THREE.Texture }, pressAt: { value: new THREE.Vector2() }, eyeAt: { value: new V3() } };
-const WIDE = 112, PIXELS = 1024;
+const WIDE = 96, PIXELS = 768;
 export const BEDGLSL = `uniform sampler2D bedMap; vec4 bedAt(vec2 q){ return texture2D(bedMap, (q - vec2(${(BED.x - BED.step / 2).toFixed(2)}, ${(BED.z - BED.step / 2).toFixed(2)})) / vec2(${(BED.w * BED.step).toFixed(1)}, ${(BED.h * BED.step).toFixed(1)})); }`;
 const LOWEST = -1, TALLEST = 6;
 /** Height above the bed's ground, from `bedAt`. */
@@ -27,13 +27,13 @@ const LOWN = v(0, -1.1, 0);
 function tuft(s: Shape, r: () => number, o: { pic: Pic; crowns: number; spread: number; n: number; long: [number, number]; rise: [number, number]; drop: number; wide: number; segs: number; tint?: THREE.Color; dead?: number }) {
   for (let c = 0; c < o.crowns; c++) {
     const a = c * GOLD + r(), d = o.spread * ((c + 0.3) / o.crowns) ** 0.5, x = cos(a) * d, z = sin(a) * d, own = 0.75 + r() * 0.45, tone = 0.86 + r() * 0.28;
-    for (let i = 0; i < o.n; i++) { const q = i / o.n, dead = i < (o.dead ?? 0), hue = (dead ? C(2.4, 0.86, 0.6) : (o.tint ?? C(1, 1, 1)).clone()).multiplyScalar(tone); s.frond(o.pic, v(x, 0.01 + 0.03 * q, z), i * GOLD + r() * 0.8 + c, dead ? 0.12 : o.rise[0] + (o.rise[1] - o.rise[0]) * q + (r() - 0.5) * 0.25, dead ? 0.35 : o.drop * (0.8 + r() * 0.5), (o.long[0] + (o.long[1] - o.long[0]) * r()) * own, { segs: o.segs, wide: o.wide * (0.85 + r() * 0.3), fold: 0, roll: (r() - 0.5) * 0.8, shade: dead ? [0.3, 0.7] : [0.22, 1.05], tint: hue.multiplyScalar(0.8 + r() * 0.4), heart: LOWN, soft: 0.42, sag: 1.35 }); }
+    for (let i = 0; i < o.n; i++) { const q = i / o.n, dead = i < (o.dead ?? 0), hue = (dead ? C(2.4, 0.86, 0.6) : (o.tint ?? C(1, 1, 1)).clone()).multiplyScalar(tone); s.frond(o.pic, v(x, 0.01 + 0.03 * q, z), i * GOLD + r() * 0.8 + c, dead ? 0.12 : o.rise[0] + (o.rise[1] - o.rise[0]) * q + (r() - 0.5) * 0.25, dead ? 0.35 : o.drop * (0.8 + r() * 0.5) * (o.segs === 1 ? 0.45 /* in one piece: its middle way */ : 1), (o.long[0] + (o.long[1] - o.long[0]) * r()) * own, { segs: o.segs, wide: o.wide * (0.85 + r() * 0.3), fold: 0, roll: (r() - 0.5) * 0.8, shade: dead ? [0.3, 0.7] : [0.22, 1.05], tint: hue.multiplyScalar(0.8 + r() * 0.4), heart: LOWN, soft: 0.42, sag: 1.35 }); }
   }
 }
 export const LOW = ['mat', 'run', 'hard', 'tall', 'moss', 'tail', 'stone'] as const;
 export type Kind = (typeof LOW)[number];
 const shapes: Record<Exclude<Kind, 'stone'>, (s: Shape, r: () => number, far: boolean) => void> = {
-  mat(s, r, far) { tuft(s, r, { pic: 'fernlet', crowns: far ? 3 : 5, spread: 0.5, n: far ? 4 : 7, long: [0.28, 0.52], rise: [0.3, 1.15], drop: 1.0, wide: far ? 1.7 : 1.3, segs: far ? 1 : 2, dead: far ? 0 : 1 }); },
+  mat(s, r, far) { tuft(s, r, { pic: 'fernlet', crowns: far ? 3 : 5, spread: 0.5, n: far ? 4 : 6, long: [0.28, 0.52], rise: [0.3, 1.15], drop: 1.0, wide: far ? 1.7 : 1.3, segs: far ? 1 : 2, dead: far ? 0 : 1 }); },
   run(s, r, far) { tuft(s, r, { pic: 'plumelet', crowns: far ? 4 : 9, spread: 0.6, n: far ? 2 : 3, long: [0.2, 0.4], rise: [0.35, 1.2], drop: 1.2, wide: far ? 1.0 : 0.72, segs: far ? 1 : 2, tint: C(1.1, 1.04, 0.95) }); },
   hard(s, r, far) { tuft(s, r, { pic: 'bladelet', crowns: far ? 1 : 2, spread: 0.36, n: far ? 7 : 11, long: [0.36, 0.62], rise: [0.35, 1.25], drop: 1.15, wide: far ? 0.75 : 0.55, segs: far ? 1 : 3, tint: C(0.98, 0.9, 0.95), dead: far ? 0 : 1 }); },
   tall(s, r, far) { tuft(s, r, { pic: 'fern', crowns: 1, spread: 0, n: far ? 7 : 13, long: [0.8, 1.15], rise: [0.5, 1.35], drop: 1.35, wide: far ? 2 : 1.6, segs: far ? 2 : 5, tint: C(1, 0.95, 0.95), dead: far ? 0 : 3 }); },
@@ -49,7 +49,7 @@ function pebbles(r: () => number) {
 }
 
 // ---- where they stand
-const CELL = 8, TRIES = 210;
+const CELL = 8, TRIES = 200;
 interface Cell { at: THREE.Vector3; m: Record<Kind, Float32Array>; c: Record<Kind, Float32Array> }
 export interface Sprig { kind: Kind; x: number; y: number; z: number; size: number; turn: number; tint: [number, number, number] }
 /** What grows in one square of ground: the same every time it is asked. */
@@ -58,7 +58,7 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
   for (let n = 0; n < TRIES; n++) {
     const x = (i + r()) * CELL, z = (j + r()) * CELL, q = r(), pick = r(), old = r(), turn = r() * PI * 2, light = r(); read(bed, x, z, b); const [cover, bronze, margin, y, big] = b;
     if (cover + margin < 0.03) continue; const fine = noise(x * 1.1 + 7, z * 1.1), here = smooth(0.22, 0.78, cover + (fine - 0.5) * 0.5);
-    if (margin > 0.1 && q > 0.93 && old < 0.7 * margin + 0.1) { out.push({ kind: 'stone', x, y, z, size: 0.6 + light, turn, tint: [0.85 + light * 0.3, 0.85 + light * 0.3, 0.85 + light * 0.3] }); continue; }
+    if (q > 0.93 && old < (margin > 0.1 ? 0.7 * margin + 0.1 : 0.55 * smooth(0.12, 0.25, cover) * smooth(0.65, 0.4, cover) * smooth(0.5, 0.65, noise(x * 0.3 + 5, z * 0.3 + 60)))) { out.push({ kind: 'stone', x, y, z, size: 0.6 + light, turn, tint: [0.85 + light * 0.3, 0.85 + light * 0.3, 0.85 + light * 0.3] }); continue; }
     if (q > here * 0.92) continue; const tall = big > 0.3 && pick < 0.17 * big, wet = margin > 0.25 && pick > 1 - 0.85 * margin * smooth(0.45, 0.68, noise(x * 0.45 + 31, z * 0.45));
     const kind: Kind = tall ? 'tall' : wet ? 'tail' : pick < 0.42 ? 'mat' : pick < 0.68 ? 'run' : pick < 0.86 ? 'hard' : 'moss', edge = 0.6 + 0.4 * smooth(0.2, 0.7, cover), size = (tall ? 0.55 + 0.6 * light : (0.72 + 0.75 * old * old + 0.1 * light) * (0.9 + 0.4 * big)) * edge;
     const t = min(1, max(0, bronze + (old - 0.5) * 0.7)), dead = kind !== 'moss' && kind !== 'tail' && light * 7 % 1 > 0.93, l = (0.72 + 0.5 * light) * (kind === 'moss' ? 0.9 : 1), k = kind === 'tail' ? t * 0.4 : t;
@@ -69,7 +69,7 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
 
 // ---- drawing
 /** Metres from the camera: where near shapes give way to light ones, and where those have shrunk into the ground's own picture of them. */
-const SWAP = 21, END = 66, MIX = 4, SHADE = 22;
+const SWAP = 21, END = 66, MIX = 4, SHADE = 18;
 const ROOM = { near: 7000, far: 9000 }, STEP = 2, TURN = 0.12, SPARE = 11;
 const VERTEX = `attribute float bend; uniform float wind; uniform vec3 eyeAt; uniform sampler2D press; uniform vec2 pressAt; varying float vShade;`;
 /** `span`: grows in from the first two numbers and is gone between the last two. */
@@ -93,8 +93,8 @@ export class Low {
   constructor(private bed: Float32Array, leaf: THREE.Texture, renderer: THREE.WebGLRenderer) {
     const d = new Uint8Array(BED.w * BED.h * 4); for (let k = 0; k < BED.w * BED.h; k++) { const p = k * PARTS; d.set([255 * bed[p], 255 * bed[p + 1], 255 * bed[p + 2], (255 * (bed[p + 3] - LOWEST)) / TALLEST].map((a) => max(0, min(255, Math.round(a)))), k * 4); }
     const map = new THREE.DataTexture(d, BED.w, BED.h); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; shared.bedMap.value = map; shared.press.value = this.press.target.texture;
-    const plant = (span: [number, number, number, number]) => dressed(new THREE.MeshLambertMaterial({ map: leaf, vertexColors: true, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), span);
-    const close = plant([-2, -1, SWAP, SWAP + MIX]), light = plant([SWAP - 1, SWAP + MIX - 1, END - 18, END]), cast = dressed(new THREE.MeshDepthMaterial({ map: leaf, alphaTest: 0.5, side: THREE.DoubleSide }), [-2, -1, SHADE - 7, SHADE]), rock = dressed(new THREE.MeshStandardMaterial({ color: C(0.185, 0.15, 0.112), vertexColors: true, roughness: 0.9 }), [0, 0, 30, 40], true);
+    const plant = (span: [number, number, number, number], soft: boolean) => dressed(new THREE.MeshLambertMaterial({ map: leaf, vertexColors: true, alphaTest: 0.42, alphaToCoverage: soft, side: THREE.DoubleSide }), span);
+    const close = plant([-2, -1, SWAP, SWAP + MIX], true), light = plant([SWAP - 1, SWAP + MIX - 1, END - 18, END], false), cast = dressed(new THREE.MeshDepthMaterial({ map: leaf, alphaTest: 0.5, side: THREE.DoubleSide }), [-2, -1, SHADE - 7, SHADE]), rock = dressed(new THREE.MeshStandardMaterial({ color: C(0.185, 0.15, 0.112), vertexColors: true, roughness: 0.9 }), [0, 0, 30, 40], true);
     for (const kind of LOW) {
       const make = (far: boolean) => { let s = new Shape(); if (kind === 'stone') s = pebbles(random(31)); else shapes[kind](s, random(91), far); const o = new THREE.InstancedMesh(s.build(), kind === 'stone' ? rock : far ? light : close, far ? ROOM.far : ROOM.near); o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.count * 3), 3); o.count = 0; o.frustumCulled = false; o.receiveShadow = true; this.group.add(o); return o; };
       const n = (this.near[kind] = make(false)); if (kind === 'stone') continue; this.far[kind] = make(true); n.castShadow = true; n.customDepthMaterial = cast; let all = 0; n.onBeforeShadow = () => { all = n.count; n.count = this.shade[kind]; }; n.onAfterShadow = () => { n.count = all; }; // only the nearest squares cast shadows: they come first
