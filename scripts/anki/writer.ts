@@ -18,6 +18,8 @@ export const CARD_WRITING_RULES = `Write tiny flashcards grounded only in the su
 Good: "Which repeat sits at the lacI indel hotspot?" → "CTGG, three times in tandem". "What does a loop on the new strand cause in replication slippage?" → "An insertion on the daughter strand". "How does indel frequency change as the slipped mispair gets larger?" → "It decreases". "Which bond does DNA ligase form?" → "A phosphodiester bond".
 Bad: "What is the evidence that slippage causes indels in lacI?" (three facts: make three cards). "How do kinase and phosphatase differ?" (one card each). "What does a loop on the new strand cause?" → "An insertion" (too bare: name slippage, and say which strand).
 
+Never drop a qualifier that makes a fact true: say Type II restriction enzymes USUALLY recognise palindromes, LTR retrotransposons have long terminal repeats (not all Class I elements), ddNTPs lack the 3′ hydroxyl.
+
 Facts often got wrong: a slippage loop on the new strand means insertion, on the template deletion. 8-oxo-dG pairs with A and gives a G:C to T:A transversion. Use synthetase, not synthase. 0.1 ng of human DNA is not enough for 10,000 copies.`;
 
 const strings = { type: 'array', items: { type: 'string' } };
@@ -43,7 +45,7 @@ const CHECKS = {
     },
   },
 };
-const CHECK_SYSTEM = `You are an independent examiner checking revision flashcards against the lecture they came from. Trust only the supplied lecture passages. For each card check: every statement is true and supported by the passages; the answer answers the WHOLE question; it asks one thing only; the answer is exact, with no useful detail missing and no fluff; directions, strands and base changes are the right way round; the question makes sense alone. verdict "accept" if all hold; "corrected" if the passages let you fix it (return the full corrected text); "reject" if they do not. Always return front, answer, points, why and more as they should appear on the card. Answers are at most 16 words and points is always []. Give one short reason.`;
+const CHECK_SYSTEM = `You are an independent examiner checking revision flashcards against the lecture they came from. Trust only the supplied lecture passages. For each card check: every statement is true and supported by the passages; the answer answers the WHOLE question; it asks one thing only; the answer is exact, with no useful detail missing and no fluff; directions, strands and base changes are the right way round; nothing is overgeneralised (a rule for one type stated as if for all); the question makes sense alone and has one right answer. verdict "accept" if all hold; "corrected" if the passages let you fix it (return the full corrected text); "reject" if they do not. Always return front, answer, points, why and more as they should appear on the card. Answers are at most 16 words and points is always []. Give one short reason.`;
 
 /** Sonnet: these cards are what gets learned, so the better of the app's two models writes and checks them. */
 const ask = (ctx: Ctx, purpose: string, system: string, user: unknown, schema: Record<string, unknown>) =>
