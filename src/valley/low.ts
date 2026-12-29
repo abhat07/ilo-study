@@ -78,7 +78,7 @@ const VERTEX = `attribute float bend; uniform float wind; uniform vec3 eyeAt; un
 /** `span`: grows in from the first two numbers and is gone between the last two. */
 const GROW = (span: [number, number, number, number]) => `
   float stiff = step(.87, uv.x) * step(uv.y, .21); /* a horsetail */ vec3 root = instanceMatrix[3].xyz; float away = distance(eyeAt, root) + 2.5 * (fract(root.x * 7.31 + root.z * 3.77) - .5); transformed *= smoothstep(${span[0].toFixed(1)}, ${span[1].toFixed(1)}, away) * ${span[3] === END ? `smoothstep(0., -10., away * mix(1., ${(END / RIM).toFixed(3)}, stiff) - mix(${FIRST.toFixed(1)}, ${END.toFixed(1)}, fract(root.x * 3.17 + root.z * 5.71))) /* each ends at a distance of its own, or the bed would stop at a line */` : `smoothstep(${span[3].toFixed(1)}, ${span[2].toFixed(1)}, away)`};
-  transformed *= smoothstep(0., .1, fract(root.x * 3.17 + root.z * 5.71) + .1 - .42 * smoothstep(5., 14., eyeAt.y - root.y) * (1. - stiff) - .43 * smoothstep(17., 32., eyeAt.y - root.y) * (1. - stiff)); /* fewer from higher up, where the ground's own picture of the bed is enough */
+  transformed *= smoothstep(0., .1, fract(root.x * 3.17 + root.z * 5.71) + .1 - .42 * smoothstep(5., 14., eyeAt.y - root.y) * (1. - stiff) - .68 * smoothstep(17., 32., eyeAt.y - root.y) * (1. - stiff)); /* fewer from higher up, where the ground's own picture of the bed is enough */
   { float gust = sin(wind * .55 + root.x * .07 + root.z * .05) * .5 + .6; transformed.xz += bend * .028 * gust * vec2(sin(wind * 1.7 + root.x * 1.3 + position.x), cos(wind * 1.35 + root.z * 1.7 + position.z)); }
   ${YIELD}`;
 function dressed(m: THREE.Material, span: [number, number, number, number], still = false) {
@@ -91,7 +91,7 @@ function dressed(m: THREE.Material, span: [number, number, number, number], stil
   }; return m;
 }
 /** 0 to 1: the lowest are the first to go as the camera climbs (GROW). Each square lists its highest first, so those that have gone needn't be sent. */
-const rank = (s: { x: number; z: number }) => { const k = s.x * 3.17 + s.z * 5.71; return k - floor(k); }, left = (up: number) => 1 - 0.42 * smooth(5, 14, up) - 0.43 * smooth(17, 32, up);
+const rank = (s: { x: number; z: number }) => { const k = s.x * 3.17 + s.z * 5.71; return k - floor(k); }, left = (up: number) => 1 - 0.42 * smooth(5, 14, up) - 0.58 * smooth(17, 32, up);
 export class Low {
   readonly group = new THREE.Group(); readonly press = new Press(); private cells = new Map<number, Cell>(); private near = {} as Record<Kind, THREE.InstancedMesh>; private far = {} as Record<Kind, THREE.InstancedMesh>; private last = new V3(Infinity, 0, 0); private faced = new V3(); private seen = new V3(Infinity, 0, 0); private shade = {} as Record<Kind, number>;
   constructor(private bed: Float32Array, private ground: (x: number, z: number) => number, leaf: THREE.Texture, grain: THREE.Texture, renderer: THREE.WebGLRenderer) {
