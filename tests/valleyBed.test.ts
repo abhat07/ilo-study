@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { BED, bedNumbers, dip, PARTS, within } from '../src/valley/bed';
+import { BED, bedNumbers, dip, PARTS, read, within } from '../src/valley/bed';
 import { DOWN, Press, RISEN, sprigs, trodden, type Beast } from '../src/valley/low';
 import { height, spot, toAnimals, toHerds, WATER } from '../src/valley/world';
 
@@ -12,7 +12,7 @@ it('low plants cover most of the bend, grow where animals tread, and never in th
   expect(onTrail / trail).toBeGreaterThan(0.5); // no bare ring round the animals
 });
 it('the ground is only drawn lower where nothing treads, and stays above the river', () => {
-  for (let z = -40; z <= 60; z += 1.5) for (let x = -70; x <= 60; x += 1.5) { const s = spot(x, z), low = dip(x, z, s); if (low < 0.01) continue; expect(Math.min(toAnimals(x, z), toHerds(x, z))).toBeGreaterThan(0.6); expect(height(x, z, s) - low).toBeGreaterThan(WATER + 0.05); }
+  for (let z = -40; z <= 60; z += 1.5) for (let x = -70; x <= 60; x += 1.5) { const s = spot(x, z), low = dip(x, z, s, read(bed, x, z)[5]); if (low < 0.01) continue; expect(Math.min(toAnimals(x, z), toHerds(x, z))).toBeGreaterThan(0.6); expect(height(x, z, s) - low).toBeGreaterThan(WATER + 0.05); }
 });
 it('a square grows the same plants every time, and nothing outside River bend', () => {
   expect(sprigs(bed, -2, 1)).toEqual(sprigs(bed, -2, 1)); expect(sprigs(bed, -2, 1).length).toBeGreaterThan(40);
