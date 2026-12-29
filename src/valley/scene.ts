@@ -13,6 +13,8 @@ import { Flyer } from './fly';
 import { Flora, giving, leafy, parting, sight, wind } from './flora';
 import { Contact, ground, groundMaterial, River } from './land';
 import { Litter } from './litter';
+import { Low } from './low';
+import { within } from './bed';
 import { landNumbers, packPlants, unpackPlants, type Land } from './layout';
 import { LANDMARKS, plants, fallen, reefStones, STANDINS, STOPS, usePlants } from './world';
 export { homesFor } from './herd';
@@ -81,26 +83,27 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   for (const h of homes) void fetchKind(h.kind);
   const sky = new Sky(renderer, scene), sun = sky.light;
   const manager = new THREE.LoadingManager(), pictures = new Promise<void>((done, no) => { manager.onLoad = done; manager.onError = (url) => no(new Error(`Could not load ${url}`)); }); pictures.catch(() => {}); // awaited below
-  const pic = (name: string, colour = true) => { const t = new THREE.TextureLoader(manager).load(new URL(`../../art/valley/scene/${name}.webp`, import.meta.url).href); t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const pic = (name: string, colour = true, done?: () => void) => { const t = new THREE.TextureLoader(manager).load(new URL(`../../art/valley/scene/${name}.webp`, import.meta.url).href, done); t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const land = new THREE.Group(), soil = groundMaterial(pic);
   const numbers = await landed; signal.throwIfAborted(); for (const g of ground(numbers)) { const m = new THREE.Mesh(g, soil(g.userData.sort)); m.receiveShadow = true; m.renderOrder = 1; /* after plants and animals: ground they hide costs nothing */ land.add(m); } scene.add(land);
   const laid = performance.now(); await breath();
   const river = new River(pic, sky, numbers), rocks = rockMaterial(pic); const reef = boulders(rocks, reefStones()), shoals = new Shoals(); scene.add(river.mesh, boulders(rocks), boulders(rocks, fallen()), reef, shoals.group, nests(soil())); await breath();
   const bark = pic('bark-colour'), grain = pic('bark-normal', false); for (const t of [bark, grain]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const leafC = pic('leaf-colour'), leafN = pic('leaf-normal', false);
+  let leafC!: THREE.Texture; const leaves = new Promise<void>((done) => { leafC = pic('leaf-colour', true, done); }), leafN = pic('leaf-normal', false);
   usePlants(unpackPlants(await grown)); signal.throwIfAborted(); await breath();
   const dressed = (relief: boolean, soft: boolean) => { const part = (m: THREE.MeshStandardMaterial) => (soft ? parting(m, relief) : m); return {
     leaf: part(leafy(new THREE.MeshStandardMaterial({ color: new THREE.Color(1.3, 1.42, 1.0), map: leafC, normalMap: relief ? leafN : null, vertexColors: true, roughness: 0.72, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), 0.5)),
     wood: part(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: relief ? grain : null, normalScale: new THREE.Vector2(1.3, 1.3), vertexColors: true, roughness: 0.92 })),
   }; }, flora = new Flora(dressed), woods = forest(numbers.woods, dressed(false, false)); scene.add(woods);
   const litter = new Litter(new THREE.MeshStandardMaterial({ map: leafC, normalMap: leafN, vertexColors: true, roughness: 0.9, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: grain, vertexColors: true, roughness: 0.95 }));
+  await Promise.race([leaves, pictures.then(() => leaves)]); signal.throwIfAborted(); const low = new Low(numbers.bed, leafC, renderer); signal.addEventListener('abort', () => low.dispose(), { once: true });
   const planted = performance.now(), flies = new Fireflies(), falls = new Falls(), banks = new CloudBanks(), contact = new Contact(400), splashes = new Splashes(), falling = new Falling(), small = new Small(), ahead = new V3();
-  scene.add(falls.group, banks.mesh, flora.group, litter.group, flies.points, contact.mesh, splashes.group, falling.mesh, small.group); await breath();
+  scene.add(falls.group, banks.mesh, flora.group, litter.group, low.group, flies.points, contact.mesh, splashes.group, falling.mesh, small.group); await breath();
 
   let herd = new Herd(0, () => { throw new Error('nobody'); }, []), animals: Animal[] = [];
   /** Puts these animals in the valley, each at the start of its route; whoever was there leaves. */
   async function show(next: Home[]) {
-    homes = next; await Promise.all(next.map((p) => fetchKind(p.kind))); signal.throwIfAborted(); if (homes === next) settle();
+    homes = next; low.press.clear(); await Promise.all(next.map((p) => fetchKind(p.kind))); signal.throwIfAborted(); if (homes === next) settle();
   }
   function settle() {
     const here = homes.filter((h) => models[h.kind]); gaze.look(); for (const a of animals) { scene.remove(a.body.root); a.full[0].skeleton.dispose(); } const made: Body[] = [];
@@ -116,6 +119,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     const cam = sun.shadow.camera, r = Math.round(reach / 4) * 4; if (cam.right !== r) { cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 1; cam.far = 240; cam.updateProjectionMatrix(); }
     sun.target.position.copy(c); sun.position.copy(sky.towards).multiplyScalar(110).add(c); const look = new THREE.Matrix4().lookAt(sun.position, c, sun.up), back = look.clone().invert(), p = c.applyMatrix4(back), texel = (2 * r) / 4096; p.x = Math.round(p.x / texel) * texel; p.y = Math.round(p.y / texel) * texel; p.applyMatrix4(look); sun.target.position.copy(p); sun.position.copy(sky.towards).multiplyScalar(110).add(p);
   }
+  const beasts = () => animals.map((a) => ({ kind: a.kind, y: a.y, shade: KINDS[a.kind].shade, walker: a.walker }));
   const ball = new THREE.Sphere(new V3(), 9), cone = new THREE.Frustum(); // 9 m: a shadow falls into the picture before its animal does
   /** How the shade under an animal on a slope lies; on flat ground nothing changes. `f`: metres ahead of the hips. */
   const lie = (w: Mover, f: number, at?: V) => (w.base ? { y: w.base + 2 * w.bed[2] * f, q: w.bed } : w instanceof Stander || w instanceof Flyer ? w.lie(f, at) : undefined);
@@ -124,12 +128,12 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     herd.watch(gaze.target as Animal | undefined); herd.night = sky.night; herd.drama.place = gaze.target ? (gaze.target as Animal).walker : gaze.aim; if (dt > 0) herd.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y + a.walker.base + a.walker.air, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y + a.walker.base + a.walker.air; splashes.watch(a, dt); }
     contact.start(); for (const a of animals) if (a.body.root.visible) {
-      const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1) || w.act.float > 0.5) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42, lie(w, f));
-      for (const [i, t] of (w as unknown as { feet: { ball: V; y?: number; gx?: number; gz?: number; yaw: number; swing: boolean; u: number; age: number }[] }).feet.entries()) { const up = w.air > 0.03 || (i % 2 && w instanceof Walker4 && w.reared > 0.5) ? 0 : t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, 0.62 * up, w.land && t.y !== undefined && w.base ? { y: t.y, q: flatOn(t.gx ?? 0, t.gz ?? 0, t.yaw) } : lie(w, 0, t.ball)); }
-    } contact.done(); sight.value.copy(gaze.sight); giving.value = gaze.giving; flora.update(camera.position, dt); litter.update(camera.position); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); banks.step(dt); shoals.step(dt); small.step(dt, sky.night, el.height, herd.drama.place, splashes); splashes.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
+      const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1) || w.act.float > 0.5) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade, deep = within(w.x, w.z) /* at River bend the shade gives more weight */; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42 + 0.26 * deep, lie(w, f));
+      for (const [i, t] of (w as unknown as { feet: { ball: V; y?: number; gx?: number; gz?: number; yaw: number; swing: boolean; u: number; age: number }[] }).feet.entries()) { const up = w.air > 0.03 || (i % 2 && w instanceof Walker4 && w.reared > 0.5) ? 0 : t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, (0.62 + 0.16 * deep) * up, w.land && t.y !== undefined && w.base ? { y: t.y, q: flatOn(t.gx ?? 0, t.gz ?? 0, t.yaw) } : lie(w, 0, t.ball)); }
+    } contact.done(); sight.value.copy(gaze.sight); giving.value = gaze.giving; flora.update(camera.position, dt); litter.update(camera.position); low.press.step(dt, beasts()); low.update(camera.position, camera.getWorldDirection(ahead), cone); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); banks.step(dt); shoals.step(dt); small.step(dt, sky.night, el.height, herd.drama.place, splashes); splashes.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
   }
   /** One finished picture. The river's mirror and the shadows take turns, one a frame: at walking pace a shadow is then 1 or 2 cm late, and every frame is about 2 ms cheaper. A still picture gets both. */
-  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = splashes.group.visible = small.group.visible = litter.group.visible = woods.visible = reef.visible = shoals.group.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const [i, f] of a.full.entries()) if (f.visible) { f.visible = false; a.light[i].material = a.small[i]; } if (!mirror) dress(); };
+  const only = (mirror: boolean) => { flora.show(mirror); contact.mesh.visible = splashes.group.visible = small.group.visible = litter.group.visible = low.group.visible = woods.visible = reef.visible = shoals.group.visible = !mirror; if (mirror) falling.mesh.visible = false; else falling.mesh.visible = sky.weather > 1.2; if (mirror) for (const a of animals) for (const [i, f] of a.full.entries()) if (f.visible) { f.visible = false; a.light[i].material = a.small[i]; } if (!mirror) dress(); };
   function dress() { for (const a of animals) { const near = away(a) < SWAP && sent.get(a.kind) === sends[a.kind].length; for (const [i, f] of a.full.entries()) { f.visible = near; a.light[i].material = near ? HIDE : a.small[i]; } } }
   /** Metres from the camera to the nearest part of an animal. */
   const away = (a: Animal) => { const w = a.walker, s = STANDINS[a.kind], c = camera.position, t = s ? Math.max(-s.back, Math.min(s.front, (c.x - w.x) * Math.cos(w.h) - (c.z - w.z) * Math.sin(w.h))) : 0; return c.distanceTo(ball.center.set(w.x + Math.cos(w.h) * t, 1.2 + Math.max(0, a.y + w.base + w.air), w.z - Math.sin(w.h) * t)); };
@@ -143,7 +147,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   }
   renderer.shadowMap.autoUpdate = false; let mirrorsTurn = false;
   /** `turn`: the test page asks for a mirror frame or a shadow frame, to time each by itself. */
-  function paint(dt: number, turn = !mirrorsTurn) { if (still) dt = 0; send(dt); mirrorsTurn = turn; river.time.value += dt; if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
+  function paint(dt: number, turn = !mirrorsTurn) { if (still) dt = 0; send(dt); mirrorsTurn = turn; river.time.value += dt; low.press.draw(renderer, camera.position, camera.getWorldDirection(ahead), beasts()); if ((mirrorsTurn || !dt) && river.seen(cone)) river.reflect(renderer, scene, camera, only); else dress(); renderer.shadowMap.needsUpdate = !mirrorsTurn || !dt; renderer.render(scene, camera); }
   let last = 0, begun = 0, sharp = Math.min(2, devicePixelRatio); const times: number[] = [];
   function frame(now: number) {
     const was = last, ms = Math.min(100, now - last); last = now; advance(ms / 1000); paint(ms / 1000); if (now - was < 400 && now - begun > 3000) times.push(ms); /* the first seconds are the page settling */ /* longer means the page was hidden, not that the Mac is slow */ if (times.length > 120) times.shift();
@@ -161,7 +165,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
   for (const s of STOPS) { gaze.set(s); advance(0); paint(0); await breath(); } gaze.set({}); // draw each place once now, or the first visit freezes for most of a second while its plants are sent to the graphics chip
   run();
   return {
-    show, gaze, sky, renderer, scene, land, woods, river, flora, litter, contact, advance, paint, size, run, opening: { ground: laid - opening, plants: planted - laid, all: performance.now() - opening },
+    show, gaze, sky, renderer, scene, land, woods, river, flora, litter, low, contact, advance, paint, size, run, opening: { ground: laid - opening, plants: planted - laid, all: performance.now() - opening },
     get animals() { return animals; }, get herd() { return herd; }, get homes() { return homes; }, /** Kinds that couldn't be loaded. */ get missing() { return [...new Set(homes.map((h) => h.kind))].filter((k) => !models[k]); }, get sharp() { return sharp; }, get fps() { return times.length ? Math.round((1000 * times.length) / times.reduce((a, b) => a + b, 0)) : 0; },
     /** Stop or start all movement. */
     rest(on: boolean) { still = on; },

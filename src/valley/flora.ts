@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { lerp, smooth } from './motion';
 import { layered, leave, plants, random, spot, type Plant } from './world';
+import { bronze, FRESH as OLIVE, TURNED, within } from './bed';
 
 const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math, WHITE = new THREE.Color(1, 1, 1), MOSS = new THREE.Color(0.55, 0.95, 0.3);
 /** Where each picture sits on the sheet: left, bottom, width, height. Its stalk is on the left. Same numbers as leaves.py. */
-const SHEET = { fern: [0, 0.755, 1, 0.24], treefern: [0, 0.4775, 1, 0.265], cycad: [0, 0.2555, 1, 0.214], monkey: [0, 0.005, 0.46, 0.24], spray: [0.5, 0.005, 0.385, 0.24], tail1: [0.88, 0.103, 0.11, 0.044], tail2: [0.88, 0.1575, 0.114, 0.0425], tail3: [0.88, 0.048, 0.114, 0.045] } as const;
+const SHEET = { fern: [0, 0.755, 1, 0.24], treefern: [0, 0.4775, 1, 0.265], cycad: [0, 0.2555, 1, 0.214], monkey: [0, 0.005, 0.46, 0.24], spray: [0.5, 0.005, 0.385, 0.24], tail1: [0.88, 0.103, 0.11, 0.044], tail2: [0.88, 0.1575, 0.114, 0.0425], tail3: [0.88, 0.048, 0.114, 0.045], /* only the outer part of a frond, for small ferns: fewer, coarser leaflets, which still show when the plant is a few dozen pixels wide */ fernlet: [0.44, 0.797, 0.55, 0.156], bladelet: [0.6, 0.268, 0.39, 0.19], plumelet: [0.55, 0.49, 0.45, 0.24] } as const;
 type Pic = keyof typeof SHEET;
 /** Collects triangles. Colour carries soft shading; bend is how far the wind moves a point. */
 export class Shape {
@@ -40,6 +41,8 @@ const v = (x: number, y: number, z: number) => new V3(x, y, z), C = (r: number, 
 const DEAD = C(1.9, 0.72, 0.42), OLD = C(1.9, 1.05, 0.6), HUSK = C(1.7, 0.95, 0.75), STRAW = C(1.4, 0.98, 1.05), RUSTY = C(1.38, 0.95, 0.6), FRESH = C(1.3, 1.2, 0.85);
 /** How bronze a fern has turned, 0 to 1: whole drifts away from the water, and here and there a single plant. */
 const sere = (p: Plant) => { const lone = (p.look * 53) % 1 > 0.92 ? 0.7 : 0, drift = leave(p.x, p.z) < 0.5 ? 0 : smooth(0.46, 0.62, layered(p.x * 0.028 + 20, p.z * 0.036 + 7)) * smooth(5, 22, spot(p.x, p.z).d) * (0.35 + 0.65 * ((p.look * 29) % 1)); return max(lone, drift); };
+/** At River bend a plant takes the low bed's colours, so that tall and low ones are of a piece. `leafy`'s own tint is divided out. */
+const toned = (p: Plant, much: number, l: number, was: THREE.Color) => { if (!much) return was; const t = min(1, max(0, bronze(p.x, p.z) + ((p.look * 53) % 1 - 0.5) * 0.7)), dead = (p.look * 17) % 1 > 0.94; return was.lerp(dead ? C(2 * l, 0.62 * l, 0.6 * l) : C((l * lerp(OLIVE[0], TURNED[0], t)) / 1.3, (l * lerp(OLIVE[1], TURNED[1], t)) / 1.42, l * lerp(OLIVE[2], TURNED[2], t)), much * (p.kind === 'fern' ? 1 : 0.6)); };
 interface Look { leaf: Shape; wood: Shape }
 const GOLD = 2.39996;
 /** The boughs of a conifer, from one list for both shapes: the light one leaves out every other bough and draws the rest wider and straight, so the outline stays the same. */
@@ -197,7 +200,7 @@ export class Flora {
       const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell: Cell = { at, near: [], far: [], swap: SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, stage: NaN, soft: new THREE.InstancedBufferAttribute(new Float32Array(2), 2, false, list.length) /* one value for the whole patch */, distant: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45), tall: list[0].x < (name === 'treefern' ? -235 : -30) && ['monkey', 'spire', 'young', 'treefern'].includes(name) /* between forest and bend the tree ferns are too low to be in the way */ };
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
         const [plain, soft] = mats[far ? 'away' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
-        list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; const dry = name === 'fern' ? sere(p) : 0; mesh.setColorAt(i, part === 'leaf' ? C(l * (0.92 + w * 0.35) * (1 + 0.36 * dry), l * (1 - 0.12 * dry), l * (0.95 - w * 0.2) * (1 - 0.1 * dry)) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
+        list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(v(p.x, p.y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; const dry = name === 'fern' ? sere(p) : 0, bed = name === 'fern' || name === 'cycad' || name === 'horsetail' ? within(p.x, p.z) : 0; mesh.setColorAt(i, part === 'leaf' ? toned(p, bed, l, C(l * (0.92 + w * 0.35) * (1 + 0.36 * dry), l * (1 - 0.12 * dry), l * (0.95 - w * 0.2) * (1 - 0.1 * dry))) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
         mesh.computeBoundingSphere(); (far ? cell.far : cell.near).push(mesh); this.group.add(mesh);
       } }
       this.cells.push(cell); if (cell.far.length) { const id = [name, k, cell.tall, cell.mirrored, cell.small, Math.floor(at.x / BLOCK), Math.floor(at.z / BLOCK)].join(); if (!blocks.has(id)) blocks.set(id, []); blocks.get(id)!.push(cell); }
