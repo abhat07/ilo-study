@@ -1,7 +1,7 @@
 // How thickly low plants cover the ground, as plain numbers. One answer for everything that shows it: the plants themselves (low.ts), the ground under and beyond them (land.ts) and the green light on the animals' legs (animals.ts).
 // To cover more of the valley, widen BED and `within`; the ground there also needs the BANKS shader (`sortOf` in layout.ts).
 import { clamp, lerp, smooth } from './motion';
-import { height, layered, noise, spot, toAnimals, toHerds, type Spot } from './world';
+import { height, layered, noise, spot, toAnimals, toHerds, WATER, type Spot } from './world';
 
 const { abs, floor, max, min } = Math;
 /** The square of ground it is worked out for: its corner, metres between points, and points across and down. */
@@ -19,12 +19,12 @@ export const bent = (x: number, z: number, by = 24) => [x * 0.8 + z * 0.6 + (lay
 export const damp = (x: number, z: number) => { const [a, b] = bent(x, z); return smooth(0.5, 0.68, layered(a * 0.06 + 40, b * 0.085)); };
 const way = (x: number, z: number) => min(toAnimals(x, z), toHerds(x, z));
 /** Metres the ground is drawn lower in a hollow. Never where animals tread: they stand on `height`, which doesn't know of it. */
-export function dip(x: number, z: number, s: Spot) { const here = within(x, z); if (!here) return 0; const k = here * smooth(0.3, 0.62, damp(x, z)) * smooth(3, 7, s.d); return k ? 0.13 * k * smooth(0.6, 3, way(x, z)) : 0; }
+export function dip(x: number, z: number, s: Spot) { const here = within(x, z); if (!here) return 0; const k = here * smooth(0.3, 0.62, damp(x, z)) * smooth(6, 9, s.d); return k ? min(max(0, height(x, z, s) - WATER - 0.08) /* never below the river's surface, which reaches a little way under the bank */, 0.13 * k * smooth(0.6, 3, way(x, z))) : 0; }
 /** The parts at one place. */
 export function lying(x: number, z: number): number[] {
   const here = within(x, z); if (!here) return [0, 0.5, 0, 0, 0]; const s = spot(x, z), wet = damp(x, z), y = height(x, z, s) - dip(x, z, s); if (s.d < 0.2) return [0, 0.5, 0, y, 0];
   const [bx, bz] = bent(x, z), rough = noise(x * 0.5 + 3, z * 0.5) - 0.5, inner = s.soft > 0.5, free = way(x, z), shore = inner ? smooth(1.2, 6.5, s.d + rough * 3 + (noise(x * 0.12, z * 0.12) - 0.5) * 5) : smooth(0.4, 2, s.d);
-  const drift = lerp(0.2 /* a few in the open mud too */, 1, max(smooth(0.23, 0.53, layered(bx * 0.075 + 15, bz * 0.075) + rough * 0.2), smooth(0.36, 0.56, layered(x * 0.13, z * 0.13) /* where the tall ferns stand: the same drifts as in river.ts */ + rough * 0.1))), dry = 1 - smooth(0.42, 0.7, wet + rough * 0.25), trail = lerp(0.72, 1, smooth(-0.6, 1.8, free + rough * 2));
+  const drift = lerp(0.2 /* a few in the open mud too */, 1, max(smooth(0.23, 0.53, layered(bx * 0.075 + 15, bz * 0.075) + rough * 0.2), smooth(0.36, 0.56, layered(x * 0.13, z * 0.13) /* where the tall ferns stand: the same drifts as in river.ts */ + rough * 0.1))), dry = 1 - smooth(0.3, 0.74, wet + rough * 0.5), trail = lerp(0.86, 1, smooth(-0.6, 1.8, free + rough * 2));
   const margin = max(smooth(0.12, 0.42, wet) * smooth(0.85, 0.5, wet), inner ? smooth(0.6, 1.6, s.d) * smooth(6, 3, s.d) * smooth(0.42, 0.6, noise(x * 0.14 + 20, z * 0.14)) : 0);
   return [here * clamp(shore * drift * dry * trail + 0.35 * margin * dry, 0, 1), bronze(x, z), here * margin, y, here * smooth(0.5, 0.62, layered(bx * 0.11 + 70, bz * 0.11 + 8)) * lerp(0.25, 1, smooth(-0.5, 1.5, free))];
 }

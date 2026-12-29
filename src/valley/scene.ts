@@ -15,7 +15,7 @@ import { Contact, ground, groundMaterial, River } from './land';
 import { Litter } from './litter';
 import { Low } from './low';
 import { within } from './bed';
-import { landNumbers, packPlants, unpackPlants, type Land } from './layout';
+import { drawn, landNumbers, packPlants, unpackPlants, type Land } from './layout';
 import { LANDMARKS, plants, fallen, reefStones, STANDINS, STOPS, usePlants } from './world';
 export { homesFor } from './herd';
 export { strolled } from './world';
@@ -96,7 +96,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     wood: part(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: relief ? grain : null, normalScale: new THREE.Vector2(1.3, 1.3), vertexColors: true, roughness: 0.92 })),
   }; }, flora = new Flora(dressed), woods = forest(numbers.woods, dressed(false, false)); scene.add(woods);
   const litter = new Litter(new THREE.MeshStandardMaterial({ map: leafC, normalMap: leafN, vertexColors: true, roughness: 0.9, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: new THREE.Color(0.72, 0.66, 0.6), map: bark, normalMap: grain, vertexColors: true, roughness: 0.95 }));
-  await Promise.race([leaves, pictures.then(() => leaves)]); signal.throwIfAborted(); const low = new Low(numbers.bed, leafC, renderer); signal.addEventListener('abort', () => low.dispose(), { once: true });
+  await Promise.race([leaves, pictures.then(() => leaves)]); signal.throwIfAborted(); const low = new Low(numbers.bed, drawn(numbers.pos), leafC, renderer); signal.addEventListener('abort', () => low.dispose(), { once: true });
   const planted = performance.now(), flies = new Fireflies(), falls = new Falls(), banks = new CloudBanks(), contact = new Contact(400), splashes = new Splashes(), falling = new Falling(), small = new Small(), ahead = new V3();
   scene.add(falls.group, banks.mesh, flora.group, litter.group, low.group, flies.points, contact.mesh, splashes.group, falling.mesh, small.group); await breath();
 
@@ -128,7 +128,7 @@ export async function openValley(host: HTMLElement, homes: Home[], { signal, nig
     herd.watch(gaze.target as Animal | undefined); herd.night = sky.night; herd.drama.place = gaze.target ? (gaze.target as Animal).walker : gaze.aim; if (dt > 0) herd.step(dt); cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const a of animals) { const s = STANDINS[a.kind]; ball.radius = s ? Math.max(9, s.front, s.back) : 9; ball.center.set(a.walker.x, 1.2 + a.y + a.walker.base + a.walker.air, a.walker.z); a.body.root.visible = cone.intersectsSphere(ball); if (!a.body.root.visible) continue; pose(a.body); a.body.root.position.y = a.y + a.walker.base + a.walker.air; splashes.watch(a, dt); }
     contact.start(); for (const a of animals) if (a.body.root.visible) {
-      const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1) || w.act.float > 0.5) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade, deep = within(w.x, w.z) /* at River bend the shade gives more weight */; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42 + 0.26 * deep, lie(w, f));
+      const w = a.walker; if (a.y && !(w instanceof Flyer && w.fold === 1) || w.act.float > 0.5) continue; const [f, long, wide, sole, across] = KINDS[a.kind].shade, deep = within(w.x, w.z) /* at River bend the shade gives more weight */; contact.put(w.x + Math.cos(w.h) * f, w.z - Math.sin(w.h) * f, w.h, long, wide, 0.42 + 0.18 * deep, lie(w, f));
       for (const [i, t] of (w as unknown as { feet: { ball: V; y?: number; gx?: number; gz?: number; yaw: number; swing: boolean; u: number; age: number }[] }).feet.entries()) { const up = w.air > 0.03 || (i % 2 && w instanceof Walker4 && w.reared > 0.5) ? 0 : t.swing ? 1 - t.u * 6 : Math.min(1, t.age * 9); if (up > 0) contact.put(t.ball[0], t.ball[2], t.yaw, sole, across, (0.62 + 0.16 * deep) * up, w.land && t.y !== undefined && w.base ? { y: t.y, q: flatOn(t.gx ?? 0, t.gz ?? 0, t.yaw) } : lie(w, 0, t.ball)); }
     } contact.done(); sight.value.copy(gaze.sight); giving.value = gaze.giving; flora.update(camera.position, dt); litter.update(camera.position); low.press.step(dt, beasts()); low.update(camera.position, camera.getWorldDirection(ahead), cone); flies.step(dt, sky.night, el.height); falls.step(dt, sky.night, el.height); banks.step(dt); shoals.step(dt); small.step(dt, sky.night, el.height, herd.drama.place, splashes); splashes.step(dt, sky.night, el.height); wind.value += dt; sky.step(dt, camera.position); falling.step(dt, sky.weather, sky.night, el.height, camera.position, camera.getWorldDirection(ahead)); river.night.value = sky.night; light();
   }

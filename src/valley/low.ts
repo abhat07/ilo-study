@@ -14,7 +14,8 @@ const v = (x: number, y: number, z: number) => new V3(x, y, z), C = (r: number, 
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 /** The bed as a picture (cover, bronze, damp margin, height), the bed from above, and where the animals press on it. Filled when a valley opens. */
 export const shared = { bedMap: { value: blank() as THREE.Texture }, bedTop: { value: blank() as THREE.Texture }, press: { value: blank() as THREE.Texture }, pressAt: { value: new THREE.Vector2() }, eyeAt: { value: new V3() } };
-const WIDE = 96, PIXELS = 768;
+/** Metres across that `press` covers. */
+export const WIDE = 96; const PIXELS = 768;
 export const BEDGLSL = `uniform sampler2D bedMap; vec4 bedAt(vec2 q){ return texture2D(bedMap, (q - vec2(${(BED.x - BED.step / 2).toFixed(2)}, ${(BED.z - BED.step / 2).toFixed(2)})) / vec2(${(BED.w * BED.step).toFixed(1)}, ${(BED.h * BED.step).toFixed(1)})); }`;
 const LOWEST = -1, TALLEST = 6;
 /** Height above the bed's ground, from `bedAt`. */
@@ -33,9 +34,9 @@ function tuft(s: Shape, r: () => number, o: { pic: Pic; crowns: number; spread: 
 export const LOW = ['mat', 'run', 'hard', 'tall', 'moss', 'tail', 'stone'] as const;
 export type Kind = (typeof LOW)[number];
 const shapes: Record<Exclude<Kind, 'stone'>, (s: Shape, r: () => number, far: boolean) => void> = {
-  mat(s, r, far) { tuft(s, r, { pic: 'fernlet', crowns: far ? 3 : 5, spread: 0.5, n: far ? 4 : 6, long: [0.28, 0.52], rise: [0.3, 1.15], drop: 1.0, wide: far ? 1.7 : 1.3, segs: far ? 1 : 2, dead: far ? 0 : 1 }); },
+  mat(s, r, far) { tuft(s, r, { pic: 'fernlet', crowns: far ? 3 : 5, spread: 0.5, n: far ? 5 : 6, long: [0.28, 0.52], rise: [0.3, 1.15], drop: 1.0, wide: far ? 1.6 : 1.3, segs: 2, dead: far ? 0 : 1 }); },
   run(s, r, far) { tuft(s, r, { pic: 'plumelet', crowns: far ? 4 : 8, spread: 0.6, n: far ? 2 : 3, long: [0.2, 0.4], rise: [0.35, 1.2], drop: 1.2, wide: far ? 1.0 : 0.72, segs: far ? 1 : 2, tint: C(1.1, 1.04, 0.95) }); },
-  hard(s, r, far) { tuft(s, r, { pic: 'bladelet', crowns: far ? 1 : 2, spread: 0.36, n: far ? 7 : 11, long: [0.36, 0.62], rise: [0.35, 1.25], drop: 1.15, wide: far ? 0.75 : 0.55, segs: far ? 1 : 2, tint: C(0.98, 0.9, 0.95), dead: far ? 0 : 1 }); },
+  hard(s, r, far) { tuft(s, r, { pic: 'bladelet', crowns: far ? 1 : 2, spread: 0.36, n: far ? 7 : 11, long: [0.36, 0.62], rise: [0.35, 1.25], drop: 1.15, wide: far ? 0.7 : 0.55, segs: 2, tint: C(0.98, 0.9, 0.95), dead: far ? 0 : 1 }); },
   tall(s, r, far) { tuft(s, r, { pic: 'fern', crowns: 1, spread: 0, n: far ? 7 : 13, long: [0.8, 1.15], rise: [0.5, 1.35], drop: 1.35, wide: far ? 2 : 1.6, segs: far ? 2 : 5, tint: C(1, 0.95, 0.95), dead: far ? 0 : 3 }); },
   moss(s, r, far) { for (let i = 0; i < (far ? 5 : 15); i++) { const a = i * GOLD, d = 0.45 * ((i + 0.4) / (far ? 5 : 15)) ** 0.5; s.frond('monkey', v(cos(a) * d, -0.01, sin(a) * d), r() * PI * 2, 0.7 + r() * 0.6, 0.3 - r() * 0.8, 0.15 + r() * 0.16, { segs: far ? 1 : 2, wide: far ? 2 : 1.15, roll: r() * PI, tint: C(1.6, 1.6, 0.9).multiplyScalar(0.8 + r() * 0.4), shade: [0.35, 1.05], heart: LOWN, soft: 0.6 }); } },
   tail(s, r, far) { const n = far ? 6 : 13; for (let i = 0; i < n; i++) { const a = i * GOLD + r(), d = 0.42 * ((i + 0.5) / n) ** 0.5, old = i === n - 1; for (let k = 0; k < (far ? 1 : 2); k++) s.frond((['tail1', 'tail2', 'tail3'] as const)[i % 3], v(cos(a) * d, -0.03, sin(a) * d), a, old ? 0.6 : PI / 2 - r() * 0.22, (r() - 0.3) * 0.3, 0.4 + r() * 0.5, { segs: far ? 1 : 2, wide: far ? 1.2 : 0.7, roll: (k * PI) / 2, shade: [0.35, 1.05], tint: old ? C(2.6, 1.7, 1.5) : i % 3 ? C(1.35, 1.3, 1.1) : C(1.05, 1.1, 0.95), heart: LOWN, soft: 0.6 }); } },
@@ -43,8 +44,8 @@ const shapes: Record<Exclude<Kind, 'stone'>, (s: Shape, r: () => number, far: bo
 /** Pebbles half sunk in the mud, a handful to a patch. */
 function pebbles(r: () => number) {
   const s = new Shape(); for (let n = 0; n < 7; n++) {
-    const g = new THREE.IcosahedronGeometry(1, 1), p = g.getAttribute('position'), a = n * GOLD, d = 0.55 * r() ** 0.6, k = n < 1 ? 0.07 + r() * 0.06 : 0.018 + r() * 0.04, x = cos(a) * d, z = sin(a) * d, turn = r() * 6, tone = 0.7 + r() * 0.6;
-    for (let i = 0; i < p.count; i++) { const q = v(p.getX(i), p.getY(i), p.getZ(i)), lump = 1 + (noise(q.x * 1.3 + n * 5, q.y * 1.3 + q.z * 1.1) - 0.5) * 1.1, m = v(0, 0, 0); for (let j = 0; j < 3; j++) m.add(v(p.getX(i - (i % 3) + j), p.getY(i - (i % 3) + j), p.getZ(i - (i % 3) + j))); /* half by faces, half round: worn stone, neither eggs nor crystals */ m.normalize().lerp(q.clone().normalize(), 0.55).normalize(); q.multiplyScalar(lump); const px = q.x * 1.25, pz = q.z * 0.85; s.idx.push(s.point(v(x + (px * cos(turn) - pz * sin(turn)) * k, (q.y * 0.55 + 0.1) * k, z + (px * sin(turn) + pz * cos(turn)) * k), v(m.x * cos(turn) - m.z * sin(turn), m.y * 1.4, m.x * sin(turn) + m.z * cos(turn)).normalize(), 0, 0, C(tone, tone * (0.92 + 0.06 * r()), tone * 0.86).multiplyScalar(0.55 + 0.45 * smooth(-0.6, 0.5, m.y)), 0)); }
+    const g = new THREE.IcosahedronGeometry(1, n < 1 ? 2 : 1), p = g.getAttribute('position'), a = n * GOLD, d = 0.55 * r() ** 0.6, k = n < 1 ? 0.07 + r() * 0.06 : 0.018 + r() * 0.04, x = cos(a) * d, z = sin(a) * d, turn = r() * 6, tone = 0.7 + r() * 0.6;
+    for (let i = 0; i < p.count; i++) { const q = v(p.getX(i), p.getY(i), p.getZ(i)), lump = 1 + (noise(q.x * 1.3 + n * 5, q.y * 1.3 + q.z * 1.1) - 0.5) * 1.1, m = v(0, 0, 0); for (let j = 0; j < 3; j++) m.add(v(p.getX(i - (i % 3) + j), p.getY(i - (i % 3) + j), p.getZ(i - (i % 3) + j))); /* half by faces, half round: worn stone, neither eggs nor crystals */ m.normalize().lerp(q.clone().normalize(), 0.75).normalize(); q.multiplyScalar(lump); const px = q.x * 1.25, pz = q.z * 0.85; s.idx.push(s.point(v(x + (px * cos(turn) - pz * sin(turn)) * k, (q.y * 0.55 + 0.1) * k, z + (px * sin(turn) + pz * cos(turn)) * k), v(m.x * cos(turn) - m.z * sin(turn), m.y * 1.4, m.x * sin(turn) + m.z * cos(turn)).normalize(), 0, 0, C(tone, tone * (0.92 + 0.06 * r()), tone * 0.86).multiplyScalar(0.55 + 0.45 * smooth(-0.6, 0.5, m.y)), 0)); }
   } return s;
 }
 
@@ -62,14 +63,14 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
     if (q > here * 0.92) continue; const tall = big > 0.3 && pick < 0.17 * big, wet = margin > 0.25 && pick > 1 - 0.85 * margin * smooth(0.45, 0.68, noise(x * 0.45 + 31, z * 0.45));
     const kind: Kind = tall ? 'tall' : wet ? 'tail' : pick < 0.42 ? 'mat' : pick < 0.68 ? 'run' : pick < 0.86 ? 'hard' : 'moss', edge = 0.6 + 0.4 * smooth(0.2, 0.7, cover), size = (tall ? 0.55 + 0.6 * light : (0.72 + 0.75 * old * old + 0.1 * light) * (0.9 + 0.4 * big)) * edge;
     const t = min(1, max(0, bronze + (old - 0.5) * 0.7)), dead = kind !== 'moss' && kind !== 'tail' && light * 7 % 1 > 0.93, l = (0.72 + 0.5 * light) * (kind === 'moss' ? 0.9 : 1), k = kind === 'tail' ? t * 0.4 : t;
-    out.push({ kind, x, y: y - 0.015, z, size, turn, tint: dead ? [2.7 * l, 0.92 * l, 0.6 * l] : ([0, 1, 2].map((a) => l * (FRESH[a] + (TURNED[a] - FRESH[a]) * k)) as [number, number, number]) });
+    out.push({ kind, x, y, z, size, turn, tint: dead ? [2.7 * l, 0.92 * l, 0.6 * l] : ([0, 1, 2].map((a) => l * (FRESH[a] + (TURNED[a] - FRESH[a]) * k)) as [number, number, number]) });
   }
   return out;
 }
 
 // ---- drawing
 /** Metres from the camera: where near shapes give way to light ones, and where those have shrunk into the ground's own picture of them. */
-const SWAP = 16, END = 58, MIX = 4, SHADE = 15;
+const SWAP = 13, END = 54, MIX = 3, SHADE = 14;
 const ROOM = { near: 7000, far: 9000 }, STEP = 2, TURN = 0.12, SPARE = 11;
 const VERTEX = `attribute float bend; uniform float wind; uniform vec3 eyeAt; uniform sampler2D press; uniform vec2 pressAt; varying float vShade;`;
 /** `span`: grows in from the first two numbers and is gone between the last two. */
@@ -77,21 +78,21 @@ const GROW = (span: [number, number, number, number]) => `
   vec3 root = instanceMatrix[3].xyz; float away = distance(eyeAt, root) + 2.5 * (fract(root.x * 7.31 + root.z * 3.77) - .5); transformed *= smoothstep(${span[0].toFixed(1)}, ${span[1].toFixed(1)}, away) * smoothstep(${span[3].toFixed(1)}, ${span[2].toFixed(1)}, away);
   transformed *= smoothstep(-.12, 0., fract(root.x * 3.17 + root.z * 5.71) - .55 * smoothstep(4., 11., eyeAt.y - root.y)); /* fewer from higher up, where the ground's own picture of the bed is enough */
   { float gust = sin(wind * .55 + root.x * .07 + root.z * .05) * .5 + .6; transformed.xz += bend * .028 * gust * vec2(sin(wind * 1.7 + root.x * 1.3 + position.x), cos(wind * 1.35 + root.z * 1.7 + position.z)); }
-  { mat3 stands = mat3(instanceMatrix); vec3 at = stands * transformed; vec4 weight = textureLod(press, (root.xz + at.xz - pressAt) / ${WIDE.toFixed(1)} + .5, 0.); /* rg: which way the fronds are pushed, b: one over the height left free, a: shade */
-    float up = max(at.y, 0.), left = up / sqrt(1. + up * up * weight.b * weight.b), lean = length(weight.rg); vec2 to = weight.rg / max(1., lean); vec3 now = vec3(at.xz + to * ((up - left) * .8 + min(up, .5) * .45), at.y - up + left).xzy;
+  { mat3 stands = mat3(instanceMatrix); vec3 at = stands * transformed; float stiff = step(.87, uv.x) * step(uv.y, .21); /* horsetails tip over whole; ferns give way leaf by leaf */ vec2 where = (root.xz + at.xz * (1. - stiff) - pressAt) / ${WIDE.toFixed(1)} + .5; vec4 weight = textureLod(press, where, 0.) * step(max(abs(where.x - .5), abs(where.y - .5)), .495); /* rg: which way the fronds are pushed, b: one over the height left free, a: shade */
+    float up = max(at.y, 0.), high = mix(up, .8, stiff), left = up / sqrt(1. + high * high * weight.b * weight.b), lean = length(weight.rg); vec2 to = weight.rg / max(1., lean); vec3 now = vec3(at.xz + to * ((up - left) * .8 + min(up, .5) * .45), at.y - up + left).xzy;
     transformed += (now - at) * stands / dot(stands[0], stands[0]); vShade = min(1., weight.a); }`;
 function dressed(m: THREE.Material, span: [number, number, number, number], still = false) {
   m.customProgramCacheKey = () => `low${span.join()}${still}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { wind, eyeAt: shared.eyeAt, press: shared.press, pressAt: shared.pressAt });
     s.vertexShader = `${VERTEX}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n${still ? 'float away = distance(eyeAt, instanceMatrix[3].xyz); transformed *= smoothstep(' + span[3].toFixed(1) + ', ' + span[2].toFixed(1) + ', away); vShade = 0.;' : GROW(span)}`);
-    if (!still && (m as THREE.MeshLambertMaterial).isMeshLambertMaterial) s.fragmentShader = `varying float vShade;\n${s.fragmentShader}`.replace('#include <shadowmap_pars_fragment>', once('true')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = (mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), .16) + .006) * (1. - .62 * vShade); /* a little grey, for the sky in the leaves */').replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal); /* a bed of leaves is lit from above whichever side of a leaf shows */')
+    if (!still && (m as THREE.MeshLambertMaterial).isMeshLambertMaterial) s.fragmentShader = `varying float vShade;\n${s.fragmentShader}`.replace('#include <shadowmap_pars_fragment>', once('true')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = (mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), .16) + .006) * (1. - .45 * vShade); /* a little grey, for the sky in the leaves */').replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal); /* a bed of leaves is lit from above whichever side of a leaf shows */')
       .replace('#include <alphatest_fragment>', '{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .075; }\n#include <alphatest_fragment>');
   }; return m;
 }
 export class Low {
   readonly group = new THREE.Group(); readonly press = new Press(); private cells = new Map<number, Cell>(); private near = {} as Record<Kind, THREE.InstancedMesh>; private far = {} as Record<Kind, THREE.InstancedMesh>; private last = new V3(Infinity, 0, 0); private faced = new V3(); private shade = {} as Record<Kind, number>;
-  constructor(private bed: Float32Array, leaf: THREE.Texture, renderer: THREE.WebGLRenderer) {
+  constructor(private bed: Float32Array, private ground: (x: number, z: number) => number, leaf: THREE.Texture, renderer: THREE.WebGLRenderer) {
     const d = new Uint8Array(BED.w * BED.h * 4); for (let k = 0; k < BED.w * BED.h; k++) { const p = k * PARTS; d.set([255 * bed[p], 255 * bed[p + 1], 255 * bed[p + 2], (255 * (bed[p + 3] - LOWEST)) / TALLEST].map((a) => max(0, min(255, Math.round(a)))), k * 4); }
     const map = new THREE.DataTexture(d, BED.w, BED.h); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; shared.bedMap.value = map; shared.press.value = this.press.target.texture;
     const plant = (span: [number, number, number, number], soft: boolean) => dressed(new THREE.MeshLambertMaterial({ map: leaf, vertexColors: true, alphaTest: 0.42, alphaToCoverage: soft, side: THREE.DoubleSide }), span);
@@ -112,7 +113,7 @@ export class Low {
   private top!: THREE.WebGLRenderTarget;
   private cell(i: number, j: number): Cell {
     const k = (i + 512) * 1024 + j + 512, old = this.cells.get(k); if (old) return old; const all = sprigs(this.bed, i, j), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), m = {} as Cell['m'], c = {} as Cell['c'];
-    for (const kind of LOW) { const mine = all.filter((s) => s.kind === kind); m[kind] = new Float32Array(mine.length * 16); c[kind] = new Float32Array(mine.length * 3); mine.forEach((s, n) => { M.compose(v(s.x, s.y, s.z), q.setFromAxisAngle(up, s.turn), v(s.size, s.size, s.size)).toArray(m[kind], n * 16); c[kind].set(s.tint, n * 3); }); }
+    for (const kind of LOW) { const mine = all.filter((s) => s.kind === kind); m[kind] = new Float32Array(mine.length * 16); c[kind] = new Float32Array(mine.length * 3); mine.forEach((s, n) => { M.compose(v(s.x, this.ground(s.x, s.z) - 0.015, s.z), q.setFromAxisAngle(up, s.turn), v(s.size, s.size, s.size)).toArray(m[kind], n * 16); c[kind].set(s.tint, n * 3); }); }
     const cell = { at: v((i + 0.5) * CELL, all[0]?.y ?? 0, (j + 0.5) * CELL), m, c }; this.cells.set(k, cell); return cell;
   }
   /** Gathers what the camera sees again when it has moved or turned a little. Squares just outside the picture come too, so nothing is missing before the next time. */
@@ -161,8 +162,8 @@ export class Press {
     if (within(eye.x, eye.z) || within(x, z)) {
       for (const b of beasts) { const w = b.walker; if (b.y || w.air > 0.1 || far(w.x, w.z)) continue; const [f, long, wide, sole, across] = b.shade, belly = BELLY[b.kind] ?? 0.9, low = belly < 0.5, s = bodyOf(b.kind), ahead = low ? (s.front - s.back) / 2 : f, l = low ? (s.front + s.back) / 2 : long * 0.5;
         this.put(w.x + cos(w.h) * ahead, w.z - sin(w.h) * ahead, w.h, l, wide * (low ? 0.55 : 0.6), low ? 0.8 : 0.15, 1 / belly, 0.75, 0);
-        for (const t of (w as unknown as { feet?: Tread[] }).feet ?? []) this.put(t.ball[0], t.ball[2], t.yaw, sole * 0.5 + 0.1, across * 0.5 + 0.12, 1, t.swing ? 4 : 22, 0.5, 0); }
-      for (const m of this.marks) if (!far(m.x, m.z)) { const k = trodden(this.time - m.at); this.put(m.x, m.z, m.yaw, m.long, m.wide, k * 0.8, 14 * k ** 2, 0, 0.75); }
+        for (const t of (w as unknown as { feet?: Tread[] }).feet ?? []) this.put(t.ball[0], t.ball[2], t.yaw, sole * 0.5 + 0.02, across * 0.5 + 0.03, 1, t.swing ? 3 : 20, 0.4, 0); }
+      for (const m of this.marks) if (!far(m.x, m.z)) { const k = trodden(this.time - m.at); this.put(m.x, m.z, m.yaw, m.long, m.wide, k, 16 * k ** 2, 0.55 * k, 0.8); }
     }
     this.quad.count = this.n; this.quad.instanceMatrix.needsUpdate = this.how.needsUpdate = true; this.cam.position.set(x, 5, z); this.cam.lookAt(x, 0, z);
     const auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, was = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(); renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(this.scene, this.cam); renderer.setRenderTarget(null); renderer.setClearColor(was, alpha); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need;
