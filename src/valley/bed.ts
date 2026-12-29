@@ -9,7 +9,7 @@ export const BED = { x: -166, z: -118, step: 1, w: 296, h: 216 };
 /** Low plants at each point, 0 to 1; how bronze; damp margin, where horsetails and pebbles gather; height of the ground; and room for tall ferns. */
 export const PARTS = 5;
 /** What the leaf sheet's green is multiplied by: deep olive where the bed is fresh, bronze-yellow where it has turned. The plants, the ground and the tall ferns share the two. */
-export const FRESH = [1.12, 0.94, 0.72], TURNED = [1.8, 1.08, 0.66];
+export const FRESH = [1.12, 0.88, 0.7], TURNED = [1.68, 0.98, 0.62];
 export const bronze = (x: number, z: number) => smooth(0.33, 0.66, layered(x * 0.032 + 20, z * 0.036 + 7) + (noise(x * 0.5 + 3, z * 0.5) - 0.5) * 0.14);
 /** 1 at River bend, fading out at its edges as `here` does in land.ts. */
 export const within = (x: number, z: number) => smooth(-158, -130, x) * smooth(122, 100, x) * smooth(-110, -95, z) * smooth(91, 75, z);
@@ -24,7 +24,7 @@ export function dip(x: number, z: number, s: Spot, wet = damp(x, z)) { const k =
 export function lying(x: number, z: number): number[] {
   const s = spot(x, z), wet = damp(x, z), y = height(x, z, s) - dip(x, z, s, wet), here = within(x, z); if (!here || s.d < 0.2) return [0, 0.5, 0, y, 0];
   const [bx, bz] = bent(x, z), rough = noise(x * 0.5 + 3, z * 0.5) - 0.5, inner = s.soft > 0.5, free = way(x, z), shore = inner ? smooth(1.2, 6.5, s.d + rough * 3 + (noise(x * 0.12, z * 0.12) - 0.5) * 5) : smooth(0.4, 2, s.d);
-  const drift = lerp(0.2 /* a few in the open mud too */, 1, max(smooth(0.27, 0.47, layered(bx * 0.075 + 15, bz * 0.075) + rough * 0.16), smooth(0.38, 0.54, layered(x * 0.13, z * 0.13) /* where the tall ferns stand: the same drifts as in river.ts */ + rough * 0.1))), dry = 1 - smooth(0.42, 0.7, wet + rough * 0.25), trail = lerp(0.72, 1, smooth(-0.6, 1.8, free + rough * 2));
+  const drift = lerp(0.2 /* a few in the open mud too */, 1, max(smooth(0.23, 0.53, layered(bx * 0.075 + 15, bz * 0.075) + rough * 0.2), smooth(0.36, 0.56, layered(x * 0.13, z * 0.13) /* where the tall ferns stand: the same drifts as in river.ts */ + rough * 0.1))), dry = 1 - smooth(0.42, 0.7, wet + rough * 0.25), trail = lerp(0.72, 1, smooth(-0.6, 1.8, free + rough * 2));
   const margin = max(smooth(0.12, 0.42, wet) * smooth(0.85, 0.5, wet), inner ? smooth(0.6, 1.6, s.d) * smooth(6, 3, s.d) * smooth(0.42, 0.6, noise(x * 0.14 + 20, z * 0.14)) : 0);
   return [here * clamp(shore * drift * dry * trail + 0.35 * margin * dry, 0, 1), bronze(x, z), here * margin, y, here * smooth(0.5, 0.62, layered(bx * 0.11 + 70, bz * 0.11 + 8)) * lerp(0.25, 1, smooth(-0.5, 1.5, free))];
 }
