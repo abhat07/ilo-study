@@ -14,6 +14,7 @@ import { addWritten, deliver, lecturesOf, statusOf, waiting, type PackageCard } 
 import { cardProblems, emptyLedger, localDay, setProblems, tidyCard, type Api, type Card, type Ctx, type Ledger } from './core';
 import { writeCards } from './writer';
 import { improve } from './improve';
+import { beforeExams } from './beforeExam';
 import { fixQuestions } from './fixQuestions';
 
 export { ankiConnect } from './anki';
@@ -203,6 +204,9 @@ export async function runAnki(mode: string, rest: string[], d: Deps): Promise<vo
         changed += r.changed;
         if (r.changed) await deliver(await deliverDeps());
       }
+      const early = await beforeExams(api, ledger, examsFrom((await exportSnapshot()).stores.kv), d.now());
+      if (early) log(`${early} ${early === 1 ? 'card' : 'cards'} moved to before the exam.`);
+      changed += early;
       if (changed) await sync();
       counts = await statusOf(api, ledger);
       ledger.statusAt = d.now();

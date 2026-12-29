@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addWritten, deliver, lecturesOf, statusOf, type DeliverDeps, type PackageCard } from '../scripts/anki/deliver';
 import { cardProblems, emptyLedger, fieldsOf, html, linkReady, localDay, seedFor, setProblems, tidyCard, type Api, type Card } from '../scripts/anki/core';
 import { editedByStudent, frozen, trouble } from '../scripts/anki/improve';
+import { beforeExams } from '../scripts/anki/beforeExam';
 import { fixQuestions } from '../scripts/anki/fixQuestions';
 import { nextToWrite, parseArgs, publish } from '../scripts/anki/job';
 // @ts-expect-error a plain script, no types
@@ -173,6 +174,44 @@ describe('improvement', () => {
     expect(editedByStudent({ Front: 'a  b', Answer: 'x' }, { Front: 'a b', Answer: 'x' })).toBe(false);
     expect(editedByStudent({ Front: 'mine' }, { Front: 'a b' })).toBe(true);
   });
+});
+
+describe('the last look before an exam', () => {
+  const at = (m: number, d: number, h = 18) => new Date(2026, m, d, h).getTime();
+  const exams = { LIFE50016: '2027-01-12' };
+  /** cards: [stability, day last answered, day due] with January days as 32+ */
+  const run = async (cards: { s: number; seen: number; due: number }[], now: number) => {
+    const moves: Record<number, number> = {};
+    const today = new Date(now - 4 * 3600_000).setHours(0, 0, 0, 0);
+    const n = (t: number) => Math.round((new Date(t).setHours(0, 0, 0, 0) - today) / DAY);
+    const ledger = emptyLedger();
+    cards.forEach((c, i) => ledger.entries.push({ id: `c${i}`, card: card(`c${i}`), state: 'confirmed', cardId: i + 1, sentAt: at(11, 1), seed: null } as never));
+    const api = {
+      async invoke(action: string, p: any) {
+        if (action === 'getActiveProfile') return 'User 1';
+        if (action === 'guiReviewActive') return false;
+        if (action === 'getReviewsOfCards') return Object.fromEntries(p.cards.map((id: number) => [id, [{ id: cards[id - 1].seen, ease: 3, time: 1, type: 1 }]]));
+        if (action === 'setDueDate') { for (const id of p.cards) { moves[id - 1] = Number(p.days); cards[id - 1].due = today + Number(p.days) * DAY; } return true; }
+        const [, op, x] = /prop:due(>=|=)(-?\d+)/.exec(p.query)!;
+        return p.query.includes('AMB') ? cards.flatMap((c, i) => ((op === '=' ? n(c.due) === +x : n(c.due) >= +x) ? [i + 1] : [])) : [];
+      },
+      async rpc(_: string, p: any) { return { items: p.ids.map((id: string) => ({ result: { id, scheduling: { fsrsMemory: { stabilityDays: cards[+id - 1].s, difficulty: 5 } } } })) }; },
+    } as unknown as Api;
+    const moved = await beforeExams(api, ledger, exams, now);
+    return { moved, moves, again: await beforeExams(api, ledger, exams, now) };
+  };
+  it('brings late cards into 7 to 11 January, weakest first, and does nothing the second time', async () => {
+    const late = [90, 50, 70, 60, 80, 100].map((s) => ({ s, seen: at(11, 28), due: at(12, 20) }));
+    const r = await run([...late, { s: 5, seen: at(11, 28), due: at(12, 3) }], at(11, 29));
+    expect(r.moved).toBe(6);
+    expect(r.moves).toEqual({ 1: 9, 3: 10, 2: 11, 4: 12, 0: 13, 5: 9 }); // 29 Dec + 9 = 7 Jan … + 13 = 11 Jan
+    expect(r.again).toBe(0);
+  });
+  it('fills the emptiest day, counts exam day as too late, and leaves cards already seen in the last days', async () => {
+    const r = await run([{ s: 50, seen: at(12, 1), due: at(12, 12) }, { s: 5, seen: at(12, 1), due: at(12, 10) }, { s: 50, seen: at(12, 8), due: at(12, 30) }], at(12, 10));
+    expect(r.moves).toEqual({ 0: 1 }); // the 11th: the 10th already has one
+  });
+  it('stops on exam day', async () => expect((await run([{ s: 50, seen: at(12, 1), due: at(12, 30) }], at(12, 12, 8))).moved).toBe(0));
 });
 
 describe('the job', () => {
