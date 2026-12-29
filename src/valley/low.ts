@@ -5,6 +5,7 @@ import { bodyOf, noise, random } from './world';
 import { BED, FRESH, PARTS, read, TURNED, within } from './bed';
 import { Shape, wind } from './flora';
 import { smooth } from './motion';
+import { once } from './thrift';
 
 const V3 = THREE.Vector3, { cos, sin, PI, hypot, floor, max, min } = Math, GOLD = 2.39996;
 const v = (x: number, y: number, z: number) => new V3(x, y, z), C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
@@ -68,7 +69,7 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
 
 // ---- drawing
 /** Metres from the camera: where near shapes give way to light ones, and where those have shrunk into the ground's own picture of them. */
-const SWAP = 25, END = 76, MIX = 4, SHADE = 22;
+const SWAP = 21, END = 66, MIX = 4, SHADE = 22;
 const ROOM = { near: 7000, far: 9000 }, STEP = 2, TURN = 0.12, SPARE = 11;
 const VERTEX = `attribute float bend; uniform float wind; uniform vec3 eyeAt; uniform sampler2D press; uniform vec2 pressAt; varying float vShade;`;
 /** `span`: grows in from the first two numbers and is gone between the last two. */
@@ -83,7 +84,7 @@ function dressed(m: THREE.Material, span: [number, number, number, number], stil
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { wind, eyeAt: shared.eyeAt, press: shared.press, pressAt: shared.pressAt });
     s.vertexShader = `${VERTEX}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n${still ? 'float away = distance(eyeAt, instanceMatrix[3].xyz); transformed *= smoothstep(' + span[3].toFixed(1) + ', ' + span[2].toFixed(1) + ', away); vShade = 0.;' : GROW(span)}`);
-    if (!still && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) s.fragmentShader = `varying float vShade;\n${s.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1. - .62 * vShade;').replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal); /* a bed of leaves is lit from above whichever side of a leaf shows */')
+    if (!still && (m as THREE.MeshLambertMaterial).isMeshLambertMaterial) s.fragmentShader = `varying float vShade;\n${s.fragmentShader}`.replace('#include <shadowmap_pars_fragment>', once('true')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = (mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), .16) + .006) * (1. - .62 * vShade); /* a little grey, for the sky in the leaves */').replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal); /* a bed of leaves is lit from above whichever side of a leaf shows */')
       .replace('#include <alphatest_fragment>', '{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .075; }\n#include <alphatest_fragment>');
   }; return m;
 }
@@ -92,7 +93,7 @@ export class Low {
   constructor(private bed: Float32Array, leaf: THREE.Texture, renderer: THREE.WebGLRenderer) {
     const d = new Uint8Array(BED.w * BED.h * 4); for (let k = 0; k < BED.w * BED.h; k++) { const p = k * PARTS; d.set([255 * bed[p], 255 * bed[p + 1], 255 * bed[p + 2], (255 * (bed[p + 3] - LOWEST)) / TALLEST].map((a) => max(0, min(255, Math.round(a)))), k * 4); }
     const map = new THREE.DataTexture(d, BED.w, BED.h); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; shared.bedMap.value = map; shared.press.value = this.press.target.texture;
-    const plant = (span: [number, number, number, number]) => dressed(new THREE.MeshStandardMaterial({ map: leaf, vertexColors: true, roughness: 0.82, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), span);
+    const plant = (span: [number, number, number, number]) => dressed(new THREE.MeshLambertMaterial({ map: leaf, vertexColors: true, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), span);
     const close = plant([-2, -1, SWAP, SWAP + MIX]), light = plant([SWAP - 1, SWAP + MIX - 1, END - 18, END]), cast = dressed(new THREE.MeshDepthMaterial({ map: leaf, alphaTest: 0.5, side: THREE.DoubleSide }), [-2, -1, SHADE - 7, SHADE]), rock = dressed(new THREE.MeshStandardMaterial({ color: C(0.185, 0.15, 0.112), vertexColors: true, roughness: 0.9 }), [0, 0, 30, 40], true);
     for (const kind of LOW) {
       const make = (far: boolean) => { let s = new Shape(); if (kind === 'stone') s = pebbles(random(31)); else shapes[kind](s, random(91), far); const o = new THREE.InstancedMesh(s.build(), kind === 'stone' ? rock : far ? light : close, far ? ROOM.far : ROOM.near); o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.count * 3), 3); o.count = 0; o.frustumCulled = false; o.receiveShadow = true; this.group.add(o); return o; };
@@ -122,7 +123,7 @@ export class Low {
     }
     list.sort((a, b) => a.d - b.d); const half = CELL * 0.75 + STEP + 1.5;
     for (const { cell, d } of list) for (const kind of LOW) for (const [o, on] of [[this.near[kind], d < (kind === 'stone' ? 40 : SWAP + MIX) + half], [this.far[kind], d > SWAP - 1 - half]] as const) {
-      const n = cell.c[kind].length / 3; if (!on || !o || !n || o.count + n > o.instanceMatrix.count) continue; (o.instanceMatrix.array as Float32Array).set(cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
+      const all = cell.c[kind].length / 3, n = o === this.far[kind] ? Math.ceil(all * 0.62) /* thinner far off: the ground there wears the same bed */ : all; if (!on || !o || !n || o.count + n > o.instanceMatrix.count) continue; (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
     }
     for (const o of [...Object.values(this.near), ...Object.values(this.far)]) { o.visible = o.count > 0; for (const a of [o.instanceMatrix, o.instanceColor!]) { a.clearUpdateRanges(); a.addUpdateRange(0, o.count * a.itemSize); a.needsUpdate = true; } }
   }
@@ -152,14 +153,14 @@ export class Press {
   /** Notes where feet came down. */
   step(dt: number, beasts: Beast[]) {
     this.time += dt; this.marks = this.marks.filter((m) => this.time - m.at < RISEN);
-    for (const b of beasts) { if (b.y || b.walker.air > 0.1 || !within(b.walker.x, b.walker.z)) continue; const [, , , sole, across] = b.shade; for (const f of (b.walker as unknown as { feet?: Tread[] }).feet ?? []) { const up = this.was.get(f); this.was.set(f, f.swing); if (up && !f.swing) this.marks.push({ x: f.ball[0], z: f.ball[2], yaw: f.yaw, long: sole * 0.62 + 0.08, wide: across * 0.62 + 0.08, at: this.time }); } }
+    for (const b of beasts) { if (b.y || b.walker.air > 0.1 || !within(b.walker.x, b.walker.z)) continue; const [, , , sole, across] = b.shade; for (const f of (b.walker as unknown as { feet?: Tread[] }).feet ?? []) { const up = this.was.get(f); this.was.set(f, f.swing); if (up && !f.swing) this.marks.push({ x: f.ball[0], z: f.ball[2], yaw: f.yaw, long: sole * 0.5 + 0.08, wide: across * 0.5 + 0.08, at: this.time }); } }
   }
   draw(renderer: THREE.WebGLRenderer, eye: THREE.Vector3, facing: THREE.Vector3, beasts: Beast[]) {
     const flat = hypot(facing.x, facing.z) || 1, texel = WIDE / PIXELS, snap = (a: number) => Math.round(a / texel) * texel, x = snap(eye.x + (facing.x / flat) * WIDE * 0.38), z = snap(eye.z + (facing.z / flat) * WIDE * 0.38), far = (a: number, b: number) => Math.abs(a - x) > WIDE / 2 + 6 || Math.abs(b - z) > WIDE / 2 + 6; shared.pressAt.value.set(x, z); this.n = 0;
     if (within(eye.x, eye.z) || within(x, z)) {
-      for (const b of beasts) { const w = b.walker; if (b.y || w.air > 0.1 || far(w.x, w.z)) continue; const [f, long, wide, sole, across] = b.shade, belly = BELLY[b.kind] ?? 0.9, low = belly < 0.5, s = bodyOf(b.kind), ahead = low ? (s.front - s.back) / 2 : f, l = low ? (s.front + s.back) / 2 : long * 0.62;
-        this.put(w.x + cos(w.h) * ahead, w.z - sin(w.h) * ahead, w.h, l, wide * (low ? 0.55 : 0.75), low ? 0.8 : 0.15, 1 / belly, 0.75, 0);
-        for (const t of (w as unknown as { feet?: Tread[] }).feet ?? []) this.put(t.ball[0], t.ball[2], t.yaw, sole * 0.75 + 0.12, across * 0.8 + 0.12, 1, t.swing ? 4 : 22, 0.5, 0); }
+      for (const b of beasts) { const w = b.walker; if (b.y || w.air > 0.1 || far(w.x, w.z)) continue; const [f, long, wide, sole, across] = b.shade, belly = BELLY[b.kind] ?? 0.9, low = belly < 0.5, s = bodyOf(b.kind), ahead = low ? (s.front - s.back) / 2 : f, l = low ? (s.front + s.back) / 2 : long * 0.5;
+        this.put(w.x + cos(w.h) * ahead, w.z - sin(w.h) * ahead, w.h, l, wide * (low ? 0.55 : 0.6), low ? 0.8 : 0.15, 1 / belly, 0.75, 0);
+        for (const t of (w as unknown as { feet?: Tread[] }).feet ?? []) this.put(t.ball[0], t.ball[2], t.yaw, sole * 0.5 + 0.1, across * 0.5 + 0.12, 1, t.swing ? 4 : 22, 0.5, 0); }
       for (const m of this.marks) if (!far(m.x, m.z)) { const k = trodden(this.time - m.at); this.put(m.x, m.z, m.yaw, m.long, m.wide, k * 0.8, 14 * k ** 2, 0, 0.75); }
     }
     this.quad.count = this.n; this.quad.instanceMatrix.needsUpdate = this.how.needsUpdate = true; this.cam.position.set(x, 5, z); this.cam.lookAt(x, 0, z);

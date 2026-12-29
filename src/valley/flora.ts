@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { lerp, smooth } from './motion';
 import { layered, leave, plants, random, spot, type Plant } from './world';
+import { once } from './thrift';
 import { bronze, FRESH as OLIVE, TURNED, within } from './bed';
 
 const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math, WHITE = new THREE.Color(1, 1, 1), MOSS = new THREE.Color(0.55, 0.95, 0.3);
@@ -156,7 +157,7 @@ export function leafy(m: THREE.MeshStandardMaterial, through: number) {
         vec3 stand = instanceMatrix[3].xyz; float gust = sin(wind * .55 + stand.x * .07 + stand.z * .05) * .5 + .6;
         transformed.xz += bend * .022 * gust * vec2(sin(wind * 1.7 + stand.x * 1.3 + position.y * 1.1 + position.x), cos(wind * 1.35 + stand.z * 1.7 + position.z)); transformed.y += bend * .012 * gust * sin(wind * 2.1 + position.x * 3. + stand.x);
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', SHINE(through))
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', SHINE(through)).replace('#include <shadowmap_pars_fragment>', once('vViewPosition.z > 40.'))
       .replace('#include <alphatest_fragment>', `{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .10; diffuseColor.a *= vMapUv.y < .25 ? smoothstep(.7, 3., vViewPosition.z) : 1.; /* conifer boughs thin out right at the lens, or a few needles fill the picture */ }\n#include <alphatest_fragment>`);
   }; return m;
 }
