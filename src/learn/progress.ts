@@ -12,6 +12,7 @@ import type { Attempt, Item, LearnSection, Lecture } from '../types';
 import { isDue, retrievability } from '../engine/scheduler';
 import { sectionsOf } from './lectures';
 import { dueKeys, groupOf, movedLinkBack } from './points';
+import { REVIEWS_IN_ANKI } from '../anki';
 
 export const CORRECT = 0.7;
 const EXPLAIN_SHARE = 0.1;
@@ -196,7 +197,7 @@ export function nextLessonStep(opts: {
     return k;
   })();
   const review = (): LessonStep => {
-    if (sinceReview < 5 || !opts.reviewPool.length) return null;
+    if (REVIEWS_IN_ANKI || sinceReview < 5 || !opts.reviewPool.length) return null;
     const now = opts.now ?? new Date();
     const asked = new Set(askedThisSitting);
     const pool = opts.reviewPool.filter((i) => i.status === 'active' && !asked.has(i.id));
@@ -321,7 +322,7 @@ export function nextLessonItem(opts: {
     }
     return n;
   })();
-  if (sinceReview >= 4 && opts.reviewPool.length) {
+  if (!REVIEWS_IN_ANKI && sinceReview >= 4 && opts.reviewPool.length) {
     const now = opts.now ?? new Date();
     const asked = new Set(askedThisSitting);
     const pool = opts.reviewPool.filter((i) => i.status === 'active' && !asked.has(i.id));

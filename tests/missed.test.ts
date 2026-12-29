@@ -38,20 +38,25 @@ describe('reviews follow the miss', () => {
   beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
   const put = async (items: Item[], attempts: Attempt[]) => { const d = await db(); for (const i of items) await d.put('items', i); for (const a of attempts) await d.put('attempts', a); };
 
-  it('asks the missed step through a different question, though another step is less practised', async () => {
+  it('does not open a review session for a missed step when Anki owns reviews', async () => {
     await put([mk('other', { point: 'st_S_0', seenCount: 0 }), mk('missed', { point: 'st_S_1', seenCount: 1 }), mk('sibling', { point: 'st_S_1', seenCount: 5 })], [att(1, 'missed', 0.3)]);
-    expect((await nextItem(await startSession('M', undefined, true)))?.id).toBe('sibling');
+    expect(await nextItem(await startSession('M', undefined, true))).toBeNull();
   });
 
-  it('asks the same question when the step has no other, and the longest-waiting step first', async () => {
+  it('does not open a review session for the longest-waiting step', async () => {
     await put([mk('x', { point: 'st_S_0' }), mk('y', { point: 'st_S_1' }), mk('z', { point: 'st_S_2', seenCount: 0 })], [att(1, 'y', 0.3), att(2, 'x', 0.3)]);
-    expect((await nextItem(await startSession('M', undefined, true)))?.id).toBe('y');
+    expect(await nextItem(await startSession('M', undefined, true))).toBeNull();
   });
 
   for (const review of [true, false]) it(`a retry swaps to another question on the step, is still a retry, and is asked once (${review ? 'review' : 'mixed session'})`, async () => {
     await put([mk('a', { point: 'st_S_1' }), mk('b', { point: 'st_S_1', seenCount: 2 }), mk('c', { point: 'st_S_0', seenCount: 0 }), ...['p', 'q', 'r', 's', 't', 'u'].map((x) => mk(x))], [att(1, 'b', 0.3)]);
     const d = await db();
     const ctx = await startSession('M', undefined, review);
+    if (review) {
+      expect(await nextItem(ctx)).toBeNull();
+      expect(ctx.retry).toHaveLength(0);
+      return;
+    }
     const asked: string[] = [];
     let due = 0;
     for (let i = await nextItem(ctx); i && asked.length < 30; i = await nextItem(ctx)) {

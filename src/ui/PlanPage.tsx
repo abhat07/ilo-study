@@ -17,6 +17,7 @@ import { EmptyState } from './EmptyState';
 import { load as loadHome, ReviewForecast } from './HomeParts';
 import { ModTag, themeFor, themeStyle, accentStrong } from './fun';
 import { PageTitle } from './EmptyState';
+import { REVIEWS_IN_ANKI, openHelper } from '../anki';
 
 const fmtDate = (t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opts);
 
@@ -33,7 +34,7 @@ function TaskRow({ t }: { t: DayTask }) {
     <li class={'task mod-edge ' + t.kind} style={style}>
       <span><Icon name={t.kind === 'learn' ? 'book' : 'repeat'} /> {t.label}</span>
       <span class="small muted">{t.minutes ? `≈ ${fmtMin(t.minutes)}` : ''}</span>
-      <button class="btn sm" onClick={() => go(taskPath(t))}>{t.placeholder ? 'Upload' : 'Go'}</button>
+      <button class="btn sm" onClick={() => REVIEWS_IN_ANKI && t.kind === 'review' ? openHelper('open') : go(taskPath(t))}>{t.placeholder ? 'Upload' : REVIEWS_IN_ANKI && t.kind === 'review' ? 'Open Anki' : 'Go'}</button>
     </li>
   );
 }
@@ -56,14 +57,14 @@ export function PlanPage() {
           {mods?.map(({ m, date }) => (
             <label key={m.id} class="row spread exam-date">
               <span><b>{m.short}</b> <span class="small muted">{m.name}</span></span>
-              <input type="date" value={date} onChange={(e) => void setExamDate(m.id, e.currentTarget.value).then(() => joinSubtopics(m.id)).then(() => toast(`${m.short} exam date saved: reviews now end the day before`))} />
+              <input type="date" value={date} onChange={(e) => void setExamDate(m.id, e.currentTarget.value).then(() => joinSubtopics(m.id)).then(() => toast(`${m.short} exam date saved${REVIEWS_IN_ANKI ? '' : ': reviews now end the day before'}`))} />
             </label>
           ))}
           <label class="row spread exam-date">
-            <span><b>Finish all lectures by</b> <span class="small muted">what the daily target aims for; then review and essays</span></span>
+            <span><b>Finish all lectures by</b> <span class="small muted">what the daily target aims for; then {REVIEWS_IN_ANKI ? 'Anki and essays' : 'review and essays'}</span></span>
             <input type="date" value={learnBy ?? ''} onChange={(e) => void setLearnBy(e.currentTarget.value).then(() => toast('Saved: today’s target is updated'))} />
           </label>
-          <p class="small muted">Saved and synced to your other devices. The exam is the hard deadline: every review lands before it, and afterwards the module stops being planned, reviewed or written for.</p>
+          <p class="small muted">Saved and synced to your other devices. The exam is the hard deadline: {REVIEWS_IN_ANKI ? 'Anki reviews stop counting after it.' : 'every review lands before it, and afterwards the module stops being planned, reviewed or written for.'}</p>
         </div>
         <ComputerLine />
         <ComputerToday />
@@ -98,9 +99,9 @@ function Overview({ plan }: { plan: Plan }) {
           <div class="small muted">
             {m.phase === 'learn'
               ? m.learnLeft
-                ? `≈ ${fmtMin(m.perDay)} a day${m.after ? ` for now, more once ${m.after} is done,` : ''} finishes every lesson by ${fmtDate(m.learnEnds)}; the last ${m.reviewDays} day${m.reviewDays === 1 ? '' : 's'} before the exam are for review.`
-                : `Every lesson is done: keep it fresh with recap until the last ${m.reviewDays} days, which are for review.`
-              : 'Review phase: weak spots, recap and exam-style questions.'}
+                ? `≈ ${fmtMin(m.perDay)} a day${m.after ? ` for now, more once ${m.after} is done,` : ''} finishes every lesson by ${fmtDate(m.learnEnds)}; the last ${m.reviewDays} day${m.reviewDays === 1 ? '' : 's'} before the exam are for ${REVIEWS_IN_ANKI ? 'Anki and essays' : 'review'}.`
+                : `Every lesson is done: keep it fresh with ${REVIEWS_IN_ANKI ? 'Anki' : 'recap'} until the last ${m.reviewDays} days, which are for ${REVIEWS_IN_ANKI ? 'Anki and essays' : 'review'}.`
+              : REVIEWS_IN_ANKI ? 'Exam phase: Anki, weak spots and exam-style questions.' : 'Review phase: weak spots, recap and exam-style questions.'}
           </div>
         </div>
       ))}
@@ -111,7 +112,7 @@ function Overview({ plan }: { plan: Plan }) {
         </p>
       )}
       {fastPassOffered.on && fast !== undefined && <div class="row spread small" style={{ margin: '8px 0 12px' }}>
-        <span class="muted">{fast ? 'Fast pass is on: lessons ask only the quick questions. Written and calculation questions come back in review.' : 'Fast pass: lessons ask only the quick questions (fill the gap, multiple choice, select all, put in order). Written and calculation questions come back later in review.'}</span>
+        <span class="muted">{REVIEWS_IN_ANKI ? (fast ? 'Fast pass is on: lessons ask only the quick questions. Anki handles spaced reviews.' : 'Fast pass: lessons ask only the quick questions (fill the gap, multiple choice, select all, put in order). Anki handles spaced reviews.') : (fast ? 'Fast pass is on: lessons ask only the quick questions. Written and calculation questions come back in review.' : 'Fast pass: lessons ask only the quick questions (fill the gap, multiple choice, select all, put in order). Written and calculation questions come back later in review.')}</span>
         <button class="btn sm" onClick={() => void setFastPass(!fast)}>{fast ? 'Turn off fast pass' : 'Turn on fast pass'}</button>
       </div>}
       {plan.today.length > 0 && (
@@ -141,7 +142,7 @@ function Calendar({ plan }: { plan: Plan }) {
   return (
     <div class="card">
       <h2><Icon name="plan" /> Day by day</h2>
-      <p class="small muted">Recap questions come on top, timed by spaced repetition. This updates itself as you go.</p>
+      <p class="small muted">{REVIEWS_IN_ANKI ? 'Anki reviews come on top of lessons and essays.' : 'Recap questions come on top, timed by spaced repetition.'} This updates itself as you go.</p>
       <ol class="cal">
         {days.map((d, i) => (
           <li key={d.key} class={(i === 0 ? 'today ' : '') + (d.tasks.some((t) => t.kind === 'exam') ? 'examday' : '')}>
@@ -149,7 +150,7 @@ function Calendar({ plan }: { plan: Plan }) {
             <div class="cal-t">
               {d.tasks.length === 0 && <span class="muted small">Free</span>}
               {d.tasks.map((t, k) => (
-                <span key={k} class={'cal-chip mod-edge ' + t.kind} style={themeStyle(themeFor({ short: t.short }))}>{t.kind === 'exam' ? <Icon name="pen" size={12} /> : t.kind === 'review' ? <Icon name="repeat" size={12} /> : null}{t.kind !== 'learn' ? ' ' : ''}{t.kind === 'review' ? `${t.short} review` : t.label}{t.minutes ? ` · ${fmtMin(t.minutes)}` : ''}</span>
+                <span key={k} class={'cal-chip mod-edge ' + t.kind} style={themeStyle(themeFor({ short: t.short }))}>{t.kind === 'exam' ? <Icon name="pen" size={12} /> : t.kind === 'review' ? <Icon name="repeat" size={12} /> : null}{t.kind !== 'learn' ? ' ' : ''}{t.kind === 'review' ? `${t.short} ${REVIEWS_IN_ANKI ? 'Anki' : 'review'}` : t.label}{t.minutes ? ` · ${fmtMin(t.minutes)}` : ''}</span>
               ))}
             </div>
           </li>

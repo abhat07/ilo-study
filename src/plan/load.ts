@@ -41,7 +41,7 @@ export async function loadPlan(now = Date.now()): Promise<Plan> {
       lectureOverview(m.id), byModule('ilos', m.id), byModule('items', m.id), byModule('attempts', m.id),
     ]);
     const im = new Map(items.map((i) => [i.id, i]));
-    const { dueNow, dueMinutes } = reviewCounts(items.filter(ok), attempts, now); // the same count as Home
+    const { dueNow, dueMinutes } = reviewCounts(items.filter(ok), attempts, now, m.id); // the same count as Home
     const taught = new Set(attempts.flatMap((a) => a.iloIds));
     mods.push({
       id: m.id,

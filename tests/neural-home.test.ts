@@ -25,7 +25,7 @@ describe('neural home numbers', () => {
       { id: 'a', name: 'A', short: 'A', reviewGoal: 2, toDo: 0, goal: 1, doneToday: 0, queue },
       { id: 'b', name: 'B', short: 'B', reviewGoal: 3, toDo: 3, goal: 1, doneToday: 0, queue },
     ] } as never;
-    expect(targetStart(target)?.path).toBe('/m/b/review');
+    expect(targetStart(target)?.path).toBe('/anki');
   });
 
   // the real day this was reported on: 1.45 AMB lectures and 0.95 of a Genetics one

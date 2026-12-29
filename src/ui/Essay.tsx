@@ -11,6 +11,7 @@ import { DataView } from './DataView';
 import { Calc } from './Calc';
 import { ask } from './Confirm';
 import { Icon } from './Icon';
+import { REVIEWS_IN_ANKI } from '../anki';
 import { ShortInput } from './answers';
 import { Spinner, TopBar, go, useLive } from './common';
 
@@ -37,7 +38,7 @@ export function EssayButton({ lecture }: { lecture: Lecture }) {
   if (status === 'wait') return <p class="small muted center">Below a 2:2 last time. You get one retry a day, picked at random: look in Coming next on Home. <button class="btn ghost sm" onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/essay`)}>See your essay</button></p>;
   if (status === 'done') return <p class="small muted center">Essay: {gradeText(rec!.best)} <button class="btn ghost sm" onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/essay`)}>See your essay</button></p>;
   if (!q) return <p class="small muted center">{NOT_WRITTEN}</p>;
-  return <button class="btn big" style={{ marginTop: '8px' }} onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/essay`)}><Icon name="pen" size={16} /> Write the lecture essay: 10–15 minutes</button>;
+  return <button class={'btn big' + (REVIEWS_IN_ANKI ? ' primary' : '')} style={{ marginTop: '8px' }} onClick={() => go(`/m/${lecture.moduleId}/l/${lecture.id}/essay`)}><Icon name="pen" size={16} /> Write the lecture essay: 10–15 minutes</button>;
 }
 
 export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: string }) {

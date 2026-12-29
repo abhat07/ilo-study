@@ -241,41 +241,35 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
      (`src/engine/itemText.ts`). Generated data that couldn't be drawn is rejected with its question.
    * **Older lessons** (written before 5 Dec 2026) get about 4 context questions per section from the write-ahead
      computer (`src/learn/context.ts`, 12 sections per run, subscription not API): inside the lesson if you haven't
-     started the section, otherwise in mixed review. So every outcome is tested in context, not only newer ones.
+     started the section, otherwise held back for Anki. So every outcome is tested in context, not only newer ones.
 3. **Link it back.** About every third step, where several steps come together, a question ties them up ("Explain
    how denaturation, annealing and extension together double the target each cycle", or put the steps so far in
-   order). Lessons written before 7 Dec 2026 had one after every step: every 3rd stays, and the rest are asked in
-   review, taking turns with their step's own question.
+   order). Lessons written before 7 Dec 2026 had one after every step: every 3rd stays, and the rest are held back.
 4. **Arrow on.** The button names the next step ("Next: Annealing →"). **◀ Back** walks back through the steps
    you've already read (into earlier sections too), with their slides; **Forward ▶** and **Return** bring you back.
    From a question, **◀ Back to the steps** opens the step it's about and keeps your half-typed answer; looking back
    before answering counts like using the helper (half evidence, comes back a little sooner). Before moving on, anything you got wrong
-   a little earlier (under 50%) comes back for one more try. Every 5th question in a row is a **spaced review** from an
-   earlier section or the previous lecture.
-   In any review, a point you've got wrong 3 times since you last got it right first shows its lecture passage
-   (**Re-read this first**), then asks its least-missed question, and a miss then isn't asked again the same session.
+   a little earlier (under 50%) comes back for one more try. These in-lesson retries stay available with Anki enabled.
 5. **End of section.** Link questions to earlier sections and the previous lecture (essay building blocks), then
    anything under 50% is asked once more. A section is complete when every step is read **and** every question it asks
-   has scored 50% or had its one more try; one under 70% comes back in the FSRS reviews in a day or two. The lecture's
+   has scored 50% or had its one more try. The lecture's
    **progress ring** averages its sections.
-6. At **100%** the lecture switches to **recap**: an FSRS-scheduled session using only that lecture's questions
-   (`#/m/<module>/l/<lecture>/recap`).
+6. At **100%** the lecture is complete. Its cards are sent to Anki; the end-of-lecture essay remains available and
+   skippable. **Send to Anki** also lets you request cards for an unfinished lecture. Anki handles spaced reviews.
 
 **One written question per sub-topic** (`lessonSections` in `src/learn/progress.ts`). A lesson asks every quick question and
 calculation, but only one written question for each sub-topic (about 3 neighbouring steps): one you've already answered,
 else the most demanding that isn't a link-back. Once the one you answered has been replaced by a version with fresh data,
-the lesson asks no other, so a finished lecture stays finished. The others are first asked in review and recap, once their step has been
-read and a question in the sub-topic answered; a due sub-topic asks its least-answered question, so they come up first.
+the lesson asks no other, so a finished lecture stays finished. The others are held back from the lesson; Anki handles spaced reviews.
 
-**Written answers set the review dates** (`scheduleHistory` in `src/learn/points.ts`). In a sub-topic with a written
+**Written answers set the stored FSRS dates** (`scheduleHistory` in `src/learn/points.ts`). In a sub-topic with a written
 question, a right quick answer counts as "Fairly sure" at most, and is set aside once the first written answer comes in,
 or if a written answer was given the same day. A missed quick question always brings the sub-topic back sooner.
 
 **Fast pass** is switched off and hidden for now (`fastPassOffered` in `src/plan/store.ts`); a stored setting is ignored.
 When offered, it is an optional switch on the exam plan, shared by both modules and synced. Lessons keep fill-the-gap,
-multiple choice, select-all and put-in-order questions, while written and calculation questions are held for review.
-If a sub-topic has no quick question, its lesson keeps one written question. Held questions are asked in review and
-recap once their step has been read and a question in that sub-topic has been answered. Turning fast pass off restores the full lesson;
+multiple choice, select-all and put-in-order questions, while written and calculation questions are held back.
+If a sub-topic has no quick question, its lesson keeps one written question. Turning fast pass off restores the full lesson;
 lectures finished in fast pass can reopen.
 
 **No repeated teaching** (`src/learn/repeats.ts`). Each section is written from the whole lecture, so neighbouring ILOs
@@ -292,8 +286,8 @@ Repeats between lectures are left alone: they are useful review.
 **Time estimates.** Each lecture shows roughly how long it takes and how much is left (lecture list, home button,
 lesson header): reading time per step plus a time per question type (fill-the-gap 30 s, multiple choice 35 s,
 put-in-order 50 s, short answer 100 s, with an allowance for repeats). After 5 answers of a type, your own median
-time is used instead. Due reviews on Home and the plan are timed the same way, from the question each sub-topic asks next. Sections not written yet are counted like the lecture's written ones; in a lecture with
-none written yet, like the module's written sections at your pace (9 minutes each before any exist). Done lectures show the time for the recap that is due.
+time is used instead. Sections not written yet are counted like the lecture's written ones; in a lecture with
+none written yet, like the module's written sections at your pace (9 minutes each before any exist). Anki due counts appear on Home and in Settings.
 
 **Slides + the lecturer's words.** Each section is written from the whole lecture: its slides *and* the recording
 transcript, sent together (slides first, then the transcript; if a lecture is very long, both get an even share and
@@ -457,18 +451,8 @@ finishing every lecture of both modules by **5 Jan** (editable on the plan page;
 the days after it are free for review and essay practice. Lectures still left after that date spread over the days up to the exam's review days, and a module
 leaves the target on its exam day.
 
-* **Due reviews first.** Every screen shows the reviews left to do now (`toDo`), never the day's goal. Today's plan has one button per module, "Start AMB review" and "Start Genetics review"
-  (`#/m/<id>/review`), each ticked off only once nothing is left for today. A review asks every subtopic due by midnight
-  once, through a question you haven't seen before when it has one, however long it takes. Under 50% comes back later in the same review, up to 3 tries in all; only the
-  first answer moves the schedule. Press End to pause: what's left is still there when you come back. Subtopics
-  you haven't met yet are offered once the reviews are finished (the mixed session, `#/m/<id>/study`).
-  The target itself asks for up to 30 due reviews a day (split between the modules by how many each has due), fixed
-  for the day when you first open the app, so a backlog clears over a few days. The day before a module's exam it asks for
-  all of that module's reviews. An MCQ practice answer counts here only if it cleared or moved a due subtopic. An answer today to a question you'd already
-  answered on an earlier day counts (recap questions inside lessons included; retrying one you just missed doesn't).
-  The target (its XP, celebration and streak) needs the reviews as well as the lectures.
-* **Forecast.** The Plan page charts reviews newly due over the next 7 days, split by module. It counts questions
-  already on the device. The reviews due today on that page are the same count as Home's.
+* **Reviews are in Anki.** ILO does not serve or count spaced reviews. `/review`, `/study` and lecture recap links show a short notice. Lessons, in-lesson wrong-answer retries, MCQ practice, essays and papers stay in ILO. The `REVIEWS_IN_ANKI` code constant controls this behaviour; stored FSRS schedules and sync merge remain intact.
+* **Anki status and target.** Home and Settings show the last status update, due cards, today's answers and any problem, with a Refresh link to the Mac helper. Anki due cards and answers count towards the daily target; Anki answers count towards the study streak but earn no XP. A stale status never marks an unreported day missed. The plan forecast is empty because Anki owns future scheduling.
 * **The first exam first** (`deadline.ts`). While lessons are left, the module with the earlier exam leads each day and
   takes 60% of the day's lectures (more if it has more left), so it finishes some days before the other; the other then
   gets the whole day. The day itself is no longer than an even split. After the learn-by date the first exam's module does
@@ -480,20 +464,29 @@ leaves the target on its exam day.
 * **Time:** Home and Plan use the same estimate as the exam plan: what is left of
   your lectures, at your own pace. Home lists every lecture in today's goal with its own time
   ("up to 65%" when only part of one is needed; 90% or more counts as the whole lecture), and the line at the top adds up
-  exactly those rows and the reviews, counting down as you go.
+  exactly those rows and the Anki due count.
 * **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)
   spread evenly over the days to the deadline. It's fixed when you first open the app each day and worked out
   again tomorrow, so a missed or light day is caught up automatically. Ticking "all uploaded" updates today's
   goal straight away.
 * **Rewards:** +100 XP when hit, a short confetti burst and a notification (allow them on the card), a target streak, and
   a new valley animal for 3, 7, 14 and 21 days in a row.
-* **Fast pass** (hidden for now): switching it on or off restarts today's lecture goal from the progress at that moment. The review goal stays the same.
+* **Fast pass** (hidden for now): switching it on or off restarts today's lecture goal from the progress at that moment. The Anki due count stays separate.
 * Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
   removed by "Start again".
 
+### The Anki helper (`scripts/anki/`)
+
+`npm run anki:install` makes `~/Applications/ILO Anki.app`, which ILO's buttons open through an `ilo-anki://` link. It runs
+`scripts/anki/run.mjs` once and stops; the 6-hourly write-ahead job runs it too, as a backup. A finished lecture's 14–18 cards go
+into **Year 2 exams** in Anki, starting at ILO's current memory of the questions they came from. Links between lectures arrive the day
+after both are finished. Once a day it rewrites up to 5 cards you keep missing; flag a card red to ask for a fix, orange to undo one.
+Records are in `~/Library/Application Support/ILO Anki` (`ledger.json`, `log`). It never deletes a card, and never brings back one you
+deleted. `npm run anki -- undo` brings the old Year 2 cards back.
+
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows the daily review and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Each module's MCQ paper has its own optional row in Today and does not change the target. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Review rows open that module’s review; task rows open the planned lesson or review. The sidebar links to MCQ practice, Plan, Progress, Valley, modules and Settings.
+Home shows the Anki status and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Each module's MCQ paper has its own optional row in Today and does not change the target. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Lesson tasks open the planned lecture; plan review tasks launch Anki. The sidebar links to MCQ practice, Plan, Progress, Valley, modules and Settings.
 
 Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and the number of animals in your valley. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
@@ -826,9 +819,8 @@ following. 1 to 4 and the place buttons go to a place and face north again. Rock
 **Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open. There
 are no buttons for light or for pausing. If the computer is set to reduce motion, the valley stays still.
 
-**Weather** (`extras.ts`, `weather.ts`). Over 10 overdue reviews bring cloud, over 30 rain and over 60 volcanic ash. So do
-one, two and three missed days in a row; the worse of the two shows. Clearing the reviews, or studying that day, clears
-it. Animals are never harmed or lost.
+**Weather** (`extras.ts`, `weather.ts`). One missed day brings cloud, two in a row rain and three volcanic ash. Studying that day,
+here or in Anki, clears it. (With reviews in Anki, overdue ones no longer count.) Animals are never harmed or lost.
 
 **Seasons** (`seasons.ts`). Each event brings an animal if you reach your daily goal on enough days while it runs:
 

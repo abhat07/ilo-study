@@ -28,12 +28,19 @@ import { daysBetween, daysToExam, firstExam, learnUntil, midnight, reviseShare, 
 import { dueKeys, pointOf, reviewable } from '../learn/points';
 import { paceFrom } from '../learn/progress';
 import type { Attempt, Item } from '../types';
+import { REVIEWS_IN_ANKI, ankiDayKey, ankiStatus } from '../anki';
 
 /**
  * Reviews for the target: questions due today, and answers today to questions you'd already answered on an
  * earlier day (so retrying one you just missed doesn't count, but recap questions inside lessons do).
  */
-export function reviewCounts(items: Item[], attempts: Attempt[], now: number): { dueNow: number; dueMinutes: number; reviewsToday: number; backlog: number } {
+export function reviewCounts(items: Item[], attempts: Attempt[], now: number, moduleId = items[0]?.moduleId): { dueNow: number; dueMinutes: number; reviewsToday: number; backlog: number } {
+  if (REVIEWS_IN_ANKI) {
+    const anki = ankiStatus();
+    const dueNow = moduleId ? (anki?.due[moduleId] ?? 0) : 0;
+    const reviewsToday = moduleId ? (anki?.days[ankiDayKey(now)]?.[moduleId] ?? 0) : 0;
+    return { dueNow, dueMinutes: dueNow * 25 / 60, reviewsToday, backlog: 0 };
+  }
   const start = midnight(now);
   // by point: questions on one point share a schedule, so a due point counts once (learn/points.ts)
   const key = new Map(items.map((i) => [i.id, pointOf(i)]));
@@ -53,6 +60,7 @@ export function reviewCounts(items: Item[], attempts: Attempt[], now: number): {
 
 /** Reviews newly falling due on each of the next `days` days (tomorrow first), by point, if nothing more is answered. */
 export function reviewForecast(items: Item[], now: number, days = 7): number[] {
+  if (REVIEWS_IN_ANKI) return [];
   const t = new Date(now);
   // local-calendar day boundaries (not +24h), so a DST change doesn't shift them
   const endOfDay = (n: number) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + n + 1).getTime() - 1;
@@ -291,7 +299,7 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
     const [items, attempts] = await Promise.all([byModule('items', m.id), byModule('attempts', m.id)]);
     const live = items.filter(ok);
     mods.push({
-      ...reviewCounts(live, attempts, now),
+      ...reviewCounts(live, attempts, now, m.id),
       forecast: reviewForecast(live, now),
       id: m.id, short: m.short, name: m.name, exam, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),

@@ -22,6 +22,7 @@ import { ensureBlob, syncNow } from '../sync/sync';
 import { achievements, loadGame, type GameState } from '../engine/game';
 import { Bar, Spinner, TopBar, go, useLive } from './common';
 import { QuestionCard } from './QuestionCard';
+import { ANKI_STATUS_EVENT, REVIEWS_IN_ANKI, ankiPollState, ankiStatus, finishLectureToAnki, openHelper } from '../anki';
 import { Ring, Visual } from './Visual';
 import { useSlidePics } from './SlidePics';
 import { confetti, ModContext, ModTag, toast } from './fun';
@@ -154,7 +155,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     return ctxRef.current;
   }
 
-  async function askNext() {
+  async function askNext(finishClick = false) {
     if (busy.current) return;
     busy.current = true;
     try {
@@ -175,6 +176,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       if (!sec) {
         setItem(null);
         setStep(null);
+        if (s?.done && finishClick) finishLectureToAnki(lectureId);
         setMode(s?.done ? 'done' : 'waiting');
         return;
       }
@@ -392,9 +394,9 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
         {mode === 'sectionDone' && doneSection && (
           <div class="card center section-done">
             <h2>{doneSection.title}: complete</h2>
-            <p class="muted small">{data.fast ? 'Every step read and every quick question answered. Its written questions come back in review.' : 'Every step read and every question answered. It comes back in review, with more written questions.'}</p>
+            <p class="muted small">{REVIEWS_IN_ANKI ? 'Every step read and every question answered.' : data.fast ? 'Every step read and every quick question answered. Its written questions come back in review.' : 'Every step read and every question answered. It comes back in review, with more written questions.'}</p>
             {canRebuild(doneSection.visual) && <RebuildDiagram visual={doneSection.visual} />}
-            <button class="btn primary big" onClick={() => { setDoneSection(null); setMode('loading'); void askNext(); }}>Continue →</button>
+            <button class="btn primary big" onClick={() => { setDoneSection(null); setMode('loading'); void askNext(true); }}>Continue →</button>
           </div>
         )}
 
@@ -449,7 +451,7 @@ function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lect
     <aside class="rail lesson-rail" aria-label="Lesson map">
       <div class="rail-card center">
         <Ring value={st.frac} size={96} stroke={9} />
-        <div class="small muted" style={{ marginTop: '6px' }}>{st.done ? `Complete · ${st.due} due for recap` : `Lecture progress · ≈ ${fmtMin(mins.left)} left`}</div>
+        <div class="small muted" style={{ marginTop: '6px' }}>{st.done ? 'Complete' : `Lecture progress · ≈ ${fmtMin(mins.left)} left`}</div>
       </div>
       <div class="rail-card">
         <div class="rail-h">Lesson map</div>
@@ -736,16 +738,27 @@ function LectureDone({ lecture, data, moduleId }: { lecture: Lecture; data: Data
   const st = lectureState(lecture, data.sections, data.items, data.latest);
   const next = data.lectures.find((l) => l.number > lecture.number && l.iloIds.length);
   const total = data.sections.reduce((n, s) => n + liveItems(s, data.items).length, 0);
+  const [anki, setAnki] = useState(() => ankiStatus());
+  const [poll, setPoll] = useState(() => ankiPollState(lecture.id));
+  useEffect(() => {
+    const update = () => { setAnki(ankiStatus()); setPoll(ankiPollState(lecture.id)); };
+    window.addEventListener(ANKI_STATUS_EVENT, update);
+    return () => window.removeEventListener(ANKI_STATUS_EVENT, update);
+  }, [lecture.id]);
+  const upload = anki?.lectures[lecture.id];
   useEffect(() => { confetti(window.innerWidth / 2, 140, 24); }, []);
   return (
     <>
     <WrappedCards lecture={lecture} sections={data.sections} items={data.items} attempts={data.attempts} prediction={data.prediction} guess={data.guess} />
     <div class="card center">
       <h2>{lecture.title}: lecture complete</h2>
-      <p class="small muted">{data.fast ? `${data.sections.length} sections · ${total} questions answered. The other written questions come back in review.` : `${data.sections.length} sections · ${total} questions answered. More written questions come back in review.`}</p>
-      <details class="small muted"><summary>How spaced recap works</summary>Questions return for review before you are likely to forget them.</details>
-      {st.due > 0 && <button class="btn primary big" onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>Recap now ({st.due} due)</button>}
-      {next && <button class={'btn big' + (st.due ? '' : ' primary')} style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}
+      <p class="small muted">{data.sections.length} sections · {total} questions answered.{!REVIEWS_IN_ANKI ? (data.fast ? ' The other written questions come back in review.' : ' More written questions come back in review.') : ''}</p>
+      {REVIEWS_IN_ANKI && <p class="small muted">{poll.active ? poll.writing ? 'Writing cards…' : 'Adding cards to Anki…' : poll.failed ? 'Anki helper did not reply. Is it installed and is your Mac online?' : anki?.problem ? anki.problem : anki?.ok === false ? 'Anki update needs attention' : upload?.state === 'sent' ? `${upload.cards} cards added to Anki` : upload?.state === 'writing' ? 'Writing cards…' : upload?.state === 'pending' ? 'Cards are queued for Anki' : 'Cards will be added to Anki.'}</p>}
+      {REVIEWS_IN_ANKI && (poll.failed || anki?.problem || anki?.ok === false) && <button class="btn sm" onClick={() => openHelper('upload', lecture.id)}>Try again</button>}
+      {REVIEWS_IN_ANKI && upload?.state !== 'sent' && !poll.active && !poll.failed && <button class="btn sm" onClick={() => openHelper('finish', lecture.id)}>Add cards to Anki</button>}
+      {!REVIEWS_IN_ANKI && <details class="small muted"><summary>How spaced recap works</summary>Questions return for review before you are likely to forget them.</details>}
+      {!REVIEWS_IN_ANKI && st.due > 0 && <button class="btn primary big" onClick={() => go(`/m/${moduleId}/l/${lecture.id}/recap`)}>Recap now ({st.due} due)</button>}
+      {next && <button class={'btn big' + (!REVIEWS_IN_ANKI && !st.due ? ' primary' : '')} style={{ marginTop: '8px' }} onClick={() => go(`/m/${moduleId}/l/${next.id}`)}>Next: L{next.number} · {next.title} →</button>}
       <button class="btn" style={{ marginTop: '8px', width: '100%' }} onClick={() => go(`/m/${moduleId}/l/${lecture.id}/page`)}>Fill in the lecture from memory</button>
       <EssayButton lecture={lecture} />
       <button class="btn ghost" style={{ marginTop: '6px', width: '100%' }} onClick={() => go(`/m/${moduleId}`)}>All lectures</button>

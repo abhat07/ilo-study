@@ -12,6 +12,7 @@ import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '
 import { estimateMastery } from './mastery';
 import { endOfToday, isDue, retrievability, review } from './scheduler';
 import { dueKeys, groupOf, ideaOf, pointCards, pointOf, joinSubtopics } from '../learn/points';
+import { REVIEWS_IN_ANKI } from '../anki';
 import { levelFor } from './generate';
 import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
@@ -223,6 +224,7 @@ function hashStr(s: string): number {
 }
 
 export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
+  if (REVIEWS_IN_ANKI && ctx.review) return null;
   const moduleId = ctx.record.moduleId;
   if (!ctx.review && ctx.served.length >= SESSION_MAX_ITEMS) return null;
   if (!ctx.review && Date.now() - ctx.record.startedAt >= SESSION_TARGET_MS && ctx.served.length > 0) return null;

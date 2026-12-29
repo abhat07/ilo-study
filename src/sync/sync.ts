@@ -16,7 +16,7 @@ import { ConflictError, GitHubRemote, RemoteAuthError, type Remote } from './rem
 import { canonical, emptySnapshot, mergeSection, mergeSnapshots, moduleRank, newerMark, validateSnapshot, type Snapshot } from './merge';
 import { enforceReset, isSyncedGameKey, RESET_KEY } from './reset';
 
-const DATA_PATH = 'sync/data.json.gz';
+export const DATA_PATH = 'sync/data.json.gz';
 const K = { repo: 'ilo.syncRepo', token: 'ilo.syncToken', last: 'ilo.syncLast', error: 'ilo.syncError', device: 'ilo.deviceName', squashed: 'ilo.syncSquashed' };
 
 // ---------------- settings ----------------
@@ -78,7 +78,7 @@ async function gzip(text: string): Promise<Uint8Array> {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-async function gunzip(bytes: Uint8Array): Promise<string> {
+export async function gunzip(bytes: Uint8Array): Promise<string> {
   const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream).text();
 }
@@ -96,7 +96,7 @@ export async function exportSnapshot(): Promise<Snapshot> {
     modules, chunks, ilos, items, attempts, disputes, sessions, spend, genlog, events, lectures, sections,
     files: files.map(({ blob, ...rest }) => (void blob, rest)),
     images: images.map(({ blob, ...rest }) => (void blob, rest)),
-    kv: keys.map((k, i) => ({ key: String(k), value: vals[i] })).filter((k) => k.key.startsWith('explain:') || k.key === RESET_KEY || isSyncedGameKey(k.key)),
+    kv: keys.map((k, i) => ({ key: String(k), value: vals[i] })).filter((k) => k.key.startsWith('explain:') || k.key.startsWith('anki:send:') || k.key === RESET_KEY || isSyncedGameKey(k.key)),
   };
   return s;
 }
@@ -355,6 +355,8 @@ export function syncNow(reason = 'manual'): Promise<void> {
     emit({ state: 'syncing', last: localStorage.getItem(K.last) ?? undefined, detail: reason });
     try {
       const r = await syncOnce(remote, syncSettings.device());
+      // Anki status is independent and read-only; a failure must never turn a good sync into a failure.
+      void import('../anki').then(({ refreshAnkiStatus }) => refreshAnkiStatus()).catch(() => {});
       // pictures went up: sync again soon so other devices learn they're there, and send the next batch
       if (r.imagesUp) setTimeout(() => void syncNow('slide pictures'), 20_000);
       // today's target for the Mac widget (only when it changed, at most every 2 minutes)

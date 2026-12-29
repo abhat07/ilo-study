@@ -12,6 +12,7 @@
  *  - no successful transfer question yet => capped below "secure"
  */
 import type { Attempt, Confidence, Item } from '../types';
+import { REVIEWS_IN_ANKI } from '../anki';
 
 export const CONF_PROB: Record<Confidence, number> = { 1: 0.25, 2: 0.5, 3: 0.75, 4: 0.95 };
 export const CONF_LABEL: Record<Confidence, string> = { 1: 'Guessing', 2: 'Unsure', 3: 'Fairly sure', 4: 'Certain' };
@@ -71,7 +72,7 @@ export function estimateMastery(attempts: Attempt[], items: Map<string, Item>, n
     .filter((s) => s > 0);
   const S = stab.length ? stab.reduce((x, y) => x + y, 0) / stab.length : 1;
   const daysSinceSuccess = lastSuccess === null ? null : (now - lastSuccess) / DAY;
-  const retention = daysSinceSuccess === null ? 1 : Math.pow(1 + daysSinceSuccess / (9 * S), -1);
+  const retention = REVIEWS_IN_ANKI || daysSinceSuccess === null ? 1 : Math.pow(1 + daysSinceSuccess / (9 * S), -1);
 
   const overRate = highConfTotal >= 3 ? overconfidentWrong / highConfTotal : 0;
   const calibration = 1 - 0.3 * overRate;

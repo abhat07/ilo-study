@@ -99,6 +99,7 @@ export function computeStreak(
   activity: Map<string, { answers: number; graded: number }>,
   rest: RestChoice[] = [],
   now = Date.now(),
+  unknownAfter?: number,
 ): StreakState {
   const today = midnight(now);
   const keys = [...activity.keys()].filter((k) => (activity.get(k)?.answers ?? 0) > 0);
@@ -126,7 +127,7 @@ export function computeStreak(
       if (a.graded >= DAILY_GOAL) boost = boostFor(streak);
       status = 'study';
       missedInARow = 0;
-    } else if (isToday) {
+    } else if (isToday || (unknownAfter !== undefined && t > midnight(unknownAfter))) {
       status = 'today';
     } else if (restDayOn(rest, t) === new Date(t).getDay()) {
       status = 'rest';

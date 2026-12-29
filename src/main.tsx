@@ -39,6 +39,7 @@ import { useLive } from './ui/common';
 import { Sidebar } from './ui/Sidebar';
 import { AddModule } from './ui/HomeParts';
 import { Practice, PracticeList } from './ui/Practice';
+import { REVIEWS_IN_ANKI } from './anki';
 // on Home and not mid-typing (e.g. the Add module form)
 const safeToReload = () => isHomeRoute(location.hash) && !document.activeElement?.matches('input, textarea');
 
@@ -111,6 +112,7 @@ function Screen() {
   }, []);
   const parts = route.split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'settings') return <Settings />;
+  if (parts[0] === 'anki') return <AnkiReviews />;
   if (parts[0] === 'mcq' && parts[1]) return <Practice key={parts[1]} at={parts[1]} />;
   if (parts[0] === 'mcq' || parts[0] === 'quick') return <PracticeList />;
   if (parts[0] === 'reef') { location.replace('#/valley'); return null; }
@@ -124,12 +126,12 @@ function Screen() {
     const id = parts[1];
     if (parts[2] === 'upload') return <Upload key={id} moduleId={id} />;
     if (parts[2] === 'ilos') return <IloConfirm key={id} moduleId={id} />;
-    if (parts[2] === 'review') return <Session key={route} moduleId={id} review />;
+    if (parts[2] === 'review' || parts[2] === 'study' && REVIEWS_IN_ANKI) return REVIEWS_IN_ANKI ? <AnkiReviews /> : <Session key={route} moduleId={id} review />;
     if (parts[2] === 'study') return <Session key={route} moduleId={id} />;
     if (parts[2] === 'lectures') return <LectureEdit key={id} moduleId={id} />;
     if (parts[2] === 'l' && parts[3]) {
       if (parts[4] === 'page') return <LecturePage key={route} moduleId={id} lectureId={parts[3]} />;
-      if (parts[4] === 'recap') return <Session key={route} moduleId={id} lectureId={parts[3]} />;
+      if (parts[4] === 'recap') return REVIEWS_IN_ANKI ? <AnkiReviews /> : <Session key={route} moduleId={id} lectureId={parts[3]} />;
       if (parts[4] === 'essay' || parts[4] === 'boss') return <Essay key={route} moduleId={id} lectureId={parts[3]} />;
       return <Learn key={route} moduleId={id} lectureId={parts[3]} />;
     }
@@ -137,6 +139,8 @@ function Screen() {
   }
   return <Home />;
 }
+
+function AnkiReviews() { return <div class="wrap"><div class="card center"><h2>Reviews are in Anki</h2><p class="muted">Use Anki for spaced reviews. Lessons, MCQ practice and essays stay here.</p></div></div>; }
 
 function Safe({ children }: { children: ComponentChildren }) {
   const [err, reset] = useErrorBoundary((e) => console.error(e));

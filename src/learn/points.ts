@@ -12,6 +12,7 @@ import { examDate, fastPass } from '../plan/store';
 import { lessonSections, liveItems, readToOf } from './progress';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item, Lecture, LearnSection } from '../types';
+import { REVIEWS_IN_ANKI } from '../anki';
 
 type Keyed = Pick<Item, 'id' | 'point' | 'sectionId' | 'pointIndex'>;
 /** Neighbouring lesson steps reviewed on one schedule (about a third of the reviews of one per step). */
@@ -40,6 +41,7 @@ export function pointCards(items: Item[]): Map<string, Item['card']> {
 
 /** Points you've answered that are due at `at`: each counted once, however many questions it has. */
 export function dueKeys(items: Item[], at: Date = new Date()): Set<string> {
+  if (REVIEWS_IN_ANKI) return new Set();
   const answered = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
   const cards = pointCards(items);
   return new Set(items.filter((i) => i.status === 'active' && answered.has(pointOf(i)) && isDue(cards.get(pointOf(i))!, at)).map(pointOf));

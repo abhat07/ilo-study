@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { ensureModules } from '../db';
 import { lectureOverview } from '../learn/overview';
 import { go, useLive } from './common';
+import { REVIEWS_IN_ANKI } from '../anki';
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -17,7 +18,7 @@ export function CommandPalette() {
       }))
     )));
     return [
-      ...modules.map((module) => ({ label: `Start a review · ${module.short}`, path: `/m/${module.id}/review` })),
+      ...(!REVIEWS_IN_ANKI ? modules.map((module) => ({ label: `Start a review · ${module.short}`, path: `/m/${module.id}/review` })) : []),
       ...lectureRows.flat(),
     ];
   });

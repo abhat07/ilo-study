@@ -15,6 +15,8 @@ import { DataNotice, KeyAndCap } from './Setup';
 import { ComputerCard } from './Computer';
 import { Icon } from './Icon';
 import { PageTitle } from './EmptyState';
+import { AnkiStatus } from './AnkiStatus';
+import { REVIEWS_IN_ANKI } from '../anki';
 
 function LookCard() {
   const [ap, setAp] = useState<Appearance>(settings.getAppearance());
@@ -84,6 +86,7 @@ export function Settings() {
         <NameCard />
         <div class="group-label">Sync and backup</div>
         <SyncCard />
+        {REVIEWS_IN_ANKI && <div class="card"><h2>Anki</h2><AnkiStatus /></div>}
         <div class="group-label">AI and spending</div>
         <KeyAndCap />
 

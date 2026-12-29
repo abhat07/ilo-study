@@ -9,6 +9,7 @@
  *  - "I don't know" still earns a little: attempting first (pretesting) helps learning.
  */
 import type { Attempt, SessionRecord } from '../types';
+import { REVIEWS_IN_ANKI, ankiStatus } from '../anki';
 import { db } from '../db';
 import { essayXp, loadTries } from './essay';
 import { CONF_PROB } from './mastery';
@@ -95,7 +96,7 @@ const QUESTS: QuestDef[] = [
   { id: 'think3', label: 'Answer 3 "Think it through" prompts', target: 3, emoji: '💭', measure: (d) => d.filter((a) => a.elaboration).length },
   { id: 'sure3', label: 'Get 3 right that you were sure about', target: 3, emoji: '💪', measure: (d) => graded(d).filter((a) => a.confidence >= 3 && a.score >= 0.99).length },
   { id: 'new5', label: 'Try 5 brand-new questions', target: 5, emoji: '✨', measure: (d) => graded(d).filter((a) => a.firstExposure).length },
-  { id: 'review5', label: 'Do 5 spaced reviews', target: 5, emoji: '⏰', measure: (d) => graded(d).filter((a) => !a.firstExposure).length },
+  ...(!REVIEWS_IN_ANKI ? [{ id: 'review5', label: 'Do 5 spaced reviews', target: 5, emoji: '⏰', measure: (d: Attempt[]) => graded(d).filter((a) => !a.firstExposure).length }] : []),
 ];
 export const QUEST_XP = 30;
 
@@ -172,7 +173,7 @@ export interface GameState {
   badges: Badge[];
 }
 
-export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now = Date.now(), rest: RestChoice[] = [], targetDays: string[] = [], essays: { at: number; xp: number }[] = []): GameState {
+export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now = Date.now(), rest: RestChoice[] = [], targetDays: string[] = [], essays: { at: number; xp: number }[] = [], anki: ReturnType<typeof ankiStatus> = null): GameState {
   const today = dayKey(now);
   const byDay = new Map<string, Attempt[]>();
   for (const a of attempts) {
@@ -200,7 +201,13 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
     day.answers += e.answers; activity.set(k, day);
   }
   for (const [k, ss] of sessByDay) if (!activity.has(k) && ss.some((s) => s.attemptIds.length)) activity.set(k, { answers: 1, graded: 0 });
-  const streakInfo = computeStreak(activity, rest, now);
+  if (REVIEWS_IN_ANKI && anki) for (const [date, modules] of Object.entries(anki.days)) {
+    const [y, m, d] = date.split('-').map(Number);
+    const k = dayKey(new Date(y, m - 1, d).getTime());
+    const answers = Object.values(modules).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
+    if (answers) { const day = activity.get(k) ?? { answers: 0, graded: 0 }; day.answers += answers; activity.set(k, day); }
+  }
+  const streakInfo = computeStreak(activity, rest, now, REVIEWS_IN_ANKI && anki ? anki.at : undefined);
   const boostOn = new Map(streakInfo.days.map((d) => [d.key, d.boost]));
 
   let xp = 0;
@@ -301,7 +308,7 @@ export async function loadGame(): Promise<GameState> {
   const restKeys = keys.map(String).filter((k) => k.startsWith(REST_PREFIX));
   const rest = (await Promise.all(restKeys.map((k) => d.get('kv', k)))) as RestChoice[];
   const targetDays = keys.map(String).filter((k) => k.startsWith(DONE_PREFIX)).map((k) => k.slice(DONE_PREFIX.length));
-  return computeGame(attempts, sessions, Date.now(), rest.filter(Boolean), targetDays, essayXp(await loadTries()));
+  return computeGame(attempts, sessions, Date.now(), rest.filter(Boolean), targetDays, essayXp(await loadTries()), ankiStatus());
 }
 
 /** kv keys holding your rest-day choices (one per change, so devices merge cleanly) */

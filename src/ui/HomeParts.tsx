@@ -11,6 +11,7 @@ import { daysToExam } from '../plan/deadline';
 import { todaysLectures, type Target, type TargetModule } from '../plan/target';
 import { reviewForecast } from '../plan/target';
 import type { Module } from '../types';
+import { REVIEWS_IN_ANKI, ankiStatus } from '../anki';
 
 export interface CardInfo {
   m: Module;
@@ -38,7 +39,7 @@ export function targetTasks(target?: Target | null): TodayTask[] {
   if (!target) return [];
   const all = target.modules.flatMap((module) => {
     const tasks: TodayTask[] = [];
-    if (module.reviewGoal > 0 || module.dueNow) tasks.push({ key: `${module.id}-reviews`, short: module.short, label: reviewLabel(module), minutes: reviewMinutes(module), done: !module.toDo, path: `/m/${module.id}/review` });
+    if (module.reviewGoal > 0 || module.dueNow) tasks.push({ key: `${module.id}-reviews`, short: module.short, label: REVIEWS_IN_ANKI ? `${module.short} Anki reviews` : reviewLabel(module), minutes: reviewMinutes(module), done: !module.toDo, path: REVIEWS_IN_ANKI ? '/anki' : `/m/${module.id}/review` });
     const lectures = todaysLectures(module);
     for (const l of lectures) {
       const label = l.label.startsWith(module.short) ? l.label : `${module.short} ${l.label}`;
@@ -61,7 +62,7 @@ export function ReviewForecast({ data }: { data: HomeData }) {
   const bars = [data.cards.reduce((sum, card) => sum + card.due, 0), ...data.forecast.slice(0, 6)];
   const max = Math.max(1, ...bars);
   return <article class="card forecast-card">
-    <h3>Reviews · next 7 days</h3>
+    <h3>{REVIEWS_IN_ANKI ? 'Anki · due today' : 'Reviews · next 7 days'}</h3>
     <div class="mock-bars" role="img" aria-label={`Reviews due: ${bars.join(', ')}`}>
       {bars.map((value, index) => {
         const date = new Date(); date.setDate(date.getDate() + index);
@@ -91,7 +92,7 @@ export async function load(): Promise<{ cards: CardInfo[]; stats: GameState; val
       m: module,
       files: files.filter((file) => file.status === 'active').length,
       ilos: ilos.length,
-      due: dueKeys(activeItems.filter(canReview), endOfToday()).size,
+      due: REVIEWS_IN_ANKI ? (ankiStatus()?.due[module.id] ?? 0) : dueKeys(activeItems.filter(canReview), endOfToday()).size,
       fresh: daysToExam(exam) < 0 ? 0 : activeItems.filter((item) => item.seenCount === 0).length,
       mastery: masteryValues.length
         ? masteryValues.reduce((sum, value) => sum + value, 0) / masteryValues.length

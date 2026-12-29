@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run write-ahead:schedule            run write-ahead on this Mac at login and every 2 hours while it's on
+ * npm run write-ahead:schedule            run write-ahead on this Mac at login and every 6 hours while it's on
  * npm run write-ahead:schedule -- --off   stop
  *
  * A macOS launch agent (launchd). Runs missed while the Mac sleeps happen when it wakes. The log is
@@ -43,11 +43,11 @@ writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>
   <key>WorkingDirectory</key><string>${esc(root)}</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>${esc(path)}</string></dict>
   <key>RunAtLoad</key><true/>
-  <key>StartInterval</key><integer>7200</integer>
+  <key>StartInterval</key><integer>21600</integer>
   <key>StandardOutPath</key><string>${esc(log)}</string>
   <key>StandardErrorPath</key><string>${esc(log)}</string>
 </dict>
 </plist>
 `);
 execFileSync('launchctl', ['bootstrap', `gui/${uid}`, plist]);
-console.log(`Scheduled: runs at login and every 2 hours (starting now). Log: ${log}`);
+console.log(`Scheduled: runs at login and every 6 hours (starting now). Log: ${log}`);

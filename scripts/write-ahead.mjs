@@ -10,10 +10,10 @@
  *    or in the ILO_SYNC_TOKEN environment variable (any computer)
  *  - optionally ~/.ilo-study-writer.json: { "repo": "owner/ilo-study-data", "claude": "/path/to/claude", "codeNotes": true }
  *    (codeNotes: also try one notepad note a run, on a local branch; see scripts/codeNotes.ts)
- * `npm run write-ahead:schedule` makes a Mac run it at login and every 2 hours (see scripts/schedule.mjs).
+ * `npm run write-ahead:schedule` makes a Mac run it at login and every 6 hours (see scripts/schedule.mjs).
  */
 import 'fake-indexeddb/auto';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { homedir, hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -37,6 +37,15 @@ process.on('exit', () => { try { unlinkSync(lock); } catch { /* gone */ } });
 // ---- settings
 const cfgPath = join(homedir(), '.ilo-study-writer.json');
 const cfg = existsSync(cfgPath) ? JSON.parse(readFileSync(cfgPath, 'utf8')) : {};
+// Keep a deployed ~/ilo-study checkout current when it is safe to fast-forward.
+try {
+  const dirty = spawnSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: root, encoding: 'utf8' });
+  if (dirty.status === 0 && !dirty.stdout.trim()) {
+    const pulled = spawnSync('git', ['pull', '--ff-only'], { cwd: root, encoding: 'utf8' });
+    if (pulled.status === 0) log('Repository fast-forward check complete.');
+    else log(`Repository pull skipped: ${(pulled.stderr || pulled.stdout || 'git pull failed').trim()}`);
+  } else log('Repository pull skipped because tracked files are modified.');
+} catch (e) { log(`Repository pull skipped: ${e.message}`); }
 const repo = process.env.ILO_SYNC_REPO || cfg.repo || 'abhat07/ilo-study-data';
 
 function token() {
@@ -138,6 +147,11 @@ try {
   console.error(`[${stamp()}] Failed: ${e.message}`);
   code = 1;
 } finally {
+  // Anki is a separate job; its failure must never fail write-ahead.
+  try {
+    const anki = spawnSync(process.execPath, [join(root, 'scripts/anki/run.mjs'), 'scheduled'], { cwd: root, stdio: 'inherit', timeout: 90 * 60_000 });
+    if (anki.error || anki.status !== 0) log(`Anki job failed (write-ahead continues): ${anki.error?.message || anki.status}`);
+  } catch (e) { log(`Anki job failed (write-ahead continues): ${e.message}`); }
   await runner.close();
   await server.close();
 }

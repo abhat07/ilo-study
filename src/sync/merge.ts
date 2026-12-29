@@ -172,6 +172,7 @@ type KvRow = { key: string; value: unknown };
 export function kvWinner(x: KvRow, y: KvRow): KvRow {
   const t = (r: KvRow) => (r.value ?? {}) as { at?: number; upd?: number };
   const [a, b] = [t(x), t(y)];
+  if (x.key.startsWith('anki:send:') && (a.at ?? 0) !== (b.at ?? 0)) return (a.at ?? 0) > (b.at ?? 0) ? x : y;
   const winner = (a.at ?? 0) !== (b.at ?? 0) ? ((a.at ?? 0) < (b.at ?? 0) ? x : y)
     : (a.upd ?? 0) !== (b.upd ?? 0) ? ((a.upd ?? 0) > (b.upd ?? 0) ? x : y)
       : JSON.stringify(x.value) >= JSON.stringify(y.value) ? x : y;
@@ -236,7 +237,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   const spend = unionBy(A.spend, B.spend, (s) => s.id);
   const genlog = unionBy(A.genlog, B.genlog, (g) => g.cacheKey, (x, y) => (y.accepted > x.accepted ? y : x));
   const events = unionBy(A.events, B.events, (e) => e.id);
-  const synced = (k: { key: string }) => k.key.startsWith('explain:') || isSyncedGameKey(k.key);
+  const synced = (k: { key: string }) => k.key.startsWith('explain:') || k.key.startsWith('anki:send:') || isSyncedGameKey(k.key);
   const kv = unionBy(A.kv.filter(synced), B.kv.filter(synced), (k) => k.key, kvWinner);
   if (R) kv.push({ key: RESET_KEY, value: R });
 

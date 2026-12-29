@@ -6,6 +6,8 @@ import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { Ring } from './Visual';
 import { fastPass, setFastPass } from '../plan/store';
+import { REVIEWS_IN_ANKI, openHelper } from '../anki';
+import { db, notifyChange } from '../db';
 
 /** The module's lectures, each with its progress ring, and what to do next. */
 export function LectureList({ moduleId }: { moduleId: string }) {
@@ -26,18 +28,18 @@ export function LectureList({ moduleId }: { moduleId: string }) {
     <>
       <div class="row spread group-head">
         <details class="small muted group-note"><summary>How lessons work</summary>
-        Lectures use short steps from your slides and transcript, with questions as you go. {fast ? 'In fast pass, lessons ask only the quick questions (plus a written one where a topic has no quick one); the other written questions come back in review. ' : 'Each topic asks one written question; the others come back in review. '}An answer under 50% is asked once more; at 100% the lecture moves to spaced recap. Times adjust to your pace.
+        Lectures use short steps from your slides and transcript, with questions as you go. {fast ? 'In fast pass, lessons ask only the quick questions (plus a written one where a topic has no quick one). ' : 'Each topic asks one written question. '}{REVIEWS_IN_ANKI ? 'Wrong answers get one in-lesson retry; spaced reviews are in Anki.' : 'An answer under 50% is asked once more; at 100% the lecture moves to spaced recap.'} Times adjust to your pace.
       </details>
         <a class="small" href={`#/m/${moduleId}/lectures`}>Edit lectures</a>
       </div>
       {fast && <p class="small muted">Fast pass is on: quick questions only. <button class="btn sm ghost" onClick={() => void setFastPass(false)}>Turn off</button></p>}
-      {totalDue > 0 && <div class="pill-row" style={{ marginBottom: '8px' }}><span class="pill hot"><Icon name="clock" size={13} /> {totalDue} recap questions due</span></div>}
+      {!REVIEWS_IN_ANKI && totalDue > 0 && <div class="pill-row" style={{ marginBottom: '8px' }}><span class="pill hot"><Icon name="clock" size={13} /> {totalDue} recap questions due</span></div>}
       <div class="group lec-list">
         {rows.map((r) => {
           const L = r.lecture;
           const isNext = next?.lecture.id === L.id;
-          const label = r.st.done ? (r.st.due ? `Recap (${r.st.due})` : 'Review') : r.st.started ? 'Continue' : 'Start';
-          const path = r.st.done && r.st.due ? `/m/${moduleId}/l/${L.id}/recap` : `/m/${moduleId}/l/${L.id}`;
+          const label = r.st.done ? (REVIEWS_IN_ANKI ? 'Done' : r.st.due ? `Recap (${r.st.due})` : 'Review') : r.st.started ? 'Continue' : 'Start';
+          const path = !REVIEWS_IN_ANKI && r.st.done && r.st.due ? `/m/${moduleId}/l/${L.id}/recap` : `/m/${moduleId}/l/${L.id}`;
           return (
             <div key={L.id} class={'group-row lec-row' + (isNext ? ' next' : '') + (r.st.done ? ' done' : '')}>
               {L.iloIds.length > 0 && <Ring value={r.st.frac} size={44} stroke={5} />}
@@ -51,6 +53,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
                   {L.iloIds.length > 0 && <a class="small" href={`#/m/${moduleId}/l/${L.id}/page`}>Lecture on one page</a>}
                 </details>
               </div>
+              {!r.st.done && L.iloIds.length > 0 && REVIEWS_IN_ANKI && <button class="btn ghost sm" onClick={async () => { await (await db()).put('kv', { at: Date.now() }, `anki:send:${L.id}`); notifyChange(); openHelper('send', L.id); }}>Send to Anki</button>}
               {L.iloIds.length > 0 ? (
                 <button class="btn sm" onClick={() => go(path)}>{label}</button>
               ) : (
@@ -66,7 +69,7 @@ export function LectureList({ moduleId }: { moduleId: string }) {
 
 /** "≈ 25 min", "≈ 12 min left", "recap ≈ 4 min" */
 export function timeText(r: LectureRow): string {
-  if (r.st.done) return r.mins.recap ? `recap ≈ ${fmtMin(r.mins.recap)}` : `≈ ${fmtMin(r.mins.total)} in total · nothing due`;
+  if (r.st.done) return REVIEWS_IN_ANKI ? 'Done · reviews in Anki' : r.mins.recap ? `recap ≈ ${fmtMin(r.mins.recap)}` : `≈ ${fmtMin(r.mins.total)} in total · nothing due`;
   if (r.st.started) return `≈ ${fmtMin(r.mins.left)} left of ≈ ${fmtMin(r.mins.total)}`;
   return `≈ ${fmtMin(r.mins.total)}`;
 }

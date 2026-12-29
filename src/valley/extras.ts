@@ -1,6 +1,6 @@
 /**
  * Three valley extras, all worked out from your answers (nothing extra is stored or synced):
- *  - weather: overdue reviews or missed days bring cloud, then rain, then ash; catching up clears it
+ *  - weather: missed days bring cloud, then rain, then ash; catching up clears it
  *  - night answers: answers given between sunset and sunrise in London, which bring animals
  *  - field notes: every 10 lesson sections you finish leave a note remembering them
  */

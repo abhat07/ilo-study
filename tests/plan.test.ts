@@ -37,7 +37,7 @@ describe('exam plan', () => {
     expect(before.tasks.filter((t) => t.moduleId === 'A').every((t) => t.kind === 'review')).toBe(true);
   });
   it("puts today's recap and the weakest outcomes on today's list", () => {
-    expect(plan.today.some((t) => t.label.includes('recap: 5'))).toBe(true);
+    expect(plan.today.some((t) => t.label.includes('Anki: 5 due'))).toBe(true);
     expect(plan.weak[0].id).toBe('A-1');
   });
   it('leaves out modules without a date and marks past exams', () => {

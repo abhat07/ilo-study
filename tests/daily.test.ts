@@ -32,7 +32,7 @@ describe('MCQ practice and the review schedule', () => {
     expect((await practise(q, 1)).retry).toBe(true);
     expect((await get('w')).card).toEqual(w.card);
     const d = await db();
-    expect(reviewCounts(await d.getAll('items'), await d.getAll('attempts'), Date.now())).toMatchObject({ dueNow: 1, reviewsToday: 0 });
+    expect(reviewCounts(await d.getAll('items'), await d.getAll('attempts'), Date.now())).toMatchObject({ dueNow: 0, reviewsToday: 0 });
   });
 
   it('a right answer clears a due point with no written question', async () => {
@@ -40,7 +40,7 @@ describe('MCQ practice and the review schedule', () => {
     await practise(await get('q'), 1);
     expect(due(await get('q'))).toBe(false);
     const d = await db();
-    expect(reviewCounts(await d.getAll('items'), await d.getAll('attempts'), Date.now())).toMatchObject({ dueNow: 0, reviewsToday: 1 });
+    expect(reviewCounts(await d.getAll('items'), await d.getAll('attempts'), Date.now())).toMatchObject({ dueNow: 0, reviewsToday: 0 });
   });
 
   it('drilling a point that is not due changes nothing', async () => {

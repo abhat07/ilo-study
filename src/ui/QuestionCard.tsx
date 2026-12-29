@@ -10,6 +10,7 @@ import { addOnBase, explainMode, markShortAI, markShortFast, remarkShortAI, revi
 import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
+import { REVIEWS_IN_ANKI } from '../anki';
 import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
 import { Spinner, draft } from './common';
 import { byModule, db } from '../db';
@@ -534,7 +535,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         <div class="small muted">You said “{CONF_LABEL[attempt.confidence]}”, so this one is worth fixing. It comes back soon.</div>
       )}
       {!props.practice && attempt.confidence <= 2 && now.score >= 0.99 && attempt.response && (
-        <div class="small muted">Right, though you weren't sure. Spaced reviews will firm this up.</div>
+        <div class="small muted">{REVIEWS_IN_ANKI ? 'Right, though you weren’t sure. Keep using Anki for spaced practice.' : "Right, though you weren't sure. Spaced reviews will firm this up."}</div>
       )}
 
       {item.type === 'mcq' && (
