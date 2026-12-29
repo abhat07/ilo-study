@@ -15,7 +15,7 @@ const blank = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); 
 /** The bed as a picture (cover, bronze, damp margin, height), the bed from above, and where the animals press on it. Filled when a valley opens. */
 export const shared = { bedMap: { value: blank() as THREE.Texture }, bedTop: { value: blank() as THREE.Texture }, press: { value: blank() as THREE.Texture }, pressAt: { value: new THREE.Vector2() }, eyeAt: { value: new V3() } };
 /** Metres across that `press` covers. */
-export const WIDE = 96; const PIXELS = 768;
+export const WIDE = 80; const PIXELS = 512;
 export const BEDGLSL = `uniform sampler2D bedMap; vec4 bedAt(vec2 q){ return texture2D(bedMap, (q - vec2(${(BED.x - BED.step / 2).toFixed(2)}, ${(BED.z - BED.step / 2).toFixed(2)})) / vec2(${(BED.w * BED.step).toFixed(1)}, ${(BED.h * BED.step).toFixed(1)})); }`;
 const LOWEST = -1, TALLEST = 6;
 /** Height above the bed's ground, from `bedAt`. */
@@ -34,9 +34,9 @@ function tuft(s: Shape, r: () => number, o: { pic: Pic; crowns: number; spread: 
 export const LOW = ['mat', 'run', 'hard', 'tall', 'moss', 'tail', 'stone'] as const;
 export type Kind = (typeof LOW)[number];
 const shapes: Record<Exclude<Kind, 'stone'>, (s: Shape, r: () => number, far: boolean) => void> = {
-  mat(s, r, far) { tuft(s, r, { pic: 'fernlet', crowns: far ? 3 : 5, spread: 0.5, n: far ? 5 : 6, long: [0.28, 0.52], rise: [0.3, 1.15], drop: 1.0, wide: far ? 1.6 : 1.3, segs: 2, dead: far ? 0 : 1 }); },
-  run(s, r, far) { tuft(s, r, { pic: 'plumelet', crowns: far ? 4 : 8, spread: 0.6, n: far ? 2 : 3, long: [0.2, 0.4], rise: [0.35, 1.2], drop: 1.2, wide: far ? 1.0 : 0.72, segs: far ? 1 : 2, tint: C(1.1, 1.04, 0.95) }); },
-  hard(s, r, far) { tuft(s, r, { pic: 'bladelet', crowns: far ? 1 : 2, spread: 0.36, n: far ? 7 : 11, long: [0.36, 0.62], rise: [0.35, 1.25], drop: 1.15, wide: far ? 0.7 : 0.55, segs: 2, tint: C(0.98, 0.9, 0.95), dead: far ? 0 : 1 }); },
+  mat(s, r, far) { tuft(s, r, { pic: 'fernlet', crowns: far ? 2 : 5, spread: 0.5, n: far ? 5 : 6, long: [0.32, 0.58], rise: [0.42, 1.25], drop: 1.0, wide: far ? 1.8 : 1.3, segs: 2, dead: far ? 0 : 1 }); },
+  run(s, r, far) { tuft(s, r, { pic: 'plumelet', crowns: far ? 3 : 8, spread: 0.6, n: far ? 2 : 3, long: [0.2, 0.4], rise: [0.35, 1.2], drop: 1.2, wide: far ? 1.0 : 0.72, segs: far ? 1 : 2, tint: C(1.1, 1.04, 0.95) }); },
+  hard(s, r, far) { tuft(s, r, { pic: 'bladelet', crowns: far ? 1 : 2, spread: 0.36, n: far ? 6 : 10, long: [0.36, 0.62], rise: [0.35, 1.25], drop: 1.15, wide: far ? 0.7 : 0.55, segs: 2, tint: C(0.98, 0.9, 0.95), dead: far ? 0 : 1 }); },
   tall(s, r, far) { tuft(s, r, { pic: 'fern', crowns: 1, spread: 0, n: far ? 7 : 13, long: [0.8, 1.15], rise: [0.5, 1.35], drop: 1.35, wide: far ? 2 : 1.6, segs: far ? 2 : 5, tint: C(1, 0.95, 0.95), dead: far ? 0 : 3 }); },
   moss(s, r, far) { for (let i = 0; i < (far ? 5 : 15); i++) { const a = i * GOLD, d = 0.45 * ((i + 0.4) / (far ? 5 : 15)) ** 0.5; s.frond('monkey', v(cos(a) * d, -0.01, sin(a) * d), r() * PI * 2, 0.7 + r() * 0.6, 0.3 - r() * 0.8, 0.15 + r() * 0.16, { segs: far ? 1 : 2, wide: far ? 2 : 1.15, roll: r() * PI, tint: C(1.6, 1.6, 0.9).multiplyScalar(0.8 + r() * 0.4), shade: [0.35, 1.05], heart: LOWN, soft: 0.6 }); } },
   tail(s, r, far) { const n = far ? 6 : 13; for (let i = 0; i < n; i++) { const a = i * GOLD + r(), d = 0.42 * ((i + 0.5) / n) ** 0.5, old = i === n - 1; for (let k = 0; k < (far ? 1 : 2); k++) s.frond((['tail1', 'tail2', 'tail3'] as const)[i % 3], v(cos(a) * d, -0.03, sin(a) * d), a, old ? 0.6 : PI / 2 - r() * 0.22, (r() - 0.3) * 0.3, 0.4 + r() * 0.5, { segs: far ? 1 : 2, wide: far ? 1.2 : 0.7, roll: (k * PI) / 2, shade: [0.35, 1.05], tint: old ? C(2.6, 1.7, 1.5) : i % 3 ? C(1.35, 1.3, 1.1) : C(1.05, 1.1, 0.95), heart: LOWN, soft: 0.6 }); } },
@@ -76,7 +76,7 @@ const VERTEX = `attribute float bend; uniform float wind; uniform vec3 eyeAt; un
 /** `span`: grows in from the first two numbers and is gone between the last two. */
 const GROW = (span: [number, number, number, number]) => `
   vec3 root = instanceMatrix[3].xyz; float away = distance(eyeAt, root) + 2.5 * (fract(root.x * 7.31 + root.z * 3.77) - .5); transformed *= smoothstep(${span[0].toFixed(1)}, ${span[1].toFixed(1)}, away) * smoothstep(${span[3].toFixed(1)}, ${span[2].toFixed(1)}, away);
-  transformed *= smoothstep(-.12, 0., fract(root.x * 3.17 + root.z * 5.71) - .55 * smoothstep(4., 11., eyeAt.y - root.y)); /* fewer from higher up, where the ground's own picture of the bed is enough */
+  transformed *= smoothstep(0., .1, fract(root.x * 3.17 + root.z * 5.71) + .1 - .55 * smoothstep(4., 11., eyeAt.y - root.y)); /* fewer from higher up, where the ground's own picture of the bed is enough */
   { float gust = sin(wind * .55 + root.x * .07 + root.z * .05) * .5 + .6; transformed.xz += bend * .028 * gust * vec2(sin(wind * 1.7 + root.x * 1.3 + position.x), cos(wind * 1.35 + root.z * 1.7 + position.z)); }
   { mat3 stands = mat3(instanceMatrix); vec3 at = stands * transformed; float stiff = step(.87, uv.x) * step(uv.y, .21); /* horsetails tip over whole; ferns give way leaf by leaf */ vec2 where = (root.xz + at.xz * (1. - stiff) - pressAt) / ${WIDE.toFixed(1)} + .5; vec4 weight = textureLod(press, where, 0.) * step(max(abs(where.x - .5), abs(where.y - .5)), .495); /* rg: which way the fronds are pushed, b: one over the height left free, a: shade */
     float up = max(at.y, 0.), high = mix(up, .8, stiff), left = up / sqrt(1. + high * high * weight.b * weight.b), lean = length(weight.rg); vec2 to = weight.rg / max(1., lean); vec3 now = vec3(at.xz + to * ((up - left) * .8 + min(up, .5) * .45), at.y - up + left).xzy;
@@ -90,11 +90,13 @@ function dressed(m: THREE.Material, span: [number, number, number, number], stil
       .replace('#include <alphatest_fragment>', '{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .075; }\n#include <alphatest_fragment>');
   }; return m;
 }
+/** 0 to 1: the lowest are the first to go as the camera climbs (GROW). Each square lists its highest first, so those that have gone needn't be sent. */
+const rank = (s: { x: number; z: number }) => { const k = s.x * 3.17 + s.z * 5.71; return k - floor(k); }, left = (up: number) => 1 - 0.55 * smooth(4, 11, up);
 export class Low {
   readonly group = new THREE.Group(); readonly press = new Press(); private cells = new Map<number, Cell>(); private near = {} as Record<Kind, THREE.InstancedMesh>; private far = {} as Record<Kind, THREE.InstancedMesh>; private last = new V3(Infinity, 0, 0); private faced = new V3(); private shade = {} as Record<Kind, number>;
   constructor(private bed: Float32Array, private ground: (x: number, z: number) => number, leaf: THREE.Texture, renderer: THREE.WebGLRenderer) {
     const d = new Uint8Array(BED.w * BED.h * 4); for (let k = 0; k < BED.w * BED.h; k++) { const p = k * PARTS; d.set([255 * bed[p], 255 * bed[p + 1], 255 * bed[p + 2], (255 * (bed[p + 3] - LOWEST)) / TALLEST].map((a) => max(0, min(255, Math.round(a)))), k * 4); }
-    const map = new THREE.DataTexture(d, BED.w, BED.h); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; shared.bedMap.value = map; shared.press.value = this.press.target.texture;
+    const map = new THREE.DataTexture(d, BED.w, BED.h); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; shared.bedMap.value = map;
     const plant = (span: [number, number, number, number], soft: boolean) => dressed(new THREE.MeshLambertMaterial({ map: leaf, vertexColors: true, alphaTest: 0.42, alphaToCoverage: soft, side: THREE.DoubleSide }), span);
     const close = plant([-2, -1, SWAP, SWAP + MIX], true), light = plant([SWAP - 1, SWAP + MIX - 1, END - 18, END], false), cast = dressed(new THREE.MeshDepthMaterial({ map: leaf, alphaTest: 0.5, side: THREE.DoubleSide }), [-2, -1, SHADE - 7, SHADE]), rock = dressed(new THREE.MeshStandardMaterial({ color: C(0.185, 0.15, 0.112), vertexColors: true, roughness: 0.9 }), [0, 0, 30, 40], true);
     for (const kind of LOW) {
@@ -113,7 +115,7 @@ export class Low {
   private top!: THREE.WebGLRenderTarget;
   private cell(i: number, j: number): Cell {
     const k = (i + 512) * 1024 + j + 512, old = this.cells.get(k); if (old) return old; const all = sprigs(this.bed, i, j), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), m = {} as Cell['m'], c = {} as Cell['c'];
-    for (const kind of LOW) { const mine = all.filter((s) => s.kind === kind); m[kind] = new Float32Array(mine.length * 16); c[kind] = new Float32Array(mine.length * 3); mine.forEach((s, n) => { M.compose(v(s.x, this.ground(s.x, s.z) - 0.015, s.z), q.setFromAxisAngle(up, s.turn), v(s.size, s.size, s.size)).toArray(m[kind], n * 16); c[kind].set(s.tint, n * 3); }); }
+    for (const kind of LOW) { const mine = all.filter((s) => s.kind === kind).sort((a, b) => rank(b) - rank(a)); m[kind] = new Float32Array(mine.length * 16); c[kind] = new Float32Array(mine.length * 3); mine.forEach((s, n) => { M.compose(v(s.x, this.ground(s.x, s.z) - 0.015, s.z), q.setFromAxisAngle(up, s.turn), v(s.size, s.size, s.size)).toArray(m[kind], n * 16); c[kind].set(s.tint, n * 3); }); }
     const cell = { at: v((i + 0.5) * CELL, all[0]?.y ?? 0, (j + 0.5) * CELL), m, c }; this.cells.set(k, cell); return cell;
   }
   /** Gathers what the camera sees again when it has moved or turned a little. Squares just outside the picture come too, so nothing is missing before the next time. */
@@ -125,11 +127,11 @@ export class Low {
     }
     list.sort((a, b) => a.d - b.d); const half = CELL * 0.71 + STEP + 0.6;
     for (const { cell, d } of list) for (const kind of LOW) for (const [o, on] of [[this.near[kind], d < (kind === 'stone' ? 40 : SWAP + MIX) + half], [this.far[kind], d > SWAP - 1 - half]] as const) {
-      const all = cell.c[kind].length / 3, n = o === this.far[kind] ? Math.ceil(all * 0.62) /* thinner far off: the ground there wears the same bed */ : all; if (!on || !o || !n || o.count + n > o.instanceMatrix.count) continue; (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
+      const all = cell.c[kind].length / 3, n = kind === 'stone' ? all : Math.ceil(all * min(left(eye.y - cell.at.y - STEP) + 0.12, o === this.far[kind] ? 0.62 /* thinner far off: the ground there wears the same bed */ : 1)); if (!on || !o || !n || o.count + n > o.instanceMatrix.count) continue; (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
     }
     for (const o of [...Object.values(this.near), ...Object.values(this.far)]) { o.visible = o.count > 0; for (const a of [o.instanceMatrix, o.instanceColor!]) { a.clearUpdateRanges(); a.addUpdateRange(0, o.count * a.itemSize); a.needsUpdate = true; } }
   }
-  dispose() { shared.bedMap.value.dispose(); this.top.dispose(); this.press.target.dispose(); }
+  dispose() { shared.bedMap.value.dispose(); this.top.dispose(); this.press.dispose(); }
 }
 
 // ---- the animals' weight
@@ -143,7 +145,8 @@ export const DOWN = 9, RISEN = 34;
 export const trodden = (age: number) => 1 - smooth(DOWN, RISEN, age);
 /** A picture from above of where animals press on the plants, drawn again for every frame from a list of footfalls, so it doesn't matter where the camera has been. */
 export class Press {
-  readonly target = new THREE.WebGLRenderTarget(PIXELS, PIXELS, { type: THREE.HalfFloatType, depthBuffer: false }); marks: Mark[] = []; private time = 0; private was = new WeakMap<object, boolean>(); private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(WIDE / 2, -WIDE / 2, WIDE / 2, -WIDE / 2, 0, 10); private quad: THREE.InstancedMesh; private how: THREE.InstancedBufferAttribute; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
+  /** Two, taking turns: the plants read the one drawn last time, 1/30 s ago. Reading the one just drawn made the graphics chip stop and wait for it, about 0.8 ms a frame. */
+  private targets = [0, 1].map(() => ({ t: new THREE.WebGLRenderTarget(PIXELS, PIXELS, { type: THREE.HalfFloatType, depthBuffer: false }), at: new THREE.Vector2() })); marks: Mark[] = []; private time = 0; private was = new WeakMap<object, boolean>(); private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(WIDE / 2, -WIDE / 2, WIDE / 2, -WIDE / 2, 0, 10); private quad: THREE.InstancedMesh; private how: THREE.InstancedBufferAttribute; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
   constructor() {
     const max = 1400, g = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2); this.how = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); g.setAttribute('how', this.how);
     const add = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor } as const;
@@ -151,14 +154,15 @@ export class Press {
       fragmentShader: 'varying vec2 vP, vOut, vOn; varying vec4 vHow; void main(){ float r = length(vP); if (r > 1.) discard; float f = smoothstep(1., .5, r); vec2 off = normalize(vOut + 1e-5) * smoothstep(0., .3, r); gl_FragColor = vec4(normalize(mix(off, vOn, vHow.w) + 1e-5) * f * vHow.x, vHow.y * f * f, vHow.z * pow(1. - r * r, 1.5)); }' }), max); this.quad.frustumCulled = false; this.scene.add(this.quad); this.cam.up.set(0, 0, 1);
   }
   clear() { this.marks.length = 0; }
+  dispose() { for (const { t } of this.targets) t.dispose(); }
   private put(x: number, z: number, yaw: number, long: number, wide: number, push: number, squash: number, shade: number, onward: number) { if (this.n >= this.how.count) return; this.quad.setMatrixAt(this.n, this.m.compose(v(x, 0, z), this.q.setFromAxisAngle(v(0, 1, 0), yaw), v(long, 1, wide))); this.how.setXYZW(this.n++, push, squash, shade, onward); }
   /** Notes where feet came down. */
   step(dt: number, beasts: Beast[]) {
     this.time += dt; this.marks = this.marks.filter((m) => this.time - m.at < RISEN);
     for (const b of beasts) { if (b.y || b.walker.air > 0.1 || !within(b.walker.x, b.walker.z)) continue; const [, , , sole, across] = b.shade; for (const f of (b.walker as unknown as { feet?: Tread[] }).feet ?? []) { const up = this.was.get(f); this.was.set(f, f.swing); if (up && !f.swing) this.marks.push({ x: f.ball[0], z: f.ball[2], yaw: f.yaw, long: sole * 0.5 + 0.08, wide: across * 0.5 + 0.08, at: this.time }); } }
   }
-  draw(renderer: THREE.WebGLRenderer, eye: THREE.Vector3, facing: THREE.Vector3, beasts: Beast[]) {
-    const flat = hypot(facing.x, facing.z) || 1, texel = WIDE / PIXELS, snap = (a: number) => Math.round(a / texel) * texel, x = snap(eye.x + (facing.x / flat) * WIDE * 0.38), z = snap(eye.z + (facing.z / flat) * WIDE * 0.38), far = (a: number, b: number) => Math.abs(a - x) > WIDE / 2 + 6 || Math.abs(b - z) > WIDE / 2 + 6; shared.pressAt.value.set(x, z); this.n = 0;
+  draw(renderer: THREE.WebGLRenderer, eye: THREE.Vector3, facing: THREE.Vector3, beasts: Beast[], /** a still picture: read this one */ now: boolean) {
+    const flat = hypot(facing.x, facing.z) || 1, texel = WIDE / PIXELS, snap = (a: number) => Math.round(a / texel) * texel, x = snap(eye.x + (facing.x / flat) * WIDE * 0.38), z = snap(eye.z + (facing.z / flat) * WIDE * 0.38), far = (a: number, b: number) => Math.abs(a - x) > WIDE / 2 + 6 || Math.abs(b - z) > WIDE / 2 + 6; this.targets.reverse(); const [mine, last] = this.targets, use = now ? mine : last; mine.at.set(x, z); shared.pressAt.value.copy(use.at); shared.press.value = use.t.texture; this.n = 0;
     if (within(eye.x, eye.z) || within(x, z)) {
       for (const b of beasts) { const w = b.walker; if (b.y || w.air > 0.1 || far(w.x, w.z)) continue; const [f, long, wide, sole, across] = b.shade, belly = BELLY[b.kind] ?? 0.9, low = belly < 0.5, s = bodyOf(b.kind), ahead = low ? (s.front - s.back) / 2 : f, l = low ? (s.front + s.back) / 2 : long * 0.5;
         this.put(w.x + cos(w.h) * ahead, w.z - sin(w.h) * ahead, w.h, l, wide * (low ? 0.55 : 0.6), low ? 0.8 : 0.15, 1 / belly, 0.75, 0);
@@ -166,6 +170,6 @@ export class Press {
       for (const m of this.marks) if (!far(m.x, m.z)) { const k = trodden(this.time - m.at); this.put(m.x, m.z, m.yaw, m.long, m.wide, k, 16 * k ** 2, 0.55 * k, 0.8); }
     }
     this.quad.count = this.n; this.quad.instanceMatrix.needsUpdate = this.how.needsUpdate = true; this.cam.position.set(x, 5, z); this.cam.lookAt(x, 0, z);
-    const auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, was = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(); renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(this.scene, this.cam); renderer.setRenderTarget(null); renderer.setClearColor(was, alpha); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need;
+    const auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, was = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(); renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(mine.t); renderer.clear(); renderer.render(this.scene, this.cam); renderer.setRenderTarget(null); renderer.setClearColor(was, alpha); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need;
   }
 }
