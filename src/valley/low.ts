@@ -42,15 +42,15 @@ const shapes: Record<Exclude<Kind, 'stone'>, (s: Shape, r: () => number, far: bo
   tail(s, r, far) { const n = far ? 6 : 13; for (let i = 0; i < n; i++) { const a = i * GOLD + r(), d = 0.42 * ((i + 0.5) / n) ** 0.5, old = i === n - 1; for (let k = 0; k < (far ? 1 : 2); k++) s.frond((['tail1', 'tail2', 'tail3'] as const)[i % 3], v(cos(a) * d, -0.03, sin(a) * d), a, old ? 0.6 : PI / 2 - r() * 0.22, (r() - 0.3) * 0.3, 0.4 + r() * 0.5, { segs: far ? 1 : 2, wide: far ? 1.2 : 0.7, roll: (k * PI) / 2, shade: [0.35, 1.05], tint: old ? C(2.6, 1.7, 1.5) : i % 3 ? C(1.35, 1.3, 1.1) : C(1.05, 1.1, 0.95), heart: LOWN, soft: 0.6 }); } },
 };
 /** Pebbles half sunk in the mud, a handful to a patch. */
-function pebbles(r: () => number) {
-  const s = new Shape(); for (let n = 0; n < 7; n++) {
-    const g = new THREE.IcosahedronGeometry(1, n < 1 ? 2 : 1), p = g.getAttribute('position'), a = n * GOLD, d = 0.55 * r() ** 0.6, k = n < 1 ? 0.07 + r() * 0.06 : 0.018 + r() * 0.04, x = cos(a) * d, z = sin(a) * d, turn = r() * 6, tone = 0.7 + r() * 0.6;
+function pebbles(r: () => number, many: number) {
+  const s = new Shape(); for (let n = 0; n < many; n++) {
+    const g = new THREE.IcosahedronGeometry(1, n < 1 && many > 2 ? 2 : 1), p = g.getAttribute('position'), a = n * GOLD, d = 0.55 * r() ** 0.6, k = n < 1 ? 0.07 + r() * 0.06 : 0.018 + r() * 0.04, x = cos(a) * d, z = sin(a) * d, turn = r() * 6, tone = 0.7 + r() * 0.6;
     for (let i = 0; i < p.count; i++) { const q = v(p.getX(i), p.getY(i), p.getZ(i)), lump = 1 + (noise(q.x * 1.3 + n * 5, q.y * 1.3 + q.z * 1.1) - 0.5) * 1.1, m = v(0, 0, 0); for (let j = 0; j < 3; j++) m.add(v(p.getX(i - (i % 3) + j), p.getY(i - (i % 3) + j), p.getZ(i - (i % 3) + j))); /* half by faces, half round: worn stone, neither eggs nor crystals */ m.normalize().lerp(q.clone().normalize(), 0.75).normalize(); q.multiplyScalar(lump); const px = q.x * 1.25, pz = q.z * 0.85; s.idx.push(s.point(v(x + (px * cos(turn) - pz * sin(turn)) * k, (q.y * 0.55 + 0.1) * k, z + (px * sin(turn) + pz * cos(turn)) * k), v(m.x * cos(turn) - m.z * sin(turn), m.y * 1.4, m.x * sin(turn) + m.z * cos(turn)).normalize(), 0, 0, C(tone, tone * (0.92 + 0.06 * r()), tone * 0.86).multiplyScalar(0.55 + 0.45 * smooth(-0.6, 0.5, m.y)), 0)); }
   } return s;
 }
 
 // ---- where they stand
-const CELL = 8, TRIES = 230;
+const CELL = 8, TRIES = 215;
 interface Cell { at: THREE.Vector3; m: Record<Kind, Float32Array>; c: Record<Kind, Float32Array> }
 export interface Sprig { kind: Kind; x: number; y: number; z: number; size: number; turn: number; tint: [number, number, number] }
 /** What grows in one square of ground: the same every time it is asked. */
@@ -60,8 +60,8 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
     const x = (i + r()) * CELL, z = (j + r()) * CELL, q = r(), pick = r(), old = r(), turn = r() * PI * 2, light = r(); read(bed, x, z, b); const [cover, bronze, margin, y, big] = b;
     if (cover + margin < 0.03) continue; const fine = noise(x * 1.1 + 7, z * 1.1), here = smooth(0.22, 0.78, cover + (fine - 0.5) * 0.5);
     if (q > 0.93 && old < (margin > 0.1 ? 0.7 * margin + 0.1 : 0.55 * smooth(0.12, 0.25, cover) * smooth(0.65, 0.4, cover) * smooth(0.5, 0.65, noise(x * 0.3 + 5, z * 0.3 + 60)))) { out.push({ kind: 'stone', x, y, z, size: 0.6 + light + (light * 13 % 1 > 0.88 ? 1.6 : 0) /* now and then a big one */, turn, tint: [0.85 + light * 0.3, 0.85 + light * 0.3, 0.85 + light * 0.3] }); continue; }
-    if (q > here * 0.92) continue; const tall = big > 0.3 && pick < 0.17 * big, wet = margin > 0.25 && pick > 1 - 0.85 * margin * smooth(0.45, 0.68, noise(x * 0.45 + 31, z * 0.45));
-    const kind: Kind = tall ? 'tall' : wet ? 'tail' : pick < 0.42 ? 'mat' : pick < 0.68 ? 'run' : pick < 0.86 ? 'hard' : 'moss', edge = 0.6 + 0.4 * smooth(0.2, 0.7, cover), size = (tall ? 0.55 + 0.6 * light : (0.72 + 0.75 * old * old + 0.1 * light) * (0.9 + 0.4 * big)) * edge;
+    if (q > here * 0.92) continue; const tall = big > 0.3 && pick < 0.17 * big, wet = margin > 0.25 && pick > 1 - 0.85 * margin * smooth(0.42, 0.62, noise(x * 0.45 + 31, z * 0.45));
+    const kind: Kind = tall ? 'tall' : wet ? 'tail' : pick < 0.42 ? 'mat' : pick < 0.68 ? 'run' : pick < 0.86 ? 'hard' : 'moss', edge = 0.6 + 0.4 * smooth(0.2, 0.7, cover), size = (wet ? 0.7 + 0.7 * light : tall ? 0.55 + 0.6 * light : (0.72 + 0.75 * old * old + 0.1 * light) * (0.9 + 0.4 * big)) * edge;
     const t = min(1, max(0, bronze + (old - 0.5) * 0.7)), dead = kind !== 'moss' && kind !== 'tail' && light * 7 % 1 > 0.93, l = (0.72 + 0.5 * light) * (kind === 'moss' ? 0.9 : 1), k = kind === 'tail' ? t * 0.4 : t;
     out.push({ kind, x, y, z, size, turn, tint: dead ? [2.7 * l, 0.92 * l, 0.6 * l] : ([0, 1, 2].map((a) => l * (FRESH[a] + (TURNED[a] - FRESH[a]) * k)) as [number, number, number]) });
   }
@@ -70,22 +70,24 @@ export function sprigs(bed: Float32Array, i: number, j: number): Sprig[] {
 
 // ---- drawing
 /** Metres from the camera: where near shapes give way to light ones, and where those have shrunk into the ground's own picture of them. */
-const SWAP = 14, END = 60, MIX = 4, SHADE = 14;
+const SWAP = 14, END = 54, MIX = 4, SHADE = 14;
+/** Horsetails and stones mark the pools' rims, and are seen from the air: they stay to here, and don't thin with height. */
+const RIM = 96;
 const ROOM = { near: 7000, far: 9000 }, STEP = 2, TURN = 0.12, SPARE = 11;
 const VERTEX = `attribute float bend; uniform float wind; uniform vec3 eyeAt; uniform sampler2D press; uniform vec2 pressAt; varying float vShade;`;
 /** `span`: grows in from the first two numbers and is gone between the last two. */
 const GROW = (span: [number, number, number, number]) => `
-  vec3 root = instanceMatrix[3].xyz; float away = distance(eyeAt, root) + 2.5 * (fract(root.x * 7.31 + root.z * 3.77) - .5); transformed *= smoothstep(${span[0].toFixed(1)}, ${span[1].toFixed(1)}, away) * smoothstep(${span[3].toFixed(1)}, ${span[2].toFixed(1)}, away);
-  transformed *= smoothstep(0., .1, fract(root.x * 3.17 + root.z * 5.71) + .1 - .42 * smoothstep(5., 14., eyeAt.y - root.y) - .43 * smoothstep(17., 32., eyeAt.y - root.y)); /* fewer from higher up, where the ground's own picture of the bed is enough */
+  float stiff = step(.87, uv.x) * step(uv.y, .21); /* a horsetail */ vec3 root = instanceMatrix[3].xyz; float away = distance(eyeAt, root) + 2.5 * (fract(root.x * 7.31 + root.z * 3.77) - .5); transformed *= smoothstep(${span[0].toFixed(1)}, ${span[1].toFixed(1)}, away) * smoothstep(${span[3].toFixed(1)}, ${span[2].toFixed(1)}, away${span[3] === END ? ` * mix(1., ${(END / RIM).toFixed(3)}, stiff)` : ''});
+  transformed *= smoothstep(0., .1, fract(root.x * 3.17 + root.z * 5.71) + .1 - .42 * smoothstep(5., 14., eyeAt.y - root.y) * (1. - stiff) - .43 * smoothstep(17., 32., eyeAt.y - root.y) * (1. - stiff)); /* fewer from higher up, where the ground's own picture of the bed is enough */
   { float gust = sin(wind * .55 + root.x * .07 + root.z * .05) * .5 + .6; transformed.xz += bend * .028 * gust * vec2(sin(wind * 1.7 + root.x * 1.3 + position.x), cos(wind * 1.35 + root.z * 1.7 + position.z)); }
-  { mat3 stands = mat3(instanceMatrix); vec3 at = stands * transformed; float stiff = step(.87, uv.x) * step(uv.y, .21); /* horsetails tip over whole; ferns give way leaf by leaf */ vec2 where = (root.xz + at.xz * (1. - stiff) - pressAt) / ${WIDE.toFixed(1)} + .5; vec4 weight = textureLod(press, where, 0.) * step(max(abs(where.x - .5), abs(where.y - .5)), .495); /* rg: which way the fronds are pushed, b: one over the height left free, a: shade */
+  { mat3 stands = mat3(instanceMatrix); vec3 at = stands * transformed; /* horsetails tip over whole; ferns give way leaf by leaf */ vec2 where = (root.xz + at.xz * (1. - stiff) - pressAt) / ${WIDE.toFixed(1)} + .5; vec4 weight = textureLod(press, where, 0.) * step(max(abs(where.x - .5), abs(where.y - .5)), .495); /* rg: which way the fronds are pushed, b: one over the height left free, a: shade */
     float up = max(at.y, 0.), high = mix(up, .8, stiff), left = up / sqrt(1. + high * high * weight.b * weight.b), lean = length(weight.rg); vec2 to = weight.rg / max(1., lean); vec3 now = vec3(at.xz + to * ((up - left) * .8 + min(up, .5) * .45), at.y - up + left).xzy;
     transformed += (now - at) * stands / dot(stands[0], stands[0]); vShade = min(1., weight.a); }`;
 function dressed(m: THREE.Material, span: [number, number, number, number], still = false) {
   m.customProgramCacheKey = () => `low${span.join()}${still}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { wind, eyeAt: shared.eyeAt, press: shared.press, pressAt: shared.pressAt });
-    s.vertexShader = `${VERTEX}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n${still ? 'float away = distance(eyeAt, instanceMatrix[3].xyz); transformed *= smoothstep(' + span[3].toFixed(1) + ', ' + span[2].toFixed(1) + ', away); vShade = 0.;' : GROW(span)}`);
+    s.vertexShader = `${VERTEX}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n${still ? 'float away = distance(eyeAt, instanceMatrix[3].xyz); transformed *= smoothstep(' + span[0].toFixed(1) + ', ' + span[1].toFixed(1) + ', away) * smoothstep(' + span[3].toFixed(1) + ', ' + span[2].toFixed(1) + ', away); vShade = 0.;' : GROW(span)}`);
     if (!still && (m as THREE.MeshLambertMaterial).isMeshLambertMaterial) s.fragmentShader = `varying float vShade;\n${s.fragmentShader}`.replace('#include <shadowmap_pars_fragment>', once('true')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = (mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), .16) + .006) * (1. - .45 * vShade); /* a little grey, for the sky in the leaves */').replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal); /* a bed of leaves is lit from above whichever side of a leaf shows */')
       .replace('#include <alphatest_fragment>', '{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .075; }\n#include <alphatest_fragment>');
   }; return m;
@@ -98,10 +100,10 @@ export class Low {
     const d = new Uint8Array(BED.w * BED.h * 4); for (let k = 0; k < BED.w * BED.h; k++) { const p = k * PARTS; d.set([255 * bed[p], 255 * bed[p + 1], 255 * bed[p + 2], (255 * (bed[p + 3] - LOWEST)) / TALLEST].map((a) => max(0, min(255, Math.round(a)))), k * 4); }
     const map = new THREE.DataTexture(d, BED.w, BED.h); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; shared.bedMap.value = map;
     const plant = (span: [number, number, number, number], soft: boolean) => dressed(new THREE.MeshLambertMaterial({ map: leaf, vertexColors: true, alphaTest: 0.42, alphaToCoverage: soft, side: THREE.DoubleSide }), span);
-    const close = plant([-2, -1, SWAP, SWAP + MIX], true), light = plant([SWAP - 1, SWAP + MIX - 1, END - 18, END], false), cast = dressed(new THREE.MeshDepthMaterial({ map: leaf, alphaTest: 0.5, side: THREE.DoubleSide }), [-2, -1, SHADE - 7, SHADE]), rock = dressed(new THREE.MeshStandardMaterial({ color: C(0.185, 0.15, 0.112), vertexColors: true, roughness: 0.9 }), [0, 0, 30, 40], true);
+    const close = plant([-2, -1, SWAP, SWAP + MIX], true), light = plant([SWAP - 1, SWAP + MIX - 1, END - 18, END], false), cast = dressed(new THREE.MeshDepthMaterial({ map: leaf, alphaTest: 0.5, side: THREE.DoubleSide }), [-2, -1, SHADE - 7, SHADE]), stony = (span: [number, number, number, number]) => dressed(new THREE.MeshStandardMaterial({ color: C(0.185, 0.15, 0.112), vertexColors: true, roughness: 0.9 }), span, true), rock = stony([-2, -1, 20, 26]), rockFar = stony([18, 24, RIM - 16, RIM]);
     for (const kind of LOW) {
-      const make = (far: boolean) => { let s = new Shape(); if (kind === 'stone') s = pebbles(random(31)); else shapes[kind](s, random(91), far); const o = new THREE.InstancedMesh(s.build(), kind === 'stone' ? rock : far ? light : close, far ? ROOM.far : ROOM.near); o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.count * 3), 3); o.count = 0; o.frustumCulled = false; o.receiveShadow = true; this.group.add(o); return o; };
-      const n = (this.near[kind] = make(false)); if (kind === 'stone') continue; this.far[kind] = make(true); n.castShadow = kind === 'tall' || kind === 'hard' || kind === 'tail'; /* the shade of the lowest is painted: under a bed it can't be told from the leaves' own */ n.customDepthMaterial = cast; let all = 0; n.onBeforeShadow = () => { all = n.count; n.count = this.shade[kind]; }; n.onAfterShadow = () => { n.count = all; }; // only the nearest squares cast shadows: they come first
+      const make = (far: boolean) => { let s = new Shape(); if (kind === 'stone') s = pebbles(random(31), far ? 2 : 7); else shapes[kind](s, random(91), far); const o = new THREE.InstancedMesh(s.build(), kind === 'stone' ? (far ? rockFar : rock) : far ? light : close, far ? ROOM.far : ROOM.near); o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.count * 3), 3); o.count = 0; o.frustumCulled = false; o.receiveShadow = true; this.group.add(o); return o; };
+      const n = (this.near[kind] = make(false)); this.far[kind] = make(true); if (kind === 'stone') continue; n.castShadow = kind === 'tall' || kind === 'hard' || kind === 'tail'; /* the shade of the lowest is painted: under a bed it can't be told from the leaves' own */ n.customDepthMaterial = cast; let all = 0; n.onBeforeShadow = () => { all = n.count; n.count = this.shade[kind]; }; n.onAfterShadow = () => { n.count = all; }; // only the nearest squares cast shadows: they come first
     }
     shared.bedTop.value = this.above(leaf, renderer);
   }
@@ -121,13 +123,13 @@ export class Low {
   /** Gathers what the camera sees again when it has moved or turned a little. Squares just outside the picture come too, so nothing is missing before the next time. */
   update(eye: THREE.Vector3, facing: THREE.Vector3, view: THREE.Frustum) {
     shared.eyeAt.value.copy(eye); if (this.last.distanceTo(eye) < STEP && this.faced.distanceTo(facing) < TURN) return; this.last.copy(eye); this.faced.copy(facing);
-    const reach = END + STEP + 8, ball = new THREE.Sphere(new V3(), SPARE), list: { cell: Cell; d: number }[] = []; for (const o of [...Object.values(this.near), ...Object.values(this.far)]) o.count = 0; for (const kind of LOW) this.shade[kind] = 0;
+    const reach = RIM + STEP + 8, ball = new THREE.Sphere(new V3(), SPARE), list: { cell: Cell; d: number }[] = []; for (const o of [...Object.values(this.near), ...Object.values(this.far)]) o.count = 0; for (const kind of LOW) this.shade[kind] = 0;
     if (eye.y < reach + 4) for (let i = floor((eye.x - reach) / CELL); i <= floor((eye.x + reach) / CELL); i++) for (let j = floor((eye.z - reach) / CELL); j <= floor((eye.z + reach) / CELL); j++) {
       const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL; if (!within(x, z) && !within(x - CELL, z) && !within(x + CELL, z)) continue; if (hypot(x - eye.x, z - eye.z) > reach) continue; const cell = this.cell(i, j), d = cell.at.distanceTo(eye); ball.center.copy(cell.at); if (d < reach && view.intersectsSphere(ball)) list.push({ cell, d });
     }
     list.sort((a, b) => a.d - b.d); const half = CELL * 0.71 + STEP + 0.6;
-    for (const { cell, d } of list) for (const kind of LOW) for (const [o, on] of [[this.near[kind], d < (kind === 'stone' ? 40 : SWAP + MIX) + half], [this.far[kind], d > SWAP - 1 - half]] as const) {
-      const all = cell.c[kind].length / 3, n = kind === 'stone' ? all : Math.ceil(all * min(left(eye.y - cell.at.y - STEP) + 0.12, o === this.far[kind] ? 0.8 /* thinner far off: the ground there wears the same bed */ : 1)); if (!on || !o || !n || o.count + n > o.instanceMatrix.count) continue; (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
+    for (const { cell, d } of list) for (const kind of LOW) for (const [o, on] of [[this.near[kind], d < (kind === 'stone' ? 26 : SWAP + MIX) + half], [this.far[kind], d > (kind === 'stone' ? 18 : SWAP - 1) - half && d < (kind === 'stone' || kind === 'tail' ? RIM : END) + half]] as const) {
+      const all = cell.c[kind].length / 3, n = kind === 'stone' || kind === 'tail' ? all : Math.ceil(all * min(left(eye.y - cell.at.y - STEP) + 0.12, o === this.far[kind] ? 0.7 /* thinner far off: the ground there wears the same bed */ : 1)); if (!on || !o || !n || o.count + n > o.instanceMatrix.count) continue; (o.instanceMatrix.array as Float32Array).set(n < all ? cell.m[kind].subarray(0, n * 16) : cell.m[kind], o.count * 16); (o.instanceColor!.array as Float32Array).set(n < all ? cell.c[kind].subarray(0, n * 3) : cell.c[kind], o.count * 3); o.count += n; if (o === this.near[kind] && d < SHADE + half) this.shade[kind] = o.count;
     }
     for (const o of [...Object.values(this.near), ...Object.values(this.far)]) { o.visible = o.count > 0; for (const a of [o.instanceMatrix, o.instanceColor!]) { a.clearUpdateRanges(); a.addUpdateRange(0, o.count * a.itemSize); a.needsUpdate = true; } }
   }
