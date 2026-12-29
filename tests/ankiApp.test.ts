@@ -1,13 +1,9 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { REVIEWS_IN_ANKI, ankiDayKey, ankiPollState, finishLectureToAnki, pollForAnkiReply } from '../src/anki';
-import { dueKeys } from '../src/learn/points';
-import { reviewCounts, reviewForecast } from '../src/plan/target';
+import { REVIEWS_IN_ANKI, ankiPollState, finishLectureToAnki, pollForAnkiReply } from '../src/anki';
 import { computeGame } from '../src/engine/game';
-import { estimateMastery } from '../src/engine/mastery';
 import { nextLessonStep } from '../src/learn/progress';
 import { markAnswer, paperPool } from '../src/engine/daily';
-import { nextItem } from '../src/engine/session';
 import { emptySnapshot, mergeSnapshots } from '../src/sync/merge';
 import { newCard } from '../src/engine/scheduler';
 import { __resetDbForTests, db } from '../src/db';
@@ -15,15 +11,13 @@ import { syncOnce } from '../src/sync/sync';
 import { MemoryRemote } from '../src/sync/remote';
 import type { Attempt, Item } from '../src/types';
 
-const DAY = 86_400_000;
-const cacheStatus = (value: unknown) => localStorage.setItem('ilo-anki-status-v1', JSON.stringify(value));
 const item = (id: string, moduleId = 'M'): Item => ({
   id, moduleId, iloIds: ['I'], type: 'mcq', level: 1, transfer: false, prompt: 'Question?', answer: 'Answer', options: ['A', 'B'], correctIndex: 0,
   cacheKey: id, status: 'active', seenCount: 1, card: { ...newCard(), due: new Date(0), stability: 3 }, source: { fileName: 'lecture.pdf' }, createdAt: 1,
 } as unknown as Item);
 const status = (at: number, days: Record<string, Record<string, number>>, due: Record<string, number>) => ({ v: 1 as const, at, ok: true, problem: null, days, due, lectures: {} });
 
-describe('Anki replaces ILO spaced reviews', () => {
+describe('Anki helper and status', () => {
   beforeEach(() => {
     const values = new Map<string, string>();
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
@@ -34,37 +28,6 @@ describe('Anki replaces ILO spaced reviews', () => {
     } });
   });
 
-  it('serves no scheduled review and does not forecast ILO reviews', async () => {
-    expect(REVIEWS_IN_ANKI).toBe(true);
-    expect(dueKeys([item('q')])).toEqual(new Set());
-    expect(reviewForecast([item('q')], Date.now())).toEqual([]);
-    await expect(nextItem({ review: true, record: { moduleId: 'M' }, served: [], retry: [] } as any)).resolves.toBeNull();
-    expect(computeGame([], [], Date.now()).quests.some((q) => q.id === 'review5')).toBe(false);
-  });
-
-  it('uses Anki due and today answers for the daily target', () => {
-    const now = new Date(2026, 11, 29, 12).getTime();
-    cacheStatus(status(now, { [ankiDayKey(now)]: { M: 7 } }, { M: 12 }));
-    expect(reviewCounts([item('q')], [], now, 'M')).toMatchObject({ dueNow: 12, dueMinutes: 5, reviewsToday: 7 });
-  });
-
-  it('never calls a day missed when Anki was last read during it, or only the status was updated since', () => {
-    const noon = (d: number) => new Date(2026, 11, d, 12).getTime();
-    const anki = { ...status(noon(28), { '2026-12-26': { M: 5 } }, {}), readAt: noon(27) };
-    const { streakInfo } = computeGame([], [], noon(28), [], [], [], anki);
-    expect(streakInfo.missedInARow).toBe(0);
-    expect(streakInfo.streak).toBe(1);
-  });
-  it('counts genuine Anki answers for streaks, and treats days after a stale snapshot as unknown', () => {
-    const now = new Date(2026, 11, 29, 12).getTime();
-    const lastKnown = new Date(2026, 11, 27, 12).getTime();
-    const file = status(lastKnown, { [ankiDayKey(lastKnown)]: { M: 3 } }, {});
-    const game = computeGame([], [], now, [], [], [], file);
-    expect(game.streak).toBe(1);
-    expect(game.streakInfo.days.find((d) => d.key === '2026-12-28')?.status).toBe('today');
-    expect(game.streakInfo.studiedToday).toBe(false);
-  });
-
   it('treats past inactive days as missed when no Anki status has ever arrived', () => {
     const now = new Date(2026, 11, 29, 12).getTime();
     const active = { id: 'a', itemId: 'q', moduleId: 'M', iloIds: ['I'], sessionId: 's', at: new Date(2026, 11, 27, 12).getTime(), confidence: 3, score: 1, response: 'A', firstExposure: true, transfer: true, level: 1, durationMs: 1, mark: { by: 'auto', score: 1, reasoning: '' } } as Attempt;
@@ -73,12 +36,11 @@ describe('Anki replaces ILO spaced reviews', () => {
     expect(game.streakInfo.days.find((d) => d.key === '2026-12-28')?.status).toBe('missed');
   });
 
-  it('starts the finish helper only once after an explicit finish click', () => {
+  it('does not start the finish helper while reviews are disabled', () => {
     const launch = vi.fn();
     finishLectureToAnki('L1', launch);
-    finishLectureToAnki('L1', launch);
-    expect(launch).toHaveBeenCalledTimes(1);
-    expect(launch).toHaveBeenCalledWith('finish', 'L1');
+    expect(REVIEWS_IN_ANKI).toBe(false);
+    expect(launch).not.toHaveBeenCalled();
   });
 
   it('polls every ten seconds until the clicked lecture is sent', async () => {
@@ -103,12 +65,6 @@ describe('Anki replaces ILO spaced reviews', () => {
     await vi.advanceTimersByTimeAsync(4 * 60_000);
     expect(ankiPollState('L1')).toMatchObject({ active: false, failed: true });
     vi.useRealTimers();
-  });
-
-  it('does not apply forgetting to ILO mastery', () => {
-    const q = item('q');
-    const attempt = { id: 'a', itemId: 'q', moduleId: 'M', iloIds: ['I'], sessionId: 's', at: Date.now() - 30 * DAY, confidence: 3, response: 'A', score: 1, firstExposure: true, transfer: true, level: 1, durationMs: 1, mark: { by: 'auto', score: 1, reasoning: '' } } as Attempt;
-    expect(estimateMastery([attempt], new Map([['q', q]])).retention).toBe(1);
   });
 
   it('keeps in-lesson wrong-answer retries and MCQ paper practice', () => {

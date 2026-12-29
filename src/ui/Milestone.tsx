@@ -4,9 +4,11 @@ import { earnedSince, milestones, seenOf, type Milestone, type Seen } from '../v
 import { useLive } from './common';
 import { stillOf } from './ValleyPick';
 import { Icon } from './Icon';
+import { VALLEY_SHOWN } from '../valley/shown';
 
 let seen: Seen | undefined;
 export async function startMilestones() {
+  if (!VALLEY_SHOWN) return;
   try { seen = seenOf(await loadValley()); } catch (e) { console.warn(e); }
 }
 
@@ -20,6 +22,10 @@ function Row({ m, progress }: { m: Milestone; progress: number }) {
 }
 
 export function MilestoneBar() {
+  return VALLEY_SHOWN ? <ShownMilestoneBar /> : null;
+}
+
+function ShownMilestoneBar() {
   const value = useLive(() => loadValley().catch(() => null));
   const [from] = useState(() => seen);
   const [earned, setEarned] = useState<string[]>([]);

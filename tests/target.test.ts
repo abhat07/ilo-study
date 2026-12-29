@@ -138,7 +138,7 @@ describe('due reviews first', () => {
       [a('old', yesterday), a('old', now - 3600e3), a('new', now - 7200e3), a('new', now - 3600e3)],
       now,
     );
-    expect(c).toMatchObject({ dueNow: 0, reviewsToday: 0, backlog: 0 }); // ILO review counts are disabled
+    expect(c).toMatchObject({ dueNow: 2, reviewsToday: 1, backlog: 2 }); // both fell due before today
   });
 });
 
@@ -149,7 +149,7 @@ describe('review forecast', () => {
   for (const now of [new Date('2026-11-30T09:00:00').getTime(), new Date('2026-10-23T09:00:00').getTime(), new Date('2026-03-27T23:30:00').getTime()]) {
     it('counts points newly due on each of the next 7 days, from ' + new Date(now).toDateString(), () => {
       const f = reviewForecast([item('today', at(now, 0, 8)), item('tmrw', at(now, 1, 0)), item('d3', at(now, 3, 23)), item('unseen', at(now, 2), 0)], now);
-      expect(f).toEqual([]); // Anki owns future due dates
+      expect(f).toEqual([1, 0, 1, 0, 0, 0, 0]);
     });
   }
 });

@@ -5,6 +5,7 @@ import { syncNow, syncSettings } from '../sync/sync';
 import { isDemo } from '../mode';
 import { useLive } from './common';
 import { Icon } from './Icon';
+import { VALLEY_SHOWN } from '../valley/shown';
 
 /** Settings card: clear all study progress, keep every upload, ILO, lecture, question and lesson. */
 export function StartAgain({ onBackup }: { onBackup: () => Promise<void> }) {
@@ -35,7 +36,7 @@ export function StartAgain({ onBackup }: { onBackup: () => Promise<void> }) {
       <h2><Icon name="repeat" /> Start again</h2>
       <p class="small">
         Clears everything you've answered: every answer, study session and dispute, each question's review schedule,
-        lesson progress (steps read, rings), mastery, XP, level, streak, badges and your valley. Finish lectures again and its animals come back.
+        lesson progress (steps read, rings), mastery, XP, level, streak and badges{VALLEY_SHOWN ? ' and your valley. Finish lectures again and its animals come back.' : '.'}
       </p>
       <p class="small muted">
         Keeps all your uploads{counts ? ` (${counts.files} files)` : ''}, ILOs, lectures, questions and lessons, and the

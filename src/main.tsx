@@ -17,7 +17,6 @@ import { Learn } from './ui/Learn';
 import { LectureEdit } from './ui/LectureEdit';
 import { LecturePage } from './ui/LecturePage';
 import { Essay } from './ui/Essay';
-import { ValleyPage } from './ui/ValleyPage';
 import { PlanPage } from './ui/PlanPage';
 import { checkTarget } from './plan/target';
 import { confetti, ModContext, themeFor, themeStyle, toast } from './ui/fun';
@@ -40,6 +39,7 @@ import { Sidebar } from './ui/Sidebar';
 import { AddModule } from './ui/HomeParts';
 import { Practice, PracticeList } from './ui/Practice';
 import { REVIEWS_IN_ANKI } from './anki';
+import { VALLEY_SHOWN } from './valley/shown';
 // on Home and not mid-typing (e.g. the Add module form)
 const safeToReload = () => isHomeRoute(location.hash) && !document.activeElement?.matches('input, textarea');
 
@@ -81,7 +81,7 @@ const sayNews = (news: string[]): void => {
   if (document.querySelector('.cortex-boot, #welcome')) return void setTimeout(() => sayNews(news), 500);
   news.forEach((m, i) => setTimeout(() => toast(m, Math.max(3200, m.length * 60)), 400 + i * 900));
 };
-addEventListener('valley-news', (e) => sayNews((e as CustomEvent<string[]>).detail ?? []));
+if (VALLEY_SHOWN) addEventListener('valley-news', (e) => sayNews((e as CustomEvent<string[]>).detail ?? []));
 // Daily target: check after changes (debounced); celebrate the moment it's hit.
 let targetTimer: ReturnType<typeof setTimeout> | undefined;
 onDataChange(() => { clearTimeout(targetTimer); targetTimer = setTimeout(() => void checkTarget().catch(console.warn), 3000); });
@@ -112,11 +112,16 @@ function Screen() {
   }, []);
   const parts = route.split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'settings') return <Settings />;
-  if (parts[0] === 'anki') return <AnkiReviews />;
+  if (parts[0] === 'anki') {
+    if (!REVIEWS_IN_ANKI) { location.replace('#/'); return null; }
+    return <AnkiReviews />;
+  }
   if (parts[0] === 'mcq' && parts[1]) return <Practice key={parts[1]} at={parts[1]} />;
   if (parts[0] === 'mcq' || parts[0] === 'quick') return <PracticeList />;
-  if (parts[0] === 'reef') { location.replace('#/valley'); return null; }
-  if (parts[0] === 'valley') return <ValleyPage openNext={parts[1] === 'next'} />;
+  if (parts[0] === 'reef' || parts[0] === 'valley') {
+    if (!VALLEY_SHOWN) { location.replace('#/'); return null; }
+    return <LazyValleyPage openNext={parts[1] === 'next'} />;
+  }
   if (parts[0] === 'plan') return <PlanPage />;
   if (parts[0] === 'progress') return <ProgressPage />;
   if (parts[0] === 'hub' && parts[1] === 'progress') { location.replace('#/progress'); return null; }
@@ -138,6 +143,12 @@ function Screen() {
     return <ModulePage key={id} moduleId={id} />;
   }
   return <Home />;
+}
+
+function LazyValleyPage(props: { openNext: boolean }) {
+  const [Page, setPage] = useState<null | typeof import('./ui/ValleyPage').ValleyPage>(null);
+  useEffect(() => { if (VALLEY_SHOWN) void import('./ui/ValleyPage').then((mod) => setPage(() => mod.ValleyPage)); }, []);
+  return Page ? <Page {...props} /> : null;
 }
 
 function AnkiReviews() { return <div class="wrap"><div class="card center"><h2>Reviews are in Anki</h2><p class="muted">Use Anki for spaced reviews. Lessons, MCQ practice and essays stay here.</p></div></div>; }

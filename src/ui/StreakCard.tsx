@@ -1,6 +1,7 @@
 import { chooseRestDay, type GameState } from '../engine/game';
 import { DAILY_GOAL, MAX_FREEZES, REPAIR_GOAL, TIERS, type DayInfo } from '../engine/streak';
 import { notifyChange } from '../db';
+import { VALLEY_SHOWN } from '../valley/shown';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -18,7 +19,7 @@ export function StreakCard({ game }: { game: GameState }) {
       <li><b>Streak freezes</b> ({si.freezes}/{MAX_FREEZES}): every 7 days of streak earns one. A missed day uses one automatically.</li>
       <li><b>Repair window:</b> miss a day with no freeze and you have 2 days to save the streak with a big day of {REPAIR_GOAL} answers.</li>
       <li><b>Streak boost:</b> +10% XP for each full week of streak (up to +50%), on days you reach your goal of {DAILY_GOAL}.{si.boostToday > 0 ? ` Today: +${Math.round(si.boostToday * 100)}%.` : ''}</li>
-      <li><b>Weather:</b> each missed day in a row brings cloud, then rain, then ash over the valley. One study day clears it.</li>
+      {VALLEY_SHOWN && <li><b>Weather:</b> each missed day in a row brings cloud, then rain, then ash over the valley. One study day clears it.</li>}
     </ul></details>
     <label class="field">Rest day (never breaks the streak; starts tomorrow)</label>
     <select value={String(si.restDay)} onChange={(e) => void setRest(Number(e.currentTarget.value))}><option value="-1">No rest day</option>{WEEKDAYS.map((d, i) => <option value={String(i)}>{d}</option>)}</select>

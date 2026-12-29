@@ -40,20 +40,25 @@ export function liveItems(section: LearnSection, items: Map<string, Item>): Item
 }
 
 const QUICK: Item['type'][] = ['cloze', 'mcq', 'multi', 'order'];
+/** Subtopics whose answered written question was replaced by a new version (learn/variants.ts), which only review asks. */
+const replacedGroups = (items: Map<string, Item>) =>
+  new Set([...items.values()].filter((i) => i.type === 'short' && i.seenCount > 0 && i.cacheKey.startsWith('variant|')).map(groupOf));
 
 /**
  * Fast pass: the same sections, asking only their quick questions. A subtopic with none keeps one written question, as
- * only subtopics you've answered come back in review. Depends only on the questions, so it is the same on every device.
+ * only subtopics you've answered come back in review: the one you've already answered, so a finished lecture stays finished, and
+ * none once that has been replaced by a new version (as in lessonSections). It uses synced data only, so every device agrees.
  * For reading progress only: never save what this returns, or the held-back questions would leave the lesson.
  */
 export function fastSections(sections: LearnSection[], items: Map<string, Item>): LearnSection[] {
   const step = (i: Item) => ((i.pointIndex ?? -1) >= 0 ? i.pointIndex! : Infinity);
   const plain = (i: Item) => i.type === 'short' && i.kind !== 'link';
+  const replaced = replacedGroups(items);
   return sections.map((s) => {
     const live = liveItems(s, items);
     const keep = new Set(live.filter((i) => QUICK.includes(i.type)).map((i) => i.id));
-    const covered = new Set(live.filter((i) => keep.has(i.id)).map(groupOf));
-    const byStep = [...live].sort((a, b) => Number(plain(b)) - Number(plain(a)) || (step(a) === step(b) ? 0 : step(a) - step(b)) || (a.id < b.id ? -1 : 1));
+    const covered = new Set([...replaced, ...live.filter((i) => keep.has(i.id)).map(groupOf)]);
+    const byStep = [...live].sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0) || Number(plain(b)) - Number(plain(a)) || (step(a) === step(b) ? 0 : step(a) - step(b)) || (a.id < b.id ? -1 : 1));
     for (const i of byStep) {
       const g = groupOf(i);
       // (a question not matched to a step yet isn't a subtopic: joinSubtopics gives it one)
@@ -75,7 +80,7 @@ export function fastSections(sections: LearnSection[], items: Map<string, Item>)
 export function lessonSections(sections: LearnSection[], items: Map<string, Item>, fast = false): LearnSection[] {
   if (fast) return fastSections(sections, items);
   const rank = (i: Item) => (i.seenCount > 0 ? 100 : 0) + (i.kind === 'link' ? 0 : 10) + i.level;
-  const replaced = new Set([...items.values()].filter((i) => i.type === 'short' && i.seenCount > 0 && i.cacheKey.startsWith('variant|')).map(groupOf));
+  const replaced = replacedGroups(items);
   return sections.map((s) => {
     const best = new Map<string, Item>(), written = liveItems(s, items).filter((i) => i.type === 'short' && groupOf(i));
     for (const i of written) {

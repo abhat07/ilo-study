@@ -47,15 +47,15 @@ describe('reviewing by point', () => {
     expect(calls).toBe(1);
   });
 
-  it('does not count a due point for ILO reviews when Anki is enabled', () => {
+  it('a due point is one review, and you get its least-answered question', () => {
     const due = { ...newCard(new Date(T0 - 30 * DAY)), state: 2, due: new Date(T0 - DAY), last_review: new Date(T0 - 10 * DAY), stability: 5 } as any;
     const qs = [
       item({ id: 'a', point: 'pt_a', seenCount: 3, card: due }),
       item({ id: 'b', point: 'pt_a', seenCount: 1, card: due }),
       item({ id: 'c', point: 'pt_a', seenCount: 0, card: due }),
     ];
-    expect(dueKeys(qs, new Date(T0)).size).toBe(0);
-    expect(reviewCounts(qs, [], T0).dueNow).toBe(0);
+    expect(dueKeys(qs, new Date(T0)).size).toBe(1);
+    expect(reviewCounts(qs, [], T0).dueNow).toBe(1);
     expect(selectNext(qs, { served: [], retry: [] }, {}, (i) => i.id, new Date(T0))?.id).toBe('c');
     // once one is asked this session, the point is done for the session
     expect(selectNext(qs, { served: ['c'], retry: [] }, {}, (i) => i.id, new Date(T0))).toBeNull();
@@ -142,7 +142,7 @@ describe('one schedule per lesson step', () => {
       item({ id: 'l', sectionId: 'S', pointIndex: 2, kind: 'link', seenCount: 0 }), // never answered: a new card
       item({ id: 'e', sectionId: 'S', pointIndex: -1, kind: 'link', seenCount: 1, card: due }), // end-of-section link: its own
     ];
-    expect([...dueKeys(qs, new Date(T0))]).toEqual([]);
+    expect([...dueKeys(qs, new Date(T0))].sort()).toEqual(['e', 'sg_S_0']);
     // steps 0-2 share a review, step 3 starts the next; a context question stored on step 4 joins steps 3-5
     expect(pointOf(item({ id: 'x', sectionId: 'S', pointIndex: 0 }))).toBe('sg_S_0');
     expect(pointOf(item({ id: 'y', sectionId: 'S', pointIndex: 3 }))).toBe('sg_S_1');

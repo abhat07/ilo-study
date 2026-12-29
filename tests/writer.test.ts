@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { syncOnce } from '../src/sync/sync';
 import { MemoryRemote } from '../src/sync/remote';
@@ -9,7 +9,7 @@ import { setBackend, type JsonCall } from '../src/ai/client';
 import { WRITER_KEY, addRun, describeRun, runsToday, type WriterReport } from '../src/learn/writer';
 import { claudeArgs, parseResult, StopRun } from '../scripts/claudeCode';
 import { RefusedError } from '../src/ai/client';
-import { run } from '../scripts/writer';
+import { run, setupJobs } from '../scripts/writer';
 import type { Chunk, Ilo, Module, SourceFile } from '../src/types';
 
 function use(f: IDBFactory) {
@@ -27,6 +27,8 @@ const chunk = (n: number, text: string): Chunk => ({
 const fake = (call: JsonCall) => mockRespond({ ...call, user: (call.prefix ? call.prefix + '\n\n' : '') + call.user });
 
 describe('write-ahead on a computer', () => {
+  beforeEach(() => { setupJobs.on = true; });
+
   it('writes the missing lesson with the given backend and syncs it to the other devices', async () => {
     const remote = new MemoryRemote();
     const phone = new IDBFactory();
@@ -48,7 +50,6 @@ describe('write-ahead on a computer', () => {
     expect(calls).toContain('lesson section');
     expect(r.predictions).toBe(1);
     expect(calls).toContain('prediction');
-    for (const p of ['core concepts', 'point groups', 'variant check']) expect(calls).not.toContain(p); // only ILO's own reviews used these
     expect(r.briefing).toBeUndefined(); // the briefing card is off screen, so the computer no longer writes it
 
     use(phone);
@@ -81,6 +82,26 @@ describe('write-ahead on a computer', () => {
     expect(runs.flatMap((x) => x.lines).some((l) => l.endsWith('…'))).toBe(false);
     expect(runs[0].lines.some((l) => l.startsWith('Wrote'))).toBe(false);
     expect(((await (await db()).get('kv', WRITER_KEY)) as WriterReport).sections).toBe(1);
+  });
+
+  it('leaves out the jobs the student dropped', async () => {
+    setupJobs.on = false;
+    const remote = new MemoryRemote();
+    use(new IDBFactory());
+    const d = await db();
+    await d.put('modules', mod);
+    await d.put('ilos', ilo);
+    await d.put('files', file);
+    await d.put('chunks', chunk(1, 'The polymerase chain reaction copies a chosen stretch of DNA many millions of times in a tube using repeated heating cycles.'));
+    await syncOnce(remote, 'phone');
+    use(new IDBFactory());
+    const asked: string[] = [];
+    const r = await run({ remote, device: 'Mac', backend: async (c) => { asked.push(c.purpose); return fake(c); }, log: () => {} });
+    expect(r.error).toBeUndefined();
+    expect(asked).toEqual(expect.arrayContaining(['question hints', 'essay question'])); // the kept jobs still run
+    expect([r.sections, r.predictions, r.simple, r.context, r.evidence, r.links, r.papers]).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    for (const p of ['lesson section', 'prediction']) expect(asked).not.toContain(p);
+    setBackend(null);
   });
 
   it('writes nothing for a module whose exam has come', async () => {

@@ -1,6 +1,6 @@
 import { isDemo } from './mode';
 
-export const REVIEWS_IN_ANKI = true;
+export const REVIEWS_IN_ANKI = false;
 export const ANKI_PATH = 'sync/anki.json';
 export const ANKI_STATUS_EVENT = 'anki-status-change';
 const POLL_INTERVAL = 10_000;
@@ -112,7 +112,7 @@ export function pollForAnkiReply(lectureId: string | undefined, clickedAt: numbe
   pollTimer = setTimeout(() => { void tick(); }, POLL_INTERVAL);
 }
 export function finishLectureToAnki(lectureId: string, launch = openHelper): void {
-  if (isDemo() || finishRequests.has(lectureId)) return;
+  if (!REVIEWS_IN_ANKI || isDemo() || finishRequests.has(lectureId)) return;
   finishRequests.add(lectureId);
   launch('finish', lectureId);
 }

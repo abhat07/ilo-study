@@ -29,6 +29,10 @@ export const EXAM_BATCH = 8;
 /** Batches per module each run. */
 const BATCHES = 4;
 const EXAM_OPTIONS = 5;
+/** One day's paper. With fewer unused than this, used-up lectures are tried again. */
+const PAPER = 20;
+/** Synced: a lecture little new could be written on, and how many learned steps it had then. */
+const DRY_PREFIX = 'writer:dry:';
 
 export interface ExamOut { prompt: string; options: string[]; right: number[]; why: string[]; data?: GenDataOut; step: number; passage_id: string; source_quote: string; explanation: string; transfer: boolean }
 
@@ -163,13 +167,18 @@ export async function writeExamStock(moduleId: string): Promise<number> {
   const steps = reachedSteps(sections, items), used = new Set(past.flatMap((x) => x.p.ids)), dry = new Set<string>(), opened = openedSections(sections);
   const had = items.filter((i) => i.status === 'exam'), before = had.length;
   const unused = () => had.filter((i) => !used.has(i.id) && steps.has(i.lectureId!) && opened.has(homeOf(i)!)).length;
+  const d = await db();
+  if (unused() >= PAPER) for (const l of lectures) if (steps.has(l.id) && ((await d.get('kv', DRY_PREFIX + l.id)) as { steps: number } | undefined)?.steps === steps.get(l.id)!.length) dry.add(l.id);
   const share = (l: Lecture) => had.filter((i) => i.lectureId === l.id).length / steps.get(l.id)!.length;
   for (let b = 0; b < BATCHES && unused() < EXAM_STOCK; b++) {
     const L = lectures.filter((l) => steps.has(l.id) && !dry.has(l.id)).sort((x, y) => share(x) - share(y) || x.number - y.number)[0];
     if (!L) break;
     const made = await writeBatch(L, steps.get(L.id)!, had.filter((i) => i.lectureId === L.id));
     had.push(...made);
-    if (made.length < 2) dry.add(L.id); // little new is left in it: not again this run
+    if (made.length < 2) { // little new is left in it: not again until more of it is learned
+      dry.add(L.id);
+      await d.put('kv', { at: Date.now(), upd: Date.now(), steps: steps.get(L.id)!.length }, DRY_PREFIX + L.id);
+    }
   }
   return had.length - before;
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { byModule, ensureModules } from '../db';
 import { loadGame } from '../engine/game';
 import { loadValley } from '../valley/state';
+import { VALLEY_SHOWN } from '../valley/shown';
 import { examDate } from '../plan/store';
 import { loadTarget } from '../plan/target';
 import { settings } from '../settings';
@@ -26,8 +27,7 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
     const attempts = (await Promise.all(modules.map((module) => byModule('attempts', module.id))))
       .flat()
       .filter((attempt) => attempt.at >= yesterday.getTime() && attempt.at < tomorrow.getTime() && !attempt.elaboration);
-    const valley = await loadValley(game);
-
+    const valley = VALLEY_SHOWN ? await loadValley(game) : undefined;
     return {
       target,
       game,
@@ -36,7 +36,7 @@ export function Welcome({ onDone, onLeave }: { onDone: () => void; onLeave?: () 
       yesterdayScore: attempts.length
         ? Math.round(attempts.reduce((sum, attempt) => sum + attempt.score, 0) / attempts.length * 100)
         : undefined,
-      valleyNote: valley.creatures ? `${valley.creatures} ${valley.creatures === 1 ? 'animal' : 'animals'} in your valley` : undefined,
+      ...(VALLEY_SHOWN && valley ? { valleyNote: valley.creatures ? `${valley.creatures} ${valley.creatures === 1 ? 'animal' : 'animals'} in your valley` : undefined } : {}),
     };
   });
 

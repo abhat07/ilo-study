@@ -7,6 +7,7 @@ import { db, ensureModules } from '../db';
 import { ingestFiles, mapModule, saveConfirmedIlos } from '../ingest/pipeline';
 import { buildLectures } from '../learn/lectures';
 import { isDemo } from '../mode';
+import { VALLEY_SHOWN } from '../valley/shown';
 import { GOT_PREFIX, LEC_PREFIX, type Rec, START_KEY } from '../valley/state';
 import { CLONING_SLIDES, DEMO_ILOS, DEMO_LECTURE_TITLES, DEMO_MODULE, GEL_SLIDES, PCR_PAGES, PCR_VTT, type DemoSlide } from './content';
 
@@ -233,7 +234,7 @@ export function seedDemoIfEmpty(progress: (m: string) => void): Promise<void> {
     seeding = (async () => {
       await ensureModules();
       const d = await db();
-      await seedValley();
+      if (VALLEY_SHOWN) await seedValley();
       if ((await d.getAll('files')).length) return;
       progress('Making sample lectures');
       await ingestFiles(DEMO_MODULE.id, await demoFiles(), progress);

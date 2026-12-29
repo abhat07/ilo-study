@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { setBackend } from '../src/ai/client';
 import { newCard } from '../src/engine/scheduler';
+import { syncOnce } from '../src/sync/sync';
+import { MemoryRemote } from '../src/sync/remote';
 import { examProblem, writeExamStock, type ExamOut } from '../src/learn/examStock';
 
 const PASSAGE = 'Taq polymerase adds a single adenine to the 3 prime end of each strand, which is why TA cloning works with its products.';
@@ -41,6 +43,31 @@ describe('exam questions for MCQ practice', () => {
     expect(made).toMatchObject([{ status: 'exam', type: 'multi', correctIndices: [0, 1], point: 'st_S_0', lectureId: 'L', seenCount: 0 }]);
     expect(asked[0]).toContain('step 2'); expect(asked[0]).not.toContain('step 3'); // only the subtopic you've answered
     expect(asked[1]).not.toMatch(/right|\[0,1\]/); // the checker never sees the key
+  });
+
+  it('leaves a used-up lecture alone while a full paper is left, until more of it is learned', async () => {
+    let d = await db();
+    const ask = vi.fn(async () => ({ questions: [] }));
+    for (let i = 0; i < 20; i++) await d.put('items', { id: 'x' + i, moduleId: 'M', lectureId: 'L', iloIds: ['I'], type: 'mcq', status: 'exam', seenCount: 0, point: 'st_S_0', cacheKey: 'exam|' + i, card: newCard(), options: [], prompt: 'x' + i } as any);
+    // a sync works out what's been seen from the answers
+    await d.put('attempts', { id: 'a', itemId: 'seen', moduleId: 'M', iloIds: ['I'], sessionId: 's', at: 1, confidence: 3, score: 1, response: 'x', firstExposure: true, transfer: false, level: 1, durationMs: 1, mark: { by: 'auto', score: 1, reasoning: '' } } as any);
+    setBackend(ask);
+    await writeExamStock('M');
+    const remote = new MemoryRemote();
+    await syncOnce(remote, 'Mac');
+    (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); // each run starts from an empty database and the synced copy
+    await syncOnce(remote, 'Mac');
+    await writeExamStock('M');
+    expect(ask).toHaveBeenCalledTimes(1); // the second run remembers
+    d = await db();
+    expect((await d.get('items', 'seen'))!.seenCount).toBe(1);
+    await d.put('sections', { ...(await d.get('sections', 'S'))!, readTo: 5 });
+    await d.put('items', { ...(await d.get('items', 'seen'))!, id: 'seen2', pointIndex: 4 });
+    await writeExamStock('M');
+    expect(ask).toHaveBeenCalledTimes(2);
+    await d.delete('items', 'x0'); // under a full paper: tried again
+    await writeExamStock('M');
+    expect(ask).toHaveBeenCalledTimes(3);
   });
 
   it("writes nothing on a lecture you haven't started, though review has touched its subtopic", async () => {

@@ -65,6 +65,14 @@ describe('fast pass', () => {
     expect(fast(items.filter((i) => i.id !== 'only'))).toContain('link');
   });
 
+  it('keeps the written question you have already answered, and asks none once a new version replaced it', () => {
+    const a = item({ id: 'a', type: 'short', pointIndex: 1, point: 'sg_x' }), b = item({ id: 'b', type: 'short', pointIndex: 2, point: 'sg_x', seenCount: 1 });
+    const fast = (list: Item[]) => fastSections([section(list.map((i) => i.id))], map(list))[0].itemIds;
+    expect(fast([a, { ...b, seenCount: 0 }])).toEqual(['a']);
+    expect(fast([a, b])).toEqual(['b']);
+    expect(fast([a, { ...b, cacheKey: 'variant|b' }])).toEqual([]);
+  });
+
   it('holds back an end-of-section written question, whether or not it has joined a subtopic', () => {
     const fast = (o: Partial<Item>) => fastSections([section(['quick', 'end'])], map([item({ id: 'quick', pointIndex: 0 }), item({ id: 'end', type: 'short', pointIndex: -1, ...o })]))[0].itemIds;
     expect(fast({})).toEqual(['quick']);

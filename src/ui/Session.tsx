@@ -22,6 +22,7 @@ import { Icon } from './Icon';
 import { Nudge, startMilestones } from './Milestone';
 import { nudgeFor, type Milestone } from '../valley/milestone';
 import { loadValley } from '../valley/state';
+import { VALLEY_SHOWN } from '../valley/shown';
 
 type Phase = 'loading' | 'question' | 'empty' | 'summary';
 
@@ -84,7 +85,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
         if (lec) setTitle(`Recap · ${lec.number ? 'L' + lec.number + ' ' : ''}${lec.title}`);
       }
       gameRef.current = await loadGame();
-      void startMilestones();
+      if (VALLEY_SHOWN) void startMilestones();
       startXp.current = gameRef.current.xp;
       // recap: only this lecture's questions you have already met
       const inCovered = await reviewable();
@@ -169,7 +170,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
     stopping.current = true;
     const ctx = ctxRef.current;
     if (!ctx || ctx.record.attemptIds.length === 0) return go(lectureId ? `/m/${moduleId}` : '/');
-    if (!nudgeAsked.current) {
+    if (VALLEY_SHOWN && !nudgeAsked.current) {
       try {
         const v = await loadValley(), o = { asked: false, answered: ctx.record.attemptIds.length };
         const m = nudgeFor(v, o) && nudgeFor(v, { ...o, left: await askable(ctx, 3) + (lastRef.current ? 0 : 1) }); // plus the one on screen, if it isn't answered yet

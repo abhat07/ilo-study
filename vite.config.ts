@@ -33,7 +33,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,mjs,wasm,webp}'],
         // The valley's 3D code, textures and models (about 20 MB) stay out of the install; they are kept the first time it opens.
         // `pictures` is the build's name for what the valley and the fact file share, three.js included: check dist/sw.js if either gains an import.
-        globIgnores: ['**/{scene,look,pictures,layout.worker}-*.js', '**/*-{colour,normal}-*.webp'],
+        globIgnores: ['**/{scene,look,pictures,layout.worker,ValleyPage}-*.js', '**/*.glb', '**/*.webp'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         // OCR engine and language data are fetched from jsDelivr on first OCR use; keep a copy for offline.
         clientsClaim: true, // the very first visit is kept for offline too, without needing a reload; new versions still apply only on Home (main.tsx)

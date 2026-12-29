@@ -35,6 +35,7 @@ import { Icon } from './Icon';
 import { Nudge, startMilestones } from './Milestone';
 import { nudgeFor, type Milestone } from '../valley/milestone';
 import { loadValley } from '../valley/state';
+import { VALLEY_SHOWN } from '../valley/shown';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
 import { simpleFor, simpleStep, splitTerms } from '../learn/simple';
 import { builtTo, canRebuild, rebuildStart } from '../learn/buildUp';
@@ -114,7 +115,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     started.current = true;
     // with "Let my computer write lessons" on, missing lessons wait for the computer instead of the API
     if (!settings.waitForComputer()) ensure(data.lecture);
-    void loadGame().then((g) => { gameRef.current = g; void startMilestones(); });
+    void loadGame().then((g) => { gameRef.current = g; if (VALLEY_SHOWN) void startMilestones(); });
   }, [data?.lecture?.id]);
 
   // end the study session when leaving
@@ -176,7 +177,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
       if (!sec) {
         setItem(null);
         setStep(null);
-        if (s?.done && finishClick) finishLectureToAnki(lectureId);
+        if (REVIEWS_IN_ANKI && s?.done && finishClick) finishLectureToAnki(lectureId);
         setMode(s?.done ? 'done' : 'waiting');
         return;
       }
@@ -290,7 +291,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const endLesson = async () => {
     if (stopping.current || nudge) return;
     stopping.current = true;
-    if (!nudgeAsked.current && (mode === 'step' || mode === 'quiz')) {
+    if (VALLEY_SHOWN && !nudgeAsked.current && (mode === 'step' || mode === 'quiz')) {
       try {
         const fresh = await loadAll(moduleId, lectureId);
         const left = fresh.sections.flatMap((s) => liveItems(s, fresh.items)).filter((i) => !fresh.latest.has(i.id)).length; // retries aren't counted, so it never promises too many

@@ -1,12 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import 'fake-indexeddb/auto';
+import { describe, expect, it, beforeEach } from 'vitest';
 import { homeSummary, reviewsLeft } from '../src/ui/neural/summary';
 
 const card = (short: string, due: number, fresh: number) => ({ m: { short }, due, fresh }) as never;
 
 import { targetStart, targetTasks } from '../src/ui/HomeParts';
 import { todayLine } from '../src/ui/Home';
+import { load } from '../src/ui/HomeParts';
+import { VALLEY_SHOWN } from '../src/valley/shown';
+import { __resetDbForTests, db } from '../src/db';
 
 describe('neural home numbers', () => {
+  beforeEach(() => __resetDbForTests());
+
+  it('does not load or write valley records while the valley is hidden', async () => {
+    expect(VALLEY_SHOWN).toBe(false);
+    expect((await load()).valley).toBeUndefined();
+    const keys = await (await db()).getAllKeys('kv');
+    expect(keys.some((key) => String(key).startsWith('valley:got:'))).toBe(false);
+  });
   it('sums today’s reviews and lectures and picks the first actionable module', () => {
     const result = homeSummary([card('AMB', 0, 0), card('GEN', 3, 2), card('BIO', 4, 1)]);
     expect(result.reviews).toBe(7);
@@ -25,7 +37,7 @@ describe('neural home numbers', () => {
       { id: 'a', name: 'A', short: 'A', reviewGoal: 2, toDo: 0, goal: 1, doneToday: 0, queue },
       { id: 'b', name: 'B', short: 'B', reviewGoal: 3, toDo: 3, goal: 1, doneToday: 0, queue },
     ] } as never;
-    expect(targetStart(target)?.path).toBe('/anki');
+    expect(targetStart(target)?.path).toBe('/m/b/review');
   });
 
   // the real day this was reported on: 1.45 AMB lectures and 0.95 of a Genetics one

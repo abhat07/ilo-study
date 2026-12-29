@@ -10,6 +10,7 @@
  */
 import type { Attempt, SessionRecord } from '../types';
 import { REVIEWS_IN_ANKI, ankiStatus } from '../anki';
+import { VALLEY_SHOWN } from '../valley/shown';
 import { db } from '../db';
 import { essayXp, loadTries } from './essay';
 import { CONF_PROB } from './mastery';
@@ -321,7 +322,7 @@ export async function chooseRestDay(day: number): Promise<void> {
 /** Messages for anything newly achieved between two game states. */
 export function achievements(before: GameState, after: GameState): string[] {
   const out: string[] = [];
-  if (after.level.level > before.level.level) out.push(`Level ${after.level.level}: <b>${after.level.title}</b>. It brings a reward in your valley`);
+  if (after.level.level > before.level.level) out.push(VALLEY_SHOWN ? `Level ${after.level.level}: <b>${after.level.title}</b>. It brings a reward in your valley` : `Level ${after.level.level}: <b>${after.level.title}</b>.`);
   const bs = before.streakInfo, as = after.streakInfo;
   if (bs.repair && !as.repair && after.streak > before.streak + 1) out.push(`Streak repaired: <b>${after.streak} days</b>`);
   if (as.tier.at > bs.tier.at) out.push(`Your streak reached <b>${as.tier.name}</b>`);

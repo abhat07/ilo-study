@@ -27,6 +27,14 @@ describe('weather', () => {
   });
 });
 
+describe('weather from reviews', () => {
+  const late = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `q${i}`, status: 'active', seenCount: 1, card: { due: new Date(NOW - DAY), last_review: new Date(NOW - 9 * DAY), stability: 1, reps: 1, state: 2 } })) as unknown as Item[];
+  it('more than 10, 30 and 60 overdue reviews bring cloud, rain and ash; the worse cause wins', () => {
+    expect([10, 11, 31, 61].map((n) => weatherFrom(late(n), 0, new Date(NOW)).level)).toEqual([0, 1, 2, 3]);
+    expect(weatherFrom(late(11), 2, new Date(NOW)).level).toBe(2);
+  });
+});
+
 describe('notices', () => {
   it('says nothing on an ordinary clear day', () => expect(noticesFor(state(), NOW)).toEqual([]));
   it('puts a streak you can save first, then the weather and what clears it', () => {

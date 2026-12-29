@@ -6,6 +6,7 @@ import { disputeEssay, submitEssay, writeEssay } from '../learn/essays';
 import { isDemo } from '../mode';
 import { syncNow } from '../sync/sync';
 import { animalFor, GOT_PREFIX, loadValley, savedRewards } from '../valley/state';
+import { VALLEY_SHOWN } from '../valley/shown';
 import type { Lecture } from '../types';
 import { DataView } from './DataView';
 import { Calc } from './Calc';
@@ -50,8 +51,8 @@ export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const [phase, setPhase] = useState<'loading' | 'write' | 'marking' | 'result'>('loading');
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
-  const [rewardNames, setRewardNames] = useState<string[]>([]);
   const [earnedXp, setEarnedXp] = useState(0);
+  const [rewardNames, setRewardNames] = useState<string[]>([]);
   const [practiceMode, setPracticeMode] = useState(false);
   const busy = useRef(false);
 
@@ -73,7 +74,7 @@ export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: st
     const draft = readDraft(draftKey(lectureId, n)), resumed = status === 'wait' && draft?.counts ? await loadQuestion(lectureId, n) : undefined;
     if (draft && resumed) { setQ(resumed); setAttempt(undefined); setCounts(true); setPracticeMode(false); setAnswers(draft.answers); setPhase('write'); return; }
     const tries = (await loadTries(lectureId)).filter((t) => t.counts).sort((a, b) => b.at - a.at), latest = tries[0];
-    if (latest) { setAttempt(latest); setEarnedXp(await xpOf(lectureId, latest.at)); setQ(await loadQuestion(lectureId, latest.n)); setAnswers(latest.answers); setRewardNames(await animalsFor(lectureId)); setPhase('result'); return; }
+    if (latest) { setAttempt(latest); setEarnedXp(await xpOf(lectureId, latest.at)); setQ(await loadQuestion(lectureId, latest.n)); setAnswers(latest.answers); if (VALLEY_SHOWN) setRewardNames(await animalsFor(lectureId)); setPhase('result'); return; }
     setPhase('write');
   };
   useEffect(() => { void refresh().catch((e) => { setError(e instanceof Error ? e.message : String(e)); setPhase('write'); }); }, [lectureId]);
@@ -85,12 +86,12 @@ export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: st
     try {
       if (answers.some((a) => !a.trim()) && !(await ask({ title: 'Some parts are empty', body: 'Mark the essay with these parts blank?', confirm: 'Mark my essay' }))) return;
       setPhase('marking'); setError('');
-      await loadValley();
+      if (VALLEY_SHOWN) await loadValley();
       const t = await submitEssay(q, answers, counts);
       setEarnedXp(await xpOf(lectureId, t.at));
-      try { await loadValley(); } catch (e) { console.warn(e); }
+      if (VALLEY_SHOWN) try { await loadValley(); } catch (e) { console.warn(e); }
       try { localStorage.removeItem(draftKey(lectureId, q.n, practiceMode)); } catch { /* submitted essay is already saved */ }
-      setRewardNames(await animalsFor(lectureId));
+      if (VALLEY_SHOWN) setRewardNames(await animalsFor(lectureId));
       notifyChange(); void syncNow('essay');
       setAttempt(t); setPhase('result');
     } catch (e) { setError(e instanceof AiUnavailableError ? e.message : e instanceof Error ? e.message : String(e)); setPhase('write'); }
@@ -99,7 +100,7 @@ export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: st
   const dispute = async () => {
     if (!q || !attempt || !reason.trim() || busy.current || attempt.upd !== attempt.at) return;
     busy.current = true; setPhase('marking'); setError('');
-    try { await loadValley(); const next = await disputeEssay(q, attempt, reason); try { await loadValley(); } catch (e) { console.warn(e); } setEarnedXp(await xpOf(lectureId, next.at)); setRewardNames(await animalsFor(lectureId)); notifyChange(); void syncNow('essay'); setAttempt(next); setReason(''); setPhase('result'); }
+    try { if (VALLEY_SHOWN) await loadValley(); const next = await disputeEssay(q, attempt, reason); if (VALLEY_SHOWN) try { await loadValley(); } catch (e) { console.warn(e); } setEarnedXp(await xpOf(lectureId, next.at)); if (VALLEY_SHOWN) setRewardNames(await animalsFor(lectureId)); notifyChange(); void syncNow('essay'); setAttempt(next); setReason(''); setPhase('result'); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); setPhase('result'); }
     finally { busy.current = false; }
   };
@@ -112,7 +113,7 @@ export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: st
       <h1>{q.title}</h1><p>{q.intro}</p>{q.data && <DataView d={q.data} />}
       {q.parts.map((p, i) => <section class="essay-part" key={i}><h2>({String.fromCharCode(97 + i)}) <span>{p.ask}</span></h2><div class="small muted">{p.weight}% · {words(answers[i] ?? '')} words</div><ShortInput value={answers[i] ?? ''} onChange={(v) => setAnswers((old) => old.map((x, j) => j === i ? v : x))} placeholder="Write your answer" /></section>)}
       {q.data && <Calc />}
-      <details class="small muted"><summary>How the essay works</summary><p>Below 40: 20 XP. Third: 50 XP. 2:2: 100 XP. 2:1: 100 XP and an animal. First: 150 XP and a rare animal. High first (80+): 200 XP, a rare animal and a second animal. Below 2:2 comes back with a new question.</p></details>
+      <details class="small muted"><summary>How the essay works</summary><p>{VALLEY_SHOWN ? 'Below 40: 20 XP. Third: 50 XP. 2:2: 100 XP. 2:1: 100 XP and an animal. First: 150 XP and a rare animal. High first (80+): 200 XP, a rare animal and a second animal. Below 2:2 comes back with a new question.' : 'Below 40: 20 XP. Third: 50 XP. 2:2: 100 XP. 2:1: 100 XP. First: 150 XP. High first (80+): 200 XP. Below 2:2 comes back with a new question.'}</p></details>
       {practiceMode && <p class="small muted">Practice: marked, but earns nothing</p>}
       <button class="btn primary big" disabled={!answers.some((a) => a.trim())} onClick={() => void submit()}>Mark my essay</button>
     </>}
@@ -121,7 +122,7 @@ export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: st
     {phase === 'result' && attempt && q && <>
       <h1>{gradeText(attempt.mark.pct)}</h1>
       <p class="essay-parts-score">{attempt.mark.parts.map((p, i) => <span key={i}>({String.fromCharCode(97 + i)}) {p.pct}%</span>)}</p>
-      <p class="small muted">{attempt.counts ? `Earned ${[`${earnedXp} XP`, ...rewardNames].join(' · ')}.` : 'Practice: marked, but earns nothing.'}{attempt.counts && attempt.best < ESSAY_PASS && ' It comes back as a daily retry with a new question.'}{attempt.best > attempt.mark.pct && ` Your reward keeps the earlier, better mark (${attempt.best}%).`}</p>
+      <p class="small muted">{attempt.counts ? `Earned ${[`${earnedXp} XP`, ...(VALLEY_SHOWN ? rewardNames : [])].join(' · ')}.` : 'Practice: marked, but earns nothing.'}{attempt.counts && attempt.best < ESSAY_PASS && ' It comes back as a daily retry with a new question.'}{attempt.best > attempt.mark.pct && ` Your reward keeps the earlier, better mark (${attempt.best}%).`}</p>
       <p>{attempt.mark.feedback}</p>
       <h2>For a first</h2>{attempt.mark.gaps.length ? <ul>{attempt.mark.gaps.map((g) => <li>{g}</li>)}</ul> : <p class="small muted">No further changes suggested.</p>}
       {q.parts.map((p, i) => <details class="essay-answer"><summary>({String.fromCharCode(97 + i)}) {p.ask}</summary><p><b>Your answer</b><br />{attempt.answers[i] || 'No answer'}</p><p>{attempt.mark.parts[i]?.comment}</p><ul>{attempt.mark.parts[i]?.points.map((point) => <li class={point.awarded ? '' : 'miss'}><span aria-hidden="true">{point.awarded ? '✓' : '×'}</span> {point.point} <span class="muted">{point.reasoning}</span></li>)}</ul><p><b>Model answer</b><br />{p.model}</p></details>)}

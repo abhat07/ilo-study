@@ -49,8 +49,7 @@ export function ComputerCard() {
         <span>Leave new lessons and review questions for my computer</span>
       </label>
       <p class="small muted">
-        Your Mac (or PC) writes them with Claude Code, paid by your Claude subscription instead of the API: it runs when you
-        log in and every 2 hours while it's on, or whenever you run <code>npm run write-ahead</code> in the project folder.
+        Your Mac (or PC) writes them with Claude Code, paid by your Claude subscription instead of the API: it runs once a day at 04:00 while it's on, or whenever you run <code>npm run write-ahead</code> in the project folder.
         A lecture it hasn't reached yet shows a "Write it now" button that uses the API. Marking and the helper always use the API.
         This switch is per device.
       </p>

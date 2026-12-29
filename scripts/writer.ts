@@ -1,6 +1,6 @@
 /**
  * One write-ahead run (started by scripts/write-ahead.mjs): pull the synced data into a throwaway database,
- * write every lesson, essay and practice question still missing with the app's own code (only the AI call goes to
+ * write the essays, practice and review questions still needed (and, with setupJobs, whole lessons) with the app's own code (only the AI call goes to
  * Claude Code instead of the API), and sync after each lecture so nothing is lost if the run is cut short.
  */
 import { REVIEWS_IN_ANKI } from '../src/anki';
@@ -36,6 +36,11 @@ import { examDate } from '../src/plan/store';
 import { writeExamStock } from '../src/learn/examStock';
 import { essaysToWrite, writeEssay } from '../src/learn/essays';
 
+/**
+ * Jobs the student dropped on 30 Dec 2026, as both modules are fully written: lessons, past-paper guides, predictions, simple
+ * lines, context questions, evidence cards, core concepts and links between modules. Turn on for a new module (tests do).
+ */
+export const setupJobs = { on: false };
 /** Older sections given context questions per run (spreads the subscription use over a few runs). */
 const CONTEXT_PER_RUN = 12;
 /** Lectures given evidence cards per run. */
@@ -98,23 +103,26 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   let simpleLeft = SIMPLE_PER_RUN;
   try {
     for (const mod of mods) {
-      // past papers: read once for the module's exam style guide (and which ILOs they examine)
-      for (const p of (await papersFor(mod.id)).filter((x) => !x.guide)) {
-        log(`${mod.name}: reading past paper ${p.title}…`);
-        await writeGuide(p);
-        report.papers!++;
-        await syncOnce(remote, device);
-      }
-      for (const L of (await buildLectures(mod.id)).filter((l) => l.iloIds.length)) {
-        const todo = (await sectionsToWrite(L)).length;
-        if (!todo) continue;
-        log(`${mod.name} · Lecture ${L.number}: writing ${todo} lesson section${todo === 1 ? '' : 's'}…`);
-        const error = await writeLecture(L, (id, why) => log(`${mod.name} · Lecture ${L.number}: ${id} not written: ${why}`));
-        const written = todo - (await sectionsToWrite(L)).length;
-        report.sections += written;
-        if (written) report.lectures++;
-        if (error) throw new Error(error);
-        await syncOnce(remote, device);
+      const lectures = await buildLectures(mod.id); // the jobs below read these
+      if (setupJobs.on) {
+        // past papers: read once for the module's exam style guide (and which ILOs they examine)
+        for (const p of (await papersFor(mod.id)).filter((x) => !x.guide)) {
+          log(`${mod.name}: reading past paper ${p.title}…`);
+          await writeGuide(p);
+          report.papers!++;
+          await syncOnce(remote, device);
+        }
+        for (const L of lectures.filter((l) => l.iloIds.length)) {
+          const todo = (await sectionsToWrite(L)).length;
+          if (!todo) continue;
+          log(`${mod.name} · Lecture ${L.number}: writing ${todo} lesson section${todo === 1 ? '' : 's'}…`);
+          const error = await writeLecture(L, (id, why) => log(`${mod.name} · Lecture ${L.number}: ${id} not written: ${why}`));
+          const written = todo - (await sectionsToWrite(L)).length;
+          report.sections += written;
+          if (written) report.lectures++;
+          if (error) throw new Error(error);
+          await syncOnce(remote, device);
+        }
       }
       // from every module, so that one module's new essays can't keep a missed one elsewhere waiting
       for (const { lecture, n } of essayBatch(await essaysToWrite(mods.map((m) => m.id)), essaysLeft)) {
@@ -129,53 +137,55 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       // MCQ practice: a small stock of unseen exam-style questions on what you've already learned
       const mcqs = await unlessDeclined(`MCQ practice questions for ${mod.name}`, () => writeExamStock(mod.id), 0);
       if (mcqs) { report.exam! += mcqs; await syncOnce(remote, device); }
-      // "predict before you learn" questions, for every lecture that has material and none yet
-      for (const L of (await byModule('lectures', mod.id)).filter((l) => l.iloIds.length)) {
-        if (await predictionFor(L.id)) continue;
-        if (await unlessDeclined(`predictions for ${mod.name} · Lecture ${L.number}`, () => writePrediction(L), false)) report.predictions!++;
+      if (setupJobs.on) {
+        // "predict before you learn" questions, for every lecture that has material and none yet
+        for (const L of (await byModule('lectures', mod.id)).filter((l) => l.iloIds.length)) {
+          if (await predictionFor(L.id)) continue;
+          if (await unlessDeclined(`predictions for ${mod.name} · Lecture ${L.number}`, () => writePrediction(L), false)) report.predictions!++;
+        }
+        // a plain-language line and key-term meanings for each lesson step, unfinished sections first
+        const lectureRows = (await buildLectures(mod.id)).filter((l) => l.iloIds.length);
+        const lectureOrder = new Map(lectureRows.map((l) => [l.id, l]));
+        const modSections = await byModule('sections', mod.id);
+        const currentIds = new Set(lectureRows.flatMap((l) => sectionsOf(l, modSections).map((s) => s.id)));
+        const needingSimple = [] as typeof modSections;
+        for (const s of modSections) if (currentIds.has(s.id) && needsSimple(s, await simpleFor(s))) needingSimple.push(s);
+        const simpleTodo = needingSimple.sort((a, b) => {
+          const x = lectureOrder.get(a.lectureId)!, y = lectureOrder.get(b.lectureId)!;
+          return Number(!!a.seenAt) - Number(!!b.seenAt) || x.number - y.number || a.order - b.order;
+        }).slice(0, simpleLeft);
+        simpleLeft -= simpleTodo.length;
+        let simpleWritten = 0;
+        for (const s of simpleTodo) {
+          const L = lectureOrder.get(s.lectureId)!;
+          log(`${mod.name} · Lecture ${L.number}: writing simple explanations for "${s.title}"…`);
+          if (await unlessDeclined(`simple explanations for ${s.title}`, () => writeSimple(s), false)) { report.simple!++; simpleWritten++; }
+        }
+        if (simpleWritten) await syncOnce(remote, device);
+        // lessons written before exam-style questions: add context questions (into the lesson if unstarted)
+        const old = (await byModule('sections', mod.id)).filter(needsContext).sort((a, b) => a.lectureId.localeCompare(b.lectureId) || a.order - b.order);
+        for (const s of old.slice(0, contextLeft)) {
+          log(`${mod.name}: context questions for "${s.title}"…`);
+          report.questions += await unlessDeclined(`context questions for "${s.title}"`, () => addContext(s), 0);
+          report.context!++;
+          contextLeft--;
+        }
+        if (old.length) await syncOnce(remote, device);
+        // evidence cards: the key experiments of each lecture with a written lesson
+        const lessoned = new Set((await byModule('sections', mod.id)).filter((s) => s.points.length).map((s) => s.lectureId));
+        let ev = 0;
+        for (const L of (await byModule('lectures', mod.id)).filter((l) => lessoned.has(l.id)).sort((a, b) => a.number - b.number)) {
+          if (evidenceLeft <= 0) break;
+          const n = await unlessDeclined(`evidence cards for ${mod.name} · Lecture ${L.number}`, () => writeEvidence(L), null);
+          if (n === null) continue;
+          log(`${mod.name} · Lecture ${L.number}: ${n} evidence card${n === 1 ? '' : 's'}`);
+          report.evidence! += n;
+          report.questions += n;
+          evidenceLeft--;
+          ev++;
+        }
+        if (ev) await syncOnce(remote, device);
       }
-      // a plain-language line and key-term meanings for each lesson step, unfinished sections first
-      const lectureRows = (await buildLectures(mod.id)).filter((l) => l.iloIds.length);
-      const lectureOrder = new Map(lectureRows.map((l) => [l.id, l]));
-      const modSections = await byModule('sections', mod.id);
-      const currentIds = new Set(lectureRows.flatMap((l) => sectionsOf(l, modSections).map((s) => s.id)));
-      const needingSimple = [] as typeof modSections;
-      for (const s of modSections) if (currentIds.has(s.id) && needsSimple(s, await simpleFor(s))) needingSimple.push(s);
-      const simpleTodo = needingSimple.sort((a, b) => {
-        const x = lectureOrder.get(a.lectureId)!, y = lectureOrder.get(b.lectureId)!;
-        return Number(!!a.seenAt) - Number(!!b.seenAt) || x.number - y.number || a.order - b.order;
-      }).slice(0, simpleLeft);
-      simpleLeft -= simpleTodo.length;
-      let simpleWritten = 0;
-      for (const s of simpleTodo) {
-        const L = lectureOrder.get(s.lectureId)!;
-        log(`${mod.name} · Lecture ${L.number}: writing simple explanations for "${s.title}"…`);
-        if (await unlessDeclined(`simple explanations for ${s.title}`, () => writeSimple(s), false)) { report.simple!++; simpleWritten++; }
-      }
-      if (simpleWritten) await syncOnce(remote, device);
-      // lessons written before exam-style questions: add context questions (into the lesson if unstarted)
-      const old = (await byModule('sections', mod.id)).filter(needsContext).sort((a, b) => a.lectureId.localeCompare(b.lectureId) || a.order - b.order);
-      for (const s of old.slice(0, contextLeft)) {
-        log(`${mod.name}: context questions for "${s.title}"…`);
-        report.questions += await unlessDeclined(`context questions for "${s.title}"`, () => addContext(s), 0);
-        report.context!++;
-        contextLeft--;
-      }
-      if (old.length) await syncOnce(remote, device);
-      // evidence cards: the key experiments of each lecture with a written lesson
-      const lessoned = new Set((await byModule('sections', mod.id)).filter((s) => s.points.length).map((s) => s.lectureId));
-      let ev = 0;
-      for (const L of (await byModule('lectures', mod.id)).filter((l) => lessoned.has(l.id)).sort((a, b) => a.number - b.number)) {
-        if (evidenceLeft <= 0) break;
-        const n = await unlessDeclined(`evidence cards for ${mod.name} · Lecture ${L.number}`, () => writeEvidence(L), null);
-        if (n === null) continue;
-        log(`${mod.name} · Lecture ${L.number}: ${n} evidence card${n === 1 ? '' : 's'}`);
-        report.evidence! += n;
-        report.questions += n;
-        evidenceLeft--;
-        ev++;
-      }
-      if (ev) await syncOnce(remote, device);
       // older questions that lean on the lecture's words or miss context: rewritten to stand alone, or retired
       let fixed = 0, batches = 0;
       for (; batches < 5; batches++) {
@@ -257,7 +267,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
           await syncOnce(remote, device);
         }
         // big essay-worthy ideas: reviewed more often, more and deeper extras
-        const cored = await unlessDeclined(`core concepts for ${mod.name}`, () => markCore(mod.id), 0);
+        const cored = setupJobs.on ? await unlessDeclined(`core concepts for ${mod.name}`, () => markCore(mod.id), 0) : 0;
         if (cored) {
           log(`${mod.name}: ${cored} question${cored === 1 ? '' : 's'} changed core-concept status`);
           await syncOnce(remote, device);
@@ -298,7 +308,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       }
     }
     // questions linking two modules (when there's enough new material)
-    for (let i = 0; i < mods.length; i++) for (let j = i + 1; j < mods.length; j++) {
+    if (setupJobs.on) for (let i = 0; i < mods.length; i++) for (let j = i + 1; j < mods.length; j++) {
       const n = await unlessDeclined(`links between ${mods[i].name} and ${mods[j].name}`, () => writeLinks(mods[i], mods[j]), 0);
       if (n) {
         log(`${mods[i].short} ↔ ${mods[j].short}: ${n} link question${n === 1 ? '' : 's'}`);

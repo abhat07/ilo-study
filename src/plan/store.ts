@@ -107,8 +107,8 @@ export async function setLearnBy(date: string): Promise<void> {
 
 interface FastRec { on: boolean; at: number }
 
-/** Fast pass is off for everyone and its switch hidden, whatever setting is stored or synced. Set to true to bring it back (tests do). */
-export const fastPassOffered = { on: false };
+/** Whether fast pass and its switch are offered. When false, it is off whatever setting is stored or synced. */
+export const fastPassOffered = { on: true };
 
 /** Fast pass: lessons ask only their quick questions; the written ones come back in review (learn/progress.ts fastSections). */
 export async function fastPass(): Promise<boolean> {

@@ -17,6 +17,7 @@ import { todaysPapers } from '../engine/daily';
 import { paperStatus } from './Practice';
 import { AnkiStatus } from './AnkiStatus';
 import { REVIEWS_IN_ANKI, openHelper } from '../anki';
+import { VALLEY_SHOWN } from '../valley/shown';
 
 /** Today's plan in one line, shared by Home and the welcome. */
 export function todayLine(target: Parameters<typeof targetStart>[0]): string {
@@ -48,9 +49,10 @@ export function Home() {
   const start = targetStart(target);
   const reviews = target?.modules ?? [];
   const exams = data?.cards.filter((card) => card.exam).map((card) => ({ label: card.m.short, date: card.exam })) ?? [];
-  const valleyNotice = data ? noticesFor(data.valley).find((notice) => notice.urgent) : undefined;
-  const waiting = data ? data.valley.pending.length + data.valley.choices.length : 0;
-  const coming = data ? nextRewards(data.valley, data.cards).slice(0, waiting ? 2 : 3) : [];
+  const valley = data?.valley;
+  const valleyNotice = VALLEY_SHOWN && valley ? noticesFor(valley).find((notice) => notice.urgent) : undefined;
+  const waiting = valley ? valley.pending.length + valley.choices.length : 0;
+  const coming = valley ? nextRewards(valley, data?.cards ?? []).slice(0, waiting ? 2 : 3) : [];
   const aiNeedsAttention = !!ai && ((ai.cap !== null && ai.spent >= ai.cap * .9) || (!ai.ready && ai.reason !== 'offline'));
   return <>
     <main class="home-page">
@@ -66,12 +68,12 @@ export function Home() {
         </section>
         <section><h2>Modules</h2>{data?.cards.map((card) => <a class="home-row" href={`#/m/${card.m.id}`} key={card.m.id}><i class="module-dot" style={themeStyle(themeFor({ short: card.m.short }))} /><span>{card.m.name}</span><span>{Math.round(card.mastery * 100)}%</span></a>)}<a class="phone-plan" href="#/add-module">Add a module</a></section>
       </div>
-      {data && <div class="home-columns home-rewards"><NewArrivals state={data.valley} onOpen={setOpenDino} /><ComingNext rewards={waiting ? [{ key: 'pending', what: 'A reward is ready to choose', need: 'Pick one of three', note: 'Ready', days: 0, minutes: 0, path: '#/valley' }, ...coming] : coming} onOpen={setOpenDino} /></div>}
+      {VALLEY_SHOWN && data && valley && <div class="home-columns home-rewards"><NewArrivals state={valley} onOpen={setOpenDino} /><ComingNext rewards={waiting ? [{ key: 'pending', what: 'A reward is ready to choose', need: 'Pick one of three', note: 'Ready', days: 0, minutes: 0, path: '#/valley' }, ...coming] : coming} onOpen={setOpenDino} /></div>}
       <p class="muted home-foot">{examDaysText(new Date(), exams)}</p>
       <p class="muted home-foot">{data?.stats.streak ?? 0} day streak · {data?.stats.todayXp ?? 0} of {DAILY_XP_GOAL.toLocaleString('en-GB')} XP</p>
       {valleyNotice ? <a class="muted home-foot" href="#/valley">{valleyNotice.short}</a> : aiNeedsAttention ? <a class="muted home-foot" href="#/settings">{ai?.reason === 'cap-reached' ? 'AI spending limit reached' : ai?.cap !== null && ai && ai.spent >= ai.cap * .9 ? 'AI spending limit nearly reached' : 'Check AI settings'}</a> : null}
       {(!online || update || sync.state === 'error') && <div class="home-status">{!online && <span>Offline</span>}{update && <button onClick={() => location.reload()}>New version: reload</button>}{sync.state === 'error' && <a href="#/settings" title={sync.error}>Sync needs attention</a>}</div>}
     </main>
-    {openDino && data && <DinoFile id={openDino} count={data.valley.owned.find((o) => o.animal.id === openDino)?.count ?? 0} onClose={() => setOpenDino(undefined)} />}
+    {VALLEY_SHOWN && openDino && data?.valley && <DinoFile id={openDino} count={data.valley.owned.find((o) => o.animal.id === openDino)?.count ?? 0} onClose={() => setOpenDino(undefined)} />}
   </>;
 }

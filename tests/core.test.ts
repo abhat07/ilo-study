@@ -133,10 +133,10 @@ describe('mastery', () => {
     const withTransfer = [...many, att({ transfer: true })];
     expect(estimateMastery(withTransfer, new Map()).value).toBeGreaterThan(0.8);
   });
-  it('does not decay with time since last success when Anki owns reviews', () => {
+  it('decays with time since last success', () => {
     const old = Array.from({ length: 6 }, () => att({ at: Date.now() - 60 * 86400000 }));
     const fresh = Array.from({ length: 6 }, () => att({}));
-    expect(estimateMastery(old, new Map()).value).toBe(estimateMastery(fresh, new Map()).value);
+    expect(estimateMastery(old, new Map()).value).toBeLessThan(estimateMastery(fresh, new Map()).value);
   });
   it('penalises confident errors', () => {
     const calibrated = [...Array.from({ length: 4 }, () => att({})), ...Array.from({ length: 2 }, () => att({ score: 0, confidence: 1 }))];

@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { capToExam, newCard } from '../src/engine/scheduler';
-import { askable, nextItem, reviewLeft, startSession } from '../src/engine/session';
+import { askable, nextItem, recordAttempt, reviewLeft, startSession } from '../src/engine/session';
 import { joinSubtopics, reviewable } from '../src/learn/points';
 import { daysToExam, learnUntil, parseDay, reviseShare } from '../src/plan/deadline';
 import { loadPlan } from '../src/plan/load';
@@ -149,16 +149,20 @@ describe('the exam is a hard deadline', () => {
     expect(await askable(ctx, 3)).toBe(0);
   });
 
-  it('does not serve a held-back ILO review when Anki owns reviews', async () => {
+  it('a held-back review stops at its part of the day', async () => {
     const d = await db();
     const past = new Date(Date.now() - 86_400_000);
     for (const id of ['x', 'y', 'z']) await d.put('items', item({ id, iloIds: [id], seenCount: 1, card: card(new Date(Date.now() - 9 * 86_400_000), past) }));
     const ctx = await startSession('M', () => true, true);
     ctx.limit = 2;
     const asked: string[] = [];
-    expect(await nextItem(ctx)).toBeNull();
-    expect(await askable(ctx, 3)).toBe(0);
-    expect(asked).toEqual([]);
+    for (let it = await nextItem(ctx); it; it = await nextItem(ctx)) {
+      if (!asked.length) expect(await askable(ctx, 3)).toBe(1); // three are due, two are today's part
+      asked.push(it.id);
+      await recordAttempt(ctx, it, 'r', 3, { by: 'ai', score: asked.length === 1 ? 0.2 : 1 }, 1);
+    }
+    expect(new Set(asked).size).toBe(2);
+    expect(asked).toHaveLength(3); // the miss is still asked again
     expect(await reviewLeft(ctx)).toBe(0);
   });
 
@@ -174,7 +178,7 @@ describe('the exam is a hard deadline', () => {
     expect([a, b]).toEqual([2, 1]); // 20 lectures assumed: over 10 days, then 20
   });
 
-  it('the plan does not count ILO due reviews, in lessons or outside them', async () => {
+  it('the plan counts the same due reviews as Home, in a part-done lecture and outside lessons too', async () => {
     const due = card(at('2026-12-01'), at('2026-12-02'));
     const d = await db();
     await d.put('modules', { id: 'M', short: 'M', name: 'M', createdAt: 1, iloStatus: 'confirmed' });
@@ -185,8 +189,8 @@ describe('the exam is a hard deadline', () => {
     await d.put('items', item({ id: 'new', sectionId: 'S', lectureId: 'M-L1', pointIndex: 5 }));
     await d.put('items', item({ id: 'extra', seenCount: 1, card: due }));
     await setExamDate('M', iso(20));
-    expect((await loadTarget())!.modules[0].dueNow).toBe(0);
-    expect((await loadPlan()).today.some((t) => t.due)).toBe(false);
+    expect((await loadTarget())!.modules[0].dueNow).toBe(2);
+    expect((await loadPlan()).today.find((t) => t.due)?.label).toBe('M recap: 2 questions due');
   });
 
   it('the day before the exam asks for every review left', () => {

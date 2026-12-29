@@ -3,6 +3,7 @@ import { ensureModules } from '../db';
 import { lectureOverview } from '../learn/overview';
 import { go, useLive } from './common';
 import { REVIEWS_IN_ANKI } from '../anki';
+import { VALLEY_SHOWN } from '../valley/shown';
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -26,7 +27,7 @@ export function CommandPalette() {
   const commands = useMemo(() => [
     { label: 'Home', path: '/' },
     { label: 'Plan', path: '/plan' },
-    { label: 'Valley', path: '/valley' },
+    ...(VALLEY_SHOWN ? [{ label: 'Valley', path: '/valley' }] : []),
     { label: 'Progress', path: '/progress' },
     { label: 'Settings', path: '/settings' },
     ...(rows ?? []),

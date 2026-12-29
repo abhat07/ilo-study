@@ -25,7 +25,7 @@ npm run dev                                             # local app; demo mode v
 - `src/papers/`: past papers (parse, store, guide)
 - `src/ingest/`: PDF/PPTX/VTT → passages, OCR, ILO detection, `pipeline.ts`
 - `src/sync/`: GitHub sync, `merge.ts` conflict merge
-- `src/valley/`: the 3D valley (`state.ts` rewards, `scene.ts` opens the 3D world, `seasons.ts`); models and Blender scripts in `art/valley/`; UI in `ui/Valley*.tsx`
+- `src/valley/`: the 3D valley, hidden since 30 Dec 2026 (`VALLEY_SHOWN` in `shown.ts`; gate anything valley on it) (`state.ts` rewards, `scene.ts` opens the 3D world, `seasons.ts`); models and Blender scripts in `art/valley/`; UI in `ui/Valley*.tsx`
 - `src/ui/`: one screen per file (`Home`, `Learn`, `Session`, `QuestionCard`, `ModulePage`, `PlanPage`, `Settings`, …). Shared: `common.tsx`, `Icon.tsx` (line icons), `EmptyState.tsx`, `Confirm.tsx`
 - `scripts/`: write-ahead lesson writer, run through `claude -p` on a Mac schedule
 - `tests/`: vitest, one file per area

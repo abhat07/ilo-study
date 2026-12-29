@@ -70,13 +70,13 @@ describe('lesson progress', () => {
     const latest2 = latestScores([at('a', 0, 1), at('b', 1, 2), at('c', 1, 3)]);
     expect(nextLessonItem({ section: s, items, latest: latest2, askedThisSitting: ['a', 'b', 'c'], reviewPool: [] })!.item.id).toBe('a');
   });
-  it('skips the spaced review pool when Anki owns reviews', () => {
+  it('slips in a spaced review every 4 questions', () => {
     const many = new Map([...'abcdef'].map((id, i) => [id, it2(id, { pointIndex: i })]));
     const s = sec('S2', [...'abcdef'], 1);
     const old = it2('old', { seenCount: 2 });
     const r = nextLessonItem({ section: s, items: many, latest: latestScores([]), askedThisSitting: ['a', 'b', 'c', 'd'], reviewPool: [old] });
-    expect(r!.review).toBe(false);
-    expect(r!.item.id).not.toBe('old');
+    expect(r!.review).toBe(true);
+    expect(r!.item.id).toBe('old');
   });
   it('reaches 100% only when every ILO section is done, then counts recap reviews', () => {
     const lec: Lecture = { id: 'L1', moduleId: 'M', number: 1, title: 'x', fileIds: [], iloIds: ['S1', 'S2'], updatedAt: 0 };

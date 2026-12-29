@@ -195,17 +195,17 @@ describe('valley weather and field notes', () => {
     source: { chunkId: 'c', fileName: 'f', locator: { kind: 'page', page: 1 }, quote: '', chunkHash: '' }, cacheKey: id, model: 'm', createdAt: 0,
     status: 'active', card: card(due), seenCount: seen, kind: 'point', pointIndex: 0, ...extra,
   });
-  it('does not use stored ILO review dates for valley weather', () => {
+  it('gets stormier as overdue reviews pile up (unseen questions don’t count)', () => {
     const now = new Date(2026, 11, 4);
     const past = new Date(2026, 11, 1), future = new Date(2026, 11, 9);
     const make = (n: number) => Array.from({ length: n }, (_, k) => it3('d' + k, 1, past));
-    expect(weatherFrom([...make(10), it3('new', 0, past), it3('later', 1, future)], 0, now)).toEqual({ due: 0, missed: 0, level: 0 });
-    expect(weatherFrom(make(11), 0, now).level).toBe(0);
-    expect(weatherFrom(make(31), 0, now).level).toBe(0);
-    expect(weatherFrom(make(61), 0, now).level).toBe(0);
+    expect(weatherFrom([...make(10), it3('new', 0, past), it3('later', 1, future)], 0, now)).toEqual({ due: 10, missed: 0, level: 0 });
+    expect(weatherFrom(make(11), 0, now).level).toBe(1);
+    expect(weatherFrom(make(31), 0, now).level).toBe(2);
+    expect(weatherFrom(make(61), 0, now).level).toBe(3);
     expect(weatherFrom(make(0), 1, now).level).toBe(1);
     expect(weatherFrom(make(0), 5, now).level).toBe(3);
-    expect(weatherFrom(make(31), 1, now).level).toBe(1);
+    expect(weatherFrom(make(31), 1, now).level).toBe(2);
   });
   it('leaves a field note for every 10 finished sections, remembering them', () => {
     const items: Item[] = [];

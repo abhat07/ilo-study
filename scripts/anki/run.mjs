@@ -7,8 +7,8 @@
  * Its records are in ~/Library/Application Support/ILO Anki (ledger.json, log).
  */
 import 'fake-indexeddb/auto';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { browserStorage, claudeCaller, parseAnkiUrl, repo, root, token } from '../nodeApp.mjs';
@@ -72,10 +72,5 @@ try {
 } finally {
   await runner.close();
   await server.close();
-}
-// after a click, the normal writer carries on in the background (it ends with a scheduled Anki run, which writes cards ahead)
-if (['finish', 'send', 'upload'].includes(mode)) {
-  const out = openSync(join(homedir(), 'Library/Logs/ilo-study-writer.log'), 'a');
-  spawn(process.execPath, [join(root, 'scripts/write-ahead.mjs')], { cwd: root, detached: true, stdio: ['ignore', out, out] }).unref();
 }
 process.exit(code);

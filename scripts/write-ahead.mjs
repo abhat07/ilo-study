@@ -10,7 +10,7 @@
  *    or in the ILO_SYNC_TOKEN environment variable (any computer)
  *  - optionally ~/.ilo-study-writer.json: { "repo": "owner/ilo-study-data", "claude": "/path/to/claude", "codeNotes": true }
  *    (codeNotes: also try one notepad note a run, on a local branch; see scripts/codeNotes.ts)
- * `npm run write-ahead:schedule` makes a Mac run it at login and every 6 hours (see scripts/schedule.mjs).
+ * `npm run write-ahead:schedule` makes a Mac run it daily at 04:00 (see scripts/schedule.mjs).
  */
 import 'fake-indexeddb/auto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -147,11 +147,6 @@ try {
   console.error(`[${stamp()}] Failed: ${e.message}`);
   code = 1;
 } finally {
-  // Anki is a separate job; its failure must never fail write-ahead.
-  try {
-    const anki = spawnSync(process.execPath, [join(root, 'scripts/anki/run.mjs'), 'scheduled'], { cwd: root, stdio: 'inherit', timeout: 90 * 60_000 });
-    if (anki.error || anki.status !== 0) log(`Anki job failed (write-ahead continues): ${anki.error?.message || anki.status}`);
-  } catch (e) { log(`Anki job failed (write-ahead continues): ${e.message}`); }
   await runner.close();
   await server.close();
 }

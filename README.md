@@ -46,7 +46,7 @@ Production build: `npm run build` creates static files in `dist/`. `npm run prev
 **https://abhat07.github.io/ilo-study/**
 
 Hosted on GitHub Pages. Every push to `main` runs the tests, builds, and redeploys
-(`.github/workflows/deploy.yml`). The slow valley walking tests are skipped there when no valley files have changed. On a phone, open the link and choose **Add to Home Screen** (iPhone: Share →
+(`.github/workflows/deploy.yml`). While the valley is hidden, the deploy skips its tests. On a phone, open the link and choose **Add to Home Screen** (iPhone: Share →
 Add to Home Screen; Android Chrome: ⋮ → Install app). After the first visit it opens offline.
 A new version waits until you are on Home before it reloads, so it never interrupts a question; elsewhere a
 **New version: reload** chip in the top bar applies it sooner. A half-typed answer is also kept if the page reloads,
@@ -189,7 +189,7 @@ without real material or an API key:
   (marked by key words from the model answer), put-in-order, and link questions within and across lectures. The
   pretend spend still counts towards the cap shown, so the cap can be seen working.
 * **Separate sandbox.** Demo data lives in its own database (`ilo-study-demo`). Your real modules, answers,
-  XP and streak are untouched, and sync is off. The demo's valley starts with seven animals and one landmark. A striped banner stays at the top. **Reset** clears only the
+  XP and streak are untouched, and sync is off. The demo's valley records remain in its separate database, but the valley is hidden. A striped banner stays at the top. **Reset** clears only the
   sandbox and rebuilds it; **Exit demo** returns to your real data.
 
 ## Lectures and lessons
@@ -241,7 +241,7 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
      (`src/engine/itemText.ts`). Generated data that couldn't be drawn is rejected with its question.
    * **Older lessons** (written before 5 Dec 2026) get about 4 context questions per section from the write-ahead
      computer (`src/learn/context.ts`, 12 sections per run, subscription not API): inside the lesson if you haven't
-     started the section, otherwise held back for Anki. So every outcome is tested in context, not only newer ones.
+     started the section, otherwise held back for review. So every outcome is tested in context, not only newer ones.
 3. **Link it back.** About every third step, where several steps come together, a question ties them up ("Explain
    how denaturation, annealing and extension together double the target each cycle", or put the steps so far in
    order). Lessons written before 7 Dec 2026 had one after every step: every 3rd stays, and the rest are held back.
@@ -249,27 +249,27 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    you've already read (into earlier sections too), with their slides; **Forward ▶** and **Return** bring you back.
    From a question, **◀ Back to the steps** opens the step it's about and keeps your half-typed answer; looking back
    before answering counts like using the helper (half evidence, comes back a little sooner). Before moving on, anything you got wrong
-   a little earlier (under 50%) comes back for one more try. These in-lesson retries stay available with Anki enabled.
+   a little earlier (under 50%) comes back for one more try.
 5. **End of section.** Link questions to earlier sections and the previous lecture (essay building blocks), then
    anything under 50% is asked once more. A section is complete when every step is read **and** every question it asks
    has scored 50% or had its one more try. The lecture's
    **progress ring** averages its sections.
-6. At **100%** the lecture is complete. Its cards are sent to Anki; the end-of-lecture essay remains available and
-   skippable. **Send to Anki** also lets you request cards for an unfinished lecture. Anki handles spaced reviews.
+6. At **100%** the lecture is complete. Its end-of-lecture essay remains available and skippable. When reviews are in Anki,
+   its cards can be sent there; otherwise reviews stay in ILO.
 
 **One written question per sub-topic** (`lessonSections` in `src/learn/progress.ts`). A lesson asks every quick question and
 calculation, but only one written question for each sub-topic (about 3 neighbouring steps): one you've already answered,
 else the most demanding that isn't a link-back. Once the one you answered has been replaced by a version with fresh data,
-the lesson asks no other, so a finished lecture stays finished. The others are held back from the lesson; Anki handles spaced reviews.
+the lesson asks no other, so a finished lecture stays finished. The others are held back from the lesson and can appear in review.
 
 **Written answers set the stored FSRS dates** (`scheduleHistory` in `src/learn/points.ts`). In a sub-topic with a written
 question, a right quick answer counts as "Fairly sure" at most, and is set aside once the first written answer comes in,
 or if a written answer was given the same day. A missed quick question always brings the sub-topic back sooner.
 
-**Fast pass** is switched off and hidden for now (`fastPassOffered` in `src/plan/store.ts`); a stored setting is ignored.
-When offered, it is an optional switch on the exam plan, shared by both modules and synced. Lessons keep fill-the-gap,
+**Fast pass** is an optional switch on the exam plan, shared by both modules and synced. Lessons keep fill-the-gap,
 multiple choice, select-all and put-in-order questions, while written and calculation questions are held back.
-If a sub-topic has no quick question, its lesson keeps one written question. Turning fast pass off restores the full lesson;
+If a sub-topic has no quick question, its lesson keeps one written question: the one you've already answered, if there is one, so a
+finished lecture stays finished. Turning fast pass off restores the full lesson;
 lectures finished in fast pass can reopen.
 
 **No repeated teaching** (`src/learn/repeats.ts`). Each section is written from the whole lecture, so neighbouring ILOs
@@ -287,7 +287,7 @@ Repeats between lectures are left alone: they are useful review.
 lesson header): reading time per step plus a time per question type (fill-the-gap 30 s, multiple choice 35 s,
 put-in-order 50 s, short answer 100 s, with an allowance for repeats). After 5 answers of a type, your own median
 time is used instead. Sections not written yet are counted like the lecture's written ones; in a lecture with
-none written yet, like the module's written sections at your pace (9 minutes each before any exist). Anki due counts appear on Home and in Settings.
+none written yet, like the module's written sections at your pace (9 minutes each before any exist). Review counts appear on Home and Plan.
 
 **Slides + the lecturer's words.** Each section is written from the whole lecture: its slides *and* the recording
 transcript, sent together (slides first, then the transcript; if a lecture is very long, both get an even share and
@@ -334,9 +334,18 @@ requests that come straight from a web page ("Disallowed CORS origin"), and this
 **Let my computer write lessons** (Settings, on by default; `npm run write-ahead`). Lessons and mixed-review
 questions can be written by Claude Code on your Mac or PC, paid by your Claude subscription instead of the API.
 `scripts/write-ahead.mjs` runs the app's own code in Node with a throwaway database: it pulls the synced copy,
-writes every lesson section still missing, predictions for any lecture
-without them, and writes a few more questions for any lecture with fewer than 2 you haven't seen (lesson ones count),
-then syncs after each lecture (`scripts/writer.ts`). Only the AI call changes (`setBackend` in
+writes what is needed next, and syncs as it goes (`scripts/writer.ts`). Each run does only this:
+
+* essays for the next two lectures of each module, and retries (up to 4);
+* MCQ paper questions, up to 40 unused per module; a lecture with little new left is skipped until you learn more of it, unless under
+  a day's paper (20) is left;
+* fresh-data versions of data questions you got right, a second question for lesson steps you missed, and a few more questions for a
+  lecture with fewer than 2 you haven't seen;
+* checks on new questions (answer key, marking points, wording, option lengths, repeats) and hints for them;
+* grouping questions into sub-topics.
+
+Lessons, past-paper guides, predictions, simple explanations, context questions, evidence cards, core-concept flags and links between
+modules are finished for both modules, so they are off (`setupJobs` in `scripts/writer.ts`). Turn them on for a new module. Only the AI call changes (`setBackend` in
 `src/ai/client.ts`): each one is a `claude -p` run with the same model (Haiku 5.5), effort, instructions and
 reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP servers and settings switched off
 (`scripts/claudeCode.ts`). The same checks then apply to what comes back. Its last report ("wrote 2 lectures,
@@ -357,7 +366,7 @@ Setup, once per computer:
    then paste the token. Elsewhere set `ILO_SYNC_TOKEN`. The sync repo defaults to `abhat07/ilo-study-data`;
    change it with `ILO_SYNC_REPO` or `~/.ilo-study-writer.json` (`{ "repo": "...", "claude": "/path/to/claude" }`).
 3. `npm ci`, then `npm run write-ahead` (optionally with module names: `npm run write-ahead -- AMB`).
-4. On a Mac, `npm run write-ahead:schedule` runs it at login and every 2 hours while the Mac is on (a launchd
+4. On a Mac, `npm run write-ahead:schedule` runs it daily at 04:00 while the Mac is on (a launchd
    agent; a run missed during sleep happens on wake). The log is `~/Library/Logs/ilo-study-writer.log`;
    `npm run write-ahead:schedule -- --off` stops it. Schedule it on one computer only.
 
@@ -396,7 +405,7 @@ Lecture Wrapped.
 (← → also work): sections, questions, answers, time and first-try accuracy; your toughest step; a mistake you later
 got right; your prediction against the answer; and how sure you felt against how right you were.
 
-**Lecture essays** (`src/engine/essay.ts`, `src/learn/essays.ts`, `ui/Essay.tsx`, `#/m/<module>/l/<lecture>/essay`). Each finished lecture has a 10–15 minute essay with weighted parts, often using a small dataset. The Mac writes questions ahead on the subscription, including for the next two lectures of each module, so one is waiting when you finish; marking uses Sonnet. Rewards: 20 XP below 40%, 50 for a Third, 100 for a 2:2, 100 and an animal for a 2:1, 150 and a rare animal for a First, 200 and two animals from 80%. Below 50% the essay comes back with a new question on the same ideas: one a day across the modules, picked at random and kept until answered. One essay a day leads Coming next on Home: the retry if there is one, else the earliest finished lecture without one. Only a first try or daily retry can earn XP and animals; practice is marked but earns nothing. A dispute can raise the reward, never lower it. Tries and questions sync as `essay:try:<lectureId>:<time>` and `essay:q:<lectureId>:<n>`; drafts stay in localStorage.
+**Lecture essays** (`src/engine/essay.ts`, `src/learn/essays.ts`, `ui/Essay.tsx`, `#/m/<module>/l/<lecture>/essay`). Each finished lecture has a 10–15 minute essay with weighted parts, often using a small dataset. The Mac writes questions ahead on the subscription, including for the next two lectures of each module, so one is waiting when you finish; marking uses Sonnet. Rewards: 20 XP below 40%, 50 for a Third, 100 for a 2:2, 100 for a 2:1, 150 for a First, 200 from 80%. Below 50% the essay comes back with a new question on the same ideas: one a day across the modules, picked at random and kept until answered. Only a first try or daily retry can earn XP; practice is marked but earns nothing. A dispute can raise the reward, never lower it. Tries and questions sync as `essay:try:<lectureId>:<time>` and `essay:q:<lectureId>:<n>`; drafts stay in localStorage.
 
 ## Essay building blocks
 
@@ -405,9 +414,9 @@ got right; your prediction against the answer; and how sure you felt against how
   becomes a card tagged "🔬 evidence to cite", asked one way or the other: "What did <experiment> show, and how was
   it done?" or "What experimental evidence supports <idea>?". Its quote is checked against the lecture. The Mac run
   then splits its marking points into one fact each and drops any the question doesn't ask for (`auditRubrics`).
-* **Not written while reviews are in Anki:** fresh-data versions of questions you got right, second questions for missed steps
+* **Review-only material:** fresh-data versions of questions you got right, second questions for missed steps
   (both `src/learn/variants.ts`), review groups (`groupPoints`), core-concept flags (`src/learn/core.ts`) and extra review questions.
-  Only ILO's own reviews used them, so the Mac run skips them (`REVIEWS_IN_ANKI` in `scripts/writer.ts`).
+  These are written ahead and used by ILO reviews while `REVIEWS_IN_ANKI` is false.
 * **Links between modules** (`src/learn/crosslinks.ts`): mark schemes reward synthesis across modules. The computer
   reads both modules' lesson outlines and writes up to 8 questions where they genuinely connect ("🔗 AMB ↔ GEN"),
   again when either module gains 3 more sections.
@@ -445,8 +454,7 @@ finishing every lecture of both modules by **5 Jan** (editable on the plan page;
 the days after it are free for review and essay practice. Lectures still left after that date spread over the days up to the exam's review days, and a module
 leaves the target on its exam day.
 
-* **Reviews are in Anki.** ILO does not serve or count spaced reviews. `/review`, `/study` and lecture recap links show a short notice. Lessons, in-lesson wrong-answer retries, MCQ practice, essays and papers stay in ILO. The `REVIEWS_IN_ANKI` code constant controls this behaviour; stored FSRS schedules and sync merge remain intact.
-* **Anki status and target.** Home and Settings show the last status update, due cards, today's answers and any problem, with a Refresh link to the Mac helper. Anki due cards and answers count towards the daily target; Anki answers count towards the study streak but earn no XP. A stale status never marks an unreported day missed. The plan forecast is empty because Anki owns future scheduling.
+* **Reviews are in ILO.** Spaced reviews use the stored FSRS schedules, and `/review`, `/study` and lecture recap links open ILO review sessions. Reviews count towards the daily target, streak and XP. Set `REVIEWS_IN_ANKI` in `src/anki.ts` to `true` to restore Anki reviews.
 * **The first exam first** (`deadline.ts`). While lessons are left, the module with the earlier exam leads each day and
   takes 60% of the day's lectures (more if it has more left), so it finishes some days before the other; the other then
   gets the whole day. The day itself is no longer than an even split. After the learn-by date the first exam's module does
@@ -458,21 +466,20 @@ leaves the target on its exam day.
 * **Time:** Home and Plan use the same estimate as the exam plan: what is left of
   your lectures, at your own pace. Home lists every lecture in today's goal with its own time
   ("up to 65%" when only part of one is needed; 90% or more counts as the whole lecture), and the line at the top adds up
-  exactly those rows and the Anki due count.
+  exactly those rows and the due review count.
 * **Size:** what's left (about 20 lectures per module until you tick "all lectures uploaded" on the upload page)
   spread evenly over the days to the deadline. It's fixed when you first open the app each day and worked out
   again tomorrow, so a missed or light day is caught up automatically. Ticking "all uploaded" updates today's
   goal straight away.
-* **Rewards:** +100 XP when hit, a short confetti burst and a notification (allow them on the card), a target streak, and
-  a new valley animal for 3, 7, 14 and 21 days in a row.
-* **Fast pass** (hidden for now): switching it on or off restarts today's lecture goal from the progress at that moment. The Anki due count stays separate.
+* **Rewards:** +100 XP when hit, a short confetti burst and a notification (allow them on the card), and a target streak.
+* **Fast pass:** switching it on or off restarts today's lecture goal from the progress at that moment. Due reviews stay separate.
 * Records: `target:day:<day>` (the day's starting point and goal) and `target:done:<day>` (hit), synced, and
   removed by "Start again".
 
 ### The Anki helper (`scripts/anki/`)
 
-`npm run anki:install` makes `~/Applications/ILO Anki.app`, which ILO's buttons open through an `ilo-anki://` link. It runs
-`scripts/anki/run.mjs` once and stops; the 6-hourly write-ahead job runs it too, as a backup. Each card tests one fact, with an answer of a
+`npm run anki:install` makes `~/Applications/ILO Anki.app`, which ILO can open through an `ilo-anki://` link when Anki reviews are enabled. It runs
+`scripts/anki/run.mjs` once and stops. The write-ahead job never runs Anki, and an Anki click never starts write-ahead. Each card tests one fact, with an answer of a
 few words (16 at most, but with the detail that makes it exact) and no marking points. A finished lecture's 30–60 cards go
 into **Year 2 exams** in Anki, starting at ILO's current memory of the questions they came from. Links between lectures arrive the day
 after both are finished. Once a day it rewrites up to 5 cards you keep missing; flag a card red to ask for a fix, orange to undo one.
@@ -483,9 +490,9 @@ deleted. `npm run anki -- undo` brings the old Year 2 cards back.
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
-Home shows the Anki status and lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Each module's MCQ paper has its own optional row in Today and does not change the target. It also shows the three latest valley arrivals and the three closest rewards; **See all** opens the full rewards list. Lesson tasks open the planned lecture; plan review tasks launch Anki. The sidebar links to MCQ practice, Plan, Progress, Valley, modules and Settings.
+Home shows the lecture estimate, one Start button, today’s tasks, module mastery, exam countdown, streak and XP. Each module's MCQ paper has its own optional row in Today and does not change the target. Lesson tasks open the planned lecture. The sidebar links to MCQ practice, Plan, Progress, modules and Settings.
 
-Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, yesterday’s score and the number of animals in your valley. The daily welcome date is stored on this device only. Reduced motion skips the title.
+Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, and yesterday’s score. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
 On phones (up to 768px), navigation moves to a safe-area bottom bar. Plan remains available from Home. Home reports offline status and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
 
@@ -522,7 +529,7 @@ their text on wide screens and stack on phones. Question tools appear only when 
 * The write-ahead run does the module with the nearest exam first.
 * A module with no exam date and no learn-by date still ahead is spread over 30 days. Set its exam date on the plan page.
 
-The exam plan's fast pass switch is hidden for now, and lessons are always full. When offered, it covers both modules and changes which questions lessons ask; held written and
+The exam plan's fast pass switch covers both modules and changes which questions lessons ask; held written and
 calculation questions come back in review. The setting syncs as `plan:fast:<time>`.
 
 Exam dates (AMB 12 Jan 2027, Genetics 14 Jan 2027 to start with; change them on the plan page, synced as
@@ -629,8 +636,7 @@ stop after its exam. The first day (26 December 2026) had one mixed paper.
   kinds left, 80% and above are filled from the herds. No XP.
 * **Review.** Answers are recorded when you finish. One on a subtopic with a written question never clears or delays its
   written review. It clears a due subtopic only when there is no written question; a miss or a blank brings it back sooner.
-  The app assumes you were fairly sure, so these answers are left out of calibration. They count for streaks, night animals and
-  season visitors, but not quests.
+  The app assumes you were fairly sure, so these answers are left out of calibration. They count for streaks, but not quests.
 
 ## Costs
 
@@ -639,7 +645,7 @@ stop after its exam. The first day (26 December 2026) had one mixed paper.
   the device, free.
 * The write-ahead computer's jobs (lessons, predictions, past-paper style guides, context questions for
   older lessons and lecture-essay writing) use your Claude subscription at no API cost. Essay marking uses Sonnet at an estimated 1.5–2p per essay.
-* No review questions are written: reviews are in Anki, and lessons and MCQ practice have their own.
+* ILO review questions are written ahead by the Mac; no review questions are generated on the spot.
 * Prompt caching (above). Matching passages to ILOs sends the ILO list as a
   cached prefix too.
 * Passages are only re-matched when the ILOs themselves change (added, removed or reworded); confirming the same
@@ -693,7 +699,7 @@ one. It is marked as the same question; needing the mistake shown to you counts 
 
 A module review runs until everything due today is done. Mixed sessions aim for **15 minutes or 24 questions**. Both then show a summary: answered, % correct, mastery changes per
 ILO, over- and under-confidence split by question type, and the next review due.
-After each marked answer, a small bar shows progress to the next level or 500 XP animal; ending a session or lesson can offer one short nudge when it is within about three answers.
+XP and levels are worked out from marked answers. The milestone bar and end-of-session nudges are hidden with the valley.
 
 ### Colour choices and study screens
 
@@ -709,7 +715,7 @@ Reduced motion is respected. Confetti and XP remain on completion.
 ### Game layer (`engine/game.ts`)
 
 XP, levels (Nucleotide → Codon → Gene → … → Biosphere), a 20-question daily goal, 3 daily quests (+30 XP each),
-18 badges, day streaks and your valley (below). Everything is **derived from your stored answers**, so backups carry it and nothing
+18 badges and day streaks. Everything is **derived from your stored answers**, so backups carry it and nothing
 can drift. The rules reward good learning:
 
 * New questions earn more than repeats (10 vs 6, plus up to 10 for correctness). Due reviews still count.
@@ -720,9 +726,11 @@ can drift. The rules reward good learning:
 
 ### Your valley (`src/valley/`, `ui/ValleyPage.tsx`, `#/valley`)
 
-A Mesozoic valley in 3D that fills with animals as you study. The land is complete from the first day; you earn who
+**The valley is hidden** (`VALLEY_SHOWN` in `src/valley/shown.ts` is `false`, set on 30 Dec 2026). It does not open or run in the app, and its 3D files are not fetched or precached. To bring it back, set `VALLEY_SHOWN` to `true`; rewards are worked out from answers, so they catch up.
+
+When shown, the valley is a Mesozoic 3D scene that fills with animals as you study. The land is complete from the first day; you earn who
 lives in it. There are 30 kinds of animal so far, each with one true fact. Click one to follow it and read about it.
-Home shows recent arrivals and the closest rewards. **Next rewards** on this page lists every unsaved reward in order, with what earns it and an estimate of the work.
+When shown, Home shows recent arrivals and the closest rewards. **Next rewards** on this page lists every unsaved reward in order, with what earns it and an estimate of the work.
 Click a named animal in Home's reward lists, the week report or **Next rewards** to open its fact file, with a 3D model you can turn. The model needs a connection the first time you open each animal.
 
 * **Lectures.** Each lecture you finish brings an animal, and every third one of a module a rare kind while
@@ -815,8 +823,7 @@ following. 1 to 4 and the place buttons go to a place and face north again. Rock
 **Day and moonlight** (`sun.ts`) follow sunset and sunrise in London while the page is open. There
 are no buttons for light or for pausing. If the computer is set to reduce motion, the valley stays still.
 
-**Weather** (`extras.ts`, `weather.ts`). One missed day brings cloud, two in a row rain and three volcanic ash. Studying that day,
-here or in Anki, clears it. (With reviews in Anki, overdue ones no longer count.) Animals are never harmed or lost.
+**Weather** (`extras.ts`, `weather.ts`). One missed day brings cloud, two in a row rain and three volcanic ash. Studying that day clears it. Animals are never harmed or lost.
 
 **Seasons** (`seasons.ts`). Each event brings an animal if you reach your daily goal on enough days while it runs:
 
@@ -829,8 +836,7 @@ here or in Anki, clears it. (With reviews in Anki, overdue ones no longer count.
 **Field notes.** Every 10 lesson sections you finish leave a note under **Who lives here**: which topics, how many answers
 and how many right, and the hardest step.
 
-**Weekly report** (`report.ts`, on Progress): XP, answers and accuracy, lectures finished, the 7 days, the best day and who
-arrived in the valley since Monday.
+**Weekly report** (`report.ts`, on Progress): XP, answers and accuracy, lectures finished, the 7 days and the best day. The arrival count is hidden with the valley.
 
 **Streak rules** (`engine/streak.ts`, shown on Progress), worked out day by day from your answers:
 
@@ -840,7 +846,7 @@ arrived in the valley since Monday.
 * **Rest day:** choose one weekday that never breaks the streak (applies from the day after you choose).
 * **Boost:** +10% XP per full week of streak, up to +50%, on days you reach the daily goal.
 
-**Opening and offline.** The 3D code (`scene.ts` and what it loads) is a separate download, fetched only when the valley
+**Opening and offline.** When shown, the 3D code (`scene.ts` and what it loads) is a separate download, fetched only when the valley
 opens. The layout of the land and plants is worked out in background workers (`layout.worker.ts`) and remembered in a
 small database of its own (`valley-layout`), so later openings are quicker. After one visit the valley opens offline; a
 new release needs one more visit online. A browser without 3D shows the same animals as pictures.
