@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { lerp, smooth } from './motion';
 import { layered, leave, plants, random, spot, type Plant } from './world';
 import { dull, once } from './thrift';
-import { dip, bronze, FRESH as OLIVE, TURNED, within } from './bed';
+import { dip, bronze, FRESH as OLIVE, TURNED, within, YIELD } from './bed';
 
 const V3 = THREE.Vector3, { cos, sin, PI, max, min } = Math, WHITE = new THREE.Color(1, 1, 1), MOSS = new THREE.Color(0.55, 0.95, 0.3);
 /** Where each picture sits on the sheet: left, bottom, width, height. Its stalk is on the left. Same numbers as leaves.py. */
@@ -149,15 +149,22 @@ if (!PHYS.includes(LIT)) throw new Error('three.js changed its lighting code: le
 const SHINE = (through: number) => PHYS.replace(LIT, `reflectedLight.directDiffuse += ( irradiance + ${through.toFixed(2)} * saturate( .25 - dot( geometryNormal, directLight.direction ) ) * directLight.color ) * diffuseBRDF * ( 1.0 - F );`);
 export const wind = { value: 0 };
 /** Shared by everything that grows: light shines through leaves, tips move a little, and leaves keep their fullness when small. */
-export function leafy(m: THREE.MeshStandardMaterial, through: number) {
+export function leafy(m: THREE.MeshStandardMaterial, through: number, /** plants that bend away from animals */ gives?: Record<string, THREE.IUniform>) {
+  if (gives) m.defines = { ...m.defines, GIVES: '' };
   m.onBeforeCompile = (s) => {
-    s.uniforms.wind = wind;
-    s.vertexShader = `attribute float bend; uniform float wind;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.wind = wind; Object.assign(s.uniforms, gives);
+    s.vertexShader = `attribute float bend; uniform float wind;
+      #ifdef GIVES
+        uniform sampler2D press; uniform vec2 pressAt; varying float vShade;
+      #endif\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 stand = instanceMatrix[3].xyz; float gust = sin(wind * .55 + stand.x * .07 + stand.z * .05) * .5 + .6;
         transformed.xz += bend * .022 * gust * vec2(sin(wind * 1.7 + stand.x * 1.3 + position.y * 1.1 + position.x), cos(wind * 1.35 + stand.z * 1.7 + position.z)); transformed.y += bend * .012 * gust * sin(wind * 2.1 + position.x * 3. + stand.x);
+        #ifdef GIVES
+          ${YIELD}
+        #endif
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', SHINE(through)).replace('#include <shadowmap_pars_fragment>', once('vViewPosition.z > 40.')).replace('#include <lights_fragment_maps>', dull('true'))
+    s.fragmentShader = `#ifdef GIVES\nvarying float vShade;\n#endif\n${s.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef GIVES\ndiffuseColor.rgb *= 1. - .45 * vShade;\n#endif').replace('#include <lights_physical_pars_fragment>', SHINE(through)).replace('#include <shadowmap_pars_fragment>', once('vViewPosition.z > 40.')).replace('#include <lights_fragment_maps>', dull('true'))
       .replace('#include <alphatest_fragment>', `{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * 2048.; diffuseColor.a *= 1. + max(0., log2(max(px.x, px.y))) * .10; diffuseColor.a *= vMapUv.y < .25 ? smoothstep(.7, 3., vViewPosition.z) : 1.; /* conifer boughs thin out right at the lens, or a few needles fill the picture */ }\n#include <alphatest_fragment>`);
   }; return m;
 }
@@ -192,15 +199,15 @@ interface Block { cells: Cell[]; far: THREE.InstancedMesh[] }
 export class Flora {
   readonly group = new THREE.Group(); private cells: Cell[] = []; private blocks: Block[] = [];
   /** `relief` makes both materials; far plants get them without surface relief, which is too small to see there. `soft`: the ones worn while something changes. */
-  constructor(make: (relief: boolean, soft: boolean) => { leaf: THREE.MeshStandardMaterial; wood: THREE.MeshStandardMaterial }) {
-    const mats = { close: [make(true, false), make(true, true)], away: [make(false, false), make(false, true)] };
+  constructor(make: (relief: boolean, soft: boolean, gives?: boolean) => { leaf: THREE.MeshStandardMaterial; wood: THREE.MeshStandardMaterial }) {
+    const mats = { close: [make(true, false), make(true, true)], away: [make(false, false), make(false, true)], /* at River bend, where animals wade through them */ giving: [make(true, false, true), make(true, true, true)] };
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = v(0, 1, 0), sort = new Map<string, Plant[]>(), blocks = new Map<string, Cell[]>();
     for (const p of plants()) { const name = p.kind === 'conifer' ? (p.size < 0.45 ? 'young' : p.look < 0.38 ? 'monkey' : 'spire') : p.kind === 'log' && p.x < -150 ? 'rotten' : p.kind, kinds = name === 'snag' || name === 'log' || name === 'rotten' || name === 'young' ? 1 : 3, size = leave(p.x, p.z) < 0.5 ? CELL : CELL * 1.6, key = `${name},${Math.floor(p.look * 97) % kinds},${Math.floor(p.x / size)},${Math.floor(p.z / size)},${size}`; if (!sort.has(key)) sort.set(key, []); sort.get(key)!.push(p); }
     const made = new Map<string, { leaf?: THREE.BufferGeometry; wood?: THREE.BufferGeometry }>(), get = (name: string, k: string, far: boolean) => { const id = `${name}${k}${far}`; if (!made.has(id)) { const s = shapes[name](far, 11 + +k * 7); made.set(id, { leaf: s.leaf.idx.length ? s.leaf.build() : undefined, wood: s.wood.idx.length ? s.wood.build() : undefined }); } return made.get(id)!; };
     for (const [key, list] of sort) {
       const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell: Cell = { at, near: [], far: [], swap: name === 'fern' && within(at.x, at.z) > 0.5 ? 20 /* among the low plants there, the light shape will do sooner */ : SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, stage: NaN, soft: new THREE.InstancedBufferAttribute(new Float32Array(2), 2, false, list.length) /* one value for the whole patch */, distant: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45), tall: list[0].x < (name === 'treefern' ? -235 : -30) && ['monkey', 'spire', 'young', 'treefern'].includes(name) /* between forest and bend the tree ferns are too low to be in the way */ };
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
-        const [plain, soft] = mats[far ? 'away' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
+        const [plain, soft] = mats[far ? 'away' : ['fern', 'cycad', 'horsetail'].includes(name) && within(at.x, at.z) > 0 ? 'giving' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
         list.forEach((p, i) => { const low = p.kind === 'fern' || p.kind === 'cycad' || p.kind === 'horsetail' ? dip(p.x, p.z, spot(p.x, p.z)) : 0; mesh.setMatrixAt(i, m.compose(v(p.x, p.y - low, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; const dry = name === 'fern' ? sere(p) : 0, bed = name === 'fern' || name === 'cycad' || name === 'horsetail' ? within(p.x, p.z) : 0; mesh.setColorAt(i, part === 'leaf' ? toned(p, bed, l, C(l * (0.92 + w * 0.35) * (1 + 0.36 * dry), l * (1 - 0.12 * dry), l * (0.95 - w * 0.2) * (1 - 0.1 * dry))) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
         mesh.computeBoundingSphere(); (far ? cell.far : cell.near).push(mesh); this.group.add(mesh);
       } }

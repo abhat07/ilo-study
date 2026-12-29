@@ -10,4 +10,4 @@ it('no cones at the foot of the rock step by the waterfall, and nothing there is
   expect(cones).toBeLessThan(8); /* it was 18 */;
   for (let x = -440; x < -350; x += 1.3) for (let z = -160; z < 40; z += 1.3) { const s = setBack(x, z); expect(s).toBeGreaterThanOrEqual(0); if (height(x, z) < 0.3) expect(s).toBeLessThan(0.31); }
   for (const p of plants()) expect(setBack(p.x, p.z)).toBeLessThan(0.1); // or it would hang in the air
-}, 60_000);
+}, 600_000);

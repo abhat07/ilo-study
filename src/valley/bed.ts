@@ -19,14 +19,14 @@ export const bent = (x: number, z: number, by = 24) => [x * 0.8 + z * 0.6 + (lay
 export const damp = (x: number, z: number) => { const [a, b] = bent(x, z); return smooth(0.5, 0.68, layered(a * 0.06 + 40, b * 0.085)); };
 const way = (x: number, z: number) => min(toAnimals(x, z), toHerds(x, z));
 /** Metres the ground is drawn lower in a hollow. Never where animals tread: they stand on `height`, which doesn't know of it. */
-export function dip(x: number, z: number, s: Spot) { const here = within(x, z); if (!here) return 0; const k = here * smooth(0.3, 0.62, damp(x, z)) * smooth(6, 9, s.d); return k ? min(max(0, height(x, z, s) - WATER - 0.08) /* never below the river's surface, which reaches a little way under the bank */, 0.13 * k * smooth(0.6, 3, way(x, z))) : 0; }
+export function dip(x: number, z: number, s: Spot) { const here = within(x, z); if (!here) return 0; const k = here * smooth(0.3, 0.62, damp(x, z)) * smooth(6, 9, s.d); return k ? min(max(0, height(x, z, s) - WATER - 0.08) /* never below the river's surface, which reaches a little way under the bank */, 0.2 * k * smooth(0.6, 3, way(x, z))) : 0; }
 /** The parts at one place. */
 export function lying(x: number, z: number): number[] {
   const here = within(x, z); if (!here) return [0, 0.5, 0, 0, 0]; const s = spot(x, z), wet = damp(x, z), y = height(x, z, s) - dip(x, z, s); if (s.d < 0.2) return [0, 0.5, 0, y, 0];
-  const [bx, bz] = bent(x, z), rough = noise(x * 0.5 + 3, z * 0.5) - 0.5, inner = s.soft > 0.5, free = way(x, z), shore = inner ? smooth(1.2, 6.5, s.d + rough * 3 + (noise(x * 0.12, z * 0.12) - 0.5) * 5) : smooth(0.4, 2, s.d);
-  const drift = lerp(0.2 /* a few in the open mud too */, 1, max(smooth(0.23, 0.53, layered(bx * 0.075 + 15, bz * 0.075) + rough * 0.2 + (noise(x * 0.21, z * 0.21 + 30) - 0.5) * 0.14), smooth(0.36, 0.56, layered(x * 0.13, z * 0.13) /* where the tall ferns stand: the same drifts as in river.ts */ + rough * 0.1))), dry = 1 - smooth(0.3, 0.74, wet + rough * 0.5 + (noise(x * 0.19 + 50, z * 0.19) - 0.5) * 0.5), trail = lerp(0.86, 1, smooth(-0.6, 1.8, free + rough * 2));
+  const [bx, bz] = bent(x, z), rough = noise(x * 0.5 + 3, z * 0.5) - 0.5, inner = s.soft > 0.5, free = way(x, z), shore = inner ? smooth(1.2, 6.5, s.d + rough * 3 + (noise(x * 0.12, z * 0.12) - 0.5) * 5) : smooth(2.6, 4.6, s.d + rough * 1.5);
+  const drift = lerp(0.2 /* a few in the open mud too */, 1, max(smooth(0.23, 0.53, layered(bx * 0.075 + 15, bz * 0.075) + rough * 0.2 + (noise(x * 0.21, z * 0.21 + 30) - 0.5) * 0.14), smooth(0.36, 0.56, layered(x * 0.13, z * 0.13) /* where the tall ferns stand: the same drifts as in river.ts */ + rough * 0.1))), dry = 1 - smooth(0.3, 0.74, wet + rough * 0.5 + (noise(x * 0.19 + 50, z * 0.19) - 0.5) * 0.5), trail = lerp(0.6, 1, smooth(-2, 0, free + rough * 2.5)) /* thinner down the middle of a path, thick beside it */, tongue = lerp(0.16, 1, max(smooth(0.31, 0.41, layered(bx * 0.045 + 80, bz * 0.1 + 30) + rough * 0.12), smooth(5, 2, free + rough * 4) * 0.85)) /* old floods left mud in long streaks, but not where the animals go: they stand in plants */;
   const margin = max(smooth(0.12, 0.42, wet) * smooth(0.85, 0.5, wet), inner ? smooth(0.6, 1.6, s.d) * smooth(6, 3, s.d) * smooth(0.42, 0.6, noise(x * 0.14 + 20, z * 0.14)) : 0);
-  return [here * clamp(shore * drift * dry * trail + 0.45 * margin * dry, 0, 1), bronze(x, z), here * margin, y, here * smooth(0.5, 0.62, layered(bx * 0.11 + 70, bz * 0.11 + 8)) * lerp(0.25, 1, smooth(-0.5, 1.5, free))];
+  return [here * clamp(shore * drift * dry * trail * tongue + 0.45 * margin * dry, 0, 1), bronze(x, z), here * margin, y, here * smooth(0.5, 0.62, layered(bx * 0.11 + 70, bz * 0.11 + 8)) * lerp(0.25, 1, smooth(-0.5, 1.5, free))];
 }
 export function bedNumbers(): Float32Array { const { w, h, step } = BED, out = new Float32Array(w * h * PARTS); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.set(lying(BED.x + i * step, BED.z + j * step), (j * w + i) * PARTS); return out; }
 /** The parts between points, straight from the numbers: `lying` itself is too slow to ask for every plant. */
@@ -34,3 +34,10 @@ export function read(bed: Float32Array, x: number, z: number, out: number[] = []
   const { w, h, step } = BED, u = clamp((x - BED.x) / step, 0, w - 1.001), v = clamp((z - BED.z) / step, 0, h - 1.001), i = floor(u), j = floor(v), f = abs(u - i), g = abs(v - j), a = (j * w + i) * PARTS, b = a + w * PARTS;
   for (let k = 0; k < PARTS; k++) out[k] = lerp(lerp(bed[a + k], bed[a + PARTS + k], f), lerp(bed[b + k], bed[b + PARTS + k], f), g); return out;
 }
+
+/** Metres across that the picture of where animals press on the plants covers (`Press` in low.ts). */
+export const WIDE = 80;
+/** For a plant's shader, once `transformed` is worked out: it gives way to that picture. Wants `press`, `pressAt` and `vShade`. */
+export const YIELD = `{ float stiff = step(.87, uv.x) * step(uv.y, .21); /* a horsetail */ vec3 root = instanceMatrix[3].xyz; mat3 stands = mat3(instanceMatrix); vec3 at = stands * transformed; /* horsetails tip over whole; ferns give way leaf by leaf */ vec2 where = (root.xz + at.xz * (1. - stiff) - pressAt) / ${WIDE.toFixed(1)} + .5; vec4 weight = textureLod(press, where, 0.) * step(max(abs(where.x - .5), abs(where.y - .5)), .495); /* rg: which way the fronds are pushed, b: one over the height left free, a: shade */
+    float up = max(at.y, 0.), high = mix(up, .8, stiff), left = up / sqrt(1. + high * high * weight.b * weight.b), lean = length(weight.rg); vec2 to = weight.rg / max(1., lean); vec3 now = vec3(at.xz + to * ((up - left) * .8 + min(up, .5) * .45), at.y - up + left).xzy;
+    transformed += (now - at) * stands / dot(stands[0], stands[0]); vShade = min(1., weight.a); }`;
