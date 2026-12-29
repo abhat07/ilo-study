@@ -1,7 +1,7 @@
 // The plants: shapes built here from one sheet of leaf pictures (art/valley/scene/leaves.py), drawn many at a time, with lighter shapes further away.
 import * as THREE from 'three';
 import { lerp, smooth } from './motion';
-import { layered, leave, plants, random, spot, type Plant } from './world';
+import { layered, leave, plants, random, spot, toAnimals, toHerds, type Plant } from './world';
 import { dull, once } from './thrift';
 import { bronze, FRESH as OLIVE, TURNED, within, YIELD } from './bed';
 
@@ -206,8 +206,9 @@ export class Flora {
     const made = new Map<string, { leaf?: THREE.BufferGeometry; wood?: THREE.BufferGeometry }>(), get = (name: string, k: string, far: boolean) => { const id = `${name}${k}${far}`; if (!made.has(id)) { const s = shapes[name](far, 11 + +k * 7); made.set(id, { leaf: s.leaf.idx.length ? s.leaf.build() : undefined, wood: s.wood.idx.length ? s.wood.build() : undefined }); } return made.get(id)!; };
     for (const [key, list] of sort) {
       const [name, k] = key.split(','), at = list.reduce((a, p) => a.add(v(p.x, 0, p.z)), v(0, 0, 0)).divideScalar(list.length), cell: Cell = { at, near: [], far: [], swap: name === 'fern' && within(at.x, at.z) > 0.5 ? 20 /* among the low plants there, the light shape will do sooner */ : SWITCH[name], end: name === 'fern' || name === 'horsetail' ? 230 : 9999, stage: NaN, soft: new THREE.InstancedBufferAttribute(new Float32Array(2), 2, false, list.length) /* one value for the whole patch */, distant: false, small: name === 'fern' && leave(list[0].x, list[0].z) >= 0.5, mirrored: !['fern', 'cycad'].includes(name) && list.some((p) => spot(p.x, p.z).d < 45), tall: list[0].x < (name === 'treefern' ? -235 : -30) && ['monkey', 'spire', 'young', 'treefern'].includes(name) /* between forest and bend the tree ferns are too low to be in the way */ };
+      const trodden = ['fern', 'cycad', 'horsetail'].includes(name) && within(at.x, at.z) > 0 && list.some((p) => toHerds(p.x, p.z) < 2.5 || toAnimals(p.x, p.z) < 2.5); // only patches beside a trail need to bend
       for (const far of SWITCH[name] > 900 ? [false] : [false, true]) { const g = get(name, k, far); for (const part of ['leaf', 'wood'] as const) if (g[part]) {
-        const [plain, soft] = mats[far ? 'away' : ['fern', 'cycad', 'horsetail'].includes(name) && within(at.x, at.z) > 0 ? 'giving' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
+        const [plain, soft] = mats[far ? 'away' : trodden ? 'giving' : 'close'], mesh = new THREE.InstancedMesh(g[part]!, plain[part], list.length); mesh.userData = { plain: plain[part], soft: soft[part], shape: g[part] }; mesh.castShadow = mesh.receiveShadow = true;
         list.forEach((p, i) => { const y = (p.kind === 'fern' || p.kind === 'cycad' || p.kind === 'horsetail') && within(p.x, p.z) ? ground(p.x, p.z) : p.y; mesh.setMatrixAt(i, m.compose(v(p.x, y, p.z), q.setFromAxisAngle(up, p.turn), v(p.size, p.size * (p.kind === 'conifer' ? 0.9 + ((p.look * 31) % 1) * 0.2 : 1), p.size))); const l = 0.78 + ((p.look * 7) % 1) * 0.42, w = (p.look * 13) % 1 + (leave(p.x, p.z) > 0.5 ? (layered(p.x * 0.035 + 50, p.z * 0.05) - 0.42) * 2.6 : 0) /* on the new land, whole patches are yellower or bluer */; const dry = name === 'fern' ? sere(p) : 0, bed = name === 'fern' || name === 'cycad' || name === 'horsetail' ? within(p.x, p.z) : 0; mesh.setColorAt(i, part === 'leaf' ? toned(p, bed, l, C(l * (0.92 + w * 0.35) * (1 + 0.36 * dry), l * (1 - 0.12 * dry), l * (0.95 - w * 0.2) * (1 - 0.1 * dry))) : name === 'log' && p.x > 500 ? C(l * 1.9, l * 1.85, l * 1.75) /* bleached driftwood */ : C(l, l, l)); });
         mesh.computeBoundingSphere(); (far ? cell.far : cell.near).push(mesh); this.group.add(mesh);
       } }

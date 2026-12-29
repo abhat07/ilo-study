@@ -147,7 +147,7 @@ export const trodden = (age: number) => 1 - smooth(DOWN, RISEN, age);
 /** A picture from above of where animals press on the plants, drawn again for every frame from a list of footfalls, so it doesn't matter where the camera has been. */
 export class Press {
   /** Two, taking turns: the plants read the one drawn last time, 1/30 s ago. Reading the one just drawn made the graphics chip stop and wait for it, about 0.8 ms a frame. */
-  private targets = [0, 1].map(() => ({ t: new THREE.WebGLRenderTarget(PIXELS, PIXELS, { type: THREE.HalfFloatType, depthBuffer: false }), at: new THREE.Vector2() })); marks: Mark[] = []; private time = 0; private was = new WeakMap<object, boolean>(); private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(WIDE / 2, -WIDE / 2, WIDE / 2, -WIDE / 2, 0, 10); private quad: THREE.InstancedMesh; private how: THREE.InstancedBufferAttribute; private n = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
+  private targets = [0, 1].map(() => ({ t: new THREE.WebGLRenderTarget(PIXELS, PIXELS, { type: THREE.HalfFloatType, depthBuffer: false }), at: new THREE.Vector2() })); marks: Mark[] = []; private time = 0; private was = new WeakMap<object, boolean>(); private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(WIDE / 2, -WIDE / 2, WIDE / 2, -WIDE / 2, 0, 10); private quad: THREE.InstancedMesh; private how: THREE.InstancedBufferAttribute; private n = 0; private idle = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
   constructor() {
     const max = 1400, g = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2); this.how = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); g.setAttribute('how', this.how);
     const add = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor } as const;
@@ -174,6 +174,7 @@ export class Press {
         for (const t of (w as unknown as { feet?: Tread[] }).feet ?? []) this.put(t.ball[0], t.ball[2], t.yaw, sole * 0.5 + (t.swing ? 0.1 : 0.02), across * 0.5 + (t.swing ? 0.1 : 0.02), t.swing ? 1 : 0.4 /* fronds beside a planted foot lean, but still stand against it */, t.swing ? 8 + 12 * abs(2 * t.u - 1) /* lifted, but never so high that a frond can stand up through it */ : 20, 0.5 * share, 0); }
       for (const m of this.marks) if (!far(m.x, m.z)) { const k = trodden(this.time - m.at); this.put(m.x, m.z, m.yaw, m.long, m.wide, k, 16 * k, 0, 0.8); }
     }
+    this.idle = this.n ? 0 : this.idle + 1; if (this.idle > 2) return; // nothing treads here, and both pictures are blank
     this.quad.count = this.n; this.quad.instanceMatrix.needsUpdate = this.how.needsUpdate = true; this.cam.position.set(x, 5, z); this.cam.lookAt(x, 0, z);
     const auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, was = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(); renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(mine.t); renderer.clear(); renderer.render(this.scene, this.cam); renderer.setRenderTarget(null); renderer.setClearColor(was, alpha); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need;
   }
