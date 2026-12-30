@@ -13,7 +13,7 @@ import { styleGuide } from '../papers/store';
 import { db, kvGet, kvSet, sha256 } from '../db';
 import type { Attempt, Item, ItemType, MarkDetail, MarkPoint } from '../types';
 import { classOf, coveragePct } from './essay';
-import { aiStatus, callJSON } from '../ai/client';
+import { aiStatus, callJSON, type JsonCall } from '../ai/client';
 import { CHECK_SCHEMA, decided, DISPUTE_SCHEMA, disputeSystem, MARK_SCHEMA, MARK_SYSTEM, REVIEW_SCHEMA, REVIEW_SYSTEM, markUser, reviewUser, type DisputeOut, type MarkOut, type ReviewOut } from '../ai/prompts';
 
 export async function passageFor(it: Item): Promise<string> {
@@ -63,14 +63,14 @@ export async function markShortAI(it: Item, response: string, addOn?: AddOn, pre
  */
 export async function markShortFast(it: Item, response: string, addOn?: AddOn, prev?: PrevMark, onEarly?: (m: MarkDetail) => void): Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }> {
   // the same answer to the same question, e.g. retyped on a repeat, is marked once; an add-on never shares an entry with a plain mark
-  // v3: marks saved before each point had its own credit are not reused, nor are marks from before the question was edited
-  const key = `${addOn ? 'markadd' : 'mark'}:${it.id}:${(await sha256('v3' + response.trim().toLowerCase().replace(/\s+/g, ' ') + it.prompt + JSON.stringify(it.rubric) + JSON.stringify(prev ?? addOn?.mark ?? ''))).slice(0, 16)}`;
+  // v4: marks saved before replies were checked for missing points are not reused, nor are marks from before the question was edited
+  const key = `${addOn ? 'markadd' : 'mark'}:${it.id}:${(await sha256('v4' + response.trim().toLowerCase().replace(/\s+/g, ' ') + it.prompt + JSON.stringify(it.rubric) + JSON.stringify(prev ?? addOn?.mark ?? ''))).slice(0, 16)}`;
   const cached = await kvGet<MarkOut | null>(key, null);
   if (cached) return { mark: markFrom(cached) };
   let shown = false;
   const onText = onEarly && ((soFar: string) => {
     const e = shown ? null : earlyMark(soFar);
-    if (e) { shown = true; onEarly(markFrom(e)); }
+    if (e && wholeReply(e.points, it.rubric.length)) { shown = true; onEarly(markFrom(e)); }
   });
   const out = await markCall(it, response, addOn, prev, onText);
   if (out.confidence !== 'low') {
@@ -97,8 +97,22 @@ export function earlyMark(soFar: string): MarkOut | null {
 
 const base = async (it: Item, response: string) => markUser(questionText(it), it.rubric, it.answer, await passageFor(it), response, await iloText(it), await styleGuide(it.moduleId));
 
+/**
+ * A reply sometimes goes wrong inside a note (thinking aloud, a stray "</note>") and stops before the later points,
+ * which made a three-part question 1/1. Such a reply is never shown or saved: the marker is asked once more.
+ */
+export const wholeReply = (points: MarkOut['points'], expected: number) =>
+  points.length >= Math.max(1, expected) && !points.some((p) => /<\/?[a-z_]+>/i.test(p.line + p.note));
+export async function askWhole<T>(ask: () => Promise<T>, whole: (out: T) => boolean): Promise<T> {
+  for (let i = 0; i < 2; i++) {
+    const out = await ask();
+    if (whole(out)) return out;
+  }
+  throw new Error("The marker's reply was incomplete. Try again.");
+}
+
 async function markCall(it: Item, response: string, addOn?: AddOn, prev?: PrevMark, onText?: (soFar: string) => void, earlier?: MarkOut): Promise<MarkOut> {
-  return callJSON<MarkOut>({
+  const call: JsonCall = {
     purpose: earlier ? 'mark again (unsure)' : 'mark short answer',
     tier: earlier ? 'MARK' : 'BULK',
     system: MARK_SYSTEM,
@@ -111,7 +125,8 @@ async function markCall(it: Item, response: string, addOn?: AddOn, prev?: PrevMa
     expectedOutputTokens: 900,
     effort: 'low',
     onText,
-  });
+  };
+  return askWhole(() => callJSON<MarkOut>(call), (o) => wholeReply(o.points, it.rubric.length));
 }
 
 /** Marks got, the score and (3+ marks) the exam grade, all counted from the points. */

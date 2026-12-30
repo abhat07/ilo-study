@@ -169,6 +169,27 @@ describe('markFrom', () => {
   });
 });
 
+describe('a marker reply that goes wrong partway', () => {
+  const rubric = [1, 2, 3].map((n) => ({ point: `r${n}`, marks: 1 }));
+  const item = { id: 'whole', moduleId: 'M', type: 'short', prompt: 'Explain a, b and c.', options: [], answer: 'a b c', rubric, iloIds: [], source: { chunkId: 'none', quote: 'q' } } as any;
+  const three = out([point('full'), point('full'), point('full')]);
+  const broken = [out([point('full')]), out([{ ...point('full'), note: 'ok as is.</note>' }, point('full'), point('full')])];
+  afterEach(() => setBackend(undefined as any));
+  it('is asked again, never shown early, and never saved', async () => {
+    for (const [i, bad] of broken.entries()) {
+      const replies = [bad, three], early: number[] = [];
+      setBackend(async (c) => { const r = replies.shift()!; c.onText?.(JSON.stringify(r)); return r; });
+      const r = await markShortFast({ ...item, id: `whole${i}` }, 'a, b and c', undefined, undefined, (m) => early.push(m.marks!.of));
+      expect(r.mark.marks).toEqual({ got: 3, of: 3 });
+      expect(early).toEqual([3]);
+    }
+  });
+  it('fails rather than giving a mark if it happens twice', async () => {
+    setBackend(async () => broken[0]);
+    await expect(markShortFast({ ...item, id: 'whole9' }, 'a, b and c')).rejects.toThrow(/incomplete/);
+  });
+});
+
 describe('applyDispute', () => {
   it('raises contested credit only, leaves uncontested points alone and ignores a lowering contested decision', () => {
     const pts = [point('half'), point('full'), point('none')].map(({ asked, ...p }) => ({ ...p, awarded: p.credit === 'full' }));

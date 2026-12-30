@@ -9,7 +9,7 @@ import { callJSON, type JsonCall } from '../ai/client';
 import { decided, DISPUTE_SCHEMA, disputeSystem, POINT_SCHEMA, pointRules, type DisputeOut, type GenDataOut, type PointOut } from '../ai/prompts';
 import { DRAWING_WORDS, toData } from '../engine/generate';
 import { dataText } from '../engine/itemText';
-import { applyDispute, markFrom, shareOf } from '../engine/marking';
+import { askWhole, applyDispute, markFrom, shareOf, wholeReply } from '../engine/marking';
 import { essayRecs, ESSAY_PASS, hash, loadQuestion, loadTries, partPct, Q_PREFIX, TRY_PREFIX, weighted, type EssayMark, type EssayPart, type PartMark, type EssayQ, type EssayTry } from '../engine/essay';
 import { papersFor, styleGuide } from '../papers/store';
 import { moduleAims } from '../plan/store';
@@ -193,7 +193,7 @@ export function readMark(q: Pick<EssayQ, 'parts'>, answers: string[], out: Essay
 const essayText = (q: EssayQ, answers: string[]) => `QUESTION:\n${questionText(q)}\n\n` + q.parts.map((p, i) => `PART (${'abc'[i]}), ${p.weight}%\nMARK SCHEME:\n${p.points.map((x) => `- ${x}`).join('\n')}\nFOR A FIRST: ${p.first}\nMODEL ANSWER: ${p.model}\nSTUDENT ANSWER:\n<answer>\n${answers[i]?.trim() ?? ''}\n</answer>`).join('\n\n');
 
 export async function markEssay(q: EssayQ, answers: string[]): Promise<EssayMark> {
-  const out = await callJSON<EssayMarkOut>({
+  const out = await askWhole(() => callJSON<EssayMarkOut>({
     purpose: 'essay mark',
     tier: 'MARK',
     system: ESSAY_MARK_SYSTEM,
@@ -202,7 +202,7 @@ export async function markEssay(q: EssayQ, answers: string[]): Promise<EssayMark
     maxTokens: 8000,
     expectedOutputTokens: 1500,
     effort: 'medium',
-  });
+  }), (o) => o.parts.length === q.parts.length && o.parts.every((p, i) => wholeReply(p.points, q.parts[i].points.length)));
   return readMark(q, answers, out);
 }
 
