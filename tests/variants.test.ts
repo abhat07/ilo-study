@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { setBackend } from '../src/ai/client';
 import { foldRepeats } from '../src/learn/dedupe';
-import { writeSiblings, writeVariants } from '../src/learn/variants';
+import { writeMissing, writeSiblings, writeVariants } from '../src/learn/variants';
 import { newCard, review } from '../src/engine/scheduler';
 import type { Attempt, Item } from '../src/types';
 
@@ -119,5 +119,42 @@ describe('a second question for a missed step', () => {
     await d.put('attempts', att('one', Date.now() + 1000, 0.3));
     await writeSiblings('M');
     expect(calls).toBe(2);
+  });
+});
+
+describe('a written question for every subtopic', () => {
+  beforeEach(() => { (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests(); });
+  afterEach(() => setBackend(undefined as any));
+  const written = { ...fresh, type: 'short', prompt: 'Explain why copies double.', answer: 'Each strand is a template.', rubric: [{ point: 'both strands', marks: 1 }] };
+  const setup = async () => {
+    const d = await db();
+    const step = (k: number) => ({ text: `step ${k}`, quote: 'the number of copies doubles every cycle', chunkId: 'c1' });
+    await d.put('chunks', { id: 'c1', moduleId: 'M', text: PASSAGE } as any);
+    await d.put('lectures', { id: 'L', moduleId: 'M', number: 1, iloIds: ['O1'] } as any);
+    await d.put('sections', { id: 'S', moduleId: 'M', lectureId: 'L', iloId: 'O1', order: 0, points: [0, 1, 2, 3, 4].map(step), itemIds: ['quick', 'has'] } as any);
+    await d.put('items', item({ id: 'quick', type: 'mcq', sectionId: 'S', pointIndex: 0, lectureId: 'L', cacheKey: 'learn|S|1|0' }));
+    await d.put('items', item({ id: 'has', type: 'short', sectionId: 'S', pointIndex: 3, lectureId: 'L', seenCount: 0, cacheKey: 'learn|S|1|1' }));
+    return d;
+  };
+
+  it('is added only where there is none, on the subtopic\'s schedule and outside the lesson', async () => {
+    const d = await setup();
+    setBackend(async (c: any) => (c.purpose === 'variant check' ? { working: '', correct: true } : { question: written, step: 1 }));
+    expect(await writeMissing('M')).toBe(1);
+    const made = (await d.getAll('items')).find((i) => i.cacheKey.startsWith('written|'))!;
+    expect(made).toMatchObject({ type: 'short', point: 'st_S_1', seenCount: 0, status: 'active', lectureId: 'L' });
+    expect(made.sectionId).toBeUndefined();
+    expect(String(made.card.due)).toBe(String((await d.get('items', 'quick'))!.card.due));
+    expect((await d.get('sections', 'S'))!.itemIds).toEqual(['quick', 'has']);
+    expect(await writeMissing('M')).toBe(0);
+  });
+
+  it('a quick question, a step outside the subtopic or a wrong answer key is not used', async () => {
+    const d = await setup();
+    for (const [question, step, correct] of [[fresh, 1, true], [written, 3, true], [written, 1, false]] as const) {
+      setBackend(async (c: any) => (c.purpose === 'variant check' ? { working: '', correct } : { question, step }));
+      expect(await writeMissing('M')).toBe(0);
+    }
+    expect((await d.getAll('items')).length).toBe(2);
   });
 });

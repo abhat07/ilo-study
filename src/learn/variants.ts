@@ -6,16 +6,20 @@
  *
  * Also a second question for a lesson step you missed that has only one (writeSiblings), so its next review needn't
  * repeat the question you just got wrong. That one is added beside the original, and takes turns with it.
+ *
+ * And a written question for every subtopic that has none (writeMissing), as written answers set its review dates.
  */
 import { byModule, db, notifyChange, uid } from '../db';
 import { callJSON, orSkip } from '../ai/client';
 import { EXAM_STYLE, GEN_SCHEMA, QUESTION_QUALITY, type GenItemOut } from '../ai/prompts';
 import { MODELS } from '../ai/pricing';
 import { itemFields, validateItem } from '../engine/generate';
-import { CORRECT } from './progress';
-import { ideaOf } from './points';
+import { CORRECT, shownSteps } from './progress';
+import { groupOf, ideaOf, pointCards, stepKey } from './points';
+import { newCard } from '../engine/scheduler';
+import { sectionsOf } from './lectures';
 import { missedIdeas } from '../engine/session';
-import type { Attempt, Item } from '../types';
+import type { Attempt, Item, LearnPoint, LearnSection } from '../types';
 
 /** Questions built on data, a calculation or a new scenario (past-paper, evidence and module-link questions stay as they are). */
 export const isContextual = (i: Item) =>
@@ -160,5 +164,75 @@ export async function writeSiblings(moduleId: string, max = 10): Promise<number>
     n++;
   }
   if (todo.length) notifyChange();
+  return n;
+}
+
+/** Cache-key start of the questions writeMissing adds. */
+export const WRITTEN = 'written|';
+
+export const WRITTEN_SYSTEM = `You write one written exam-practice question for a second-year Biological Sciences undergraduate on a small part of a lecture. The part's teaching steps are listed after the passages. Ask for an explanation of why or how, a mechanism, a consequence or a comparison that takes 1-3 sentences, drawing on as many of the steps as fit one clear question. type is "short", with a model answer and a rubric of 2-3 points, each an idea the question's own wording asks for. Use only what the PASSAGES support. Don't repeat what the existing questions ask, and don't mention the steps or the lecture.
+
+${QUESTION_QUALITY}
+
+${EXAM_STYLE}
+
+step is the number of the step the question mainly tests. source_quote is copied verbatim (8-40 words) from that step's passage and supports the idea being tested.`;
+
+const WRITTEN_SCHEMA = { ...SCHEMA, properties: { ...SCHEMA.properties, step: { type: 'integer' } }, required: ['question', 'step'] };
+
+/** Subtopics (about 3 neighbouring lesson steps) with no written question review could ask, soonest due first, then ones you haven't answered. */
+export function missingWritten(sections: LearnSection[], items: Item[]): { s: LearnSection; steps: { p: LearnPoint; k: number }[]; existing: Item[]; card?: Item['card'] }[] {
+  const active = new Map<string, Item[]>();
+  for (const i of items) { const g = groupOf(i); if (g && i.status === 'active') active.set(g, [...(active.get(g) ?? []), i]); }
+  const cards = pointCards(items);
+  const out = sections.flatMap((s) => {
+    const parts = new Map<string, { p: LearnPoint; k: number }[]>();
+    for (const x of shownSteps(s)) { const g = groupOf({ id: '', point: stepKey(s.id, x.k) })!; parts.set(g, [...(parts.get(g) ?? []), x]); }
+    return [...parts].flatMap(([g, steps]) => {
+      const existing = active.get(g) ?? [];
+      // (one still waiting on another lesson can't be asked yet)
+      if (existing.some((i) => i.type === 'short' && !i.needs?.length)) return [];
+      return [{ s, steps, existing, card: cards.get(g), due: existing.some((i) => i.seenCount > 0) ? +new Date(cards.get(g)!.due) : Infinity }];
+    });
+  });
+  return out.sort((a, b) => (a.due === b.due ? 0 : a.due - b.due));
+}
+
+/** Write a question for up to `max` subtopics with no written one. Returns how many were added; one that fails its checks is tried again next run. */
+export async function writeMissing(moduleId: string, max = 40): Promise<number> {
+  const [lectures, sections, items] = await Promise.all([byModule('lectures', moduleId), byModule('sections', moduleId), byModule('items', moduleId)]);
+  const current = lectures.sort((a, b) => a.number - b.number).flatMap((l) => sectionsOf(l, sections));
+  const d = await db();
+  let n = 0;
+  for (const { s, steps, existing, card } of missingWritten(current, items).slice(0, max)) {
+    const chunks = new Map((await Promise.all([...new Set(steps.map((x) => x.p.chunkId))].map((id) => d.get('chunks', id)))).flatMap((c) => (c ? [[c.id, c] as const] : [])));
+    if (!chunks.size) continue;
+    const passages = [...chunks.values()].map((c) => c.text).join('\n\n');
+    const out = await orSkip(callJSON<{ question: GenItemOut; step: number }>({
+      purpose: 'written question',
+      tier: 'BULK',
+      system: WRITTEN_SYSTEM,
+      user: `PASSAGES:\n${passages}\n\nSTEPS:\n${steps.map(({ p, k }) => `${k}. ${p.label ?? ''}: ${p.text}`).join('\n')}\n\nEXISTING QUESTIONS:\n${existing.map((i) => `- ${i.prompt}`).join('\n') || '(none)'}\n\nWrite the question.`,
+      schema: WRITTEN_SCHEMA,
+      maxTokens: 10_000,
+      expectedOutputTokens: 1200,
+      effort: 'medium',
+    }), null);
+    const g = out?.question, chunk = chunks.get(steps.find((x) => x.k === out?.step)?.p.chunkId ?? '');
+    if (!g || !chunk || g.type !== 'short' || validateItem(g, chunk.text) || !(await keyHolds(g, passages))) continue;
+    const now = Date.now();
+    await d.put('items', {
+      id: uid('it_'), moduleId, iloIds: [s.iloId], type: g.type, level: g.transfer ? 3 : 2, transfer: !!g.transfer, prompt: g.prompt.trim(), ...itemFields(g),
+      answer: g.answer.trim(), acceptedAnswers: g.accepted_answers ?? [], explanation: g.explanation,
+      elaborationPrompt: g.elaboration_prompt, elaborationAnswer: g.elaboration_answer, beyondMaterials: g.beyond_materials ?? '',
+      source: { chunkId: chunk.id, fileName: chunk.fileName, locator: chunk.locator, quote: g.source_quote, chunkHash: chunk.hash },
+      cacheKey: `${WRITTEN}${s.id}|${now}`, model: MODELS.BULK, createdAt: now, status: 'active',
+      // outside the lesson (a finished lesson stays finished), on its subtopic's schedule
+      point: stepKey(s.id, out!.step), card: card ?? newCard(), seenCount: 0, lectureId: s.lectureId, ...(existing.some((i) => i.core) ? { core: true } : {}),
+      qualityChecked: true, dupChecked: true, pointChecked: true,
+    });
+    n++;
+  }
+  if (n) notifyChange();
   return n;
 }

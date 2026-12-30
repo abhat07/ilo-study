@@ -26,7 +26,7 @@ import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions, auditRubrics } from '../src/learn/audit';
 import { markCore } from '../src/learn/core';
-import { writeSiblings, writeVariants } from '../src/learn/variants';
+import { writeMissing, writeSiblings, writeVariants } from '../src/learn/variants';
 import { checkKeys } from '../src/learn/keys';
 import { evenOptions } from '../src/learn/lengths';
 import { repairOptions } from '../src/learn/repairOptions';
@@ -253,6 +253,13 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         if (second) {
           log(`${mod.name}: ${second} missed step${second === 1 ? '' : 's'} now ha${second === 1 ? 's' : 've'} a second question`);
           report.questions += second;
+          await syncOnce(remote, device);
+        }
+        // subtopics with no written question: one each, as written answers set the review dates
+        const written = await unlessDeclined(`written questions for ${mod.name}`, () => writeMissing(mod.id), 0);
+        if (written) {
+          log(`${mod.name}: ${written} subtopic${written === 1 ? '' : 's'} given a written question`);
+          report.questions += written;
           await syncOnce(remote, device);
         }
         // questions on the same point: one review schedule, taking turns (a few ILOs a run)

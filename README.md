@@ -342,7 +342,8 @@ writes what is needed next, and syncs as it goes (`scripts/writer.ts`). Each run
 * essays for the next two lectures of each module, and retries (up to 4);
 * MCQ paper questions, up to 40 unused per module; a lecture with little new left is skipped until you learn more of it, unless under
   a day's paper (20) is left;
-* fresh-data versions of data questions you got right, a second question for lesson steps you missed, and a few more questions for a
+* fresh-data versions of data questions you got right, a second question for lesson steps you missed, a written question for each
+  sub-topic that has none (up to 40 per module), and a few more questions for a
   lecture with fewer than 2 you haven't seen;
 * checks on new questions (answer key, marking points, wording, option lengths, repeats) and hints for them;
 * grouping questions into sub-topics.
