@@ -184,6 +184,12 @@ describe('a marker reply that goes wrong partway', () => {
       expect(early).toEqual([3]);
     }
   });
+  it('gets a second look when most of the mark scheme was left out as not asked for', async () => {
+    const tiers: string[] = [];
+    setBackend(async (c) => { tiers.push(c.tier); return c.tier === 'BULK' ? out([point('full'), point('none', false), point('none', false)]) : three; });
+    expect((await markShortAI({ ...item, id: 'whole8' }, 'a, b and c')).marks).toEqual({ got: 3, of: 3 });
+    expect(tiers).toEqual(['BULK', 'MARK']);
+  });
   it('fails rather than giving a mark if it happens twice', async () => {
     setBackend(async () => broken[0]);
     await expect(markShortFast({ ...item, id: 'whole9' }, 'a, b and c')).rejects.toThrow(/incomplete/);

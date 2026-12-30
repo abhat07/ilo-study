@@ -9,7 +9,7 @@ import { callJSON, type JsonCall } from '../ai/client';
 import { decided, DISPUTE_SCHEMA, disputeSystem, POINT_SCHEMA, pointRules, type DisputeOut, type GenDataOut, type PointOut } from '../ai/prompts';
 import { DRAWING_WORDS, toData } from '../engine/generate';
 import { dataText } from '../engine/itemText';
-import { askWhole, applyDispute, markFrom, shareOf, wholeReply } from '../engine/marking';
+import { askWhole, clean, applyDispute, markFrom, shareOf, wholeReply } from '../engine/marking';
 import { essayRecs, ESSAY_PASS, hash, loadQuestion, loadTries, partPct, Q_PREFIX, TRY_PREFIX, weighted, type EssayMark, type EssayPart, type PartMark, type EssayQ, type EssayTry } from '../engine/essay';
 import { papersFor, styleGuide } from '../papers/store';
 import { moduleAims } from '../plan/store';
@@ -202,14 +202,14 @@ export async function markEssay(q: EssayQ, answers: string[]): Promise<EssayMark
     maxTokens: 8000,
     expectedOutputTokens: 1500,
     effort: 'medium',
-  }), (o) => o.parts.length === q.parts.length && o.parts.every((p, i) => wholeReply(p.points, q.parts[i].points.length)));
+  }), (o) => clean(o) && o.parts.length === q.parts.length && o.parts.every((p, i) => wholeReply(p.points, q.parts[i].points.length)));
   return readMark(q, answers, out);
 }
 
 /** Looks again at the points the student contests; every other point, and the review, stands. */
 async function remarkEssay(q: EssayQ, answers: string[], mark: EssayMark, reason: string): Promise<EssayMark> {
   const starts = mark.parts.map((_, i) => mark.parts.slice(0, i).reduce((n, p) => n + p.points.length, 0));
-  const out = await callJSON<DisputeOut>({
+  const out = await askWhole(() => callJSON<DisputeOut>({
     purpose: 'essay mark (disputed)',
     tier: 'MARK',
     system: disputeSystem(true),
@@ -218,7 +218,7 @@ async function remarkEssay(q: EssayQ, answers: string[], mark: EssayMark, reason
     maxTokens: 4000,
     expectedOutputTokens: 700,
     effort: 'medium',
-  });
+  }), clean);
   return disputedMark(q, mark, out);
 }
 

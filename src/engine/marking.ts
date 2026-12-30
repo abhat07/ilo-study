@@ -73,7 +73,8 @@ export async function markShortFast(it: Item, response: string, addOn?: AddOn, p
     if (e && wholeReply(e.points, it.rubric.length)) { shown = true; onEarly(markFrom(e)); }
   });
   const out = await markCall(it, response, addOn, prev, onText);
-  if (out.confidence !== 'low') {
+  // leaving out most of the mark scheme as "not asked for" is rarely right, so that gets a second look too
+  if (out.confidence !== 'low' && out.points.filter((p) => p.asked).length >= it.rubric.length / 2) {
     await kvSet(key, out);
     return { mark: markFrom(out) };
   }
@@ -102,7 +103,9 @@ const base = async (it: Item, response: string) => markUser(questionText(it), it
  * which made a three-part question 1/1. Such a reply is never shown or saved: the marker is asked once more.
  */
 export const wholeReply = (points: MarkOut['points'], expected: number) =>
-  points.length >= Math.max(1, expected) && !points.some((p) => /<\/?[a-z_]+>/i.test(p.line + p.note));
+  points.length >= Math.max(1, expected) && clean(points);
+/** No stray tags in anything the student reads (the reasoning isn't shown, and may quote the prompt). */
+export const clean = (out: unknown) => !/<\/?[a-z_]+>/i.test(JSON.stringify(out, (k, v) => (k === 'reasoning' ? undefined : v)));
 export async function askWhole<T>(ask: () => Promise<T>, whole: (out: T) => boolean): Promise<T> {
   for (let i = 0; i < 2; i++) {
     const out = await ask();
@@ -126,7 +129,7 @@ async function markCall(it: Item, response: string, addOn?: AddOn, prev?: PrevMa
     effort: 'low',
     onText,
   };
-  return askWhole(() => callJSON<MarkOut>(call), (o) => wholeReply(o.points, it.rubric.length));
+  return askWhole(() => callJSON<MarkOut>(call), (o) => clean(o) && wholeReply(o.points, it.rubric.length));
 }
 
 /** Marks got, the score and (3+ marks) the exam grade, all counted from the points. */
@@ -182,17 +185,17 @@ export function applyDispute(points: MarkPoint[], contested: DisputeOut['contest
 
 /** You disputed a written answer's mark: Sonnet looks again at the points you contest, and the rest of the mark stands. */
 export async function remarkShortAI(it: Item, response: string, reason: string, mark: MarkDetail): Promise<MarkDetail> {
-  const before = mark.points ?? [];
-  const out = await callJSON<DisputeOut>({
+  const before = mark.points ?? [], question = await base(it, response);
+  const out = await askWhole(() => callJSON<DisputeOut>({
     purpose: 'mark again (disputed)',
     tier: 'MARK',
     system: disputeSystem(false),
-    user: `${await base(it, response)}\n\nFIRST MARK (points the question doesn't ask for are already left out):\n${decided(before)}\n\nTHE STUDENT'S REASON:\n<reason>\n${reason.slice(0, 500)}\n</reason>`,
+    user: `${question}\n\nFIRST MARK (points the question doesn't ask for are already left out):\n${decided(before)}\n\nTHE STUDENT'S REASON:\n<reason>\n${reason.slice(0, 500)}\n</reason>`,
     schema: DISPUTE_SCHEMA,
     maxTokens: 3000,
     expectedOutputTokens: 500,
     effort: 'low',
-  });
+  }), clean);
   const points = applyDispute(before, out.contested), t = tally(points);
   const { exam: was, firstGaps: _, ...rest } = mark;
   const exam = t.exam && was && was.pct > t.exam.pct ? was : t.exam;
