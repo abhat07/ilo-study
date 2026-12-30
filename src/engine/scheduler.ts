@@ -1,7 +1,7 @@
 /** FSRS spaced repetition (ts-fsrs). One card per item. */
 import { FSRS, Rating, State, createEmptyCard, type Card, type Grade } from 'ts-fsrs';
 import type { Confidence } from '../types';
-import { parseDay } from '../plan/deadline';
+import { daysBetween, parseDay } from '../plan/deadline';
 
 /** Recall the schedule aims for: 85% (90% asked for several hundred reviews a day at 20 lectures a module). */
 export const RETENTION = 0.85;
@@ -33,19 +33,27 @@ export const standing = <T extends { score: number; disputed?: boolean }>(a: T):
 /** Capped reviews are spread over this many days before the exam, so they don't all land on the day before. */
 export const EXAM_SPREAD_DAYS = 7;
 
+const daysBefore = (exam: Date, back: number) => new Date(exam.getFullYear(), exam.getMonth(), exam.getDate() - back);
+
+/** How many days before the exam (at local midnight) an answered card's next review can be moved to; 0 = leave it where it is. */
+function finalDays(c: Card, exam: Date): number {
+  if (c.due < exam) return 0;
+  if (!c.last_review || c.last_review < daysBefore(exam, EXAM_SPREAD_DAYS)) return EXAM_SPREAD_DAYS;
+  return c.reps === 1 ? Math.max(0, daysBetween(+c.last_review, +exam) - 1) : 0;
+}
+
 /**
  * examDate ('YYYY-MM-DD', '' = none): an answer given before the exam's last week whose next review would land after
  * the day before the exam is pulled to a random day in that week, so every point gets a final review. An answer given
  * inside the week is that final review, so it isn't capped again (re-capping piles everything onto the day before).
+ * A first answer inside the week isn't a review, so it is still pulled back: to a random day after it, before the exam.
  */
 export function review(card: Card, score: number, confidence: Confidence, now = new Date(), hinted = false, core = false, examDate = ''): Card {
   const next = (core ? fCore : f).next(reviveCard(card), now, gradeFor(score, confidence, hinted)).card;
   if (!examDate) return next;
   const [y, m, d] = examDate.split('-').map(Number);
-  const start = new Date(y, m - 1, d - EXAM_SPREAD_DAYS);
-  if (start <= now || next.due <= new Date(y, m - 1, d - 1)) return next;
-  start.setDate(start.getDate() + Math.floor(Math.random() * EXAM_SPREAD_DAYS));
-  return { ...next, due: start };
+  const days = finalDays(next, new Date(y, m - 1, d));
+  return days ? { ...next, due: daysBefore(new Date(y, m - 1, d), days - Math.floor(Math.random() * days)) } : next;
 }
 
 /**
@@ -55,12 +63,11 @@ export function review(card: Card, score: number, confidence: Confidence, now = 
 export function capToExam(card: Card, exam: string, key: string): Card {
   if (!exam) return card;
   const c = reviveCard(card);
-  const at = new Date(parseDay(exam));
-  const day = (back: number) => new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
-  if (c.state === State.New || c.due <= day(1) || (c.last_review && c.last_review >= day(EXAM_SPREAD_DAYS))) return card;
+  const at = new Date(parseDay(exam)), days = c.state === State.New ? 0 : finalDays(c, at);
+  if (!days) return card;
   let h = 0;
   for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return { ...card, due: day(EXAM_SPREAD_DAYS - (h % EXAM_SPREAD_DAYS)) };
+  return { ...card, due: daysBefore(at, days - (h % days)) };
 }
 
 export function retrievability(card: Card, now = new Date()): number {

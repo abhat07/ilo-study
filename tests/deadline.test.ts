@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
-import { capToExam, newCard } from '../src/engine/scheduler';
+import { capToExam, newCard, review } from '../src/engine/scheduler';
 import { askable, nextItem, recordAttempt, reviewLeft, startSession } from '../src/engine/session';
 import { joinSubtopics, reviewable } from '../src/learn/points';
 import { daysToExam, learnUntil, parseDay, reviseShare } from '../src/plan/deadline';
@@ -36,6 +36,17 @@ describe('the exam is a hard deadline', () => {
     const final = card(at('2027-01-08'), at('2027-03-01')); // answered in the last week: that was the final review
     expect(capToExam(final, EXAM, 'a')).toBe(final);
     expect(capToExam(late, '', 'a')).toBe(late);
+  });
+
+  it('a point first learnt in the last week still comes back before the exam', () => {
+    for (let day = 5; day <= 10; day++) for (let i = 0; i < 40; i++) {
+      const now = new Date(2027, 0, day, 14, i);
+      const ok = (due: Date) => { expect(+due).toBeGreaterThan(+now); expect(+due).toBeLessThan(+new Date(2027, 0, 12)); };
+      ok(new Date(review(newCard(now), 1, 3, now, false, false, EXAM).due));
+      const synced = { ...review(newCard(now), 1, 3, now), due: at('2027-01-15') }; // a schedule rebuilt by a sync
+      ok(new Date(capToExam(synced, EXAM, 'k' + i).due));
+      expect(capToExam(synced, EXAM, 'k' + i)).toEqual(capToExam(synced, EXAM, 'k' + i));
+    }
   });
 
   it('a new question joining a subtopic takes its date, and a late one is repaired', async () => {

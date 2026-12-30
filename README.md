@@ -522,7 +522,8 @@ their text on wide screens and stack on phones. Question tools appear only when 
 
 * *Before it:* lessons finish before the review days, and every review falls by the day before. This holds for answers
   you give, and for schedules rebuilt by a sync, a regrouping or a changed exam date (`capToExam`: the day in the last
-  week comes from the subtopic's name, so every device picks the same one).
+  week comes from the subtopic's name, so every device picks the same one). A question first answered in that last week
+  comes back before the exam too.
 * *On the day:* the module leaves the target, plan and briefing, and the write-ahead run stops writing for it. Its
   reviews stay open if you want a last look.
 * *After it:* the module is over: nothing is due, practised, planned or written for it. Its data stays until you delete it.
