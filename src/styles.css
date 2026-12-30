@@ -9,6 +9,7 @@
   --mod1a: #3a66a7; --mod1b: #9ab5dc; --mod1a-rgb: 58,102,167; --mod2a: #1c766c; --mod2b: #8fc5bd; --mod2a-rgb: 28,118,108; --mod3a: #75628d; --mod3a-rgb: 117,98,141; --mod3b: #c1b2d0;
   --on-brand: #ffffff;
   --ok: #27834a; --ok-bg: rgba(39,131,74,.12);
+  --mark-ok: #4a7559; --mark-half: #8f6532; --mark-miss: #7b5f8c;
   --bad: #8944ab; --bad-bg: rgba(175,82,222,.12);
   --warn: #a66b12; --warn-bg: rgba(224,160,54,.16);
   --miss: #8944ab; --miss-bg: rgba(175,82,222,.12);
@@ -36,6 +37,7 @@
   --brand-rgb: 224,142,111; --brand-3-rgb: 239,173,147;
   --mod1a: #8fb4e6; --mod1b: #b2c9e9; --mod1a-rgb: 143,180,230; --mod2a: #6cc0b3; --mod2b: #a0d8d0; --mod2a-rgb: 108,192,179; --mod3a: #c1afd4; --mod3a-rgb: 193,175,212; --mod3b: #d6cbe1;
   --on-brand: #1f1e1b; --ok: #65bd83; --ok-bg: rgba(101,189,131,.14);
+  --mark-ok: #93bfa0; --mark-half: #d6b27f; --mark-miss: #c3abd3;
   --bad: #c9a0ff; --bad-bg: rgba(191,90,242,.2); --warn: #e4b461; --warn-bg: rgba(228,180,97,.14);
   --miss: #c9a0ff; --miss-bg: rgba(191,90,242,.2); --reflect: #75bfd0; --reflect-bg: rgba(117,191,208,.12);
   --mark: rgba(var(--brand-rgb),.35); --shadow: none; --shadow-lg: none;
@@ -982,9 +984,11 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .essay-part h2 { font: 400 var(--fs-question)/1.45 var(--font-serif); margin: 0 0 4px; }
 .essay-page > h2 { font-size: var(--fs-callout); }
 .essay-part textarea { width: 100%; min-height: 150px; margin-top: 8px; }
-.essay-parts-score { display: flex; gap: 14px; color: var(--muted); }
 .essay-answer { margin: 14px 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.essay-answer li.miss { color: var(--miss); }
+.essay-result-part { margin: 20px 0; }
+.essay-result-part h2 { font: 400 var(--fs-question)/1.45 var(--font-serif); margin: 0 0 2px; }
+.essay-ask { margin: 2px 0 8px; }
+.essay-dispute-reply { background: var(--card-2); border-left: 3px solid var(--brand); border-radius: 0 12px 12px 0; padding: 9px 12px; }
 .essay-dispute { margin: 24px 0; }
 .essay-dispute textarea { width: 100%; min-height: 70px; margin-bottom: 8px; }
 .essay-error { color: var(--miss); }
@@ -1026,7 +1030,22 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .paper-fig { display: block; max-width: 100%; border-radius: 8px; margin: 8px 0; background: #fff; }
 .ilo-id .tag { margin-left: 6px; }
 .next-level { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
-.next-level ul { margin: 4px 0 0; padding-left: 20px; }
+.mark-points { list-style: none; margin: 10px 0; padding: 0; font-size: 15px; }
+.mark-points li { margin: 0 0 10px; }
+.mark-point-main { display: flex; align-items: baseline; gap: 7px; }
+.mark-point-icon { display: inline-flex; align-items: center; flex: none; }
+.mark-point-line { flex: 1; }
+.mark-point-credit { flex: none; min-width: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.mark-points .ok { color: var(--mark-ok); }
+.mark-points .half { color: var(--mark-half); }
+.mark-points .miss { color: var(--mark-miss); }
+.mark-point-note { display: block; margin: 2px 26px 0 22px; color: var(--mark-half); font-size: 14px; }
+.fix { text-decoration: underline; text-underline-offset: 3px; }
+.first-gaps { margin: 10px 0; font-size: 14px; }
+.first-gaps ul { margin: 3px 0 0; padding-left: 20px; }
+.essay-major { margin: 0 0 10px; color: var(--mark-miss); font-size: 14px; }
+.essay-review { background: var(--card-2); border-left: 3px solid var(--brand); border-radius: 0 12px 12px 0; padding: 10px 12px; margin: 16px 0; }
+.essay-review p { margin: 7px 0 0; }
 .essay-nudge { border: 2px solid var(--warn); }
 
 

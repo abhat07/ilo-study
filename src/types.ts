@@ -173,14 +173,17 @@ export interface Item {
 
 export type Confidence = 1 | 2 | 3 | 4; // guessing, unsure, fairly sure, certain
 
+/** One marking point. `credit`, `line` (what you read) and `note` are only on marks made since 30 Dec 2026. */
+export interface MarkPoint { point: string; awarded: boolean; reasoning: string; credit?: 'full' | 'half' | 'none'; line?: string; note?: string }
+
 export interface MarkDetail {
   by: 'auto' | 'ai' | 'self';
   score: number; // 0..1
-  points?: { point: string; awarded: boolean; reasoning: string }[];
+  points?: MarkPoint[];
   reasoning?: string;
   confidence?: 'low' | 'medium' | 'high';
   feedback?: string;
-  /** every gap between a written answer and a first (70%+): doing all of them earns a first */
+  /** every point made but not yet a first: what would make it one (before 30 Dec 2026, every gap to a first) */
   firstGaps?: string[];
   /** marks got and available, for the verdict line of AI-marked written answers */
   marks?: { got: number; of: number };

@@ -5,7 +5,7 @@
  */
 import type { JsonCall } from './client';
 import { DEMO_LABELS, DEMO_VISUALS } from '../demo/content';
-import type { GenItemOut, GenOut, MapOut, MarkOut, ReviewOut, IloOut } from './prompts';
+import type { DisputeOut, GenItemOut, GenOut, MapOut, MarkOut, ReviewOut, IloOut } from './prompts';
 
 const words = (s: string) => s.toLowerCase().match(/[a-z0-9']{4,}/g) ?? [];
 
@@ -20,16 +20,24 @@ export function mockRespond(call: JsonCall): unknown {
       { ask: '(Demo) Explain how regulation of transcription could produce this response and evaluate one limitation of the evidence.', weight: 70, points: ['(Demo) links a signal to a transcription regulator', '(Demo) explains altered transcription initiation or rate', '(Demo) relates transcript abundance to the observed time course'], first: '(Demo) links signalling, regulator activity and transcription, then distinguishes transcript abundance from protein or function.', model: '(Demo) The stress signal could activate a regulator by changing its phosphorylation or location. The active regulator could bind a regulatory sequence and recruit or block the transcription machinery, changing initiation. The increase in transcript abundance is consistent with activation, while the later decline could reflect signal removal, regulator inactivation or RNA degradation. However, transcript abundance alone does not establish transcription rate: altered RNA stability could produce the same pattern. Measuring nascent RNA and regulator occupancy would help distinguish these explanations. Protein abundance and cell function would also need separate measurement.' },
     ],
   };
+  if (call.purpose === 'essay mark (disputed)' || call.purpose === 'mark again (disputed)') {
+    const essay = call.purpose.startsWith('essay');
+    const records = [...u.matchAll(/^(\d+)\. (.*?) \| credit: (full|half|none) \| (.*)$/gm)];
+    const first = records.find((m) => m[3] !== 'full');
+    if (!first) return { contested: [], withdrawn: [], first_gap: '', reply: '(Demo) The existing mark stands.' } satisfies DisputeOut;
+    return { contested: [{ n: Number(first[1]), asked: true, credit: 'full', reasoning: '(Demo) Reconsidered in light of your explanation.', line: `(Demo) ${first[2]}`, note: '(Demo) Credit restored.' }], withdrawn: [], first_gap: essay ? '(Demo) Link the evidence to the mechanism.' : '(Demo) Add one specific scientific link.', reply: '(Demo) Your explanation supports this point, so I have restored its mark.' } satisfies DisputeOut;
+  }
   if (call.purpose.startsWith('essay mark')) {
     const blocks = [...u.matchAll(/PART \([a-c]\), (\d+)%\nMARK SCHEME:\n([\s\S]*?)\nFOR A FIRST: ([\s\S]*?)\nMODEL ANSWER: ([\s\S]*?)\nSTUDENT ANSWER:\n<answer>\n([\s\S]*?)\n<\/answer>/g)];
     const parts = blocks.map((m) => {
       const points = m[2].split('\n').filter((x) => x.startsWith('- ')).map((x) => x.slice(2));
       const answer = m[5].toLowerCase(), modelWords = new Set(words(m[4]).filter((w) => w.length > 4));
       const hit = [...new Set(words(answer))].filter((w) => modelWords.has(w)).length;
-      const pct = answer.trim() ? Math.min(88, Math.max(25, Math.round(30 + hit * 6 + Math.min(20, answer.trim().split(/\s+/).length / 8)))) : 0;
-      return { percent: pct, points: points.map((point, i) => ({ point, awarded: answer.trim().length > 30 && hit >= i + 1, reasoning: `(Demo) ${hit} key terms match the model answer.` })), comment: '(Demo) This mark is based on answer length and shared key terms.' };
+      const percent = answer.trim() ? Math.min(88, Math.max(25, Math.round(30 + hit * 6 + Math.min(20, answer.trim().split(/\s+/).length / 8)))) : 0;
+      const marked = points.map((point, i) => ({ point, asked: true, credit: answer.trim().length > 30 && hit >= i + 1 ? 'full' as const : i === 1 && hit > 0 ? 'half' as const : 'none' as const, reasoning: `(Demo) ${hit} key terms match the model answer.`, line: point, note: '' }));
+      return { percent, major_error: '', first_class: percent >= 70 && marked.every((p) => p.credit === 'full'), points: marked, first_gap: '(Demo) Link the data to the mechanism.' };
     });
-    return { parts, feedback: '(Demo) This stand-in marker rewards relevant detail and key terms. The real marker checks the biology and reasoning.', gaps: ['(Demo) Make the link between the signal and transcription explicit.', '(Demo) Use a quantitative comparison from the data.', '(Demo) State what the evidence cannot show.'] };
+    return { parts, review: '(Demo) Your comparison identifies the response in treated cells and the stable control. That gives the data a clear role in the argument.\n\n(Demo) The mechanism needs a more explicit link between the stress signal and regulator activity. Transcript abundance also cannot distinguish transcription from RNA stability.\n\n(Demo) Next time, connect one quantitative result to the proposed mechanism, then state what measurement would test it.' };
   }
   if (call.purpose.startsWith('ilo')) {
     const lines = u.split('\n').filter((l) => /^\s*(\d+[.)]|[-•*])\s+\w/.test(l));
@@ -92,18 +100,17 @@ export function mockRespond(call: JsonCall): unknown {
     const rubric = [...rubricBlock.matchAll(/^\d+\. (.*)$/gm)].map((m) => m[1]);
     const mw = new Set(words(model).filter((w) => w.length >= 5));
     const hit = [...new Set(words(ans))].filter((w) => mw.has(w)).length;
-    const points = rubric.map((pt, i) => ({ point: pt, asked: true, awarded: hit >= 2 + 2 * i, reasoning: `(demo marker: ${hit} key words from the model answer)` }));
+    const points = rubric.map((pt, i) => {
+      const credit = hit >= 2 + 2 * i ? 'full' as const : i === 1 && hit >= 1 ? 'half' as const : 'none' as const;
+      return { point: pt, asked: true, credit, reasoning: `(Demo) ${hit} key words match the model answer.`, line: credit === 'half' ? `The process **${pt}**.` : pt, note: credit === 'full' && i === 0 ? '(Demo) Good use of the key idea.' : '' };
+    });
     return {
-      marks_available: Math.max(1, rubric.length),
-      marks_awarded: points.filter((p) => p.awarded).length,
       points,
-      overall_reasoning: 'Demo marker: counts key words from the model answer. The real marker judges meaning against the rubric.',
-      confidence: 'medium',
-      first_gaps: rubric.length >= 3 ? ['(Demo) Name the experiment that shows this and say what it found.', '(Demo) Explain each step rather than listing it.'] : [],
-      model_answer: rubric.length >= 3 ? `(Demo full-marks answer) ${model}` : '',
-      exam_class: rubric.length >= 3 ? (hit >= 6 ? 'first' : hit >= 2 ? '2:1' : '2:2') : '',
-      exam_percent: rubric.length >= 3 ? (hit >= 6 ? 74 : hit >= 2 ? 67 : 55) : 0,
-      feedback: hit >= 2 ? 'Good: you used the key terms. Check the model answer for anything you left out.' : 'Use the key terms from the slide: compare your answer with the model answer below.',
+      first_class: points.length >= 3 && points.every((p) => p.credit === 'full') && hit > points.length * 2,
+      exam_percent: points.length >= 3 && points.every((p) => p.credit === 'full') && hit > points.length * 2 ? 72 : 0,
+      confidence: 'high',
+      first_gaps: points.length >= 3 && points.every((p) => p.credit === 'full') ? ['(Demo) Add a precise link between the mechanism and its result.'] : [],
+      model_answer: points.length >= 3 ? `(Demo) ${model}` : '',
     } satisfies MarkOut;
   }
   if (call.purpose.startsWith('lesson')) {

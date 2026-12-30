@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { saveConfirmedIlos } from '../src/ingest/pipeline';
 import { monthKey, reserveSpend, setBackend } from '../src/ai/client';
-import { earlyMark, markShortAI, markShortFast, remarkShortAI } from '../src/engine/marking';
+import { applyDispute, earlyMark, markFrom, markShortAI, markShortFast, remarkShortAI } from '../src/engine/marking';
+import { coveragePct } from '../src/engine/essay';
+import { markLineParts } from '../src/ui/MarkPoints';
 import { newCard } from '../src/engine/scheduler';
 import type { Chunk, Item, Module } from '../src/types';
 
@@ -80,7 +82,7 @@ describe('marking a written answer', () => {
   const q: Item = {
     id: 'q1', moduleId: 'M', iloIds: ['AMB-01'], type: 'short', level: 2, transfer: false, prompt: 'Why does PCR need a heat-stable polymerase?',
     options: [], correctIndex: 0, distractorWhy: [], answer: 'Denaturation at 95 C would destroy a normal polymerase.', acceptedAnswers: [], steps: [],
-    explanation: '', rubric: [{ point: 'survives 95 C denaturation', marks: 1 }], elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
+    explanation: '', rubric: [{ point: 'survives 95 C denaturation', marks: 1 }, { point: 'avoids replacing enzyme each cycle', marks: 1 }], elaborationPrompt: '', elaborationAnswer: '', beyondMaterials: '',
     source: { chunkId: 'c1', fileName: 'L1.pdf', locator: { kind: 'page', page: 1 }, quote: '', chunkHash: 'c1' },
     cacheKey: 'k', model: 'm', createdAt: 1, status: 'active', card: newCard(new Date(1)), seenCount: 0,
   };
@@ -97,7 +99,7 @@ describe('marking a written answer', () => {
   });
 
   describe('cheaper marking: Haiku first, Sonnet only when needed', () => {
-  const out = (confidence: string, got: number) => ({ marks_available: 2, marks_awarded: got, points: [], overall_reasoning: '', confidence, feedback: '' });
+  const out = (confidence: string, got: number) => ({ points: [0, 1].map((i) => ({ point: `p${i}`, asked: true, credit: i < got ? 'full' as const : 'none' as const, reasoning: 'r', line: `p${i}`, note: '' })), first_class: false, exam_percent: 0, confidence: confidence as 'high' | 'low' | 'medium', first_gaps: [], model_answer: '' });
   afterEach(() => setBackend(undefined as any));
   it('a confident cheap mark is the only call', async () => {
     const calls: string[] = [];
@@ -118,68 +120,69 @@ describe('marking a written answer', () => {
     expect(r.mark.score).toBe(0);
     expect((await r.check)?.score).toBe(1);
     expect((await r.check)?.changeReason).toBe('It missed that you named the source.');
-    expect(seen[1]).toMatch(/QUICKER MARKER was unsure and gave 0 of 2/);
+    expect(seen[1]).toMatch(/QUICKER MARKER was unsure and decided/);
     const again = await markShortFast(q, 'taq is from a hot spring');
     expect(again.mark.score).toBe(1);
     expect(again.check).toBeUndefined();
   });
   it('reads the marks and feedback from a reply still streaming, once the feedback is finished', () => {
-    const full = JSON.stringify({ points: [{ point: 'p', awarded: true, reasoning: 'r' }], marks_available: 4, marks_awarded: 3, exam_class: '2:1', exam_percent: 64, overall_reasoning: 'x', confidence: 'high', feedback: 'Says "first_gaps": no, then more.', first_gaps: ['a'], model_answer: 'm' });
+    const full = JSON.stringify({ points: [{ point: 'p', asked: true, credit: 'full', reasoning: 'r', line: 'p', note: '' }], first_class: false, exam_percent: 0, confidence: 'high', first_gaps: ['a'], model_answer: 'm' });
     const cut = full.indexOf(',"first_gaps"');
     expect(earlyMark(full.slice(0, cut))).toBeNull(); // feedback may still be going
-    expect(earlyMark(full.slice(0, cut + 20))).toMatchObject({ marks_awarded: 3, exam_class: '2:1', feedback: 'Says "first_gaps": no, then more.' });
-    expect(earlyMark(full.slice(0, full.indexOf('"feedback"') + 25))).toBeNull();
+    expect(earlyMark(full.slice(0, cut + 20))).toMatchObject({ first_class: false, points: [{ credit: 'full' }] });
+    expect(earlyMark(full.slice(0, full.indexOf('"first_gaps"')))).toBeNull();
   });
   it('a dispute is re-marked by the stronger marker, with the reason', async () => {
     const seen: string[] = [];
-    setBackend(async (c) => { seen.push(`${c.tier}|${c.user.includes('says it') ? 'reason' : ''}`); return out('high', 2); });
-    expect((await remarkShortAI(q, 'Taq', 'says it in other words')).score).toBe(1);
+    setBackend(async (c) => { seen.push(`${c.tier}|${c.user.includes('says it') ? 'reason' : ''}`); return { contested: [1, 2].map((n) => ({ n, asked: true, credit: 'full' as const, reasoning: 'It is implied.', line: 'Restored.', note: '' })), withdrawn: [], first_gap: '', reply: 'Accepted.' }; });
+    expect((await remarkShortAI(q, 'Taq', 'says it in other words', markFrom(out('high', 0)))).score).toBe(1);
     expect(seen).toEqual(['MARK|reason']);
   });
 });
 });
 
-import { examMark, markFrom } from '../src/engine/marking';
-describe('exam marks for 3+ mark written answers', () => {
-  const out = (cls: string, pct: number) => ({ marks_available: 4, marks_awarded: 4, points: [], overall_reasoning: '', confidence: 'high', feedback: '', exam_class: cls, exam_percent: pct }) as any;
-  it('every point but not first-class stays at most 69%', () => {
-    expect(examMark(out('2:1', 95), 4, 1).exam).toEqual({ cls: '2:1', pct: 69 });
-  });
-  it('only a first can reach 70-100%, and 100% only if the marker gives it', () => {
-    expect(examMark(out('first', 100), 4, 1).exam).toEqual({ cls: 'first', pct: 100 });
-    expect(examMark(out('first', 50), 4, 1).exam).toEqual({ cls: 'first', pct: 70 });
-  });
-  it('a lower class cannot pass the share of marks earned', () => {
-    expect(examMark(out('2:2', 59), 4, 0.5).exam).toEqual({ cls: '2:2', pct: 50 });
-  });
-  it('1-2 mark questions, or marks saved before this existed, have no exam mark', () => {
-    expect(examMark(out('2:1', 65), 2, 1)).toEqual({});
-    expect(examMark({ ...out('', 0) }, 4, 1)).toEqual({});
+const point = (credit: 'full' | 'half' | 'none', asked = true) => ({ point: credit, asked, credit, reasoning: '', line: credit, note: '' });
+const out = (points: ReturnType<typeof point>[], first_class = false) => ({ points, first_class, exam_percent: 76, confidence: 'high' as const, first_gaps: ['gap'], model_answer: 'Model' });
+
+describe('department coverage bands', () => {
+  it('maps no credit and the stated shares to the department bands', () => {
+    expect([0, 1 / 3, 1 / 2, 2 / 3, 1].map(coveragePct)).toEqual([0, 42, 52, 62, 68]);
   });
 });
 
-describe('points the question never asked for', () => {
-  const pt = (asked: boolean | undefined, awarded: boolean) => ({ point: 'p', asked, awarded, reasoning: '' });
-  const out = (points: ReturnType<typeof pt>[], got: number, of: number) => ({ marks_available: of, marks_awarded: got, points, overall_reasoning: '', confidence: 'high', feedback: '', exam_class: '2:2', exam_percent: 55 }) as any;
-  it('cannot lose marks, lower the class or show as missed', () => {
-    const m = markFrom(out([pt(true, true), pt(true, true), pt(true, true), pt(false, false)], 2.5, 4));
-    expect(m).toMatchObject({ score: 1, marks: { got: 3, of: 3 }, exam: { cls: '2:1', pct: 65 } });
-    expect(m.points).toHaveLength(3);
-  });
-  it('a missed point that was asked for still costs marks, and a correct extra can make up for it', () => {
-    expect(markFrom(out([pt(true, true), pt(true, false), pt(true, false)], 1, 3))).toMatchObject({ score: 0.33, exam: { cls: '2:2', pct: 50 } });
-    expect(markFrom(out([pt(true, true), pt(true, false), pt(false, true)], 2, 2)).score).toBe(1);
-  });
-  it('marks saved before this existed are unchanged', () => {
-    expect(markFrom(out([pt(undefined, true), pt(undefined, false)], 2.5, 4))).toMatchObject({ score: 0.63, points: [{}, {}] });
+describe('mark point line parsing', () => {
+  it('underlines paired double asterisks and strips unmatched markers', () => {
+    expect(markLineParts('The **missing step** matters')).toEqual([{ text: 'The ' }, { fix: 'missing step' }, { text: ' matters' }]);
+    expect(markLineParts('Unbalanced **marker')).toEqual([{ text: 'Unbalanced marker' }]);
+    expect(markLineParts('A * stray')).toEqual([{ text: 'A  stray' }]);
+    expect(markLineParts('***odd***')).toEqual([{ fix: 'odd' }]);
   });
 });
 
-describe('the model answer shown after marking', () => {
-  const base = { marks_awarded: 3, points: [], overall_reasoning: '', confidence: 'high', feedback: '', model_answer: 'A first-class answer.' } as any;
-  it('is the 100% answer for 3+ mark questions, and the stored one otherwise', () => {
-    expect(markFrom({ ...base, marks_available: 3 }).modelAnswer).toBe('A first-class answer.');
-    expect(markFrom({ ...base, marks_available: 2 }).modelAnswer).toBeUndefined();
-    expect(markFrom({ ...base, marks_available: 4, model_answer: '' }).modelAnswer).toBeUndefined();
+describe('markFrom', () => {
+  it('ignores unasked points, sums half credit and limits first gaps to full marks on 3+ points', () => {
+    const m = markFrom(out([point('full'), point('half'), point('none', false)]));
+    expect(m).toMatchObject({ marks: { got: 1.5, of: 2 }, points: [{ credit: 'full' }, { credit: 'half' }] });
+    expect(markFrom(out([point('full'), point('full'), point('full')])).firstGaps).toEqual(['gap']);
+    expect(markFrom(out([point('full'), point('half'), point('full')])).firstGaps).toBeUndefined();
+    expect(markFrom(out([point('full'), point('full')])).firstGaps).toBeUndefined();
+  });
+});
+
+describe('applyDispute', () => {
+  it('raises contested credit only, leaves uncontested points alone and ignores a lowering contested decision', () => {
+    const pts = [point('half'), point('full'), point('none')].map(({ asked, ...p }) => ({ ...p, awarded: p.credit === 'full' }));
+    const next = applyDispute(pts, [
+      { n: 1, asked: true, credit: 'full', reasoning: 'raised', line: 'raised', note: '' },
+      { n: 2, asked: true, credit: 'none', reasoning: 'lower', line: 'lower', note: '' },
+    ]);
+    expect(next.map((p) => p.credit)).toEqual(['full', 'full', 'none']);
+    expect(next[2]).toBe(pts[2]);
+  });
+  it('drops an unasked point unless dropping it would lower the share', () => {
+    const pts = [point('full'), point('none'), point('full')].map(({ asked, ...p }) => ({ ...p, awarded: p.credit === 'full' }));
+    expect(applyDispute(pts, [{ n: 2, asked: false, credit: 'none', reasoning: '', line: '', note: '' }])).toHaveLength(2);
+    const one = [point('full'), point('none')].map(({ asked, ...p }) => ({ ...p, awarded: p.credit === 'full' }));
+    expect(applyDispute(one, [{ n: 1, asked: false, credit: 'full', reasoning: '', line: '', note: '' }])).toHaveLength(2);
   });
 });

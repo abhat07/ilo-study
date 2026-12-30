@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, notifyChange } from '../db';
 import { AiUnavailableError } from '../ai/client';
-import { classOf, CLASS_NAME, ESSAY_PASS, essayStatus, essayXp, loadEssays, loadQuestion, loadTries, type EssayQ, type EssayTry } from '../engine/essay';
+import { MAJOR_ERROR, classOf, CLASS_NAME, ESSAY_PASS, essayStatus, essayXp, loadEssays, loadQuestion, loadTries, type EssayQ, type EssayTry } from '../engine/essay';
 import { disputeEssay, submitEssay, writeEssay } from '../learn/essays';
 import { isDemo } from '../mode';
 import { syncNow } from '../sync/sync';
@@ -15,6 +15,8 @@ import { Icon } from './Icon';
 import { REVIEWS_IN_ANKI } from '../anki';
 import { ShortInput } from './answers';
 import { Spinner, TopBar, go, useLive } from './common';
+import { MarkPoints } from './MarkPoints';
+import { creditOf } from '../engine/marking';
 
 const draftKey = (id: string, n: number, practice = false) => `ilo.essay:${id}:${n}${practice ? ':p' : ''}`;
 type Draft = { answers: string[]; counts: boolean };
@@ -121,12 +123,22 @@ export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: st
     {phase === 'marking' && <div class="center muted"><Spinner /> Marking your essay…</div>}
     {phase === 'result' && attempt && q && <>
       <h1>{gradeText(attempt.mark.pct)}</h1>
-      <p class="essay-parts-score">{attempt.mark.parts.map((p, i) => <span key={i}>({String.fromCharCode(97 + i)}) {p.pct}%</span>)}</p>
       <p class="small muted">{attempt.counts ? `Earned ${[`${earnedXp} XP`, ...(VALLEY_SHOWN ? rewardNames : [])].join(' · ')}.` : 'Practice: marked, but earns nothing.'}{attempt.counts && attempt.best < ESSAY_PASS && ' It comes back as a daily retry with a new question.'}{attempt.best > attempt.mark.pct && ` Your reward keeps the earlier, better mark (${attempt.best}%).`}</p>
-      <p>{attempt.mark.feedback}</p>
-      <h2>For a first</h2>{attempt.mark.gaps.length ? <ul>{attempt.mark.gaps.map((g) => <li>{g}</li>)}</ul> : <p class="small muted">No further changes suggested.</p>}
-      {q.parts.map((p, i) => <details class="essay-answer"><summary>({String.fromCharCode(97 + i)}) {p.ask}</summary><p><b>Your answer</b><br />{attempt.answers[i] || 'No answer'}</p><p>{attempt.mark.parts[i]?.comment}</p><ul>{attempt.mark.parts[i]?.points.map((point) => <li class={point.awarded ? '' : 'miss'}><span aria-hidden="true">{point.awarded ? '✓' : '×'}</span> {point.point} <span class="muted">{point.reasoning}</span></li>)}</ul><p><b>Model answer</b><br />{p.model}</p></details>)}
-      {attempt.upd === attempt.at && <details class="essay-dispute"><summary>Dispute this mark</summary><textarea value={reason} onInput={(e) => setReason(e.currentTarget.value)} placeholder="What should the marker reconsider?" aria-label="Why the mark is wrong" /><button class="btn" disabled={!reason.trim()} onClick={() => void dispute()}>Mark it again</button></details>}
+      {attempt.mark.reply && <p class="essay-dispute-reply"><b>Your dispute:</b> {attempt.mark.reply}</p>}
+      {q.parts.map((p, i) => {
+        const part = attempt.mark.parts[i], pts = part?.points ?? [], got = pts.reduce((sum, point) => sum + (creditOf(point) === 'full' ? 1 : creditOf(point) === 'half' ? 0.5 : 0), 0);
+        return <section class="essay-result-part" key={i}>
+          <h2>({String.fromCharCode(97 + i)}) {got}/{pts.length} · {part?.pct ?? 0}%</h2>
+          <p class="small muted essay-ask">{p.ask}</p>
+          <MarkPoints points={pts} />
+          {part?.error && <p class="essay-major"><b>Main error (−{MAJOR_ERROR}%):</b> {part.error}</p>}
+          {part?.firstGap && <div class="first-gaps"><b>For a first:</b> {part.firstGap}</div>}
+        </section>;
+      })}
+      <section class="essay-review"><b>Tutor review</b>{attempt.mark.feedback.split(/\n\s*\n/).filter(Boolean).map((part, i) => <p key={i}>{part}</p>)}{attempt.mark.parts.map((part, i) => part.comment && <p key={`legacy-${i}`}>{part.comment}</p>)}</section>
+      {attempt.mark.gaps?.length ? <div class="first-gaps"><b>For a first:</b><ul>{attempt.mark.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul></div> : null}
+      {q.parts.map((p, i) => <details class="essay-answer" key={i}><summary>({String.fromCharCode(97 + i)}) Your answer and model answer</summary><p><b>Your answer</b><br />{attempt.answers[i] || 'No answer'}</p><p><b>Model answer</b><br />{p.model}</p></details>)}
+      {attempt.upd === attempt.at && <details class="essay-dispute"><summary>Dispute this mark</summary><textarea value={reason} onInput={(e) => setReason(e.currentTarget.value)} placeholder="What should the marker reconsider?" aria-label="Why the mark is wrong" /><button class="btn" disabled={!reason.trim()} onClick={() => void dispute()}>Look at it again</button></details>}
       <button class="btn" onClick={() => void practice()}>Practise it again</button>
     </>}
   </main></div>;

@@ -405,7 +405,7 @@ Lecture Wrapped.
 (← → also work): sections, questions, answers, time and first-try accuracy; your toughest step; a mistake you later
 got right; your prediction against the answer; and how sure you felt against how right you were.
 
-**Lecture essays** (`src/engine/essay.ts`, `src/learn/essays.ts`, `ui/Essay.tsx`, `#/m/<module>/l/<lecture>/essay`). Each finished lecture has a 10–15 minute essay with weighted parts, often using a small dataset. The Mac writes questions ahead on the subscription, including for the next two lectures of each module, so one is waiting when you finish; marking uses Sonnet. Rewards: 20 XP below 40%, 50 for a Third, 100 for a 2:2, 100 for a 2:1, 150 for a First, 200 from 80%. Below 50% the essay comes back with a new question on the same ideas: one a day across the modules, picked at random and kept until answered. Only a first try or daily retry can earn XP; practice is marked but earns nothing. A dispute can raise the reward, never lower it. Tries and questions sync as `essay:try:<lectureId>:<time>` and `essay:q:<lectureId>:<n>`; drafts stay in localStorage.
+**Lecture essays** (`src/engine/essay.ts`, `src/learn/essays.ts`, `ui/Essay.tsx`, `#/m/<module>/l/<lecture>/essay`). Each finished lecture has a 10–15 minute essay with weighted parts, often using a small dataset. The Mac writes questions ahead on the subscription, including for the next two lectures of each module, so one is waiting when you finish; Sonnet marks each part point by point (about 2p) with the same coloured feedback as short answers, and the app works out the grade; an implied point gets half, and a serious misunderstanding costs its part 5%. A personal tutor review closes the result. A dispute (about 1p) looks again only at the contested points and never lowers the mark. Rewards: 20 XP below 40%, 50 for a Third, 100 for a 2:2, 100 for a 2:1, 150 for a First, 200 from 80%. Below 50% the essay comes back with a new question on the same ideas: one a day across the modules, picked at random and kept until answered. Only a first try or daily retry can earn XP; practice is marked but earns nothing. A dispute can raise the reward, never lower it. Tries and questions sync as `essay:try:<lectureId>:<time>` and `essay:q:<lectureId>:<n>`; drafts stay in localStorage.
 
 ## Essay building blocks
 
@@ -421,10 +421,7 @@ got right; your prediction against the answer; and how sure you felt against how
   reads both modules' lesson outlines and writes up to 8 questions where they genuinely connect ("🔗 AMB ↔ GEN"),
   again when either module gains 3 more sections.
 * ILO no longer asks evidence or link questions itself: the Anki card writer uses them as material.
-* **"⬆️ For a first"**: under the tutor paragraph, a checklist of every gap between a 3+ mark written answer and a first
-  (70%+): doing all of them should earn a first. The marker also sees your earlier misses on the same ILO and names a
-  mistake you keep repeating. A rewrite or add-on is marked knowing the earlier class, percentage and checklist, so it
-  is credited for each item it covers. The points and model answer are folded away. It never changes the marks.
+* **"For a first"**: shown only when every point is full, on questions with 3 or more marks and on essay parts. A short answer needs all its points for a first; an essay part needs 85% of them. It never changes the marks.
 * **Essay practice reminder** (`src/ui/EssayNudge.tsx`): a home-screen card once every module is ticked as fully uploaded and every lecture is learnt, reminding you to have exam-style essay practice built.
 
 ## Past papers (`src/papers/`, module page)
@@ -570,23 +567,10 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   Missing, blank or whitespace-only explanations go first, even if the question was checked before. The scheduled
   check fills every option's explanation before recording it as checked. An empty or invalid repair is retried
   on a later run, with the options and answer key left unchanged.
-* **Marking like a tutor** (Haiku 5.5 first, about 0.02p; `src/engine/marking.ts`): judged on the science and the ILO,
-  synonyms, paraphrase and correct extra points credited, marks to suit the question (half marks allowed), and
-  detailed tutor feedback in the same call. The marks, class and feedback show as soon as they're written; the
-  "For a first" checklist and model answer fill in a few seconds later. If Haiku says its confidence is low, you see
-  its mark straight away while Sonnet 5.5 marks it again in the background (about 0.55p); if Sonnet disagrees, its mark
-  replaces Haiku's and counts, with a note saying what changed and why (Sonnet is shown Haiku's
-  mark only to explain the difference, and told to mark independently). **Dispute this mark** on a written answer has Sonnet re-mark it, reading your reason;
-  the new mark replaces the old one (and counts towards mastery again).
-* **Only what the question asks for can lose marks.** The marker says for each point whether the question's wording asks
-  for it. The total is counted from those points only; an extra correct idea can earn a mark but a missing one never costs
-  one, lowers the class or shows as missed. Making every point asked for is at least a high 2:1 (65%); a first still needs
-  first-class quality.
-* **Add to your last answer.** When a 3+ mark written answer comes round again within two hours of an AI-marked
-  attempt that wasn't a First, you see that answer and its grade and write only what was missing. The old answer
-  and your additions are marked together in the same call, and the feedback says what the additions earned, what is
-  still missing and one thing to remember. It counts as weaker evidence for the review schedule. **Write it fresh
-  instead** gives the usual blank box.
+* **Marking like a tutor** (Haiku first, about 0.1p; `src/engine/marking.ts`): the science is judged, never the style, so note form, brevity and grammar cost nothing. Each point gets full, half or no credit; an implied point counts fully in a short answer and half in an essay. The app works out the grade from the share of points, using the department's bands: a third = 42%, half = 52%, two thirds = 62%, all = 68%. A first needs quality on top. Feedback is one line per point: green for what you got right, amber for a half mark (rewritten, with the missing part underlined), violet for a miss. If Haiku says its confidence is low, Sonnet marks it again in the background and its mark counts.
+* **Dispute this mark** (about 1p): Sonnet looks again only at the points you contest, reading your reason. Every other point stays as it was, and a dispute never lowers a mark.
+* **Only what the question asks for can lose marks.** The marker names the words in the question that ask for each point; points it doesn't ask for are left out of the total.
+* **Add to your last answer.** When a 3+ mark written answer comes round again within two hours of an AI-marked attempt that was not a First, you see that answer and its grade and can add to it. The old answer and additions are marked together. **Write it fresh instead** gives the usual blank box.
 * **Back to last mark.** During a session, once you move on from a question you can reopen the one before from
   the **Back to last mark** button. It shows that question's answer and mark again, and Next returns you to where
   you were. Nothing is recorded or rescheduled. Ending the session still ends it.
@@ -880,10 +864,7 @@ Labels: Not yet < 0.3 ≤ Shaky < 0.6 ≤ Getting there < 0.8 ≤ Secure. Each I
 * If the model decides the passage does not teach the ILO, it returns nothing.
 * Anything outside the materials goes in a separate field shown as **"Beyond course materials"**. It is never
   used in answers, rubrics or marking.
-* Written answers are marked by Haiku (Sonnet when Haiku is unsure) against a rubric built from the ILO and passage.
-  The app shows the rubric, per-point reasoning and the marker's confidence. **Dispute this mark** logs the dispute
-  (`disputes` store); a written answer is then re-marked by Sonnet and the new mark counts. Other disputes remove
-  that answer from the mastery estimate.
+* Written answers are marked against a rubric built from the ILO and passage, one line of feedback per point (see "Marking like a tutor"). A dispute re-decides only the contested points.
 
 ---
 
@@ -1043,7 +1024,7 @@ questions still served), backup export → restore round-trip, and on-device OCR
    settings). It ends early if only not-yet-due repeats are left.
 7. **Mastery thresholds and weights** (above) are reasonable defaults, not fitted to data. FSRS uses default
    parameters with 90% target retention.
-8. **Disputes** are logged and remove that answer from the mastery estimate. There is no automatic re-mark.
+8. **Disputes** on written answers are re-decided by Sonnet using only the contested points and your reason; the mark can stay level or rise, never fall. A short-answer dispute costs about 1p; an essay about 1p. Other disputes remove that answer from the mastery estimate.
 9. **Re-ingestion** matches files by **file name**. A renamed file counts as a new file.
 10. The API key is sent from the browser directly to Anthropic (`dangerouslyAllowBrowser` in the SDK). That is
     the only way a server-less, local-only app can call the API. Anyone with access to your unlocked browser could

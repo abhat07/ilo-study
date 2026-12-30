@@ -9,7 +9,7 @@
  *   essay:try:<lectureId>:<at>  EssayTry  one marked try; `upd` grows when a dispute re-marks it ("Start again" clears these)
  */
 import { db } from '../db';
-import type { Attempt, Lecture, QData } from '../types';
+import type { Attempt, Lecture, MarkPoint, QData } from '../types';
 
 export const Q_PREFIX = 'essay:q:';
 export const TRY_PREFIX = 'essay:try:';
@@ -17,8 +17,9 @@ export const TRY_PREFIX = 'essay:try:';
 /** One part: the ideas its mark scheme looks for, and what lifts it to a first. */
 export interface EssayPart { ask: string; weight: number; points: string[]; first: string; model: string }
 export interface EssayQ { at: number; upd: number; lectureId: string; moduleId: string; n: number; title: string; concepts: string[]; intro: string; data?: QData; parts: EssayPart[] }
-export interface PartMark { pct: number; points: { point: string; awarded: boolean; reasoning: string }[]; comment: string }
-export interface EssayMark { pct: number; parts: PartMark[]; feedback: string; gaps: string[] }
+export interface PartMark { pct: number; points: MarkPoint[]; /** a serious misunderstanding, corrected: it costs the part MAJOR_ERROR */ error?: string; /** every point made but not yet a first */ firstGap?: string; /** marks before 30 Dec 2026 */ comment?: string }
+/** `feedback` is the tutor's review; `gaps` is only on marks before 30 Dec 2026; `reply` answers a dispute. */
+export interface EssayMark { pct: number; parts: PartMark[]; feedback: string; gaps?: string[]; reply?: string }
 export interface EssayTry {
   at: number; upd: number; lectureId: string; moduleId: string; n: number; answers: string[]; mark: EssayMark;
   /** the best mark this try has had: a dispute can raise its reward, never lower it */
@@ -29,6 +30,16 @@ export interface EssayTry {
 
 export type EssayClass = 'fail' | 'third' | '2:2' | '2:1' | 'first' | 'high first';
 export const classOf = (pct: number): EssayClass => (pct >= 80 ? 'high first' : pct >= 70 ? 'first' : pct >= 60 ? '2:1' : pct >= 50 ? '2:2' : pct >= 40 ? 'third' : 'fail');
+/** Department criteria: a third of the expected material is a Third, half a 2:2, two-thirds a 2:1. A first needs quality as well. */
+const BANDS = [[0, 0], [1 / 4, 30], [1 / 3, 42], [1 / 2, 52], [2 / 3, 62], [1, 68]];
+/** The percentage for the share (0-1) of the points a question asks for. */
+export function coveragePct(share: number): number {
+  const i = Math.max(1, BANDS.findIndex(([s]) => share <= s + 1e-9)), [s0, p0] = BANDS[i - 1], [s1, p1] = BANDS[i];
+  return Math.round(p0 + (share - s0) / (s1 - s0) * (p1 - p0));
+}
+/** What a part "marred by major errors" (department criteria) loses: half a class. A whole class made a half mark swing it by 10%. */
+export const MAJOR_ERROR = 5;
+export const partPct = (share: number, error?: string) => Math.max(0, coveragePct(share) - (error ? MAJOR_ERROR : 0));
 export const CLASS_NAME: Record<EssayClass, string> = { fail: 'Fail', third: 'Third', '2:2': '2:2', '2:1': '2:1', first: 'First', 'high first': 'High first' };
 export const ESSAY_XP: Record<EssayClass, number> = { fail: 20, third: 50, '2:2': 100, '2:1': 100, first: 150, 'high first': 200 };
 /** Below this the essay comes back. */

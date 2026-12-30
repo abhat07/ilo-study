@@ -6,7 +6,7 @@ import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
-import { addOnBase, explainMode, markShortAI, markShortFast, remarkShortAI, reviewAnswer, selfMark } from '../engine/marking';
+import { addOnBase, explainMode, markShortAI, markShortFast, prevOf, remarkShortAI, reviewAnswer, selfMark, type PrevMark } from '../engine/marking';
 import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
 import { CONF_LABEL } from '../engine/mastery';
@@ -29,6 +29,7 @@ import { ModContext, ModTag, praise, themeFor, themeStyle, toast } from './fun';
 import { xpForAttempt } from '../engine/game';
 import { Icon, type IconName } from './Icon';
 import { MilestoneBar } from './Milestone';
+import { MarkPoints } from './MarkPoints';
 
 export const TYPE_LABEL: Record<Item['type'], string> = {
   mcq: 'Choose one',
@@ -147,7 +148,7 @@ export function QuestionCard(props: {
     if (early.current?.key !== key) {
       let show!: (m: MarkDetail) => void;
       const shown = new Promise<MarkDetail>((r) => { show = r; });
-      const full = markShortFast(item, resp, addOn ? { before: addOn.response, beforeExam: addOn.mark.exam!, beforeGaps: addOn.mark.firstGaps } : undefined, undefined, show);
+      const full = markShortFast(item, resp, addOn ? { before: addOn.response, mark: prevOf(addOn.mark) } : undefined, undefined, show);
       const e: Early = { key, first: Promise.race([shown, full.then((r) => r.mark)]), full };
       full.then(() => { e.done = true; }, () => {}); // a failure is handled when you submit
       e.first.catch(() => {});
@@ -347,11 +348,11 @@ export function QuestionCard(props: {
         )}
 
         {phase === 'feedback' && mark && attempt && (rewriting ? (
-          <Rewrite item={item} ctx={props.ctx} prev={{ exam: mark.exam, firstGaps: mark.firstGaps }} onCancel={() => setRewriting(false)}
+          <Rewrite item={item} ctx={props.ctx} prev={prevOf(mark)} onCancel={() => setRewriting(false)}
             onMarked={(m, t) => { setMark(m); setRewriteText(t); setRewrites((n) => n + 1); setRewriting(false); props.onXp(); }} />
         ) : (<>
           {addedTo?.mark.exam && rewrites === 0 && <div class="small muted">Last time {examText(addedTo.mark.exam)} → now {mark.exam ? `${examText(mark.exam)} (${mark.exam.pct >= addedTo.mark.exam.pct ? '+' : ''}${mark.exam.pct - addedTo.mark.exam.pct})` : `${Math.round(mark.score * 100)}%`}</div>}
-          {pending && <div class="small muted"><Spinner /> {pending === 'rest' ? 'Writing the checklist and model answer…' : 'A stronger marker is double-checking this mark…'}</div>}
+          {pending && <div class="small muted"><Spinner /> {pending === 'rest' ? 'Writing the model answer…' : 'A stronger marker is double-checking this mark…'}</div>}
           {checkedFrom && rewrites === 0 && <div class="small notice">A stronger marker checked this and changed it from {checkedFrom.exam ? examText(checkedFrom.exam) : `${Math.round(checkedFrom.score * 100)}%`} to {mark.exam ? examText(mark.exam) : `${Math.round(mark.score * 100)}%`}. The new mark is the one that counts.{mark.changeReason && <> <b>Why:</b> {mark.changeReason}</>}</div>}
           <Feedback key={rewrites} item={item} mark={mark} attempt={rewrites > 0 ? { ...attempt, response: rewriteText } : attempt} order={order} opts={opts} choice={choice} picks={picks} ctx={props.ctx} onNext={props.onNext} onXp={props.onXp} nextLabel={props.nextLabel}
             practice={rewrites > 0} milestone={props.milestone && !review && !rewriting} onRewrite={item.type === 'short' && mark.by === 'ai' && !pending ? () => setRewriting(true) : undefined} />
@@ -439,7 +440,7 @@ function examVerdict(e: NonNullable<MarkDetail['exam']>, seed: number) {
 }
 
 /** Rewrite a written answer from memory (feedback and model answer hidden) and have it marked again: practice only. */
-function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: SessionCtx; prev: { exam?: MarkDetail['exam']; firstGaps?: string[] }; onCancel: () => void; onMarked: (m: MarkDetail, text: string) => void }) {
+function Rewrite({ item, ctx, prev, onCancel, onMarked }: { item: Item; ctx: SessionCtx; prev: PrevMark; onCancel: () => void; onMarked: (m: MarkDetail, text: string) => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -476,7 +477,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState('');
   const [disputed, setDisputed] = useState(false);
-  const [remark, setRemark] = useState<{ busy: boolean; before: number; after?: MarkDetail; failed?: boolean } | null>(null);
+  const [remark, setRemark] = useState<{ busy: boolean; before: number; beforeExam?: MarkDetail['exam']; after?: MarkDetail; failed?: boolean } | null>(null);
   const now = remark?.after ?? mark; // the mark that counts, after any re-mark
   const v = now.exam ? examVerdict(now.exam, attempt.at) : verdict(now.score, attempt.at);
   const dispute = async () => {
@@ -485,13 +486,13 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
     setDisputing(false);
     // written answers marked by AI: a stronger marker looks again, reading your reason (about 0.5p)
     if (item.type !== 'short' || mark.by !== 'ai') return;
-    setRemark({ busy: true, before: mark.score });
+    setRemark({ busy: true, before: mark.score, beforeExam: mark.exam });
     try {
-      const m = await remarkShortAI(item, attempt.response, reason.trim());
+      const m = await remarkShortAI(item, attempt.response, reason.trim(), mark);
       await applyRemark(attempt, m);
-      setRemark({ busy: false, before: mark.score, after: m });
+      setRemark({ busy: false, before: mark.score, beforeExam: mark.exam, after: m });
     } catch {
-      setRemark({ busy: false, before: mark.score, failed: true });
+      setRemark({ busy: false, before: mark.score, beforeExam: mark.exam, failed: true });
     }
   };
   // stored distractorWhy/explanation already cover MCQ-style answers (fuller one on request); cloze review doubles as the synonym check and is cached
@@ -584,10 +585,10 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         </div>
       )}
       {item.type === 'short' && (() => {
-        const ai = mark.by === 'ai';
+        const ai = mark.by === 'ai', result = ai ? now : mark;
         const points = (
           <ul class="rubric">
-            {(mark.points ?? item.rubric.map((r) => ({ point: r.point, awarded: false, reasoning: '' }))).map((p, i) => (
+            {(result.points ?? item.rubric.map((r) => ({ point: r.point, awarded: false, reasoning: '' }))).map((p, i) => (
               <li key={i}>
                 <span class={p.awarded ? 'yes' : 'no'}><Icon name={p.awarded ? 'check' : 'close'} size={14} /></span> {p.point}
                 {p.reasoning && ai && <div class="muted">{p.reasoning}</div>}
@@ -595,24 +596,20 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
             ))}
           </ul>
         );
-        const missed = (mark.points ?? []).filter((p) => !p.awarded);
-        const model = <div><b>{mark.modelAnswer ? 'Model answer (100%):' : 'Model answer:'}</b> {mark.modelAnswer ?? item.answer}</div>;
+        const model = <div><b>{result.modelAnswer ? 'Model answer (100%):' : 'Model answer:'}</b> {result.modelAnswer ?? item.answer}</div>;
         return (<>
           <div class="small stack">
             <div><b>Your answer:</b> {attempt.response || '—'}</div>
           </div>
-          {mark.feedback && (
-            <div class="detail-why"><b>{mark.score >= 0.99 ? 'Tutor:' : 'Tutor feedback:'}</b> {mark.feedback}
-              {mark.firstGaps?.length && (mark.exam?.pct ?? 0) < 90 ? <div class="next-level"><b>{mark.exam?.cls === 'first' ? 'To reach 80%+:' : 'For a first:'}</b><ul>{mark.firstGaps.map((g, i) => <li key={i}>{g}</li>)}</ul></div>
-                : !mark.firstGaps?.length && mark.nextLevel && <div class="next-level"><b>For a first:</b> {mark.nextLevel}</div>}
-            </div>
-          )}
-          {ai && !!missed.length && <div><b>What you missed</b><ul class="rubric">{missed.map((p, i) => <li key={i}><span class="no"><Icon name="close" size={14} /></span> {p.point}</li>)}</ul></div>}
-          <details class="next-level" open={!ai}><summary>{item.diagram ? 'Model answer and diagram' : 'Model answer'}</summary>{!ai && <div><b>What the marker looked for</b> <span class="tag warn">self-marked</span></div>}{points}{model}{item.diagram && <div><div class="small muted">Model diagram</div>{item.diagram.svg ? <ModelDiagram svg={item.diagram.svg} alt={item.diagram.ask} /> : <Visual v={item.diagram.model} />}<details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details></div>}</details>
+          {ai ? <>
+            <MarkPoints points={result.points ?? []} />
+            {!!result.firstGaps?.length && <div class="first-gaps"><b>For a first:</b>{result.firstGaps.length === 1 ? <span> {result.firstGaps[0]}</span> : <ul>{result.firstGaps.map((g, i) => <li key={i}>{g}</li>)}</ul>}</div>}
+            <details class="next-level"><summary>{item.diagram ? 'Model answer and diagram' : 'Model answer'}</summary>{model}{item.diagram && <div><div class="small muted">Model diagram</div>{item.diagram.svg ? <ModelDiagram svg={item.diagram.svg} alt={item.diagram.ask} /> : <Visual v={item.diagram.model} />}<details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details></div>}</details>
+          </> : <details class="next-level" open><summary>{item.diagram ? 'Model answer and diagram' : 'Model answer'}</summary><div><b>What the marker looked for</b> <span class="tag warn">self-marked</span></div>{points}{model}{item.diagram && <div><div class="small muted">Model diagram</div>{item.diagram.svg ? <ModelDiagram svg={item.diagram.svg} alt={item.diagram.ask} /> : <Visual v={item.diagram.model} />}<details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details></div>}</details>}
         </>);
       })()}
 
-      {item.type === 'short' && mark.feedback ? null : detail ? (
+      {item.type === 'short' && mark.by === 'ai' ? null : detail ? (
         <div class="detail-why"><b>Why:</b> {detail.explanation}{toVisual(detail.diagram) && <Visual v={toVisual(detail.diagram)!} />}</div>
       ) : (
         <div><b>{item.type === 'number' ? 'Working:' : 'Why:'}</b> <span class={item.type === 'number' ? 'working' : ''}>{item.explanation}</span>{detailBusy && <span class="small muted"> <Spinner /> writing a fuller explanation…</span>}
@@ -668,11 +665,8 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       {remark?.failed && <div class="small muted">Couldn't re-mark right now; your dispute is logged.</div>}
       {remark?.after && (
         <div class="detail-why">
-          <b>Re-marked:</b> {Math.round(remark.before * 100)}% → <b>{remark.after.exam ? `${remark.after.exam.cls === 'first' ? 'First' : remark.after.exam.cls} · ${remark.after.exam.pct}%` : `${Math.round(remark.after.score * 100)}%`}</b>{remark.after.score > remark.before ? ' (mark raised)' : remark.after.score < remark.before ? ' (kept at the new mark)' : ' (unchanged)'}.
-          {' '}{remark.after.changeReason && <><b>Why the mark changed:</b> {remark.after.changeReason} </>}{remark.after.feedback || remark.after.reasoning}
-          <ul class="rubric">
-            {(remark.after.points ?? []).map((p, i) => <li key={i}><span class={p.awarded ? 'yes' : 'no'}><Icon name={p.awarded ? 'check' : 'close'} size={14} /></span> {p.point}</li>)}
-          </ul>
+          <b>Re-marked:</b> {remark.beforeExam ? `${remark.beforeExam.cls === 'first' ? 'First' : remark.beforeExam.cls} · ${remark.beforeExam.pct}%` : `${Math.round(remark.before * 100)}%`} → <b>{remark.after.exam ? `${remark.after.exam.cls === 'first' ? 'First' : remark.after.exam.cls} · ${remark.after.exam.pct}%` : `${Math.round(remark.after.score * 100)}%`}</b>{remark.after.score > remark.before ? ' (mark raised)' : ' (unchanged)'}.
+          {' '}{remark.after.changeReason}
         </div>
       )}
 

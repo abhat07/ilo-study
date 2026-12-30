@@ -275,18 +275,17 @@ describe('essay practice reminder', () => {
 });
 
 describe('"for a first" feedback', () => {
-  it('the marker gets the mark-scheme style and its advice is shown', () => {
+  it('the marker gets the mark-scheme style', () => {
     expect(markUser('Q', [], 'A', 'P', 'ans', 'ILO', '- rewards named evidence')).toMatch(/HOW THIS MODULE'S EXAMS ARE MARKED[\s\S]*named evidence/);
     expect(markUser('Q', [], 'A', 'P', 'ans')).not.toMatch(/HOW THIS MODULE/);
-    const m = markFrom({ marks_available: 2, marks_awarded: 1, points: [], overall_reasoning: '', confidence: 'high', feedback: 'ok', next_level: 'Name the Bicoid experiment.' });
-    expect(m.nextLevel).toBe('Name the Bicoid experiment.');
   });
 });
 
 describe('first_gaps', () => {
-  const base = { marks_awarded: 2, points: [], overall_reasoning: '', confidence: 'high' as const, feedback: 'ok', first_gaps: [' Name the Bicoid experiment. ', ' '] };
+  const points = [0, 1, 2, 3].map((i) => ({ point: `p${i}`, asked: true, credit: 'full' as const, reasoning: '', line: `p${i}`, note: '' }));
+  const base = { points, first_class: false, exam_percent: 0, confidence: 'high' as const, first_gaps: [' Name the Bicoid experiment. ', ' '], model_answer: '' };
   it('maps for 3+ marks only', () => {
-    expect(markFrom({ ...base, marks_available: 4 }).firstGaps).toEqual(['Name the Bicoid experiment.']);
-    expect(markFrom({ ...base, marks_available: 2 }).firstGaps).toBeUndefined();
+    expect(markFrom(base).firstGaps).toEqual(['Name the Bicoid experiment.']);
+    expect(markFrom({ ...base, points: points.slice(0, 2) }).firstGaps).toBeUndefined();
   });
 });

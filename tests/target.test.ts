@@ -83,7 +83,11 @@ describe('question quality', () => {
 
 describe('tutor-style marking', () => {
   it('uses the marks the tutor chose, with half marks', () => {
-    const m = markFrom({ marks_available: 3, marks_awarded: 2.5, points: [], overall_reasoning: 'Good', confidence: 'high', feedback: 'f' });
+    const m = markFrom({ points: [
+      { point: 'a', asked: true, credit: 'full', reasoning: 'Good', line: 'a', note: '' },
+      { point: 'b', asked: true, credit: 'half', reasoning: 'Partly', line: 'b', note: '' },
+      { point: 'c', asked: true, credit: 'full', reasoning: 'Good', line: 'c', note: '' },
+    ], first_class: false, exam_percent: 0, confidence: 'high', first_gaps: [], model_answer: '' });
     expect(m.score).toBeCloseTo(0.83, 2);
     expect(m.reasoning).toContain('2.5 of 3');
   });
