@@ -404,6 +404,7 @@ export async function recordAttempt(
     sessionId: ctx.record.id,
     at: Date.now(),
     confidence,
+    unrated: true,
     response,
     score: mark.score,
     firstExposure: it.seenCount === 0,
@@ -476,21 +477,7 @@ export interface SessionSummary {
   correct: number;
   minutes: number;
   changes: { ilo: Ilo; before: number; after: number }[];
-  confidenceByType: Partial<Record<Item['type'], { overconfident: number; underconfident: number }>>;
   nextDue: Date | null;
-}
-
-export function groupConfidenceByType(attempts: Attempt[], items: Item[]): SessionSummary['confidenceByType'] {
-  const itemTypes = new Map(items.map((item) => [item.id, item.type]));
-  const grouped: SessionSummary['confidenceByType'] = {};
-  for (const attempt of attempts) {
-    const type = itemTypes.get(attempt.itemId);
-    if (!type) continue;
-    const counts = grouped[type] ??= { overconfident: 0, underconfident: 0 };
-    if (attempt.confidence >= 3 && attempt.score < 0.5) counts.overconfident++;
-    if (attempt.confidence <= 2 && attempt.score >= 0.99) counts.underconfident++;
-  }
-  return grouped;
 }
 
 export async function endSession(ctx: SessionCtx): Promise<SessionSummary> {
@@ -513,7 +500,6 @@ export async function endSession(ctx: SessionCtx): Promise<SessionSummary> {
     correct: attempts.filter((a) => a.score >= 0.7).length,
     minutes: Math.max(1, Math.round((ctx.record.endedAt - ctx.record.startedAt) / 60_000)),
     changes,
-    confidenceByType: groupConfidenceByType(attempts, items),
     nextDue: due.length ? new Date(Math.min(...due)) : null,
   };
 }

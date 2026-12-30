@@ -1,5 +1,5 @@
 /**
- * One question, start to finish: answer → confidence → marking → feedback (+ help chat).
+ * One question, start to finish: answer → marking → feedback (+ help chat).
  * Shared by mixed sessions, lecture lessons and recaps. Remount with key={item.id} for each question.
  */
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
@@ -9,7 +9,6 @@ import { AiUnavailableError } from '../ai/client';
 import { addOnBase, explainMode, markShortAI, markShortFast, prevOf, remarkShortAI, reviewAnswer, selfMark, type PrevMark } from '../engine/marking';
 import { aiStatus } from '../ai/client';
 import type { ReviewOut } from '../ai/prompts';
-import { CONF_LABEL } from '../engine/mastery';
 import { REVIEWS_IN_ANKI } from '../anki';
 import { applyRemark, disputeMark, markCloze, markMcq, markMulti, markNumber, markOrder, recordAttempt, recordElaboration, type SessionCtx } from '../engine/session';
 import { Spinner, draft } from './common';
@@ -84,7 +83,6 @@ export function QuestionCard(props: {
   // options are reshuffled each time it comes round again (fixed while this card is up)
   const [opts] = useState(() => optionOrder(item, item.seenCount));
   const [order, setOrder] = useState<string[]>(item.type === 'order' ? (review ? parseOr(review.attempt.response, []) : initialOrder(item, item.seenCount)) : []);
-  const [confidence, setConfidence] = useState<Confidence>(2);
   const [attempt, setAttempt] = useState<Attempt | null>(review?.attempt ?? null);
   const [mark, setMark] = useState<MarkDetail | null>(review?.mark ?? null);
   const [markNote, setMarkNote] = useState('');
@@ -139,7 +137,6 @@ export function QuestionCard(props: {
     return a;
   };
 
-  // a written answer starts marking when you press Enter, so it's usually ready by the time you've said how sure you are;
   // `first` is the marks and feedback as soon as they're written, `full` adds the checklist and model answer
   type Early = { key: string; first: Promise<MarkDetail>; full: Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }>; done?: boolean };
   const early = useRef<Early | null>(null);
@@ -156,12 +153,18 @@ export function QuestionCard(props: {
     }
     return early.current;
   };
+  /** Submit (3), "I guessed" (2: a right answer comes back sooner) or "I don't know". One answer per card, however often it's pressed. */
+  const sent = useRef(false);
+  const send = (conf: Confidence, skipped = false) => {
+    if (sent.current || (!skipped && responseString() === null)) return;
+    sent.current = true;
+    submit(conf, skipped).catch((e) => { sent.current = false; throw e; });
+  };
   // what is still on its way after the mark is shown: the rest of the reply, or a stronger marker's check
   const [pending, setPending] = useState<'' | 'rest' | 'check'>('');
   const [checkedFrom, setCheckedFrom] = useState<MarkDetail | null>(null);
 
   const submit = async (conf: Confidence, skipped = false) => {
-    setConfidence(conf);
     const resp = skipped ? '' : responseString();
     if (resp === null) return;
     if (skipped) return finishAttempt('', 1, { by: 'auto', score: 0, reasoning: "You chose \"I don't know\" — trying first still helps you learn the answer." });
@@ -214,16 +217,8 @@ export function QuestionCard(props: {
     }
   };
 
-  // Keyboard: Enter (once there is an answer) moves to "how sure are you?", where 1–4 submits with that
-  // confidence and Esc goes back to the answer. Before that, A–D or 1–4 pick a multiple-choice option
-  // (Shift+Enter is a new line in a written answer). After the feedback, Enter goes on to the next question.
-  const [confirming, setConfirming] = useState(false);
-  const confRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!confirming) return;
-    confRef.current?.focus(); // off the answer box, so 1–4 aren't typed into it
-    confRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [confirming]);
+  // Keyboard: Enter submits, Shift+Enter submits as a guess (in a written answer it's a new line). A–D or 1–4 pick a
+  // multiple-choice option. After the feedback, Enter goes on to the next question.
   const shownFeedbackAt = useRef(0);
   useEffect(() => {
     if (phase === 'feedback') shownFeedbackAt.current = Date.now();
@@ -235,30 +230,13 @@ export function QuestionCard(props: {
     if (el?.closest('.help-panel, .calc') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek') || document.querySelector('dialog[open]')) return;
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     if (phase === 'answer') {
-      if (confirming) {
-        if (/^[1-4]$/.test(e.key) && !typing) {
-          e.preventDefault();
-          setConfirming(false);
-          void submit(Number(e.key) as Confidence);
-          return;
-        }
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          setConfirming(false);
-          (document.querySelector('.q-card input, .q-card textarea, .q-card .opt.sel') as HTMLElement | null)?.focus();
-          return;
-        }
-        if (!typing) return; // e.g. Enter on a focused confidence button clicks that button
-        setConfirming(false); // you clicked back into the answer: editing again
-      }
-      if (e.key === 'Enter' && !e.shiftKey && !e.repeat) {
+      if (e.key === 'Enter' && !e.repeat && !(e.shiftKey && item.type === 'short')) {
         if (el?.tagName === 'TEXTAREA' && el !== document.querySelector('.q-card textarea')) return;
-        // a focused button other than an option (a confidence button, "I don't know") keeps its own Enter
+        // a focused button other than an option (Submit, "I guessed", "I don't know") keeps its own Enter
         if (el?.tagName === 'BUTTON' && !el.classList.contains('opt') && !el.classList.contains('mv')) return;
         if (responseString() === null) return;
         e.preventDefault(); // also stops a focused option clicking again
-        setConfirming(true);
-        if (item.type === 'short') void markEarly(responseString()!);
+        if (Date.now() - shownAt.current > 500) send(e.shiftKey ? 2 : 3); // not the Enter that opened this question, pressed twice
         return;
       }
       if ((item.type === 'mcq' || item.type === 'multi') && !typing) {
@@ -316,25 +294,20 @@ export function QuestionCard(props: {
                 <div class="small"><b>Your last answer</b> <span class="muted">· {examText(addOn.mark.exam!)}. Add only what was missing.</span></div>
                 <div class="prev-answer small">{addOn.response}</div>
                 <ShortInput value={text} onChange={setText} placeholder="Add what was missing…" />
-                <div><button class="btn ghost sm" onClick={() => { setFresh(true); setConfirming(false); }}>Write it fresh instead</button></div>
+                <div><button class="btn ghost sm" onClick={() => { setFresh(true); }}>Write it fresh instead</button></div>
               </div>
             ) : <ShortInput value={text} onChange={setText} />)}
             {item.type === 'order' && <OrderInput order={order} onChange={setOrder} />}
             {item.type === 'multi' && <MultiInput item={item} value={picks} onChange={setPicks} order={opts} />}
             {item.type === 'number' && <NumberInput value={text} onChange={setText} />}
             {hintOpen && item.hint && <div class="q-guide" role="status">Hint: {item.hint}</div>}
-            <div class="conf-label" aria-live="polite">{confirming ? <>How sure are you? <kbd>1</kbd>–<kbd>4</kbd> · <kbd>Esc</kbd> to edit</> : <>How sure are you? <kbd>Enter</kbd>, then <kbd>1</kbd>–<kbd>4</kbd>{item.type === 'short' ? ' · Shift+Enter for a new line' : item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</>}</div>
-            <div class={'conf' + (confirming ? ' confirming' : '')} ref={confRef} tabIndex={-1} role="group" aria-label="How sure are you?">
-              {([1, 2, 3, 4] as Confidence[]).map((c) => (
-                <button key={c} disabled={responseString() === null} onClick={() => submit(c)}>
-                  {confirming && <kbd class="ck">{c}</kbd>}
-                  {CONF_LABEL[c]}
-                  <small>{['~25%', '~50%', '~75%', '~95%'][c - 1]}</small>
-                </button>
-              ))}
+            <div class="answer-actions">
+              <button class="btn primary big" disabled={responseString() === null} onClick={() => send(3)}>Submit</button>
+              {item.type !== 'short' && <button class="btn big" disabled={responseString() === null} title="Submits your answer. If it's right, it comes back sooner." onClick={() => send(2)}>I guessed</button>}
             </div>
+            <div class="small muted answer-keys"><kbd>Enter</kbd> to submit · <kbd>Shift</kbd>+<kbd>Enter</kbd> {item.type === 'short' ? 'for a new line' : 'if you guessed'}{item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</div>
             <div class="row" style={{ marginTop: '6px' }}>
-              {!addOn && <button class="btn ghost sm" onClick={() => submit(1, true)}>I don't know — show me</button>}
+              {!addOn && <button class="btn ghost sm" onClick={() => send(1, true)}>I don't know — show me</button>}
               {!!item.hint && !hintOpen && <button class="btn ghost sm" title="Counts as half evidence, and the question comes back a little sooner." onClick={() => { setHintOpen(true); hintedRef.current = true; }}>Hint</button>}
             </div>
           </>
@@ -344,7 +317,7 @@ export function QuestionCard(props: {
 
         {phase === 'selfmark' && (
           <SelfMark item={item} answer={text} note={markNote} ticks={ticks} setTicks={setTicks}
-            onDone={() => finishAttempt(text.trim(), confidence, selfMark(item, ticks))} />
+            onDone={() => finishAttempt(text.trim(), 3, selfMark(item, ticks))} />
         )}
 
         {phase === 'feedback' && mark && attempt && (rewriting ? (
@@ -532,11 +505,8 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
       {props.milestone && !props.practice && <MilestoneBar />}
       {attempt.hinted && <div class="small muted"><Icon name="sparkle" size={13} /> You had some help before answering, so this counts as half evidence and comes back a little sooner.</div>}
 
-      {!props.practice && attempt.confidence >= 3 && now.score < 0.5 && (
-        <div class="small muted">You said “{CONF_LABEL[attempt.confidence]}”, so this one is worth fixing. It comes back soon.</div>
-      )}
-      {!props.practice && attempt.confidence <= 2 && now.score >= 0.99 && attempt.response && (
-        <div class="small muted">{REVIEWS_IN_ANKI ? 'Right, though you weren’t sure. Keep using Anki for spaced practice.' : "Right, though you weren't sure. Spaced reviews will firm this up."}</div>
+      {!props.practice && !REVIEWS_IN_ANKI && attempt.unrated && !attempt.retry && attempt.confidence === 2 && now.score >= 0.7 && (
+        <div class="small muted">Right, but you guessed, so it comes back sooner.</div>
       )}
 
       {item.type === 'mcq' && (

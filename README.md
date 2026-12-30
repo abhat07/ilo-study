@@ -15,7 +15,7 @@ Home shows today’s target, review links, planned lessons, module progress, exa
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Module selection, upload, ILO parsing + confirmation, retrieval session, API key, spending cap, data notice | **Done** |
-| 2 | Spaced repetition (FSRS), mastery model, confidence ratings | **Done** |
+| 2 | Spaced repetition (FSRS), mastery model | **Done** |
 | 3 | Genetics module; re-ingestion and sync for new uploads | **Done** (Genetics works the same way as AMB; re-upload diffing is in) |
 | 4 | More interactive formats | **Started**: drag-to-order, self-explanation prompts, simple lesson lines and technical terms, build-up diagrams and an optional unscored rebuild. Diagram labelling, Punnett/Hardy-Weinberg/PCR simulations and sketch-and-compare are not built yet |
 | 5 | Past papers | Not started (by design: do earlier phases first) |
@@ -153,8 +153,8 @@ Written answers are the main cost. A session with 5 of them costs about 10p, and
 3. The app matches every passage to ILOs and flags ILOs with **thin coverage** (fewer than 2 passages), then
    starts writing questions in the background.
 4. **Start.** One tap; with questions ready, the first one appears in under a second.
-5. **What I know.** Shows each ILO's mastery estimate in plain language, the evidence behind it, your
-   calibration, uploads, held-back questions and disputes.
+5. **What I know.** Shows each ILO's mastery estimate in plain language, the evidence behind it,
+   uploads, held-back questions and disputes.
 
 **Removing a file:** What I know → Material → **Remove**. Its passages stop being used and questions built on them are retired, but your past answers are kept. With sync on, the removal reaches your other devices and the PDF is deleted from the sync repository; the repository's commit history still has it until you rewrite that history. You can upload the file again later and get fresh questions.
 
@@ -166,7 +166,7 @@ Your answers are never deleted.
 
 ### Extras
 
-The CommandPalette, Briefing, MapPage, CalibrationCard, Notepad, Focus and Doodles components remain in the code
+The CommandPalette, Briefing, MapPage, Notepad, Focus and Doodles components remain in the code
 but are off screen. Notepad storage and scheduled note work remain available to the writer.
 
 Module pages use compact lists for outcomes, materials, lectures, papers and sync, with clear empty states and
@@ -403,7 +403,7 @@ Lecture Wrapped.
 
 **Lecture Wrapped** (`src/learn/wrapped.ts`, `ui/Wrapped.tsx`). Finishing a lecture shows a few swipeable cards
 (← → also work): sections, questions, answers, time and first-try accuracy; your toughest step; a mistake you later
-got right; your prediction against the answer; and how sure you felt against how right you were.
+got right; and your prediction against the answer.
 
 **Lecture essays** (`src/engine/essay.ts`, `src/learn/essays.ts`, `ui/Essay.tsx`, `#/m/<module>/l/<lecture>/essay`). Each finished lecture has a 10–15 minute essay with weighted parts, often using a small dataset. The Mac writes questions ahead on the subscription, including for the next two lectures of each module, so one is waiting when you finish; Sonnet marks each part point by point (about 2p) with the same coloured feedback as short answers, and the app works out the grade; an implied point gets half, and a serious misunderstanding costs its part 5%. A personal tutor review closes the result. A dispute (about 1p) looks again only at the contested points and never lowers the mark. Rewards: 20 XP below 40%, 50 for a Third, 100 for a 2:2, 100 for a 2:1, 150 for a First, 200 from 80%. Below 50% the essay comes back with a new question on the same ideas: one a day across the modules, picked at random and kept until answered. Only a first try or daily retry can earn XP; practice is marked but earns nothing. A dispute can raise the reward, never lower it. Tries and questions sync as `essay:try:<lectureId>:<time>` and `essay:q:<lectureId>:<n>`; drafts stay in localStorage.
 
@@ -502,7 +502,7 @@ Opened from **Progress** in the sidebar. Nothing new is stored: every number com
 - **Study time**: each answer's time, capped at five minutes, so time on the home screen does not count. Reading lessons is not timed, so it is not counted.
 - **Answers, reviews, new**: reviews are answers to questions seen before; new are first-time questions. Elaboration answers are left out.
 - **Lectures done**: lectures whose every ILO lesson is read through and whose questions are all right.
-- **Accuracy**: share of answers scored 70% or more. **Confidence**: mean of the 1–4 picks.
+- **Accuracy**: share of answers scored 70% or more.
 
 The page shows all-time totals for the selected module and the last seven days.
 
@@ -582,10 +582,13 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   explanation, with an "Explain more" button for a fuller one.
 * **Study helper on every lesson step**, not just questions.
 * **Question hints** are written ahead by the Mac run, answered questions first and then lecture by lecture, up to 60 per module a run. Using one counts as half evidence like the helper; one that contains the answer is thrown away. A question without a hint still has the helper.
-* **Keyboard, start to finish:** type your answer (or pick an option with A–D / 1–4), press **Enter**, then
-  **1–4** for how sure you are (1 Guessing, 2 Unsure, 3 Fairly sure, 4 Certain). **Esc** goes back to the answer;
-  Shift+Enter is a new line in a written answer. Enter moves on after the feedback and from a lesson step.
-  The confidence buttons still work by tap or click.
+* **Submitting.** Written answers have one **Submit** button. Every other type also has **I guessed**, which submits just the
+  same but brings a right answer back sooner (the interval "Unsure" used to give; Submit counts as "Fairly sure"). A wrong
+  answer comes back soon either way, and guessing never costs XP. Until 30 December 2026 four confidence buttons did this;
+  those ratings stay on old answers and still set their part of the schedule and XP. Newer answers are saved with `unrated`.
+* **Keyboard, start to finish:** type your answer (or pick an option with A–D / 1–4), then press **Enter** to submit or
+  **Shift+Enter** if you guessed. In a written answer Shift+Enter is a new line. Enter moves on after the feedback and
+  from a lesson step.
 
 ### MCQ practice (`src/ui/Practice.tsx`, `src/engine/daily.ts`, `#/mcq`)
 
@@ -620,7 +623,7 @@ stop after its exam. The first day (26 December 2026) had one mixed paper.
   kinds left, 80% and above are filled from the herds. No XP.
 * **Review.** Answers are recorded when you finish. One on a subtopic with a written question never clears or delays its
   written review. It clears a due subtopic only when there is no written question; a miss or a blank brings it back sooner.
-  The app assumes you were fairly sure, so these answers are left out of calibration. They count for streaks, but not quests.
+  The app assumes you were fairly sure, as Submit does. These answers count for streaks, but not quests.
 
 ## Costs
 
@@ -665,7 +668,7 @@ There is no valley widget. The old reef widget is no longer updated: it keeps sh
 | Spacing per ILO: new questions target the ILOs with the lowest mastery; mastery decays with time since last success | `engine/generate.ts`, `engine/mastery.ts` |
 | Interleaving: the next question avoids the last two ILOs and the last lecture file; wrong answers return once after 4 other questions | `engine/session.ts` (`selectNext`) |
 | Elaboration / self-explanation: "Why does this happen?" prompt after level-2+ questions, compared with the lecture | Feedback in `ui/Session.tsx` |
-| Confidence before feedback: 4 confidence buttons *are* the submit button | `ui/Session.tsx` |
+| Lucky guesses don't count as knowing: "I guessed" submits and brings a right answer back sooner | `ui/QuestionCard.tsx`, `engine/scheduler.ts` |
 | Feedback that explains why: per-option explanations for MCQs, rubric points for written answers, quoted source passage highlighted, button to open the full slide and render the original PDF page | `ui/Session.tsx`, `ui/SourceView.tsx` |
 | Adaptive difficulty: level 1 recall → 2 explain → 3 apply to a new scenario (transfer), chosen from the ILO's mastery | `engine/generate.ts` (`levelFor`) |
 | Dual coding (partial): drag-to-order for processes, source slide shown next to the answer. No learning-style matching | `ui/answers.tsx` |
@@ -682,7 +685,7 @@ term in the gap (the answer to another fill-the-gap in the module; `engine/spot.
 one. It is marked as the same question; needing the mistake shown to you counts as a hint.
 
 A module review runs until everything due today is done. Mixed sessions aim for **15 minutes or 24 questions**. Both then show a summary: answered, % correct, mastery changes per
-ILO, over- and under-confidence split by question type, and the next review due.
+ILO, and the next review due.
 XP and levels are worked out from marked answers. The milestone bar and end-of-session nudges are hidden with the valley.
 
 ### Colour choices and study screens
@@ -692,8 +695,8 @@ answers stay violet. Headings and question prompts use local serif fonts; other 
 fonts are needed, so the app works offline. Home, Progress and module pages use short text and plain lists.
 
 The sidebar is slim and hides while studying. On phones it becomes a safe-area bottom bar. Lesson text and diagrams
-sit side by side on wide screens and stack on phones. Questions use plain full-width options and a four-part confidence
-control. Feedback shows the mark and what to improve first; model answers and marking points are in a disclosure.
+sit side by side on wide screens and stack on phones. Questions use plain full-width options and one
+Submit button, with "I guessed" beside it. Feedback shows the mark and what to improve first; model answers and marking points are in a disclosure.
 Reduced motion is respected. Confetti and XP remain on completion.
 
 ### Game layer (`engine/game.ts`)
@@ -702,9 +705,8 @@ XP, levels (Nucleotide → Codon → Gene → … → Biosphere), a 20-question 
 18 badges and day streaks. Everything is **derived from your stored answers**, so backups carry it and nothing
 can drift. The rules reward good learning:
 
-* New questions earn more than repeats (10 vs 6, plus up to 10 for correctness). Due reviews still count.
-* **Honest confidence** earns up to 20 XP via the Brier score, a *proper scoring rule*: for any belief you hold,
-  reporting it truthfully maximises your expected XP. A unit test checks this for all four confidence levels.
+* New questions earn more than repeats (10 vs 6). Being right adds up to 30 on a new question and 25 on a repeat, the same
+  whether you press Submit or "I guessed". Answers from before 30 December 2026 keep the XP they earned for honest confidence.
 * "I don't know" earns 3 XP, because attempting before seeing the answer helps.
 * Applying an idea to a new case (+10), written answers (+5) and "Think it through" prompts (+5) earn extra.
 
@@ -849,7 +851,6 @@ Per ILO:
   70% weight. **Disputed marks are excluded.**
 * × **retention**: forgetting curve `(1 + t/9S)^-1`, where t = days since last success and S = mean FSRS
   stability of the ILO's questions.
-* × **calibration**: confidently wrong answers (Fairly sure or Certain, but wrong) reduce the estimate.
 * Capped at 0.79 ("Getting there") until a **transfer** question has been answered correctly.
 
 Labels: Not yet < 0.3 ≤ Shaky < 0.6 ≤ Getting there < 0.8 ≤ Secure. Each ILO lists the evidence in sentences.
@@ -895,7 +896,7 @@ src/
   engine/
     generate.ts         question generation, validation, cache, background pool top-up
     scheduler.ts        FSRS wrapper
-    mastery.ts          mastery + calibration
+    mastery.ts          mastery
     session.ts          next-question selection, local marking, attempts, disputes, summary
     marking.ts          AI marking, self-marking, "explain more" (cached)
   valley/               the 3D valley: rewards (state.ts), weather, seasons, and the scene (loaded on demand)
@@ -940,7 +941,7 @@ IndexedDB database `ilo-study`, version 1. The stores (see `src/types.ts`):
 | `chunks` | `"<file name>\|<locator>"` | passage text, locator (`slide`/`page`/`time` start–end s/`section`), text hash, OCR flag, `iloIds`, status (active/changed/removed) |
 | `ilos` | `"<SHORT>-NN"` (e.g. `AMB-07`) | text, lecture label, order, source chunk |
 | `items` | `id` | question (type, level, prompt, options, answer, rubric, explanation, elaboration, beyond-materials), **source ref** (chunk id, file, locator, verbatim quote, passage hash), FSRS `card`, status |
-| `attempts` | `id` | item, ILOs, session, time, **confidence 1–4**, response, score 0–1, first-exposure flag, transfer flag, mark detail (auto/ai/self, rubric points, reasoning, marker confidence), disputed flag |
+| `attempts` | `id` | item, ILOs, session, time, confidence (3 Submit, 2 "I guessed"; 1–4 as rated on older answers without `unrated`), response, score 0–1, first-exposure flag, transfer flag, mark detail (auto/ai/self, rubric points, reasoning, marker confidence), disputed flag |
 | `disputes` | `id` | attempt, reason, original score |
 | `sessions` | `id` | start/end, attempt ids, mastery before/after |
 | `spend` | `id` | month, model, purpose, tokens, £ |
@@ -978,7 +979,7 @@ npm test
 ```
 
 28 unit tests cover VTT/SRT/timestamped-text parsing, the quote traceability check, ILO detection, the lexical
-matcher, mastery weighting (unseen vs repeat, transfer cap, decay, overconfidence, disputes), the FSRS grade
+matcher, mastery weighting (unseen vs repeat, transfer cap, decay, disputes), the FSRS grade
 mapping, item validation, local marking, interleaving and retry selection, and pricing.
 
 Type check: `npx tsc --noEmit`.

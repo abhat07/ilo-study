@@ -42,16 +42,6 @@ export function WrappedCards({ lecture, sections, items, attempts, prediction, g
         ) : null)}
       </>
     ),
-    w.answers >= 5 && (
-      <>
-        <h3>How sure vs how right</h3>
-        <p class="wr-stat">{pct(w.sure)} <span>sure on average</span></p>
-        <p class="wr-stat">{pct(w.right)} <span>right</span></p>
-        <p class="small muted">
-          {w.sure - w.right > 0.1 ? 'A bit overconfident: slow down on the ones that feel easy.' : w.right - w.sure > 0.1 ? 'You know more than you think: trust yourself more.' : 'Well calibrated: your confidence is a good guide.'}
-        </p>
-      </>
-    ),
   ].filter(Boolean);
   const [i, setI] = useState(0);
   const go = (d: number) => setI((x) => Math.max(0, Math.min(cards.length - 1, x + d)));

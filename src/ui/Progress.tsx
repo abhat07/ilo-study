@@ -34,7 +34,6 @@ async function load(selected = '') {
 }
 
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
-const conf = (x: number | null) => (x === null ? '–' : `${x.toFixed(1)} / 4`);
 
 function Row({ name, short, t }: { name: string; short?: string; t: Totals }) {
   return (
@@ -46,7 +45,6 @@ function Row({ name, short, t }: { name: string; short?: string; t: Totals }) {
       <td>{t.newItems}</td>
       <td>{t.lectures}</td>
       <td>{pct(t.accuracy)}</td>
-      <td>{conf(t.confidence)}</td>
     </tr>
   );
 }
@@ -89,12 +87,12 @@ export function ProgressPage() {
           {!data ? <p class="muted">Loading…</p> : (
             <table class="spend">
               <thead>
-                <tr><th>Module</th><th>Study time</th><th>Answers</th><th>Reviews</th><th>New</th><th>Lectures done</th><th>Accuracy</th><th>Confidence</th></tr>
+                <tr><th>Module</th><th>Study time</th><th>Answers</th><th>Reviews</th><th>New</th><th>Lectures done</th><th>Accuracy</th></tr>
               </thead>
               <tbody>{data.rows.map((r) => <Row key={r.name} name={r.name} short={r.short} t={r} />)}</tbody>
             </table>
           )}
-          <details class="small muted"><summary>How these totals are counted</summary><p>Study time counts from each answer (up to five minutes). Accuracy is answers scored 70% or more. Confidence is your 1–4 pick.</p></details>
+          <details class="small muted"><summary>How these totals are counted</summary><p>Study time counts from each answer (up to five minutes). Accuracy is answers scored 70% or more.</p></details>
         </div>
         {data && (
           <div class="card">

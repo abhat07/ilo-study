@@ -21,13 +21,11 @@ describe('progress tracker', () => {
     expect(t.newItems).toBe(1);
     expect(t.lectures).toBe(2);
     expect(t.accuracy).toBe(0.5);
-    expect(t.confidence).toBe(3);
   });
 
-  it('gives null accuracy and confidence when nothing has been answered', () => {
+  it('gives null accuracy when nothing has been answered', () => {
     const t = totals([], 0);
     expect(t.accuracy).toBeNull();
-    expect(t.confidence).toBeNull();
   });
 
   it('lists the last seven days newest first with empty days as zero', () => {

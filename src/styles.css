@@ -399,7 +399,7 @@ dialog.milestone-dialog .btn { flex: none; }
 .opt.right { box-shadow: inset 3px 0 var(--ok); background: var(--ok-bg); }
 .opt.wrong { box-shadow: inset 3px 0 var(--miss); background: var(--miss-bg); }
 .opt .why { display: block; font-size: var(--fs-callout); color: var(--muted); margin-top: 6px; }
-.conf-label { margin-top: 16px; font-weight: 700; font-size: var(--fs-callout); color: var(--muted); }
+
 
 .verdict {
   display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--fs-body); padding: 14px 16px; border-radius: 12px; margin-bottom: 12px;
@@ -910,22 +910,11 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .lesson-map-disclosure { margin:0 auto 8px; width:min(680px, calc(100% - 32px)); font-size:var(--fs-footnote); }
 @media (max-width:768px) { .lesson-step-body { grid-template-columns:1fr; gap:10px; } .lesson-step-art { max-height:none; } }
 .back-steps { margin-bottom: 8px; }
-/* confidence: a quiet segmented control (one grey track, four equal segments) */
-.conf { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 8px; padding: 2px; background: var(--fill); border-radius: 10px; }
-.conf:focus { outline: none; }
-.conf.confirming { outline: 2px solid var(--brand); outline-offset: 3px; }
-.conf button {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; padding: 4px 6px;
-  border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-callout); font-weight: 600; cursor: pointer; transition: background 0.12s;
-}
-.conf button small { font-weight: 500; font-size: var(--fs-caption); color: var(--muted); }
-@media (hover: hover) {
-  .conf button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-}
-.conf button:active:not(:disabled), .conf button:focus-visible { outline: none; background: var(--brand); color: var(--on-brand); }
-.conf button:active:not(:disabled) small, .conf button:focus-visible small { color: inherit; }
-.conf button:disabled { opacity: 0.45; cursor: default; }
-.conf .ck { position: absolute; top: 4px; left: 6px; font-size: var(--fs-caption); }
+/* submit row: Submit takes the space, "I guessed" sits beside it */
+.answer-actions { display: flex; gap: 8px; margin-top: 16px; }
+.answer-actions .btn.primary { flex: 1; }
+.answer-actions .btn:not(.primary) { width: auto; }
+.answer-keys { margin-top: 8px; }
 
 /* ===== Study screens polish ===== */
 @keyframes fadeQuick { from { opacity: 0; } to { opacity: 1; } }
@@ -937,16 +926,6 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .order-item .res { display: inline-flex; flex: none; padding: 0 4px; }
 .tag .icon, .ilo-line .icon, .combo .icon, .btn .icon, .tr-btn .icon, .explain h2 .icon, .predict-card .icon, .session-top .icon, .rubric .icon { vertical-align: -2px; flex: none; }
 .btn:has(.icon) { display: inline-flex; align-items: center; gap: 5px; }
-
-/* ============ Calibration ============ */
-.calib { display: grid; gap: 8px; }
-.calib-row { display: grid; grid-template-columns: 8.5em 1fr 6em; gap: 10px; align-items: center; }
-.calib-track { position: relative; height: 12px; border-radius: 6px; background: var(--fill); }
-.calib-bar { height: 100%; border-radius: 6px; }
-.calib-bar.good { background: var(--ok); }
-.calib-bar.over { background: var(--miss); }
-.calib-bar.under { background: var(--reflect); }
-.calib-aim { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: 1px; }
 
 /* ============ Lecture Wrapped ============ */
 .wrapped { text-align: center; touch-action: pan-y; user-select: none; }

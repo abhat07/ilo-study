@@ -13,12 +13,11 @@ export interface Totals {
   newItems: number; // first-time questions
   lectures: number; // lectures fully worked through
   accuracy: number | null; // share of answers scored at CORRECT or above
-  confidence: number | null; // mean of the 1-4 confidence picks
 }
 
 export function totals(attempts: Attempt[], lectures: number): Totals {
   const real = attempts.filter((a) => !a.elaboration);
-  const n = real.length, said = real.filter((a) => !a.quick); // MCQ practice never asks how sure you are
+  const n = real.length;
   return {
     minutes: Math.round(real.reduce((s, a) => s + Math.min(a.durationMs, ANSWER_CAP_MS), 0) / 60_000),
     answers: n,
@@ -26,7 +25,6 @@ export function totals(attempts: Attempt[], lectures: number): Totals {
     newItems: real.filter((a) => a.firstExposure).length,
     lectures,
     accuracy: n ? real.filter((a) => a.score >= CORRECT).length / n : null,
-    confidence: said.length ? said.reduce((s, a) => s + a.confidence, 0) / said.length : null,
   };
 }
 

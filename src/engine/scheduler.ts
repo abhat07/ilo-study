@@ -16,8 +16,8 @@ export function newCard(now = new Date()): Card {
 }
 
 /**
- * Turn an answer into an FSRS grade. Confidence matters: a correct guess is a weak
- * memory, so it is scheduled sooner than a confident correct answer.
+ * Turn an answer into an FSRS grade. A correct guess (confidence 2, "I guessed") is a weak memory, so it is
+ * scheduled sooner than a plain Submit (3). 4 ("Certain") is only on answers from before 30 Dec 2026.
  */
 export function gradeFor(score: number, confidence: Confidence, hinted = false): Grade {
   if (score < 0.5) return Rating.Again;

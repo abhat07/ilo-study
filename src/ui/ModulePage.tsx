@@ -3,7 +3,7 @@ import { coverage, removeFile } from '../ingest/pipeline';
 import { syncNow, syncSettings } from '../sync/sync';
 import { toast } from './fun';
 import type { SourceFile } from '../types';
-import { blindSpots, calibration, estimateMastery, type MasteryEstimate } from '../engine/mastery';
+import { estimateMastery, type MasteryEstimate } from '../engine/mastery';
 import { loadTarget } from '../plan/target';
 import { lectureOverview, nextLecture } from '../learn/overview';
 import { isGenerating } from '../engine/generate';
@@ -40,7 +40,7 @@ async function load(moduleId: string) {
       items: items.filter((i) => i.iloIds.includes(ilo.id) && i.status === 'active').length,
       examined: examined.get(ilo.id) ?? [],
     }));
-  return { mod, files, items, attempts, disputes, events, rows, ilos, cal: calibration(attempts) };
+  return { mod, files, items, attempts, disputes, events, rows, ilos };
 }
 
 function headline(rows: { m: MasteryEstimate }[]): string {
@@ -58,12 +58,11 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
   const target = useLive(loadTarget);
   const lectures = useLive(() => lectureOverview(moduleId), [moduleId]);
   if (!data) return <div class="wrap"><PageTitle title="Loading…" /></div>;
-  const { mod, files, items, disputes, events, rows, cal, attempts, ilos } = data;
+  const { mod, files, items, disputes, events, rows } = data;
   const flagged = items.filter((i) => i.status === 'flagged');
   const active = files.filter((f) => f.status === 'active');
   const due = target?.modules.find((m) => m.id === moduleId)?.toDo ?? 0;
   const lecture = nextLecture(lectures ?? []);
-  const spots = new Set(blindSpots(attempts, ilos.map((i) => i.id)).map((s) => s.iloId));
   const primary = due > 0 ? <button class="btn primary" onClick={() => go(`/m/${moduleId}/review`)}>Review {due}</button> : lecture ? <button class="btn primary" onClick={() => go(`/m/${moduleId}/l/${lecture.lecture.id}`)}>Continue lecture {lecture.lecture.number}</button> : null;
   return (
     <div>
@@ -81,15 +80,9 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
         {tab === 'know' && <>
         <div class="card">
           <p class="small">{headline(rows)}</p>
-          {cal.n >= 5 && (
-            <p class="small muted">
-              On average you feel {Math.round(cal.meanConf * 100)}% sure and are right {Math.round(cal.accuracy * 100)}% of the time
-              {cal.meanConf - cal.accuracy > 0.1 ? ' — you tend to be overconfident.' : cal.accuracy - cal.meanConf > 0.1 ? ' — you know more than you think.' : ' — well calibrated.'}
-            </p>
-          )}
           <details class="muted small">
             <summary>How this is judged</summary>
-            Mastery uses first attempts most, then time since a correct answer, confidence, and application to new scenarios.
+            Mastery uses first attempts most, then time since a correct answer, and application to new scenarios.
           </details>
           <button class="btn" onClick={() => go(`/m/${moduleId}/study`)}>Practise this module</button>
           {isGenerating(moduleId) && <p class="small muted">Writing new questions in the background…</p>}
@@ -100,7 +93,7 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
         {rows.length === 0 ? (
           <div class="group"><EmptyState icon="target" text="No confirmed ILOs yet." action={<button class="btn sm" onClick={() => go(`/m/${moduleId}/ilos`)}>Edit ILOs</button>} /></div>
         ) : (
-            <div class="group">{rows.map((r) => <IloRow key={r.ilo.id} {...r} blind={spots.has(r.ilo.id)} />)}</div>
+            <div class="group">{rows.map((r) => <IloRow key={r.ilo.id} {...r} />)}</div>
         )}
 
         {flagged.length > 0 && (
@@ -130,12 +123,12 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
   );
 }
 
-function IloRow({ ilo, m, cov, items, examined, blind }: { ilo: Ilo; m: MasteryEstimate; cov?: { chunks: number; thin: boolean }; items: number; examined: number[]; blind?: boolean }) {
+function IloRow({ ilo, m, cov, items, examined }: { ilo: Ilo; m: MasteryEstimate; cov?: { chunks: number; thin: boolean }; items: number; examined: number[] }) {
   return (
     <div class="group-row col">
       <div class="row spread">
         <span class="ilo-id">{ilo.id}{ilo.lecture ? ` · ${ilo.lecture}` : ''}{examined.length > 0 && <span class="tag" title="Examined in a past paper you've sat. Future papers can differ, so this is for information only.">examined {examined.join(', ')}</span>}</span>
-        <span class={'tag ' + (m.label === 'Secure' ? 'ok' : m.label === 'Not yet' ? 'bad' : m.label === 'No evidence' ? '' : 'warn')}>{m.label}</span>{blind && <span class="tag warn" title="You feel sure but often get this wrong">Blind spot</span>}
+        <span class={'tag ' + (m.label === 'Secure' ? 'ok' : m.label === 'Not yet' ? 'bad' : m.label === 'No evidence' ? '' : 'warn')}>{m.label}</span>
       </div>
       <div class="small" style={{ margin: '4px 0' }}>{ilo.text}</div>
       <Bar value={m.value} color={masteryColor(m.value)} />

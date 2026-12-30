@@ -6,7 +6,7 @@ import { estimateMastery } from '../src/engine/mastery';
 import { gradeFor, newCard, review } from '../src/engine/scheduler';
 import { Rating, State, type Card } from 'ts-fsrs';
 import { validateItem, levelFor, uneven } from '../src/engine/generate';
-import { groupConfidenceByType, markCloze, markOrder, selectNext, stuckPoints } from '../src/engine/session';
+import { markCloze, markOrder, selectNext, stuckPoints } from '../src/engine/session';
 import { costGBP } from '../src/ai/pricing';
 import type { Attempt, Item } from '../src/types';
 
@@ -40,25 +40,6 @@ Today we look at PCR.
     expect(cues).toHaveLength(4);
     expect(cues[2].start).toBe(40);
     expect(plainTextToChunks(txt)[0].locator.kind).toBe('time');
-  });
-});
-
-describe('session confidence summary', () => {
-  it('groups over- and under-confidence by question type', () => {
-    const attempts = [
-      { itemId: 'm1', confidence: 4, score: 0.2 },
-      { itemId: 'm2', confidence: 1, score: 1 },
-      { itemId: 's1', confidence: 3, score: 0.4 },
-      { itemId: 's2', confidence: 2, score: 0.6 },
-    ] as Attempt[];
-    const items = [
-      { id: 'm1', type: 'mcq' }, { id: 'm2', type: 'mcq' },
-      { id: 's1', type: 'short' }, { id: 's2', type: 'short' },
-    ] as Item[];
-    expect(groupConfidenceByType(attempts, items)).toEqual({
-      mcq: { overconfident: 1, underconfident: 1 },
-      short: { overconfident: 1, underconfident: 0 },
-    });
   });
 });
 
@@ -137,11 +118,6 @@ describe('mastery', () => {
     const old = Array.from({ length: 6 }, () => att({ at: Date.now() - 60 * 86400000 }));
     const fresh = Array.from({ length: 6 }, () => att({}));
     expect(estimateMastery(old, new Map()).value).toBeLessThan(estimateMastery(fresh, new Map()).value);
-  });
-  it('penalises confident errors', () => {
-    const calibrated = [...Array.from({ length: 4 }, () => att({})), ...Array.from({ length: 2 }, () => att({ score: 0, confidence: 1 }))];
-    const over = [...Array.from({ length: 4 }, () => att({})), ...Array.from({ length: 2 }, () => att({ score: 0, confidence: 4 }))];
-    expect(estimateMastery(over, new Map()).value).toBeLessThan(estimateMastery(calibrated, new Map()).value);
   });
   it('ignores disputed attempts', () => {
     expect(estimateMastery([att({ disputed: true })], new Map()).label).toBe('No evidence');
@@ -344,6 +320,13 @@ describe('game layer', () => {
       expect(best).toBe(honest);
       expect(CONF_PROB[best]).toBeCloseTo(q, 1);
     }
+  });
+  it('pays the same for a guess as for Submit, and leaves the XP of older rated answers alone', () => {
+    const now = (confidence: 2 | 3, score: number) => xpForAttempt(att({ unrated: true, confidence, score, response: 'r' })).total;
+    expect(now(2, 1)).toBe(now(3, 1));
+    expect(now(2, 0)).toBe(now(3, 0));
+    expect(now(3, 1)).toBeGreaterThan(now(3, 0));
+    expect(xpForAttempt(att({ confidence: 4, score: 1, response: 'r' })).total).toBe(40); // 10 new + 10 correct + 20 honest
   });
   it('gives more XP for new questions than repeats', () => {
     expect(xpForAttempt(att({ firstExposure: true })).total).toBeGreaterThan(xpForAttempt(att({ firstExposure: false })).total);

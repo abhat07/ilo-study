@@ -4,8 +4,7 @@
  *
  * Design rules, so the game rewards good learning rather than busywork:
  *  - First attempts at new questions and due reviews earn the most; repeats earn little.
- *  - Confidence is scored with a proper scoring rule (Brier): your expected calibration XP is
- *    highest when the confidence you report is your honest belief, so gaming it never pays.
+ *  - "I guessed" never costs XP, so it is always worth being honest.
  *  - "I don't know" still earns a little: attempting first (pretesting) helps learning.
  */
 import type { Attempt, SessionRecord } from '../types';
@@ -38,15 +37,12 @@ export function xpForAttempt(a: Attempt): XpBreakdown {
     parts.push({ label: 'Tried first', xp: 3 });
   } else {
     parts.push(a.firstExposure ? { label: 'New question', xp: 10 } : { label: 'Review', xp: 6 });
-    const correct = Math.round((a.firstExposure ? 10 : 5) * a.score);
+    // the last 20 used to be for an honest confidence rating; answers that have one keep it, so past XP never moves
+    const correct = Math.round(((a.firstExposure ? 10 : 5) + (a.unrated ? 20 : 0)) * a.score);
     if (correct) parts.push({ label: 'Correct', xp: correct });
     if (a.transfer && a.score >= 0.7) parts.push({ label: 'Applied to a new case', xp: 10 });
     if (a.mark.by === 'ai' || a.mark.by === 'self') parts.push({ label: 'Written answer', xp: 5 });
-    // Proper scoring rule: 20 × (1 − Brier). Honest confidence maximises expected XP
-    // (scale 20, not 10, so rounding to whole XP never breaks that property; see tests).
-    const p = CONF_PROB[a.confidence];
-    const cal = Math.round(20 * (1 - (p - a.score) ** 2));
-    parts.push({ label: 'Honest confidence', xp: cal });
+    if (!a.unrated) parts.push({ label: 'Honest confidence', xp: Math.round(20 * (1 - (CONF_PROB[a.confidence] - a.score) ** 2)) });
   }
   return { total: parts.reduce((s, p) => s + p.xp, 0), parts };
 }
@@ -95,7 +91,7 @@ const QUESTS: QuestDef[] = [
   { id: 'written2', label: 'Answer 2 written questions', target: 2, emoji: '✍️', measure: (d) => graded(d).filter((a) => a.mark.by !== 'auto').length },
   { id: 'session1', label: 'Finish a session', target: 1, emoji: '🏁', measure: (_d, s) => s.filter((x) => x.endedAt && x.attemptIds.length).length },
   { id: 'think3', label: 'Answer 3 "Think it through" prompts', target: 3, emoji: '💭', measure: (d) => d.filter((a) => a.elaboration).length },
-  { id: 'sure3', label: 'Get 3 right that you were sure about', target: 3, emoji: '💪', measure: (d) => graded(d).filter((a) => a.confidence >= 3 && a.score >= 0.99).length },
+  { id: 'sure3', label: 'Get 3 right without guessing', target: 3, emoji: '💪', measure: (d) => graded(d).filter((a) => a.confidence >= 3 && a.score >= 0.99).length },
   { id: 'new5', label: 'Try 5 brand-new questions', target: 5, emoji: '✨', measure: (d) => graded(d).filter((a) => a.firstExposure).length },
   ...(!REVIEWS_IN_ANKI ? [{ id: 'review5', label: 'Do 5 spaced reviews', target: 5, emoji: '⏰', measure: (d: Attempt[]) => graded(d).filter((a) => !a.firstExposure).length }] : []),
 ];
@@ -249,7 +245,7 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
   const answeredWeek = g.filter((a) => now - a.at < 7 * DAY).length;
 
   // badges
-  const recent = g.filter((a) => !a.disputed && !a.quick).slice(-60);
+  const recent = g.filter((a) => !a.disputed && !a.quick && !a.unrated).slice(-60);
   const brier = recent.length ? recent.reduce((s, a) => s + (CONF_PROB[a.confidence] - (a.score >= 0.7 ? 1 : 0)) ** 2, 0) / recent.length : 1;
   const best = bestRun(attempts);
   const transferOk = g.filter((a) => a.transfer && a.score >= 0.7).length;
@@ -299,7 +295,7 @@ export function computeGame(attempts: Attempt[], sessions: SessionRecord[], now 
     answeredWeek,
     goal: { done: answeredToday, target: DAILY_GOAL },
     quests,
-    badges: BADGES.map((b) => ({ ...b, earned: !!earned[b.id] })),
+    badges: BADGES.map((b) => ({ ...b, earned: !!earned[b.id] })).filter((b) => b.earned || b.id !== 'calibrated'), // no longer possible to earn
   };
 }
 

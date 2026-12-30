@@ -1,6 +1,5 @@
 /** "Lecture Wrapped": a few facts about how a finished lecture went, worked out from your answers. */
 import { correctTextOf } from '../engine/itemText';
-import { CONF_PROB } from '../engine/mastery';
 import type { Attempt, Item, LearnSection } from '../types';
 
 export interface Wrapped {
@@ -11,8 +10,6 @@ export interface Wrapped {
   firstTry: number; // share of questions right the first time
   hardest?: { section: string; label: string; text: string; misses: number };
   beaten?: { prompt: string; was: string; answer: string };
-  sure: number; // mean confidence, 0..1
-  right: number; // share of answers right
 }
 
 export function lectureWrapped(sections: LearnSection[], items: Map<string, Item>, attempts: Attempt[]): Wrapped {
@@ -51,7 +48,5 @@ export function lectureWrapped(sections: LearnSection[], items: Map<string, Item
     firstTry: first.length ? first.filter(ok).length / first.length : 0,
     hardest,
     beaten,
-    sure: mine.length ? mine.reduce((n, a) => n + CONF_PROB[a.confidence], 0) / mine.length : 0,
-    right: mine.length ? mine.filter(ok).length / mine.length : 0,
   };
 }

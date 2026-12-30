@@ -222,6 +222,8 @@ export interface Attempt {
   hinted?: boolean;
   /** the same-session re-ask of a miss: counted as an answer, but it doesn't move the FSRS schedule (replayCard skips it) */
   retry?: boolean;
+  /** answered since the four confidence buttons went (30 Dec 2026): `confidence` is 3 for Submit and 2 for "I guessed", not a rating you gave */
+  unrated?: boolean;
   /** answered in MCQ practice (or Quick, before it): earns no XP, and its confidence was assumed, not given */
   quick?: boolean;
 }
