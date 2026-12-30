@@ -47,6 +47,14 @@ const REASONS: Record<string, [string, string[]]> = {
   ]],
 };
 
+/** Explanations that named options by letter or number, which mean nothing once shuffled: id -> a phrase only the old one has, the new one */
+const NAMED: Record<string, [string, string]> = {
+  it_1ddfe15eec2749df: ['Option 1 is correct', 'Containment levels are cumulative: each level keeps every requirement of the level below and adds more. A cabinet is needed only for aerosol work at BSL-2 but for all work at BSL-3. Controlled access starts at BSL-3 and still applies at BSL-4, which adds the shower on exit. Good microbiological technique applies at every level.'],
+  it_1f413f750a9a4544: ['option 0 is correct', 'Apply the containment rules. Lethal and highly infectious gives category four, so Agent Kappa is category four, and having a drug does not lower that while it is still lethal and highly infectious. Lethal but not very infectious gives category three, so Agent Sigma is category three, not two. Neither gives category two, so Agent Tau is category two. If Agent Sigma stopped being lethal it would also be neither, so it would fall from three to two.'],
+  it_8f95a0af0c4f4e5e: ['Option D is therefore correct', "The mRNA is transcribed from the template strand, so its sequence matches the coding strand except that uracil replaces thymine: 5′-TACGGATCA-3′ becomes 5′-UACGGAUCA-3′. The complement of the coding strand, 5′-TGATCCGTA-3′, is the template strand: it is DNA and contains thymine, so it is not the mRNA. RNA polymerase synthesises the transcript 5′ to 3′, antiparallel to the template strand."],
+  it_d51c159fe3554528: ['so option A is wrong', 'Restriction endonucleases cut only at specific recognition sequences, not at random. In bacteria they are a natural defence that cuts foreign phage DNA. DNA ligase does not cut DNA: it joins adjacent nucleotides at DNA ends by forming phosphodiester bonds. The enzymes used today are made by cloning their genes and expressing them in bacteria, so they need not come from the original organism.'],
+};
+
 export async function repairOptions(): Promise<number> {
   const tx = (await db()).transaction('items', 'readwrite'); // one go, so an answer given meanwhile isn't overwritten
   let n = 0;
@@ -60,6 +68,12 @@ export async function repairOptions(): Promise<number> {
     const it = await tx.store.get(id);
     if (!it?.distractorWhy[0]?.startsWith(start)) continue;
     await tx.store.put({ ...it, distractorWhy: reasons, editedAt: Date.now() });
+    n++;
+  }
+  for (const [id, [old, explanation]] of Object.entries(NAMED)) {
+    const it = await tx.store.get(id);
+    if (!it?.explanation?.includes(old)) continue;
+    await tx.store.put({ ...it, explanation, editedAt: Date.now() });
     n++;
   }
   for (const [id, wrong] of Object.entries(LOST)) {

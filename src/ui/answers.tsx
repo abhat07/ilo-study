@@ -22,7 +22,7 @@ export function seededOrder(n: number, seed: string): number[] {
  */
 export function optionOrder(item: Pick<Item, 'id' | 'options' | 'correctIndex' | 'type'>, round: number): number[] {
   const n = item.options.length;
-  let order = seededOrder(n, `${item.id}:${round}`);
+  let order = seededOrder(n, `${round}:${item.id}`); // round first: last, it barely changes the hash and D came up too often
   if (round > 0 && item.type === 'mcq' && n > 1) {
     const before = optionOrder(item, round - 1).indexOf(item.correctIndex); // where it was actually shown last time
     while (order.indexOf(item.correctIndex) === before) order = [...order.slice(1), order[0]];

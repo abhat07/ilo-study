@@ -19,6 +19,16 @@ it('puts mixed-up reasons and the right answer back once, and retires the lost o
   expect(await repairOptions()).toBe(0);
 });
 
+it('rewords an explanation that named options by letter, once', async () => {
+  const d = await db(), id = 'it_d51c159fe3554528';
+  await d.put('items', { id, moduleId: 'M', iloIds: [], type: 'multi', status: 'active', options: ['a', 'b', 'c', 'd', 'e'], correctIndex: 0, correctIndices: [2, 4], distractorWhy: ['1', '2', '3', '4', '5'], explanation: 'They cut only there, so option A is wrong.' } as any);
+  expect(await repairOptions()).toBe(1);
+  const it1 = (await d.get('items', id))!;
+  expect(it1.explanation).not.toMatch(/option/i);
+  expect(it1).toMatchObject({ options: ['a', 'b', 'c', 'd', 'e'], correctIndices: [2, 4], distractorWhy: ['1', '2', '3', '4', '5'] });
+  expect(await repairOptions()).toBe(0);
+});
+
 it('marks the answers given while the options were mixed up again, and rebuilds the schedule', async () => {
   const d = await db(), id = 'it_963d888ade1b4d16', at = Date.UTC(2026, 11, 25, 20);
   const card = { ...newCard(new Date(at)), due: new Date(2027, 5, 1), reps: 5 };

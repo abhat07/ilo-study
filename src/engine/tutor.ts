@@ -18,8 +18,14 @@ export interface ChatTurn {
 /** A lesson step the student is reading (the helper explains it freely). */
 export interface StepCtx { chunkId: string; label: string; text: string; quote: string }
 
+/** The question as it is on screen: options in the shown order, so "B" means the same to the helper and the student. Text only: the right-answer indices are not moved. */
+export const shownAs = (item: Item, order?: number[]): Item =>
+  order?.length === item.options.length ? { ...item, options: order.map((i) => item.options[i]) } : item;
+
 export async function askTutor(args: {
   item?: Item;
+  /** the order its options are on screen */
+  order?: number[];
   step?: StepCtx;
   ilo?: Ilo;
   answered: boolean;
@@ -28,7 +34,8 @@ export async function askTutor(args: {
   history: ChatTurn[];
   message: string;
 }): Promise<TutorOut> {
-  const { item, step } = args;
+  const { step } = args;
+  const item = args.item && shownAs(args.item, args.order);
   const d = await db();
   const chunk = step ? await d.get('chunks', step.chunkId) : undefined;
   return callJSON<TutorOut>({

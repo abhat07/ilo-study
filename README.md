@@ -560,6 +560,9 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   have like that are retired, and the Mac write-ahead run rewrites just their four options to a similar length (the
   question, the order and the right answer stay; a rewrite that moves the right answer is thrown away), then reactivates them; a rewrite that still fails stays retired,
   and so does a question whose ILO you've since removed.
+* **Options are shuffled on screen** (`optionOrder`). The order changes each time a question comes round again, the right answer
+  lands on each letter about equally often, and it never sits where it did last time. Only the display moves: marking, reasons
+  and the help chat's letters all follow it. Explanations never name an option by letter or number.
 * **Marked answers and reasons are checked** (`src/learn/keys.ts`). Each Mac write-ahead run reads up to 200 multiple-choice
   and select-all questions per module, ones you've answered first. Two readings answer without seeing the marked answer; if
   both give the same different one, the question is retired. Reasons that don't fit their option are rewritten. The check never

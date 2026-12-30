@@ -1,5 +1,6 @@
 /** Writing a lecture's cards ahead with Claude Code: one call writes, a second independent call checks them against the lecture. */
 import type { JsonCall } from '../../src/ai/client';
+import { correctTextOf } from '../../src/engine/itemText';
 import type { Lecture } from '../../src/types';
 import { cardProblems, lectureNumber, setProblems, tidyCard, type Card, type Ctx } from './core';
 
@@ -94,7 +95,7 @@ export async function writeCards(ctx: Ctx, lecture: Lecture): Promise<Card[]> {
   const others = S.lectures.filter((l) => l.id !== lecture.id && ctx.ledger.finishedAt[l.id] !== undefined);
   const shorts = new Set(others.map((l) => S.modules.find((m) => m.id === l.moduleId)?.short));
   const questions = mine.map((i) => ({
-    id: i.id, type: i.type, question: i.prompt, answer: i.answer || i.options?.[i.correctIndex] || i.steps, markScheme: i.rubric?.map((r) => r.point), explanation: i.explanation, iloIds: i.iloIds,
+    id: i.id, type: i.type, question: i.prompt, answer: (i.options?.length ? correctTextOf(i) : i.answer) || i.steps, markScheme: i.rubric?.map((r) => r.point), explanation: i.explanation, iloIds: i.iloIds,
     asked: asked.has(i.id), ...(i.evidence ? { evidence: true } : {}), ...(i.diagram?.svg ? { diagram: i.diagram.ask } : {}),
   }));
   const input = {

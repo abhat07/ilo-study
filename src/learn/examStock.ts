@@ -65,7 +65,7 @@ DIFFICULTY (what makes it an exam question, not a quick check)
 RULES
 - The lecture material is the source of truth. The student sees only the question: never mention the lecture, slides or passages. Clean, concise British English; options of one line, usually 5-14 words, without full stops.
 - step = the number of the listed step the question mainly tests. passage_id = the passage that supports the right answer, and source_quote is 8-40 words copied verbatim from it.
-- why[i] = one sentence on why option i is right or wrong, giving the correct fact. explanation = 1-3 sentences on the idea behind the question.
+- why[i] = one sentence on why option i is right or wrong, giving the correct fact. explanation = 1-3 sentences on the idea behind the question. Options are shuffled when shown, so never refer to one by letter, number or position: say what it claims.
 - Don't repeat a question already written (listed) or test the same set of claims again.`;
 
 export const EXAM_CHECK_SYSTEM = `You sit a second-year Biological Sciences multiple-choice exam as the examiner's checker. You are not shown the answer key. For each question, judge every option on its own from the lecture material and sound biology, redoing any calculation, then give:

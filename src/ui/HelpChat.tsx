@@ -18,6 +18,8 @@ const READING = ['Explain this more simply', 'Give me an example', 'Why does thi
 export function HelpChat(props: {
   /** the question being answered, or… */
   item?: Item;
+  /** the order its options are shown in, so the helper's letters match the screen */
+  order?: number[];
   /** …the lesson step being read */
   step?: StepCtx;
   ilo?: Ilo;
@@ -56,7 +58,7 @@ export function HelpChat(props: {
     setBusy(true);
     try {
       const out = await askTutor({
-        item: props.item, step: props.step, ilo: props.ilo, answered: props.answered, studentAnswer: props.studentAnswer,
+        item: props.item, order: props.order, step: props.step, ilo: props.ilo, answered: props.answered, studentAnswer: props.studentAnswer,
         correctAnswer: props.correctAnswer, history, message: m,
       });
       setTurns((t) => [...t, { role: 'helper', text: out.reply, beyond: out.beyond_materials || undefined, diagram: toVisual(out.diagram) }]);

@@ -333,6 +333,7 @@ export function QuestionCard(props: {
       </div>
       <div class="lesson-step-tools"><HelpChat
         item={item}
+        order={opts}
         ilo={ilos.get(item.iloIds[0])}
         answered={phase === 'feedback'}
         studentAnswer={attempt?.response ?? ''}
