@@ -6,7 +6,7 @@
  * earlier sections and the previous lecture are mixed in. The ring only reaches 100% when everything is
  * right, then the lecture moves to spaced recap.
  */
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { byModule, db } from '../db';
 import type { Ilo, Item, LearnSection, Lecture } from '../types';
 import { endSession, startSession, type SessionCtx } from '../engine/session';
@@ -38,7 +38,8 @@ import { loadValley } from '../valley/state';
 import { VALLEY_SHOWN } from '../valley/shown';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
 import { simpleFor, simpleStep, splitTerms } from '../learn/simple';
-import { builtTo, canRebuild, rebuildStart } from '../learn/buildUp';
+import { builtTo, canRebuild, rebuildStart, stepDrawings } from '../learn/buildUp';
+import { ModelDiagram } from './QuestionCard';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'predict' | 'error';
 
@@ -336,6 +337,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
               key={`peek-${peek.sec.id}-${peek.k}`}
               section={peek.sec}
               index={peek.k}
+              items={data.items}
               ilo={data.ilos.get(peek.sec.iloId)}
               questions={0}
               review={{
@@ -354,6 +356,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             key={`${stepSec.id}-${step.index}`}
             section={stepSec}
             index={step.index}
+            items={data.items}
             ilo={data.ilos.get(stepSec.iloId)}
             questions={liveItems(stepSec, data.items).filter((i) => i.pointIndex === step.index).length}
             onNext={() => readStep(stepSec, step.index)}
@@ -499,15 +502,15 @@ function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lect
 }
 
 /** One step of the lesson: a single idea, its place in the diagram, and its slide. */
-function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
-  section: LearnSection; index: number; ilo?: Ilo; questions: number; onNext: () => void;
+function StepCard({ section, index, ilo, questions, onNext, onBack, review, items }: {
+  section: LearnSection; index: number; ilo?: Ilo; questions: number; onNext: () => void; items: Map<string, Item>;
   /** "◀ Back" to the step read before this one */
   onBack?: () => void;
   /** looking back at a step already read: move between steps instead of answering */
   review?: { back?: () => void; forward?: () => void; close: () => void; to: string };
 }) {
   const short = useContext(ModContext);
-  const [tool, setTool] = useState<'simple' | 'source' | 'sofar' | null>(null);
+  const [tool, setTool] = useState<'simple' | 'source' | 'sofar' | 'overview' | null>(null);
   useEffect(() => setTool(null), [section.id, index]);
   // Enter moves on (after a short pause, so the Enter that answered the last question doesn't skip this step)
   const next = useRef(onNext);
@@ -515,6 +518,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   useEffect(() => {
     const shown = Date.now();
     const on = (e: KeyboardEvent) => {
+      if (document.querySelector('.model-pop')) return;
       const el = e.target as HTMLElement | null;
       if (e.key !== 'Enter' || e.repeat || e.shiftKey || Date.now() - shown < 600) return;
       if (el?.closest('.help-panel') || el?.tagName === 'TEXTAREA' || el?.tagName === 'INPUT' || el?.tagName === 'BUTTON') return;
@@ -528,6 +532,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
   const n = steps.length;
   const pos = steps.findIndex((x) => x.k === index); // its place among the steps shown
   const p = section.points[index];
+  const drawing = useMemo(() => stepDrawings(section, items.values()).get(index), [section.id, index]);
   const simpleRec = useLive(() => simpleFor(section), [section.id]);
   const simple = p ? simpleStep(simpleRec, p.text) : undefined;
   const [openTerm, setOpenTerm] = useState<string | null>(null);
@@ -568,17 +573,19 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review }: {
           <p class="step-text">{splitTerms(p.text, simple?.terms ?? []).map((part, i) => 'term' in part ? <button type="button" class="term-link" key={i} aria-expanded={openTerm === part.term} onClick={() => setOpenTerm(openTerm === part.term ? null : part.term)}>{part.term}</button> : <span key={i}>{part.text}</span>)}</p>
           {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
         </div>
-        <div class="lesson-step-art"><Visual v={builtTo(section, index)} active={p.visualItem} /></div>
+        <div class="lesson-step-art">{drawing ? <ModelDiagram key={drawing.id} svg={drawing.diagram!.svg!} alt={drawing.diagram!.ask} /> : <Visual v={builtTo(section, index)} active={p.visualItem} />}</div>
       </div>
       <div class="lesson-step-tools">
         {simple?.line && toolButton('simple', 'Simpler')}
         {toolButton('source', 'Source')}
         <HelpChat step={{ chunkId: p.chunkId, label, text: p.text, quote: p.quote }} ilo={ilo} answered studentAnswer="" correctAnswer="" onUsedBeforeAnswer={() => {}} compact />
         {pos > 0 && toolButton('sofar', 'Steps so far')}
+        {drawing && section.visual.kind !== 'none' && section.visual.items.length >= 2 && toolButton('overview', 'Whole section')}
       </div>
       {tool === 'simple' && simple?.line && <div class="simple-line">{simple.line}</div>}
       {tool === 'source' && <div class="step-source"><SourceQuote chunkId={p.chunkId} quote={p.quote} /><ChunkSlide chunkId={p.chunkId} /></div>}
       {tool === 'sofar' && <ol class="so-far">{steps.slice(0, pos).map(({ p: q, k }) => <li key={k}><b>{q.label || `Step ${k + 1}`}:</b> {q.text}</li>)}</ol>}
+      {tool === 'overview' && <div class="lesson-step-art"><Visual v={builtTo(section, index)} active={p.visualItem} /></div>}
       {review ? (
         <div class="row step-nav">
           <button class="btn" disabled={!review.back} onClick={review.back}><Icon name="chevron-left" size={14} /> Back</button>

@@ -213,7 +213,9 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
 1. **One idea at a time.** The section is broken into 5–14 steps in teaching order (for PCR: what PCR does →
    denaturation → annealing → extension → why it repeats). Each step has a short name, 1–3 sentences written only
    from that lecture's passages, and a verbatim quote checked on the device (steps that fail the check are
-   dropped). Admin and anecdotes are left out. Step text and its growing diagram stay visible together. Simpler
+   dropped). Admin and anecdotes are left out. Step text and its growing diagram stay visible together.
+   Where a model diagram from one of the section's questions fits a step (matched on the device by shared words,
+   `stepDrawings` in `src/learn/buildUp.ts`), it takes that place and **Whole section** opens the growing one. Simpler
    wording, source material, step chat and earlier steps are behind short disclosures. Text and diagram sit side by
    side when there is room and stack on phones.
 2. **Question on that step straight away.** Press **Got it: question on X** and answer 1–2 questions on just that idea. Any step
@@ -554,7 +556,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   only if the stronger model agrees nothing in the question asks for it, and never over half a question's points
   (`auditRubrics` in `src/learn/audit.ts`). Questions with spoken filler or a filler-word blank are rejected on the device, and older ones
   like that are retired on start (your answers are kept).
-* **Written questions are typed only.** There is no drawing box; questions never ask you to draw or award marks for a drawing. Model diagrams already drawn still appear in feedback after you answer; no new ones are drawn. The Mac write-ahead run rewords older questions that relied on drawing so they can be answered in words.
+* **Written questions are typed only.** There is no drawing box; questions never ask you to draw or award marks for a drawing. Existing model diagrams can appear on matching lesson steps and in feedback after you answer; no new ones are drawn. The Mac write-ahead run rewords older questions that relied on drawing so they can be answered in words.
 * **Multiple-choice options are the same length.** No option may stand out as the longest or most detailed one:
   the model is told to write all four alike, and on the device a question whose longest option is noticeably longer
   than its shortest (over 25% and 8+ characters longer) is rejected, whichever option it is. Questions you already

@@ -1,4 +1,32 @@
-import type { LearnSection, Visual } from '../types';
+import { homeOf } from './points';
+import { tokens } from '../ingest/lexical';
+import type { Item, LearnSection, Visual } from '../types';
+
+const DRAWING_FIT = 0.3; // A wrong picture is worse than none; checked against the real lessons.
+
+/** Match existing model drawings to the lesson steps they best illustrate. */
+export function stepDrawings(section: LearnSection, items: Iterable<Item>): Map<number, Item> {
+  const steps = section.points.flatMap((p, index) => p.repeatOf ? [] : [{ index, words: new Set(tokens(`${p.label ?? ''} ${p.text}`)) }]);
+  const counts = new Map<string, number>();
+  for (const step of steps) for (const word of step.words) counts.set(word, (counts.get(word) ?? 0) + 1);
+  const weights = new Map([...counts].map(([word, count]) => [word, Math.log(1 + steps.length / count)]));
+  const best = new Map<number, { item: Item; score: number }>();
+  for (const item of items) {
+    if (item.status !== 'active' || !item.diagram?.svg || homeOf(item) !== section.id) continue;
+    const words = new Set(tokens(item.diagram.svg.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ').replace(/<[^>]*>/g, ' ')));
+    let winner: { index: number; score: number } | undefined;
+    for (const step of steps) {
+      const total = [...step.words].reduce((sum, word) => sum + (weights.get(word) ?? 0), 0);
+      const score = total ? [...step.words].reduce((sum, word) => sum + (words.has(word) ? weights.get(word) ?? 0 : 0), 0) / total : 0;
+      if (!winner || score > winner.score) winner = { index: step.index, score };
+    }
+    if (!winner || winner.score < DRAWING_FIT) continue;
+    const current = best.get(winner.index);
+    if (!current || winner.score > current.score) best.set(winner.index, { item, score: winner.score });
+  }
+  // pointIndex is deliberately ignored: link questions often carry a drawing about an earlier step.
+  return new Map([...best].map(([index, match]) => [index, match.item]));
+}
 
 /** The text with the label's own words (4+ letters) blanked, so it can be a clue to the label. */
 export function maskLabel(text: string, label: string): string {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { splitTerms, needsSimple, simpleStep } from '../src/learn/simple';
-import { maskLabel, builtTo, canRebuild, rebuildStart } from '../src/learn/buildUp';
-import type { LearnSection, Visual } from '../src/types';
+import { maskLabel, builtTo, canRebuild, rebuildStart, stepDrawings } from '../src/learn/buildUp';
+import type { Item, LearnSection, Visual } from '../src/types';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { __resetDbForTests, db } from '../src/db';
@@ -12,6 +12,26 @@ const section = (points: LearnSection['points'], visual: Visual): LearnSection =
 const visual: Visual = { kind: 'compare', title: 'Compare', columns: ['A', 'B'], items: [{ label: '5\' cap', detail: '5\' cap | added first' }, { label: '(+)', detail: '(+) strand | positive' }, { label: 'Tail', detail: 'Tail | end' }] };
 
 describe('simple lesson lines and build-up diagrams', () => {
+  it('matches drawings to step words, ignoring pointIndex, unrelated/placeholder SVGs, retired items, and repeat steps', () => {
+    const s = section([
+      { text: 'DNA replication copies genetic material', label: 'Replication', quote: '', chunkId: '' },
+      { text: 'Mitochondria cristae matrix produce ATP energy', label: 'Mitochondria', quote: '', chunkId: '' },
+      { text: 'This duplicate repeats another step', quote: '', chunkId: '', repeatOf: '0' },
+    ], visual);
+    const item = (id: string, svg: string, status: Item['status'] = 'active', pointIndex = 0) => ({
+      id, status, sectionId: s.id, pointIndex, diagram: { ask: id, svg, model: visual },
+    } as Item);
+    const matched = item('mito', '<svg><text>Mitochondria cristae matrix ATP energy</text></svg>');
+    const result = stepDrawings(s, [
+      matched,
+      item('unrelated', '<svg><text>chloroplast photosynthesis sunlight</text></svg>'),
+      item('placeholder', '<svg><text>Diagram not produced An earlier response to this request was stopped by a safety classifier</text></svg>'),
+      item('retired', '<svg><text>Mitochondria cristae matrix ATP energy</text></svg>', 'retired'),
+    ]);
+    expect(result.get(1)).toBe(matched);
+    expect(result.has(0)).toBe(false);
+    expect(result.has(2)).toBe(false);
+  });
   it('splits terms without changing text, with longest overlap and regex punctuation', () => {
     const text = "The 5' cap and (+) bind; capping and CAP are separate.";
     const parts = splitTerms(text, [{ term: 'cap', meaning: '' }, { term: "5' cap", meaning: '' }, { term: '(+)', meaning: '' }]);

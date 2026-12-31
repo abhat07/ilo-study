@@ -374,7 +374,7 @@ function SelfMark(props: { item: Item; answer: string; note: string; ticks: bool
 }
 
 /** The model diagram shown after answering, with a pop-out on the page. */
-function ModelDiagram(props: { svg: string; alt: string }) {
+export function ModelDiagram(props: { svg: string; alt: string }) {
   const [full, setFull] = useState(false);
   const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(props.svg);
   useEffect(() => {
