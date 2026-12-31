@@ -338,7 +338,7 @@ export interface LearnSection {
   /** when its exam-style context questions were written (sections written before they existed get them later) */
   context?: number;
   /** when the computer checked this lecture for repeated steps, and which version of the lecture it saw */
-  repeats?: { at: number; sig: string; /** its repeated steps have been merged too (learn/fold.ts) */ folded?: true };
+  repeats?: { at: number; sig: string; /** its repeated steps have been merged too (learn/fold.ts) */ folded?: true; /** then: its questions, most examinable first (learn/fold.ts pickNext) */ ask?: string[] };
   updatedAt: number;
 }
 

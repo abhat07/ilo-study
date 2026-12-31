@@ -15,6 +15,7 @@ import { addRun, describeRun, essayBatch, ESSAYS_PER_RUN, WRITER_KEY, type Write
 import { predictionFor, writePrediction } from '../src/learn/predict';
 import { needsSimple, simpleFor, writeSimple } from '../src/learn/simple';
 import { sectionsOf } from '../src/learn/lectures';
+import type { Lecture } from '../src/types';
 import { papersFor } from '../src/papers/store';
 import { writeGuide } from '../src/papers/guide';
 import { addContext, needsContext } from '../src/learn/context';
@@ -22,7 +23,7 @@ import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
-import { foldNext } from '../src/learn/fold';
+import { foldNext, pickNext } from '../src/learn/fold';
 import { scenesLeft, scenesNext } from '../src/scenes/write';
 import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
@@ -133,6 +134,17 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       if (!f) { merging.delete(mod); continue; }
       log(`${mod.name} · Lecture ${f.lecture.number}: ${f.merges ? `${f.steps + f.merges} steps on the same ideas merged into ${f.merges}` : 'no steps to merge'}`);
       await syncOnce(remote, device);
+    }
+    // the lesson then asks fewer questions: choose the most examinable ones
+    const picked = new Set<string>();
+    for (const mod of mods) for (let more = true; more;) {
+      const l = await unlessDeclined<Lecture | null | 'skipped'>(`choosing questions for ${mod.name}`, () => pickNext(mod.id, picked), 'skipped').catch((e) => {
+        if (e instanceof AiUnavailableError) throw e; // the usage limit
+        log(`${mod.name}: questions not chosen: ${(e as Error).message}`);
+        return 'skipped' as const;
+      });
+      if (l && l !== 'skipped') { log(`${mod.name} · Lecture ${l.number}: most examinable questions chosen`); await syncOnce(remote, device); }
+      more = !!l;
     }
     // then a 3D scene for each step that suits one, in its final wording
     const drawing = new Set(mods), seen = new Set<string>();

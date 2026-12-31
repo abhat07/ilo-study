@@ -72,16 +72,18 @@ export function fastSections(sections: LearnSection[], items: Map<string, Item>)
 
 /**
  * What a lesson asks: everything but the extra written questions. Each subtopic keeps one: one you've already answered (so a
- * finished lecture stays finished if its question is retired), else the most demanding that isn't a link-back; none once the
+ * finished lecture stays finished if its question is retired), else the most examinable once a merged lecture's have been
+ * ordered (`repeats.ask`), else the most demanding that isn't a link-back; none once the
  * answered one has been replaced by a new version (learn/variants.ts), which is asked in review only. The others
  * are first asked in review (points.ts reviewable). For reading progress only: never save what this returns, or the
  * held-back questions would leave the lesson. `fast`: the fast pass lesson instead.
  */
 export function lessonSections(sections: LearnSection[], items: Map<string, Item>, fast = false): LearnSection[] {
   if (fast) return fastSections(sections, items).map((s) => trimMerged(s, items));
-  const rank = (i: Item) => (i.seenCount > 0 ? 100 : 0) + (i.kind === 'link' ? 0 : 10) + i.level;
   const replaced = replacedGroups(items);
   return sections.map((s) => {
+    const place = askOrder(s), unplaced = place.size + 1;
+    const rank = (i: Item) => (i.seenCount > 0 ? 1e6 : 0) + (unplaced - (place.get(i.id) ?? unplaced)) * 100 + (i.kind === 'link' ? 0 : 10) + i.level;
     const best = new Map<string, Item>(), written = liveItems(s, items).filter((i) => i.type === 'short' && groupOf(i));
     for (const i of written) {
       const b = best.get(groupOf(i)!);
@@ -92,33 +94,42 @@ export function lessonSections(sections: LearnSection[], items: Map<string, Item
   });
 }
 
+/** A merged lecture's questions by exam value: id -> its place, 0 first (empty until chosen). */
+const askOrder = (s: LearnSection) => new Map(s.repeats?.ask?.map((id, n) => [id, n]));
+
 /**
  * Fewer steps after merging (learn/fold.ts), so proportionally fewer questions: a subtopic (or the end of the section) with half its
- * steps left asks half its questions, at least one, and one per step shown. Answered ones stay. Then a quick question where a
- * merged step used to be, which brings the idea back later in the lesson. The rest are first asked in review.
+ * steps left adds half its questions to what the section asks. Answered ones stay, every subtopic keeps one (it brings the
+ * others into review), then the most examinable (`repeats.ask`, chosen by the write-ahead computer), then one per step shown, then
+ * the next most examinable (until it has chosen: a quick question where a merged step used to be). The rest are first asked in review.
  */
 function trimMerged(s: LearnSection, items: Map<string, Item>): LearnSection {
   if (!s.points.some(isFolded)) return s;
-  const groups = new Map<string, Item[]>();
-  for (const i of liveItems(s, items)) {
-    const g = (i.pointIndex ?? -1) >= 0 ? groupOf(i)! : 'end';
-    groups.set(g, [...(groups.get(g) ?? []), i]);
+  const live = liveItems(s, items), step = (i: Item) => i.pointIndex ?? -1;
+  const group = (i: Item) => (step(i) >= 0 ? groupOf(i)! : 'end');
+  const place = askOrder(s);
+  const value = (i: Item) => place.get(i.id) ?? place.size + (step(i) >= 0 && isFolded(s.points[step(i)]) && QUICK.includes(i.type) ? 0 : 1);
+  // (never by what's been answered, or the choice would shift during the lesson)
+  const best = [...live].sort((a, b) => value(a) - value(b) || Number(a.kind === 'link') - Number(b.kind === 'link') || (a.id < b.id ? -1 : 1));
+
+  let room = 0;
+  for (const g of new Set(live.map(group))) {
+    const steps = s.points.filter((p, k) => (!p.repeatOf || isFolded(p)) && (g === 'end' || groupOf({ id: '', sectionId: s.id, pointIndex: k }) === g));
+    const shown = steps.filter((p) => !p.repeatOf).length;
+    const n = live.filter((i) => group(i) === g).length;
+    room += Math.min(n, Math.max(1, g === 'end' ? 0 : shown, Math.ceil((n * shown) / (steps.length || 1))));
   }
-  const drop = new Set<string>();
-  for (const [g, qs] of groups) {
-    const steps = s.points.map((p, k) => ({ p, k })).filter(({ p, k }) => (!p.repeatOf || isFolded(p)) && (g === 'end' || groupOf({ id: '', sectionId: s.id, pointIndex: k }) === g));
-    const shown = steps.filter(({ p }) => !p.repeatOf).length;
-    const first = new Set<number>();
-    const rank = new Map([...qs].sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0) || Number(a.kind === 'link') - Number(b.kind === 'link') || (a.id < b.id ? -1 : 1)).map((i) => {
-      const k = i.pointIndex ?? -1;
-      if (i.seenCount > 0) { first.add(k); return [i.id, 0]; }
-      if (k >= 0 && !s.points[k].repeatOf && !first.has(k)) { first.add(k); return [i.id, 1]; }
-      return [i.id, k >= 0 && isFolded(s.points[k]) && QUICK.includes(i.type) ? 2 : 3];
-    }));
-    const keep = Math.max(1, g === 'end' ? 0 : shown, Math.ceil((qs.length * shown) / (steps.length || 1)));
-    [...qs].sort((a, b) => rank.get(a.id)! - rank.get(b.id)! || (a.id < b.id ? -1 : 1)).slice(keep).forEach((i) => { if (!i.seenCount) drop.add(i.id); });
-  }
-  return drop.size ? { ...s, itemIds: s.itemIds.filter((id) => !drop.has(id)) } : s;
+  const onShown = (i: Item) => step(i) >= 0 && !s.points[step(i)].repeatOf;
+  const firstOf = <K,>(xs: Item[], key: (i: Item) => K) => { const had = new Set<K>(); return xs.filter((i) => !had.has(key(i)) && had.add(key(i))); };
+  const order = [
+    ...firstOf(place.size ? best : [...best.filter(onShown), ...best], group),
+    ...(place.size ? best.slice(0, Math.ceil(room / 2)) : []), // a small step may then wait for review
+    ...firstOf(best.filter(onShown), step),
+    ...best,
+  ];
+  const keep = new Set(live.filter((i) => i.seenCount > 0).map((i) => i.id)), groups = new Set(live.filter((i) => keep.has(i.id)).map(group));
+  for (const i of order) if (keep.size < room || !groups.has(group(i))) { keep.add(i.id); groups.add(group(i)); }
+  return keep.size < live.length ? { ...s, itemIds: s.itemIds.filter((id) => keep.has(id)) } : s;
 }
 
 export interface SectionState {

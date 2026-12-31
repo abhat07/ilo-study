@@ -12,7 +12,7 @@ import { tokens } from '../ingest/lexical';
 import { normalise } from '../ingest/text';
 import { sectionsOf } from './lectures';
 import { stepKey } from './points';
-import { FOLD, isFolded, readToOf } from './progress';
+import { FOLD, isFolded, liveItems, readToOf } from './progress';
 import { obj, signature, specifics, started } from './repeats';
 import { writeSimple } from './simple';
 import type { Item, LearnPoint, LearnSection, Lecture } from '../types';
@@ -24,6 +24,7 @@ const str = { type: 'string' }, int = { type: 'integer' };
 const list = (properties: Record<string, unknown>) => ({ type: 'array', items: obj(properties) });
 const MERGE = obj({ merges: list({ steps: { type: 'array', items: int }, label: str, text: str }) });
 const FACTS = obj({ facts: list({ step: int, fact: str }) });
+const PICK = obj({ questions: { type: 'array', items: int } });
 const CHECK = obj({ checks: list({ merge: int, facts: list({ id: int, where: str, changed: str }), wrong: str }) });
 
 export const MERGE_SYSTEM = `You edit a university biology lesson that is taught in numbered steps. Its sections were written separately, so the same idea is explained again in several steps, often adding only one new fact each time. Gather each idea into ONE step, so the student meets it once, complete, without losing a single fact.
@@ -37,6 +38,13 @@ export const MERGE_SYSTEM = `You edit a university biology lesson that is taught
 export const FACTS_SYSTEM = `List every separate fact stated in these numbered steps of a university biology lesson, so that a rewrite of them can be checked for anything lost. Go step by step, sentence by sentence. One fact per entry, complete on its own: say who or what does it, to what, and keep its number, name, direction, reason, consequence, example, condition, exception, comparison or qualifier ("most", "only", "can", "about"). "Proofreading takes the error rate from 1 in 100,000 to 1 in 10 million" is one fact, and it is about proofreading. A sentence giving a cause and its effect is a fact as a whole, as well as its parts. Leave nothing out, and add nothing. step: the step's number.`;
 
 export const CHECK_SYSTEM = `Steps of a university lesson have been merged, and the originals are about to be removed. Protect the student: find anything that would be lost. For each merge you get the MERGED text, the ORIGINAL steps and a numbered list of the facts in them. For EVERY fact, by its id: where: the exact words, copied character for character as one unbroken span, from the MERGED text (or, only if it isn't there, from a step marked READ) that state it; "" if it isn't stated. The span must state the fact, not just mention its subject. changed: read the span as a student who has never seen the original, then compare. How what it says differs from the fact: someone or something else (or nothing named) does it, or it is weaker, vaguer, or its number, direction, reason, condition or qualifier differs; a reader who sees only the merged text must be able to tell all of it, from the span and the sentences around it. "" only if nothing is lost; rewording alone is not a change. Do not be generous: if unsure, say what is unclear. Words the merged text no longer contains are listed to help you; most are harmless rewording. wrong: anything the merged text says that the original steps do not say or that contradicts them, or a reason, condition or qualifier now attached to the wrong thing. Use "" when nothing is wrong: no comments.`;
+
+export const PICK_SYSTEM = `A university biology lesson has been shortened, so it can only ask some of these questions; the others wait for later review. Put ALL of them in order, the ones the student most needs before the exam first. The exam is 20 multiple-choice questions and 2 essays with weighted subparts, so it rewards explaining a mechanism step by step, comparing two processes, predicting what a mutation or condition does, and knowing the key names, numbers and roles.
+- First: questions on the central mechanisms, comparisons and definitions that the learning outcomes ask for, one good question for each. Cover every learning outcome's main ideas before going deeper into any one.
+- Then: other specific facts an exam could ask for, each asked once.
+- Last: near-duplicates of a question already placed (the same knowledge, even in another section or format; place the more demanding one early), questions that give their answer away, and trivia such as notation or examples the outcomes don't need.
+- Judge the science, not the format: a sharp multiple-choice question can beat a vague written one. Keep a mix of quick and written questions near the top.
+questions: every question's number, once each, best first.`;
 
 export interface Merge { steps: number[]; label: string; text: string }
 interface Fact { step: number; fact: string }
@@ -171,6 +179,39 @@ export async function foldNext(moduleId: string, tried = new Set<string>()): Pro
     // merged steps need their "Simpler" line again (it is matched by the step's text)
     for (const [i, s] of r.sections.entries()) if (s.points.some((p, k) => p.text !== secs[i].points[k].text)) await orSkip(writeSimple(s), false, true);
     return { lecture, steps: r.steps, merges: r.merges };
+  }
+  return null;
+}
+
+/** Put one merged lecture's questions in order of exam value. Returns the sections to save (null: no usable order); nothing is written here. */
+export async function rankQuestions(secs: LearnSection[], items: Map<string, Item>, iloText: (id: string) => string): Promise<LearnSection[] | null> {
+  const qs = secs.flatMap((s) => liveItems(s, items).map((i) => ({ s, i })));
+  if (!qs.length) return secs.map((s) => ({ ...s, repeats: { ...s.repeats!, ask: [] } }));
+  const r = await ask<{ questions: number[] }>(PICK_SYSTEM, qs.map(({ s, i }, n) => {
+    const p = s.points[i.pointIndex ?? -1];
+    return `${n && qs[n - 1].s === s ? '' : `\nSECTION: ${s.title}. Learning outcome: ${iloText(s.iloId)}\n`}${n + 1}. (${i.type}, ${p ? p.label ?? 'one step' : 'whole section'}) ${i.prompt} => ${i.answer || i.options[i.correctIndex] || i.rubric.join('; ')}`;
+  }).join('\n'), PICK);
+  const order = [...new Set(r.questions ?? [])].filter((n) => qs[n - 1]);
+  if (order.length < qs.length / 2) return null;
+  return secs.map((s) => ({ ...s, repeats: { ...s.repeats!, ask: order.filter((n) => qs[n - 1].s === s).map((n) => qs[n - 1].i.id) } }));
+}
+
+/** Choose which questions the next merged lecture keeps, if any hasn't had it done (null: none left). `tried`: as in foldNext. */
+export async function pickNext(moduleId: string, tried = new Set<string>()): Promise<Lecture | null> {
+  const d = await db();
+  const [lectures, stored, itemList, ilos] = await Promise.all([byModule('lectures', moduleId), byModule('sections', moduleId), byModule('items', moduleId), byModule('ilos', moduleId)]);
+  const texts = new Map(ilos.map((i) => [i.id, i.text]));
+  for (const lecture of [...lectures].sort((a, b) => a.number - b.number)) {
+    const secs = sectionsOf(lecture, stored);
+    if (tried.has(lecture.id) || !secs.every((s) => s.repeats?.folded) || !secs.some((s) => !s.repeats!.ask && s.points.some(isFolded))) continue;
+    tried.add(lecture.id);
+    const ranked = await rankQuestions(secs, new Map(itemList.map((i) => [i.id, i])), (id) => texts.get(id) ?? '');
+    if (!ranked) continue;
+    const at = Date.now(), tx = d.transaction('sections', 'readwrite');
+    for (const s of ranked) await tx.store.put({ ...s, repeats: { ...s.repeats!, at } });
+    await tx.done;
+    notifyChange();
+    return lecture;
   }
   return null;
 }

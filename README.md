@@ -300,9 +300,10 @@ A merge is used only if every fact, listed from the original steps alone, is the
 separate check that quotes the words stating it, the device finds those words there, every number, name and abbreviation is still there, and nothing was added.
 One that fails is rewritten once, then left alone. Steps you've read or answered a question on are never changed. The original
 wording is kept, **Source** shows the quotes of every step merged in, and if you read a step in its old words on another
-device meanwhile, the steps merged into it come back. Questions shrink in proportion to the steps (at least one per step
-shown), some staying where the merged step was, so the idea is tested again later in the lesson; the rest are first asked in
-review. It does up to 3 lectures per module per run, first thing, starting from the last one you've started.
+device meanwhile, the steps merged into it come back. Questions shrink in proportion to the steps (at least one per
+subtopic). The computer then puts the lecture's questions in order of exam value
+(`pickNext`: key mechanisms and comparisons first, near-duplicates last), and the lesson keeps the best, then one per step shown
+while there is room; the rest are first asked in review. It does up to 3 lectures per module per run, first thing, starting from the last one you've started.
 Repeats between lectures are left alone: they are useful review.
 
 **Time estimates.** Each lecture shows roughly how long it takes and how much is left (lecture list, home button,

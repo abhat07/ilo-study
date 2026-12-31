@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { RefusedError, setBackend } from '../src/ai/client';
 import { __resetDbForTests, db } from '../src/db';
 import { newCard } from '../src/engine/scheduler';
-import { foldNext, lectureFolds, settleFolds } from '../src/learn/fold';
+import { foldNext, lectureFolds, pickNext, settleFolds } from '../src/learn/fold';
 import { hideRepeats, signature } from '../src/learn/repeats';
 import { lessonSections } from '../src/learn/progress';
 import { mergeSection, mergeSnapshots } from '../src/sync/merge';
@@ -116,6 +116,39 @@ describe('questions after merging', () => {
     const plain = { ...s, points: s.points.map((p) => ({ ...p, repeatOf: undefined })) };
     expect(lessonSections([plain], map(items))[0].itemIds).toHaveLength(9);
   });
+
+  it('keeps the most examinable questions once they are chosen, but still one per subtopic and never drops an answered one', () => {
+    const s = sec('B', ['0', '1', '2', '3'], ['a0', 'b0', 'a1', 'b1', 'a2', 'b2', 'a3', 'e1', 'e2'], { repeats: { at: T0, sig: 's', folded: true, ask: ['b1', 'e2', 'b0', 'a0', 'a1', 'a2', 'e1'] } });
+    s.points[1] = { ...s.points[1], repeatOf: 'fold:st_A_0' };
+    s.points[2] = { ...s.points[2], repeatOf: 'fold:st_A_0' };
+    const items = [q('a0', 'B', 0), q('b0', 'B', 0), q('a1', 'B', 1), q('b1', 'B', 1), q('a2', 'B', 2), q('b2', 'B', 2, { seenCount: 1 }), q('a3', 'B', 3), q('e1', 'B', -1, { kind: 'link' }), q('e2', 'B', -1, { kind: 'link' })];
+    const ids = lessonSections([s], map(items))[0].itemIds;
+    expect(ids).toEqual(['b1', 'b2', 'a3', 'e2']);
+    // the choice doesn't shift as you answer, and finishing it finishes the section
+    for (let n = 1; n <= ids.length; n++) for (const done of [ids.slice(0, n), ids.slice(-n)])
+      expect(lessonSections([s], map(items.map((i) => (done.includes(i.id) ? { ...i, seenCount: 1 } : i))))[0].itemIds).toEqual(ids);
+  });
+});
+
+describe('the most examinable questions', () => {
+  const repeats = { at: T0, sig: 's', folded: true as const };
+  it('decide which written question a subtopic asks, over a more demanding one, unless one is answered', () => {
+    const s = sec('B', ['0', '1'], ['hard', 'best'], { repeats: { ...repeats, ask: ['best', 'hard'] } });
+    const w = (id: string, p: Partial<Item> = {}) => q(id, 'B', 0, { type: 'short', ...p });
+    const ids = (x: LearnSection, items: Item[]) => lessonSections([x], map(items))[0].itemIds;
+    expect(ids(s, [w('hard', { level: 3 }), w('best', { level: 1 })])).toEqual(['best']);
+    expect(ids(s, [w('hard', { level: 3, seenCount: 1 }), w('best', { level: 1 })])).toEqual(['hard']);
+    expect(ids({ ...s, repeats }, [w('hard', { level: 3 }), w('best', { level: 1 })])).toEqual(['hard']);
+  });
+  it('add nothing to a section already finished, even where a subtopic has fewer questions than steps', () => {
+    const s = sec('B', ['0', '1', '2', '3', '4', '5'], ['a', 'b', 'c', 'd', 'e'], { repeats });
+    for (const k of [3, 4]) s.points[k] = { ...s.points[k], repeatOf: 'fold:st_A_0' };
+    const items = [q('a', 'B', 0), q('b', 'B', 3), q('c', 'B', 4), q('d', 'B', 5), q('e', 'B', 5)];
+    const ids = lessonSections([s], map(items))[0].itemIds;
+    expect(ids).toHaveLength(3); // the one on 0-2, and 2 of the 4 on 3-5
+    const done = map(items.map((i) => (ids.includes(i.id) ? { ...i, seenCount: 1 } : i)));
+    expect(lessonSections([{ ...s, repeats: { ...repeats, ask: ['e', 'd', 'c', 'b', 'a'] } }], done)[0].itemIds).toEqual(ids);
+  });
 });
 
 describe('choosing the next lecture', () => {
@@ -136,6 +169,24 @@ describe('choosing the next lecture', () => {
   const answer = (over: (call: any) => any = () => undefined) => setBackend(async (call: any) => {
     const has = call.schema.properties;
     return over(call) ?? (has.merges ? { merges: [{ steps: [1, 3], label: 'x', text: MERGED }] } : has.checks ? { checks: [{ merge: 1, facts: good, wrong: '' }] } : has.facts ? { facts: FACTS } : { steps: [], repeats: [] });
+  });
+
+  it('chooses the questions of a merged lecture once, and leaves it for next time when the reply is unusable', async () => {
+    const d = await seed({});
+    for (const id of ['i1', 'i2']) await d.put('items', q(id, '1A', 0));
+    await d.put('sections', { ...(await d.get('sections', '1A'))!, itemIds: ['i1', 'i2'] });
+    answer();
+    expect((await foldNext('M'))?.lecture.id).toBe('L1');
+    expect(await pickNext('M')).toBeNull(); // no order came back
+    expect((await d.get('sections', '1A'))!.repeats!.ask).toBeUndefined();
+    answer((c) => (c.schema.properties.questions ? { questions: [2, 9, 1, 2] } : undefined));
+    expect((await pickNext('M'))?.id).toBe('L1');
+    expect((await d.get('sections', '1A'))!.repeats).toMatchObject({ folded: true, ask: ['i2', 'i1'] });
+    expect(await pickNext('M')).toBeNull();
+    // and it reaches a device that has the merge but not the choice
+    const [x, y] = [(await d.get('sections', '1A'))!, { ...(await d.get('sections', '1A'))!, updatedAt: T0 + 9e9 }];
+    y.repeats = { at: x.repeats!.at - 1, sig: x.repeats!.sig, folded: true };
+    for (const m of [mergeSection(x, y), mergeSection(y, x)]) expect(m.repeats!.ask).toEqual(['i2', 'i1']);
   });
 
   it('starts from the last one you have started, then goes on, then back, once each, and the repeat check leaves the result alone', async () => {
