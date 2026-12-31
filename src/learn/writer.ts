@@ -37,6 +37,8 @@ export interface WriterReport {
   exam?: number;
   /** why it stopped early, e.g. the Claude usage limit */
   error?: string;
+  /** every unread step has been merged and given its scene, or needs none: the lessons-only run can stop */
+  lessonsDone?: boolean;
 }
 
 /** What each run did on its latest day (synced; the next day's first run replaces it, so it never grows). */

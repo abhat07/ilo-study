@@ -105,6 +105,29 @@ describe('write-ahead on a computer', () => {
     setBackend(null);
   });
 
+  it('a lessons-only run asks for nothing else, and says so once every step has been looked at', async () => {
+    const remote = new MemoryRemote();
+    use(new IDBFactory());
+    const d = await db();
+    await d.put('modules', mod);
+    await d.put('ilos', ilo);
+    await d.put('files', file);
+    await d.put('chunks', chunk(1, 'The polymerase chain reaction copies a chosen stretch of DNA.'));
+    await d.put('lectures', { id: 'X', moduleId: mod.id, number: 1, title: 'PCR', iloIds: [ilo.id] } as any);
+    await d.put('sections', { id: 'X|A', moduleId: mod.id, lectureId: 'X', iloId: ilo.id, order: 0, title: 'S', intro: '', points: [{ text: 'PCR copies DNA.', quote: '', chunkId: 'c' }], visual: { kind: 'none', title: '', columns: [], items: [] }, chunkIds: [], itemIds: [], updatedAt: 1, v: 3 } as any);
+    await syncOnce(remote, 'phone');
+    const go = async (scenes: object[]) => {
+      use(new IDBFactory());
+      const asked: string[] = [];
+      const r = await run({ remote, device: 'Mac', lessonsOnly: true, backend: async (c) => { asked.push(c.purpose); return { scenes, wrong: [] }; }, log: () => {} });
+      return { asked: [...new Set(asked)], done: r.lessonsDone, error: r.error };
+    };
+    expect(await go([])).toEqual({ asked: ['lesson scenes'], done: false, error: undefined }); // nothing came back: try again
+    expect((await go([{ step: 1, family: 'none', start: [], names: [], stages: [] }])).done).toBe(true);
+    expect(await go([])).toEqual({ asked: [], done: true, error: undefined });
+    setBackend(null);
+  });
+
   it('writes nothing for a module whose exam has come', async () => {
     const remote = new MemoryRemote();
     use(new IDBFactory());

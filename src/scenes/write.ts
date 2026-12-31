@@ -112,6 +112,25 @@ export async function chooseScenes(lecture: string, steps: StepIn[]) {
   return { scenes: Object.fromEntries(done) as Record<string, Scene | null>, redone: redo.length, problems: dropped };
 }
 
+/** Unread steps shown in a lesson that no scene has been looked for yet. */
+async function unseen(lecture: Lecture, secs: LearnSection[], items: Map<string, Item>) {
+  const ready = await readyScenes(lecture.id), todo: (StepIn & { s: LearnSection })[] = [];
+  for (const s of secs) {
+    const have = await scenesFor(s);
+    s.points.forEach((p, k) => { if (!p.repeatOf && !started(s, k, items) && !(p.text in ready) && !(p.text in have)) todo.push({ s, section: s.title, text: p.text }); });
+  }
+  return todo;
+}
+
+/** How many of a module's steps still wait for that. 0: this job is finished for good, unless a step is reworded. */
+export async function scenesLeft(moduleId: string): Promise<number> {
+  const [lectures, stored, itemList] = await Promise.all([byModule('lectures', moduleId), byModule('sections', moduleId), byModule('items', moduleId)]);
+  const items = new Map<string, Item>(itemList.map((i) => [i.id, i]));
+  let n = 0;
+  for (const l of lectures.filter((x) => x.number > 0)) n += (await unseen(l, sectionsOf(l, stored), items)).length;
+  return n;
+}
+
 /** How far ahead of the last lecture you've started a lecture gets scenes even if its repeated steps aren't merged yet. */
 const SOON = 2;
 
@@ -126,11 +145,7 @@ export async function scenesNext(moduleId: string, tried = new Set<string>()): P
   const now = Math.max(0, ...all.filter(({ secs }) => secs.some((s) => readToOf(s) > 0)).map(({ l }) => l.number));
   for (const { l: lecture, secs } of [...all.filter(({ l }) => l.number >= now), ...all.filter(({ l }) => l.number < now)]) {
     if (tried.has(lecture.id)) continue;
-    const ready = await readyScenes(lecture.id), todo: (StepIn & { s: LearnSection })[] = [];
-    for (const s of secs) {
-      const have = await scenesFor(s);
-      s.points.forEach((p, k) => { if (!p.repeatOf && !started(s, k, items) && !(p.text in ready) && !(p.text in have)) todo.push({ s, section: s.title, text: p.text }); });
-    }
+    const todo = await unseen(lecture, secs, items);
     if (!todo.length) continue;
     // fewer than two unread steps are never merged, so there is nothing to wait for
     const merged = secs.every((s) => s.repeats?.folded) || secs.some((s) => s.points.some(isFolded)) || todo.length < 2;

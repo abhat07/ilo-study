@@ -23,7 +23,7 @@ import { writeLinks } from '../src/learn/crosslinks';
 import { dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 import { foldNext } from '../src/learn/fold';
-import { scenesNext } from '../src/scenes/write';
+import { scenesLeft, scenesNext } from '../src/scenes/write';
 import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions, auditRubrics } from '../src/learn/audit';
@@ -67,9 +67,11 @@ export interface RunOptions {
   /** only these modules (id or name, any case); all when empty */
   modules?: string[];
   log?: (m: string) => void;
+  /** only ready the next lessons (merge repeated steps, choose 3D scenes); leave the question jobs to the other run */
+  lessonsOnly?: boolean;
 }
 
-export async function run({ remote, backend, device, modules = [], log: print = console.log }: RunOptions): Promise<WriterReport> {
+export async function run({ remote, backend, device, modules = [], log: print = console.log, lessonsOnly = false }: RunOptions): Promise<WriterReport> {
   // what this run did, for the app's log of today's runs (not the "writing…" lines: the finished work is counted at the end)
   const did: string[] = [];
   const log = (m: string) => { print(m); if (!m.endsWith('…')) did.push(m); };
@@ -145,7 +147,10 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       log(`${mod.name} · Lecture ${s.lecture.number}: 3D scenes for ${s.scenes} of ${s.steps} steps`);
       await syncOnce(remote, device);
     }
-    for (const mod of mods) {
+    let left3D = 0;
+    for (const mod of mods) left3D += await scenesLeft(mod.id);
+    report.lessonsDone = !merging.size && !left3D;
+    for (const mod of lessonsOnly ? [] : mods) {
       const lectures = await buildLectures(mod.id); // the jobs below read these
       if (setupJobs.on) {
         // past papers: read once for the module's exam style guide (and which ILOs they examine)
@@ -358,7 +363,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       }
     }
     // questions linking two modules (when there's enough new material)
-    if (setupJobs.on) for (let i = 0; i < mods.length; i++) for (let j = i + 1; j < mods.length; j++) {
+    if (setupJobs.on && !lessonsOnly) for (let i = 0; i < mods.length; i++) for (let j = i + 1; j < mods.length; j++) {
       const n = await unlessDeclined(`links between ${mods[i].name} and ${mods[j].name}`, () => writeLinks(mods[i], mods[j]), 0);
       if (n) {
         log(`${mods[i].short} ↔ ${mods[j].short}: ${n} link question${n === 1 ? '' : 's'}`);
@@ -367,7 +372,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         await syncOnce(remote, device);
       }
     }
-    for (const mod of mods) {
+    for (const mod of lessonsOnly ? [] : mods) {
       let written = 0, batches = 0;
       for (; batches < HINT_BATCHES; batches++) {
         const n = await unlessDeclined(`question hints for ${mod.name}`, () => writeHints(mod.id), null);

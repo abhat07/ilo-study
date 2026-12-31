@@ -10,7 +10,8 @@
  *    or in the ILO_SYNC_TOKEN environment variable (any computer)
  *  - optionally ~/.ilo-study-writer.json: { "repo": "owner/ilo-study-data", "claude": "/path/to/claude", "codeNotes": true }
  *    (codeNotes: also try one notepad note a run, on a local branch; see scripts/codeNotes.ts)
- * `npm run write-ahead:schedule` makes a Mac run it daily at 04:00 (see scripts/schedule.mjs).
+ * With --lessons it only readies the next lessons: repeated steps merged, 3D scenes chosen.
+ * `npm run write-ahead:schedule` makes a Mac run it daily (see scripts/schedule.mjs).
  */
 import 'fake-indexeddb/auto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -110,14 +111,15 @@ const noteEnv = () => Object.fromEntries(
 const { createServer, createServerModuleRunner } = await import('vite');
 const server = await createServer({ root, configFile: join(root, 'vite.config.ts'), logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false } });
 const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
-let code = 0;
+let code = 0, finished = false;
 try {
   const { run } = await runner.import('/scripts/writer.ts');
   const { codeNote } = await runner.import('/scripts/codeNotes.ts');
   const lib = await runner.import('/scripts/claudeCode.ts');
   const { GitHubRemote } = await runner.import('/src/sync/remote.ts');
   const bin = claudeBin();
-  const modules = process.argv.slice(2);
+  const lessonsOnly = process.argv.includes('--lessons');
+  const modules = process.argv.slice(2).filter((a) => a !== '--lessons');
   const remote = new GitHubRemote(repo, token());
   let stopped = false; // the usage limit, or Claude Code signed out
   const backend = (call) => callClaude(bin, lib)(call).catch((e) => { stopped ||= e instanceof lib.StopRun; throw e; });
@@ -126,7 +128,8 @@ try {
   // right after login the network may not be up yet: try a few times
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await run({ remote, backend, device, modules, log });
+      const r = await run({ remote, backend, device, modules, log, lessonsOnly });
+      finished = lessonsOnly && !modules.length && !r.error && r.lessonsDone === true;
       if (r.error) code = 2;
       break;
     } catch (e) {
@@ -138,7 +141,7 @@ try {
   }
   // last, so lessons come first: one notepad note (not when you asked for particular modules)
   await codeNote({
-    enabled: cfg.codeNotes === true && !stopped && !modules.length,
+    enabled: cfg.codeNotes === true && !stopped && !modules.length && !lessonsOnly,
     remote, device, log,
     ...noteWorktree({ root, log }),
     code: ({ dir }, prompt) => runClaude(bin, lib.codeArgs(), prompt, { cwd: dir, env: noteEnv(), timeoutMs: 20 * 60_000 }, lib),
@@ -150,4 +153,6 @@ try {
   await runner.close();
   await server.close();
 }
+// every lesson is ready: the evening run has nothing left to do, so it leaves the schedule (last, as this stops the run itself)
+if (finished) { log('Every lesson is ready: removing the lessons run from the schedule.'); execFileSync(process.execPath, [join(root, 'scripts/schedule.mjs'), '--lessons-off'], { stdio: 'inherit' }); }
 process.exit(code);

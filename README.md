@@ -390,8 +390,9 @@ Setup, once per computer:
    then paste the token. Elsewhere set `ILO_SYNC_TOKEN`. The sync repo defaults to `abhat07/ilo-study-data`;
    change it with `ILO_SYNC_REPO` or `~/.ilo-study-writer.json` (`{ "repo": "...", "claude": "/path/to/claude" }`).
 3. `npm ci`, then `npm run write-ahead` (optionally with module names: `npm run write-ahead -- AMB`).
-4. On a Mac, `npm run write-ahead:schedule` runs it daily at 04:00 while the Mac is on (a launchd
-   agent; a run missed during sleep happens on wake). The log is `~/Library/Logs/ilo-study-writer.log`;
+4. On a Mac, `npm run write-ahead:schedule` runs it daily at 04:00 while the Mac is on, and again at 22:30 with
+   `--lessons`, which only merges repeated steps and chooses 3D scenes (launchd agents; a run missed during sleep happens
+   on wake). The 22:30 run takes itself off the schedule once every lesson is ready. The log is `~/Library/Logs/ilo-study-writer.log`;
    `npm run write-ahead:schedule -- --off` stops it. Schedule it on one computer only.
 
 **Notepad notes (off by default).** With `"codeNotes": true` in `~/.ilo-study-writer.json`, a scheduled run ends by trying
