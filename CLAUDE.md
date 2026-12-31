@@ -8,7 +8,8 @@ Read this file, then go straight to the files below. Read `README.md` (66 KB) on
 
 ```bash
 export PATH="$HOME/.local/node/bin:$PATH"
-npx tsc --noEmit && npx vitest run && npx vite build   # all three must pass before a push
+npx tsc --noEmit && npx vitest run --exclude 'tests/valley*' && npx vite build   # all three must pass before a push
+npx vitest run tests/valley                             # slow (minutes): only when you change valley code, and then it must pass too
 npx vitest run tests/<name>.test.ts                     # one test file
 npm run dev                                             # local app; demo mode via "Start the demo" (ui/Demo.tsx)
 ```
