@@ -149,7 +149,7 @@ function tally(points: MarkPoint[], firstPct = 0): Pick<MarkDetail, 'score' | 'm
 export function markFrom(out: MarkOut): MarkDetail {
   const asked = out.points.filter((p) => p.asked);
   const points: MarkPoint[] = (asked.length ? asked : out.points).map(({ point, reasoning, credit, line, note }) => ({
-    point, reasoning, credit, awarded: credit === 'full', line: line.trim() || point, ...(credit === 'full' && note.trim() ? { note: note.trim() } : {}),
+    point, reasoning, credit, awarded: credit === 'full', line: line.trim() || point, ...(credit !== 'none' && note.trim() ? { note: note.trim() } : {}),
   }));
   if (!points.length) throw new Error('The marker gave no marking points.');
   const t = tally(points, out.first_class ? out.exam_percent || 70 : 0);
@@ -174,7 +174,7 @@ export function applyDispute(points: MarkPoint[], contested: DisputeOut['contest
   const raised = points.map((p, i): MarkPoint => {
     const c = by.get(i);
     if (!c || WORTH[c.credit] <= WORTH[creditOf(p)]) return p;
-    return { point: p.point, reasoning: c.reasoning, credit: c.credit, awarded: c.credit === 'full', line: c.line.trim() || p.line || p.point, ...(c.credit === 'full' && c.note.trim() ? { note: c.note.trim() } : {}) };
+    return { point: p.point, reasoning: c.reasoning, credit: c.credit, awarded: c.credit === 'full', line: c.line.trim() || p.line || p.point, ...(c.credit !== 'none' && c.note.trim() ? { note: c.note.trim() } : {}) };
   });
   return points.reduce((kept, _, i) => {
     if (by.get(i)?.asked !== false) return kept;

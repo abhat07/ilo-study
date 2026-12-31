@@ -102,7 +102,7 @@ export function mockRespond(call: JsonCall): unknown {
     const hit = [...new Set(words(ans))].filter((w) => mw.has(w)).length;
     const points = rubric.map((pt, i) => {
       const credit = hit >= 2 + 2 * i ? 'full' as const : i === 1 && hit >= 1 ? 'half' as const : 'none' as const;
-      return { point: pt, asked: true, credit, reasoning: `(Demo) ${hit} key words match the model answer.`, line: credit === 'half' ? `The process **${pt}**.` : pt, note: credit === 'full' && i === 0 ? '(Demo) Good use of the key idea.' : '' };
+      return { point: pt, asked: true, credit, reasoning: `(Demo) ${hit} key words match the model answer.`, line: credit === 'half' ? `The process **${pt}**.` : pt, note: credit === 'half' ? '(Demo) You named the process but not what it does.' : credit === 'full' && i === 0 ? '(Demo) Good use of the key idea.' : '' };
     });
     return {
       points,

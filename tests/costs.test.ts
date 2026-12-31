@@ -196,6 +196,15 @@ describe('a marker reply that goes wrong partway', () => {
   });
 });
 
+describe('bracketed notes', () => {
+  it('keeps the note on half and full credit, never on a miss', () => {
+    const noted = (['full', 'half', 'none'] as const).map((c) => ({ ...point(c), note: `${c} note` }));
+    expect(markFrom(out(noted)).points!.map((p) => p.note)).toEqual(['full note', 'half note', undefined]);
+    const miss = [{ ...markFrom(out([point('none')])).points![0] }];
+    expect(applyDispute(miss, [{ n: 1, asked: true, credit: 'half', reasoning: '', line: 'x', note: 'still needs y' }])[0].note).toBe('still needs y');
+  });
+});
+
 describe('applyDispute', () => {
   it('raises contested credit only, leaves uncontested points alone and ignores a lowering contested decision', () => {
     const pts = [point('half'), point('full'), point('none')].map(({ asked, ...p }) => ({ ...p, awarded: p.credit === 'full' }));

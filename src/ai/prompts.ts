@@ -259,7 +259,10 @@ ${essay ? '  - Half is only for a point whose main claim has two parts and one i
   - full credit: the idea they got right, close to their own words.
   - half credit: the whole point as one perfect sentence, with only the words they were missing or got wrong inside **double asterisks**.
   - no credit: the sentence that would have earned the mark, with no asterisks. If they wrote something wrong, make the sentence correct it.
-- note: only for full credit, and only when something is really useful for the exam: a more exact term, a number, a slip to fix or a small extra that makes this point a better answer to THIS question. At most 14 words, finished advice to the student, never your own thinking. If you are in any doubt, "". Never something they already wrote.`;
+- note: finished advice to the student, never your own thinking, and never something they already wrote.
+  - half credit: always. Say exactly what was missing or wrong and what they needed to write for the other half, at most 20 words. Be specific to their answer: name the missing step, term or link, never "more detail".
+  - full credit: only when something is really useful for the exam: a more exact term, a number, a slip to fix or a small extra that makes this point a better answer to THIS question. At most 14 words. If you are in any doubt, "".
+  - no credit: "".`;
 
 export const MARK_SYSTEM = `You are an experienced, fair university tutor marking a second-year Biological Sciences student's quick revision answer. The student types fast notes to get through many questions: the mark is for the biology they show they know, never for how it is written.
 
