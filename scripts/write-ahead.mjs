@@ -71,7 +71,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 
 /** One `claude -p` run: the prompt goes in on stdin, its JSON reply comes back. */
-function runClaude(bin, args, input, { cwd, env, timeoutMs }, { parseResult, StopRun }) {
+function runClaude(bin, args, input, { cwd, env, timeoutMs }, { parseResult, StopRun, StuckError }) {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], env });
     let out = '', err = '', late = false;
@@ -81,7 +81,7 @@ function runClaude(bin, args, input, { cwd, env, timeoutMs }, { parseResult, Sto
     child.on('error', (e) => { clearTimeout(timer); reject(new StopRun(`Could not start Claude Code (${bin}): ${e.message}`)); });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (late) return reject(new Error(`Claude Code took longer than ${timeoutMs / 60_000} minutes.`));
+      if (late) return reject(new StuckError(`Claude Code took longer than ${timeoutMs / 60_000} minutes.`));
       try {
         resolve(parseResult(out));
       } catch (e) {

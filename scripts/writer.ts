@@ -5,7 +5,7 @@
  */
 import { REVIEWS_IN_ANKI } from '../src/anki';
 import { byModule, db, kvSet } from '../src/db';
-import { RefusedError, setBackend, type JsonCall } from '../src/ai/client';
+import { RefusedError, StuckError, setBackend, type JsonCall } from '../src/ai/client';
 import { syncOnce } from '../src/sync/sync';
 import type { Remote } from '../src/sync/remote';
 import { buildLectures } from '../src/learn/lectures';
@@ -51,6 +51,8 @@ const SIMPLE_PER_RUN = 20;
 const HINT_BATCHES = 3;
 /** batches of the answer and reason check per module per run (25 questions each) */
 const KEY_BATCHES = 8;
+/** Requests with no reply (15 minutes each) before the run gives up: one is skipped, several mean something is wrong. */
+const MAX_STUCK = 3;
 
 export interface RunOptions {
   remote: Remote;
@@ -65,22 +67,31 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   // what this run did, for the app's log of today's runs (not the "writing…" lines: the finished work is counted at the end)
   const did: string[] = [];
   const log = (m: string) => { print(m); if (!m.endsWith('…')) did.push(m); };
+  let stuck = 0;
   // the safety filter is hit and miss on ordinary biology: a refused lesson section gets one more try,
   // then the same request goes to Sonnet
+  const gaveUp = () => new Error(`${stuck} requests got no reply in time.`);
   setBackend((call) => {
+    if (stuck >= MAX_STUCK) return Promise.reject(gaveUp()); // whichever job is running, even one that carries on after an error
     const ifRefused = (next: JsonCall) => (e: unknown) => {
       if (!(e instanceof RefusedError) || call.purpose !== 'lesson section') throw e;
       return backend(next);
     };
-    return backend(call).catch(ifRefused(call)).catch(ifRefused({ ...call, tier: 'MARK' }));
+    return backend(call).catch(ifRefused(call)).catch(ifRefused({ ...call, tier: 'MARK' })).catch((e) => {
+      if (e instanceof StuckError) {
+        print(`No reply in time: ${call.purpose}.`);
+        if (++stuck >= MAX_STUCK) throw gaveUp();
+      }
+      throw e;
+    });
   });
-  /** A step the model declines (a safety filter on legitimate biology) is skipped; the rest of the run carries on. */
+  /** A step the model declines (a safety filter on legitimate biology) or never answers is skipped; the rest of the run carries on. */
   const unlessDeclined = async <T>(what: string, f: () => Promise<T>, skipped: T): Promise<T> => {
     try {
       return await f();
     } catch (e) {
-      if (!(e instanceof RefusedError)) throw e;
-      log(`Skipped ${what}: the model declined it.`);
+      if (!(e instanceof RefusedError || e instanceof StuckError)) throw e;
+      log(`Skipped ${what}: ${e instanceof StuckError ? 'no reply in time' : 'the model declined it'}.`);
       return skipped;
     }
   };
@@ -189,7 +200,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       // older questions that lean on the lecture's words or miss context: rewritten to stand alone, or retired
       let fixed = 0, batches = 0;
       for (; batches < 5; batches++) {
-        const n = await auditQuestions(mod.id);
+        const n = await unlessDeclined(`question check for ${mod.name}`, () => auditQuestions(mod.id), null);
         if (n === null) break;
         fixed += n;
       }
@@ -199,7 +210,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       }
       let rubricChanges = 0, rubricBatches = 0;
       for (; rubricBatches < 2; rubricBatches++) {
-        const n = await auditRubrics(mod.id);
+        const n = await unlessDeclined(`marking point check for ${mod.name}`, () => auditRubrics(mod.id), null);
         if (n === null) break;
         rubricChanges += n;
       }
@@ -223,7 +234,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       // questions that only reword another on the same ILO: fold them into one (a few ILOs a run)
       let reps = 0, checked = 0;
       for (; checked < 8; checked++) {
-        const n = await foldRepeats(mod.id);
+        const n = await unlessDeclined(`repeat check for ${mod.name}`, () => foldRepeats(mod.id), null);
         if (n === null) break;
         reps += n;
       }
@@ -232,7 +243,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         await syncOnce(remote, device);
       }
       // one lecture a run, earliest first: steps and questions that repeat what the lecture already taught are hidden
-      const rep = await hideRepeats(mod.id);
+      const rep = await unlessDeclined(`repeated steps check for ${mod.name}`, () => hideRepeats(mod.id), null);
       if (rep) {
         log(!rep.steps && !rep.questions ? `${mod.name} · Lecture ${rep.lecture.number}: checked for repeats, none found` : `${mod.name} · Lecture ${rep.lecture.number}: ${rep.steps} repeated step${rep.steps === 1 ? '' : 's'} and ${rep.questions} repeated question${rep.questions === 1 ? '' : 's'} hidden`);
         await syncOnce(remote, device);
@@ -265,7 +276,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         // questions on the same point: one review schedule, taking turns (a few ILOs a run)
         let grouped = 0, ilos = 0;
         for (; ilos < 8; ilos++) {
-          const n = await groupPoints(mod.id);
+          const n = await unlessDeclined(`grouping questions for ${mod.name}`, () => groupPoints(mod.id), null);
           if (n === null) break;
           grouped += n;
         }

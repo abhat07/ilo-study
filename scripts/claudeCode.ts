@@ -5,7 +5,9 @@
  * (Starting the process is in write-ahead.mjs; this part has no Node imports so the tests type-check it.)
  */
 import { MODELS } from '../src/ai/pricing';
-import { AiUnavailableError, REFUSAL, RefusedError, type JsonCall } from '../src/ai/client';
+import { AiUnavailableError, REFUSAL, RefusedError, StuckError, type JsonCall } from '../src/ai/client';
+
+export { StuckError };
 
 /** The Claude usage limit (or a sign-in problem): stop the run, try again next time. */
 export class StopRun extends AiUnavailableError {

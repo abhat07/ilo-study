@@ -8,7 +8,8 @@ import { mockRespond } from '../src/ai/mock';
 import { setBackend, type JsonCall } from '../src/ai/client';
 import { WRITER_KEY, addRun, describeRun, runsToday, type WriterReport } from '../src/learn/writer';
 import { claudeArgs, parseResult, StopRun } from '../scripts/claudeCode';
-import { RefusedError } from '../src/ai/client';
+import { RefusedError, StuckError } from '../src/ai/client';
+import { newCard } from '../src/engine/scheduler';
 import { run, setupJobs } from '../scripts/writer';
 import type { Chunk, Ilo, Module, SourceFile } from '../src/types';
 
@@ -135,6 +136,33 @@ describe('write-ahead on a computer', () => {
     const r = await run({ remote, device: 'Mac', backend: async () => { throw new StopRun('Claude Code: usage limit reached'); }, log: () => {} });
     expect(r.error).toContain('usage limit');
     setBackend(null);
+  });
+
+  it('skips a job whose request gets no reply, leaves its questions unchecked and carries on; three stop the run', async () => {
+    setupJobs.on = false;
+    const go = async (stuckOn: (c: JsonCall) => boolean) => {
+      const remote = new MemoryRemote();
+      use(new IDBFactory());
+      const d = await db();
+      await d.put('modules', mod);
+      await d.put('ilos', ilo);
+      await d.put('files', file);
+      await d.put('chunks', chunk(1, 'The polymerase chain reaction copies a chosen stretch of DNA many millions of times in a tube using repeated heating cycles.'));
+      await d.put('items', { id: 'q', moduleId: mod.id, iloIds: ['AMB-01'], type: 'cloze', prompt: 'PCR copies ____.', answer: 'DNA', acceptedAnswers: [], options: [], distractorWhy: [], steps: [], rubric: [], explanation: '', level: 1, cacheKey: 'k', status: 'active', seenCount: 0, createdAt: T0, card: newCard(new Date(T0)), source: { chunkId: chunk(1, '').id, quote: 'copies a chosen stretch of DNA', fileName: file.name, locator: { kind: 'page', page: 1 }, chunkHash: 'c1' } } as any);
+      await syncOnce(remote, 'phone');
+      use(new IDBFactory());
+      const asked: string[] = [];
+      const r = await run({ remote, device: 'Mac', backend: async (c) => { asked.push(c.purpose); if (stuckOn(c)) throw new StuckError('took longer than 15 minutes.'); return fake(c); }, log: () => {} });
+      setBackend(null);
+      return { r, asked, q: await (await db()).get('items', 'q') };
+    };
+    const one = await go((c) => c.purpose === 'question audit');
+    expect(one.r.error).toBeUndefined();
+    expect(one.q!.qualityChecked).toBeFalsy(); // nobody looked at it: next run
+    expect(one.asked).toContain('question hints'); // the last job still ran
+    const all = await go(() => true);
+    expect(all.asked).toHaveLength(3);
+    expect(all.r.error).toContain('3 requests got no reply');
   });
 
   it('tries a refused section once more, then on Sonnet, then carries on with the rest of the lecture and logs it', async () => {

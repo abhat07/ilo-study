@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
-import { setBackend } from '../src/ai/client';
+import { setBackend, StuckError } from '../src/ai/client';
 import { foldRepeats } from '../src/learn/dedupe';
 import { writeMissing, writeSiblings, writeVariants } from '../src/learn/variants';
 import { newCard, review } from '../src/engine/scheduler';
@@ -147,6 +147,19 @@ describe('a written question for every subtopic', () => {
     expect(String(made.card.due)).toBe(String((await d.get('items', 'quick'))!.card.due));
     expect((await d.get('sections', 'S'))!.itemIds).toEqual(['quick', 'has']);
     expect(await writeMissing('M')).toBe(0);
+  });
+
+  it('one that gets no reply is left for next time and the others are still written', async () => {
+    const d = await setup();
+    await d.delete('items', 'has'); // now both subtopics need one
+    let asked = 0;
+    setBackend(async (c: any) => {
+      if (c.purpose === 'variant check') return { working: '', correct: true };
+      if (!asked++) throw new StuckError('no reply');
+      return { question: written, step: Number(/STEPS:\n(\d+)/.exec(c.user)![1]) };
+    });
+    expect(await writeMissing('M')).toBe(1);
+    expect(await writeMissing('M')).toBe(1);
   });
 
   it('a quick question, a step outside the subtopic or a wrong answer key is not used', async () => {

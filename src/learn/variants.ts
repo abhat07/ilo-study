@@ -217,9 +217,9 @@ export async function writeMissing(moduleId: string, max = 40): Promise<number> 
       maxTokens: 10_000,
       expectedOutputTokens: 1200,
       effort: 'medium',
-    }), null);
+    }), null, true);
     const g = out?.question, chunk = chunks.get(steps.find((x) => x.k === out?.step)?.p.chunkId ?? '');
-    if (!g || !chunk || g.type !== 'short' || validateItem(g, chunk.text) || !(await keyHolds(g, passages))) continue;
+    if (!g || !chunk || g.type !== 'short' || validateItem(g, chunk.text) || !(await orSkip(keyHolds(g, passages), false, true))) continue;
     const now = Date.now();
     await d.put('items', {
       id: uid('it_'), moduleId, iloIds: [s.iloId], type: g.type, level: g.transfer ? 3 : 2, transfer: !!g.transfer, prompt: g.prompt.trim(), ...itemFields(g),

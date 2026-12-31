@@ -6,14 +6,17 @@ import { mockRespond } from './mock';
 
 /** The model declined a request (e.g. a safety filter on legitimate biology). Skip it; nothing else is wrong. */
 export class RefusedError extends Error {}
+
+/** A write-ahead request that got no reply in time. Not a refusal: what it was checking hasn't been checked, so it must be asked again. */
+export class StuckError extends Error {}
 export const REFUSAL = /can.t help with (this|that)|usage polic|legal\/aup/i;
 
 /** A batch the model declines gets `empty` (so it's marked as looked at and the run carries on). */
-export async function orSkip<T>(p: Promise<T>, empty: T): Promise<T> {
+export async function orSkip<T>(p: Promise<T>, empty: T, stuckToo = false): Promise<T> {
   try {
     return await p;
   } catch (e) {
-    if (e instanceof RefusedError) return empty;
+    if (e instanceof RefusedError || (stuckToo && e instanceof StuckError)) return empty;
     throw e;
   }
 }

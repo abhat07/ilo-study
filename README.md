@@ -352,7 +352,8 @@ Lessons, past-paper guides, predictions, simple explanations, context questions,
 modules are finished for both modules, so they are off (`setupJobs` in `scripts/writer.ts`). Turn them on for a new module. Only the AI call changes (`setBackend` in
 `src/ai/client.ts`): each one is a `claude -p` run with the same model (Haiku 5.5), effort, instructions and
 reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP servers and settings switched off
-(`scripts/claudeCode.ts`). The same checks then apply to what comes back. Its last report ("wrote 2 lectures,
+(`scripts/claudeCode.ts`). The same checks then apply to what comes back. A request with no reply after 15 minutes is skipped with
+its job, whose questions wait for the next run, and the rest carries on; after three of those the run stops. Its last report ("wrote 2 lectures,
 stopped early: usage limit") is the synced kv record `writer:last` (newest wins), shown on the exam plan,
 in Settings and on a lecture that's waiting. Every run also adds what it did, line by
 line, to `writer:today` (one record, holding one day's runs), shown as **Today's runs** on the exam plan and in Settings. If the model's safety filter
