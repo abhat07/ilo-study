@@ -214,6 +214,12 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    denaturation → annealing → extension → why it repeats). Each step has a short name, 1–3 sentences written only
    from that lecture's passages, and a verbatim quote checked on the device (steps that fail the check are
    dropped). Admin and anecdotes are left out. Step text and its growing diagram stay visible together.
+   A step can have a **3D scene** (`src/scenes/`): the text appears in parts, each part plays a short loop until
+   Next or Enter, and the view can be dragged to turn. Scenes are data that pick from checked parts
+   (`catalogue.ts`), are matched by the step's exact wording and never add to it; Genetics L4 ships in
+   `src/scenes/ready/`. Polymerase and photolyase are measured structures (PDB 1KLN/1L3S, 1TEZ); other proteins
+   are simplified shapes. Without a scene, or without WebGL, the step shows the picture it had before. Review
+   every stage on one page with `npm run dev` and `/art/scenes/sheet.html`.
    Where a model diagram from one of the section's questions fits a step (matched on the device by shared words,
    `stepDrawings` in `src/learn/buildUp.ts`), it takes that place and **Whole section** opens the growing one. Simpler
    wording, source material, step chat and earlier steps are behind short disclosures. Text and diagram sit side by

@@ -1222,3 +1222,26 @@ button, a { touch-action: manipulation; }
 .q-feedback-actions .btn.big { flex: 1; }
 .lesson-map-disclosure { padding-top: 10px; }
 .learn-page .wrap { padding-top: 8px; }
+
+/* 3D lesson scenes (scenes/stage.ts) */
+.scene-box { position:relative; }
+.scene-lines { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.scene-lines line { stroke:currentColor; stroke-width:1; opacity:.8; }
+.scene-lines circle { fill:currentColor; }
+.scene-lines .bad { stroke:#b4532a; fill:#b4532a; }
+.scene-tag { position:absolute; left:0; top:0; font:600 12px/18px system-ui, -apple-system, sans-serif; white-space:nowrap; pointer-events:none; transition:opacity .2s; }
+.scene-tag.bad { color:#b4532a; }
+[data-scheme='dark'] .scene-tag.bad { color:#e58a5e; }
+[data-scheme='dark'] .scene-lines .bad { stroke:#e58a5e; fill:#e58a5e; }
+.step-scene .scene-box { height:min(44vh, 400px); cursor:grab; }
+.step-scene .scene-box:active { cursor:grabbing; }
+.lesson-step-body:has(.step-scene) { grid-template-columns:minmax(0, .8fr) minmax(0, 1.2fr); }
+.lesson-step-art:has(.step-scene) { max-height:none; overflow:visible; }
+.scene-bar { display:flex; align-items:center; gap:8px; font-size:var(--fs-footnote); }
+.scene-gap { flex:1; }
+.scene-dot { border:0; background:none; padding:10px 0; width:30px; cursor:pointer; }
+.scene-dot span { display:block; height:3px; border-radius:2px; background:var(--line); overflow:hidden; }
+.scene-dot em { display:block; height:100%; background:var(--brand); }
+div.step-text p { margin:0 0 10px; }
+div.step-text .said { color:var(--muted); }
+@media (max-width:768px) { .lesson-step-body:has(.step-scene) { grid-template-columns:1fr; } }

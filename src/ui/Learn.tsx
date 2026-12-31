@@ -39,6 +39,9 @@ import { VALLEY_SHOWN } from '../valley/shown';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
 import { simpleFor, simpleStep, splitTerms } from '../learn/simple';
 import { builtTo, stepDrawings } from '../learn/buildUp';
+import { clauses } from '../scenes/spec';
+import { sceneFor } from '../scenes/store';
+import { StepScene } from './StepScene';
 import { ModelDiagram } from './QuestionCard';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'predict' | 'error';
@@ -486,8 +489,12 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
   const [tool, setTool] = useState<'simple' | 'source' | 'sofar' | 'overview' | null>(null);
   useEffect(() => setTool(null), [section.id, index]);
   // Enter moves on (after a short pause, so the Enter that answered the last question doesn't skip this step)
+  const found = useLive(() => { const t = section.points[index]?.text; return t ? sceneFor(section, t) : Promise.resolve(null); }, [section.id, index]);
+  const [noScene, setNoScene] = useState(false), [stageAt, setStage] = useState<number | null>(null);
+  const scene = noScene ? null : found ?? null;
+  const stage = scene ? stageAt ?? (review ? scene.stages.length - 1 : 0) : 0, more = !!scene && !review && stage < scene.stages.length - 1;
   const next = useRef(onNext);
-  next.current = onNext;
+  next.current = more ? () => setStage(stage + 1) : onNext;
   useEffect(() => {
     const shown = Date.now();
     const on = (e: KeyboardEvent) => {
@@ -500,7 +507,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [section.id, index]);
+  }, [section.id, index, stage]);
   const steps = shownSteps(section);
   const n = steps.length;
   const pos = steps.findIndex((x) => x.k === index); // its place among the steps shown
@@ -524,6 +531,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
   const toolButton = (id: NonNullable<typeof tool>, text: string) => (
     <button type="button" class="study-tool-button" aria-expanded={tool === id} onClick={() => setTool(tool === id ? null : id)}>{text}</button>
   );
+  const withTerms = (text: string) => splitTerms(text, simple?.terms ?? []).map((part, i) => 'term' in part ? <button type="button" class="term-link" key={i} aria-expanded={openTerm === part.term} onClick={() => setOpenTerm(openTerm === part.term ? null : part.term)}>{part.term}</button> : <span key={i}>{part.text}</span>);
   const nextLabel = pos + 1 < n ? steps[pos + 1].p.label || `Step ${pos + 2}` : null;
   return (
     <div class="card paper explain step-card mod-edge">
@@ -543,17 +551,18 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
       </div>
       <div class="step-k">Step {pos + 1} of {n}</div>
       <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording"><Icon name="star" size={12} /> Lecturer stressed this</span>}</h3>
-          <p class="step-text">{splitTerms(p.text, simple?.terms ?? []).map((part, i) => 'term' in part ? <button type="button" class="term-link" key={i} aria-expanded={openTerm === part.term} onClick={() => setOpenTerm(openTerm === part.term ? null : part.term)}>{part.term}</button> : <span key={i}>{part.text}</span>)}</p>
+          {scene ? <div class="step-text">{scene.stages.slice(0, review ? undefined : stage + 1).map((g, i) => <p key={i} class={i === stage ? 'now' : 'said'}>{withTerms(clauses(p.text).slice(i ? scene.stages[i - 1].to + 1 : 0, g.to + 1).join('').trim())}</p>)}</div>
+            : <p class="step-text">{withTerms(p.text)}</p>}
           {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
         </div>
-        <div class="lesson-step-art">{drawing ? <ModelDiagram key={drawing.id} svg={drawing.diagram!.svg!} alt={drawing.diagram!.ask} /> : <Visual v={builtTo(section, index)} active={p.visualItem} />}</div>
+        <div class="lesson-step-art">{found === undefined ? null : scene ? <StepScene key={p.text} scene={scene} text={p.text} stage={stage} onStage={setStage} onFail={() => setNoScene(true)} /> : drawing ? <ModelDiagram key={drawing.id} svg={drawing.diagram!.svg!} alt={drawing.diagram!.ask} /> : <Visual v={builtTo(section, index)} active={p.visualItem} />}</div>
       </div>
       <div class="lesson-step-tools">
         {simple?.line && toolButton('simple', 'Simpler')}
         {toolButton('source', 'Source')}
         <HelpChat step={{ chunkId: p.chunkId, label, text: p.text, quote: p.quote }} ilo={ilo} answered studentAnswer="" correctAnswer="" onUsedBeforeAnswer={() => {}} compact />
         {pos > 0 && toolButton('sofar', 'Steps so far')}
-        {drawing && section.visual.kind !== 'none' && section.visual.items.length >= 2 && toolButton('overview', 'Whole section')}
+        {(scene || drawing) && section.visual.kind !== 'none' && section.visual.items.length >= 2 && toolButton('overview', 'Whole section')}
       </div>
       {tool === 'simple' && simple?.line && <div class="simple-line">{simple.line}</div>}
       {tool === 'source' && <div class="step-source"><SourceQuote chunkId={p.chunkId} quote={p.quote} /><ChunkSlide chunkId={p.chunkId} /></div>}
@@ -567,9 +576,9 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
         </div>
       ) : (
         <div class="row step-nav">
-          {onBack && <button class="btn" onClick={onBack} aria-label="Back to the previous step"><Icon name="chevron-left" size={14} /> Back</button>}
-          <button class="btn primary big" onClick={onNext}>
-            {questions ? `Got it: question on ${label} →` : nextLabel ? `Next: ${nextLabel} →` : 'Finish this section →'}
+          {(onBack || stage > 0) && <button class="btn" onClick={stage > 0 ? () => setStage(stage - 1) : onBack} aria-label={stage > 0 ? 'Back to the previous part' : 'Back to the previous step'}><Icon name="chevron-left" size={14} /> Back</button>}
+          <button class="btn primary big" onClick={() => next.current()}>
+            {more ? 'Show next →' : questions ? `Got it: question on ${label} →` : nextLabel ? `Next: ${nextLabel} →` : 'Finish this section →'}
           </button>
         </div>
       )}

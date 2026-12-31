@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>Scene review sheet</title>
+<!-- Dev only: npm run dev, then /art/scenes/sheet.html?src=/src/scenes/ready/genetics-l4.json&from=0&n=12&dark=1. Shows the last frame of every stage. -->
+<link rel="stylesheet" href="/src/styles.css">
+<style>body{margin:8px;display:block;overflow:auto}#out{display:grid;grid-template-columns:repeat(var(--c,4),1fr);gap:8px}.cell{border:1px solid #8885;border-radius:6px;overflow:hidden}.scene-box{position:relative;height:var(--h,230px)}.scene-box img{width:100%;height:100%;display:block}.cap{font:11px/1.3 system-ui;padding:4px 6px}</style>
+<div id="out"></div><script type="module" src="./sheet.ts"></script>
