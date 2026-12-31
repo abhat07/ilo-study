@@ -216,6 +216,8 @@ export interface Attempt {
   disputed?: boolean;
   /** when it was last marked again: the newest mark wins in a sync */
   markedAt?: number;
+  /** the score it had before it was marked again */
+  firstScore?: number;
   /** self-explanation prompt answered after the main question; logged, not used for mastery */
   elaboration?: boolean;
   /** the help chat was used before answering: counts as weaker evidence and a shorter review interval */

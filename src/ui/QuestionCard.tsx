@@ -627,7 +627,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
         {props.practice ? <span /> : !disputed ? (
           <button class="study-tool-button" onClick={() => setDisputing(!disputing)}>Dispute</button>
         ) : remark?.after ? <span /> : (
-          <span class="small muted">Dispute logged. This answer doesn't count towards your mastery estimate.</span>
+          <span class="small muted">Dispute logged. This answer doesn't count towards your mastery estimate, and the question won't come straight back.</span>
         )}
       </div>
       {disputing && !disputed && (

@@ -575,6 +575,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   on a later run, with the options and answer key left unchanged.
 * **Marking like a tutor** (Haiku first, about 0.1p; `src/engine/marking.ts`): the science is judged, never the style, so note form, brevity and grammar cost nothing. Each point gets full, half or no credit; an implied point counts fully in a short answer and half in an essay. The app works out the grade from the share of points, using the department's bands: a third = 42%, half = 52%, two thirds = 62%, all = 68%. A first needs quality on top. Feedback is one line per point: green for what you got right, amber for a half mark (rewritten, with the missing part underlined, and a note in brackets saying what you needed for the other half), violet for a miss. A full mark gets a bracketed note only when a small extra would help in the exam. If Haiku says its confidence is low, or leaves out more than half the mark scheme as not asked for, Sonnet marks it again in the background and its mark counts. A reply that misses a point or contains stray code is asked for again, never shown.
 * **Dispute this mark** (about 1p): Sonnet looks again only at the points you contest, reading your reason. Every other point stays as it was, and a dispute never lowers a mark.
+* **A changed mark moves the review date.** If a second look or a dispute changes an answer's FSRS grade, its point is scheduled again as if that had been the mark all along. A miss you dispute that can't be marked again (e.g. fill-the-gap) counts as half right for the date. Dates set before 31 December 2026 from a mark that later changed are put right when the app opens.
 * **Only what the question asks for can lose marks.** The marker names the words in the question that ask for each point; points it doesn't ask for are left out of the total.
 * **Add to your last answer.** When a 3+ mark written answer comes round again within two hours of an AI-marked attempt that was not a First, you see that answer and its grade and can add to it. The old answer and additions are marked together. **Write it fresh instead** gives the usual blank box.
 * **Back to last mark.** During a session, once you move on from a question you can reopen the one before from
@@ -949,7 +950,7 @@ IndexedDB database `ilo-study`, version 1. The stores (see `src/types.ts`):
 | `chunks` | `"<file name>\|<locator>"` | passage text, locator (`slide`/`page`/`time` start–end s/`section`), text hash, OCR flag, `iloIds`, status (active/changed/removed) |
 | `ilos` | `"<SHORT>-NN"` (e.g. `AMB-07`) | text, lecture label, order, source chunk |
 | `items` | `id` | question (type, level, prompt, options, answer, rubric, explanation, elaboration, beyond-materials), **source ref** (chunk id, file, locator, verbatim quote, passage hash), FSRS `card`, status |
-| `attempts` | `id` | item, ILOs, session, time, confidence (3 Submit, 2 "I guessed"; 1–4 as rated on older answers without `unrated`), response, score 0–1, first-exposure flag, transfer flag, mark detail (auto/ai/self, rubric points, reasoning, marker confidence), disputed flag |
+| `attempts` | `id` | item, ILOs, session, time, confidence (3 Submit, 2 "I guessed"; 1–4 as rated on older answers without `unrated`), response, score 0–1, first-exposure flag, transfer flag, mark detail (auto/ai/self, rubric points, reasoning, marker confidence), disputed flag, `markedAt` and `firstScore` if marked again |
 | `disputes` | `id` | attempt, reason, original score |
 | `sessions` | `id` | start/end, attempt ids, mastery before/after |
 | `spend` | `id` | month, model, purpose, tokens, £ |
@@ -1033,7 +1034,7 @@ questions still served), backup export → restore round-trip, and on-device OCR
    settings). It ends early if only not-yet-due repeats are left.
 7. **Mastery thresholds and weights** (above) are reasonable defaults, not fitted to data. FSRS uses default
    parameters with 90% target retention.
-8. **Disputes** on written answers are re-decided by Sonnet using only the contested points and your reason; the mark can stay level or rise, never fall. A short-answer dispute costs about 1p; an essay about 1p. Other disputes remove that answer from the mastery estimate.
+8. **Disputes** on written answers are re-decided by Sonnet using only the contested points and your reason; the mark can stay level or rise, never fall. A short-answer dispute costs about 1p; an essay about 1p. Other disputes remove that answer from the mastery estimate and schedule a miss as half right.
 9. **Re-ingestion** matches files by **file name**. A renamed file counts as a new file.
 10. The API key is sent from the browser directly to Anthropic (`dangerouslyAllowBrowser` in the SDK). That is
     the only way a server-less, local-only app can call the API. Anyone with access to your unlocked browser could

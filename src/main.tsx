@@ -24,6 +24,7 @@ import { mapModule, scrubRemovedFiles } from './ingest/pipeline';
 import { retireBadQuestions } from './engine/generate';
 import { dropDrawings } from './learn/diagrams';
 import { repairOptions } from './learn/repairOptions';
+import { mendRemarked } from './learn/points';
 import { mendGaps } from './learn/sections';
 import { relinkSplit } from './learn/split';
 import { applyTheme, settings } from './settings';
@@ -49,6 +50,7 @@ void ensureModules()
   .then(async (mods) => { for (const mod of mods) await dropDrawings(mod.id); })
   .then(retireBadQuestions)
   .then(repairOptions)
+  .then(mendRemarked)
   .then(mendGaps)
   .then(relinkSplit)
   .catch(console.warn);

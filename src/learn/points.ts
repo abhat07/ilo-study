@@ -6,7 +6,7 @@
  */
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, orSkip } from '../ai/client';
-import { capToExam, isDue, newCard, replayCard, review } from '../engine/scheduler';
+import { capToExam, gradeFor, isDue, newCard, replayCard, review, standing } from '../engine/scheduler';
 import { daysToExam, midnight } from '../plan/deadline';
 import { examDate, fastPass } from '../plan/store';
 import { lessonSections, liveItems, readToOf } from './progress';
@@ -57,7 +57,7 @@ export const movedLinkBack = (i: Pick<Item, 'kind' | 'pointIndex' | 'createdAt' 
  *  dates: a right quick answer doesn't count before the first written one or on the same day as one, and otherwise counts as
  *  "Fairly sure" at most (recognising an answer says little about writing it). A missed quick one always counts. */
 export function scheduleHistory(members: Item[], byItem: Map<string, Attempt[]>): Attempt[] {
-  const rows = members.flatMap((m) => historyOf(m, byItem).map((a) => ({ a, written: m.type === 'short' }))).sort((x, y) => x.a.at - y.a.at);
+  const rows = members.flatMap((m) => historyOf(m, byItem).map((a) => ({ a: standing(a), written: m.type === 'short' }))).sort((x, y) => x.a.at - y.a.at);
   if (!hasWritten(members)) return rows.map((r) => r.a);
   const writtenAt = rows.filter((r) => r.written && !r.a.retry).map((r) => r.a.at);
   const days = new Set(writtenAt.map(midnight));
@@ -84,6 +84,46 @@ export function groupCard(members: Item[], byItem: Map<string, Attempt[]>): Item
   const hist = scheduleHistory(members, byItem);
   const from = Math.min(...members.map((m) => m.createdAt)); // not the time now: every sync would see a change and upload again
   return hist.length ? replayCard(hist, from, members.some((m) => m.core)) : newCard(new Date(from));
+}
+
+/** The FSRS grade an answer gives its point. */
+export const gradeOf = (a: Attempt) => gradeFor(standing(a).score, a.confidence, !!a.hinted);
+
+/**
+ * Run on start: a schedule still set by a mark that has since changed (before 31 Dec 2026 a re-mark or dispute left the
+ * date alone; a sync brings the new mark but not the date) is rebuilt from the marks that count now. Only when the old
+ * mark explains the stored schedule exactly, so one that differs for another reason isn't moved.
+ */
+export async function mendRemarked(): Promise<number> {
+  const d = await db();
+  const exams = new Map<string, string>();
+  for (const { id } of await d.getAll('modules')) exams.set(id, await examDate(id)); // read before the transaction opens
+  const tx = d.transaction(['items', 'attempts', 'disputes'], 'readwrite');
+  const first = new Map<string, number>(); // re-marks from before `firstScore` was kept
+  for (const x of (await tx.objectStore('disputes').getAll()).sort((p, q) => q.at - p.at)) first.set(x.attemptId, x.originalScore);
+  const byItem = new Map<string, Attempt[]>();
+  for (const a of await tx.objectStore('attempts').getAll()) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
+  const groups = new Map<string, Item[]>();
+  for (const it of await tx.objectStore('items').getAll()) { const k = it.moduleId + ' ' + pointOf(it); groups.set(k, [...(groups.get(k) ?? []), it]); }
+  let n = 0;
+  for (const members of groups.values()) {
+    const old = new Map<string, Attempt>();
+    for (const a of members.flatMap((m) => historyOf(m, byItem))) {
+      const was = { ...a, score: a.firstScore ?? first.get(a.id) ?? a.score, disputed: false };
+      if (!a.retry && gradeOf(was) !== gradeOf(a)) old.set(a.id, was);
+    }
+    if (!old.size) continue;
+    const had = members.reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
+    const same = (c: Item['card']) => c.reps === had.reps && Math.abs(c.stability - had.stability) < 0.01 && Math.abs(c.difficulty - had.difficulty) < 0.01;
+    const before = (ids: string[]) => groupCard(members, new Map([...byItem].map(([k, as]) => [k, as.map((a) => (ids.includes(a.id) ? old.get(a.id)! : a))])));
+    const now = groupCard(members, byItem);
+    if (same(now) || ![[...old.keys()], ...[...old.keys()].map((id) => [id])].some((ids) => same(before(ids)))) continue;
+    const card = capToExam(now, exams.get(members[0].moduleId) ?? '', pointOf(members[0]));
+    for (const m of members) { await tx.objectStore('items').put({ ...m, card }); n++; }
+  }
+  await tx.done;
+  if (n) notifyChange();
+  return n;
 }
 
 /** After a sync merge or a reset: a group whose questions disagree on the schedule gets one, rebuilt from all its answers. */

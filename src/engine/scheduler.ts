@@ -27,6 +27,9 @@ export function gradeFor(score: number, confidence: Confidence, hinted = false):
   return Rating.Good;
 }
 
+/** An answer as the schedule counts it: a miss you dispute is half right (Hard) until it's marked again, so it neither comes straight back nor counts as known. */
+export const standing = <T extends { score: number; disputed?: boolean }>(a: T): T => (a.disputed && a.score < 0.5 ? { ...a, score: 0.5 } : a);
+
 /** Capped reviews are spread over this many days before the exam, so they don't all land on the day before. */
 export const EXAM_SPREAD_DAYS = 7;
 
@@ -92,11 +95,11 @@ const replayerCore = new FSRS({ request_retention: CORE_RETENTION, enable_fuzz: 
  * Rebuild a question's FSRS card from its answer history (used when two devices both answered it).
  * No fuzz, so every device computes exactly the same schedule.
  */
-export function replayCard(history: { at: number; score: number; confidence: Confidence; hinted?: boolean; retry?: boolean }[], createdAt: number, core = false): Card {
+export function replayCard(history: { at: number; score: number; confidence: Confidence; hinted?: boolean; retry?: boolean; disputed?: boolean }[], createdAt: number, core = false): Card {
   let card = createEmptyCard(new Date(createdAt));
   for (const h of [...history].sort((a, b) => a.at - b.at)) {
     if (h.retry) continue;
-    card = (core ? replayerCore : replayer).next(card, new Date(h.at), gradeFor(h.score, h.confidence, !!h.hinted)).card;
+    card = (core ? replayerCore : replayer).next(card, new Date(h.at), gradeFor(standing(h).score, h.confidence, !!h.hinted)).card;
   }
   return card;
 }

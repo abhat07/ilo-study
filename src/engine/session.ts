@@ -10,7 +10,7 @@ import { parseNumber } from './itemText';
 import { byModule, db, notifyChange, uid } from '../db';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
 import { estimateMastery } from './mastery';
-import { endOfToday, isDue, retrievability, review } from './scheduler';
+import { capToExam, endOfToday, isDue, retrievability, review, standing } from './scheduler';
 import { dueKeys, groupOf, ideaOf, pointCards, pointOf, joinSubtopics } from '../learn/points';
 import { REVIEWS_IN_ANKI } from '../anki';
 import { levelFor } from './generate';
@@ -18,7 +18,7 @@ import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
 import { historyOf } from '../sync/reset';
-import { cardAfter, hasWritten } from '../learn/points';
+import { cardAfter, gradeOf, groupCard, hasWritten } from '../learn/points';
 
 export const SESSION_TARGET_MS = 15 * 60_000;
 export const SESSION_MAX_ITEMS = 24;
@@ -373,6 +373,9 @@ export function quickHolds(members: Item[], card: Item['card'], score: number, a
   return (hasWritten(members) && due) || attempts.some((a) => ids.has(a.itemId) && a.at >= start && !a.elaboration && a.score < 0.5);
 }
 
+/** Answers from this visit: how each set its point's schedule, so a changed mark can set it again from the same start. */
+const live = new Map<string, { ctx: SessionCtx; card: Item['card']; cardFor: (a: Attempt) => Item['card'] }>();
+
 export async function recordAttempt(
   ctx: SessionCtx,
   it: Item,
@@ -419,12 +422,19 @@ export async function recordAttempt(
   const exam = await examDate(fresh.moduleId); // awaited before the transaction opens
   const byItem = new Map<string, Attempt[]>();
   if (hasWritten(members)) for (const a of [...(await byModule('attempts', fresh.moduleId)), attempt]) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
-  let card = isRetry ? base : byItem.size ? cardAfter(fresh, members, byItem, attempt, base, exam) : review(base, mark.score, confidence, new Date(), hinted, !!fresh.core, exam);
-  if (ctx.quick && !isRetry && mark.score < 0.5 && members.some((m) => m.seenCount > 0) && new Date(base.due) < new Date(card.due)) card = { ...card, due: base.due }; // a miss never puts a review off
-  if (ctx.fix === it.id) { // after a fix-it round the point comes back tomorrow, to check it stuck
-    const tomorrow = new Date(); tomorrow.setHours(24, 0, 0, 0);
-    if (new Date(card.due) > tomorrow) card = { ...card, due: tomorrow };
-  }
+  const fixed = ctx.fix === it.id;
+  const cardFor = (given: Attempt) => {
+    const a = standing(given);
+    if (byItem.size) byItem.set(it.id, byItem.get(it.id)!.map((x) => (x.id === a.id ? a : x)));
+    let card = isRetry ? base : byItem.size ? cardAfter(fresh, members, byItem, a, base, exam) : review(base, a.score, confidence, new Date(a.at), hinted, !!fresh.core, exam);
+    if (ctx.quick && !isRetry && a.score < 0.5 && members.some((m) => m.seenCount > 0) && new Date(base.due) < new Date(card.due)) card = { ...card, due: base.due }; // a miss never puts a review off
+    if (fixed) { // after a fix-it round the point comes back tomorrow, to check it stuck
+      const tomorrow = new Date(a.at); tomorrow.setHours(24, 0, 0, 0);
+      if (new Date(card.due) > tomorrow) card = { ...card, due: tomorrow };
+    }
+    return card;
+  };
+  const card = cardFor(attempt);
   const updated: Item = { ...fresh, card, seenCount: fresh.seenCount + 1 };
   const tx = d.transaction(['attempts', 'items', 'sessions'], 'readwrite');
   await tx.objectStore('attempts').put(attempt);
@@ -433,6 +443,7 @@ export async function recordAttempt(
   ctx.record.attemptIds.push(attempt.id);
   await tx.objectStore('sessions').put(ctx.record);
   await tx.done;
+  live.set(attempt.id, { ctx, card, cardFor });
   if (ctx.review) (ctx.tries ??= {})[point] = tries + 1;
   if (mark.score < 0.5 && (ctx.review ? tries + 1 < REVIEW_TRIES : !ctx.reread?.includes(it.id) && !isRetry)) ctx.retry.push({ itemId: it.id, after: ctx.served.length + RETRY_GAP });
   notifyChange();
@@ -448,24 +459,50 @@ export async function recordElaboration(ctx: SessionCtx, it: Item, response: str
   });
 }
 
+/** Saves an answer whose mark changed or is disputed. If that changes its FSRS grade, its point's review date follows. */
+async function saveMark(next: Attempt): Promise<void> {
+  const d = await db(), exam = await examDate(next.moduleId); // awaited before the transaction opens
+  const tx = d.transaction(['attempts', 'items'], 'readwrite');
+  const attempts = tx.objectStore('attempts'), items = tx.objectStore('items');
+  const was = (await attempts.get(next.id)) ?? next, l = live.get(next.id);
+  await attempts.put(next);
+  if (!next.retry && gradeOf(was) !== gradeOf(next)) {
+    const all = await items.index('byModule').getAll(next.moduleId), it = all.find((i) => i.id === next.itemId);
+    const members = it ? all.filter((i) => pointOf(i) === pointOf(it)) : [];
+    if (it) {
+      const had = members.reduce((a, b) => (b.seenCount > a.seenCount ? b : a)).card;
+      let card: Item['card'];
+      if (l && +new Date(had.due) === +new Date(l.card.due) && had.reps === l.card.reps) card = l.card = l.cardFor(next);
+      else { // the point has moved on since (or the app was reopened): work it out from all its answers
+        const byItem = new Map<string, Attempt[]>();
+        for (const a of await attempts.index('byModule').getAll(next.moduleId)) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
+        card = capToExam(groupCard(members, byItem), exam, pointOf(it));
+      }
+      for (const m of members) await items.put({ ...m, card });
+    }
+  }
+  await tx.done;
+  if (l && standing(next).score >= 0.5) l.ctx.retry = l.ctx.retry.filter((r) => r.itemId !== next.itemId); // no longer a miss to ask again
+  notifyChange();
+}
+
 export async function disputeMark(attempt: Attempt, reason: string): Promise<void> {
   const d = await db();
   await d.put('disputes', {
     id: uid('dp_'), attemptId: attempt.id, itemId: attempt.itemId, moduleId: attempt.moduleId, at: Date.now(),
     reason, originalScore: attempt.score, status: 'open',
   });
-  await d.put('attempts', { ...attempt, disputed: true });
-  notifyChange();
+  await saveMark({ ...attempt, disputed: true });
 }
 
 /**
  * A disputed written answer was marked again by the stronger marker: its new mark counts (towards mastery too,
- * so it's no longer set aside as disputed), and the dispute is accepted if the mark went up.
+ * so it's no longer set aside as disputed) and sets the review date, and the dispute is accepted if the mark went up.
  */
 export async function applyRemark(attempt: Attempt, mark: MarkDetail): Promise<Attempt> {
   const d = await db();
-  const updated: Attempt = { ...attempt, score: mark.score, mark, disputed: false, markedAt: Date.now() };
-  await d.put('attempts', updated);
+  const updated: Attempt = { ...attempt, score: mark.score, mark, disputed: false, markedAt: Date.now(), firstScore: attempt.firstScore ?? attempt.score };
+  await saveMark(updated);
   const open = (await d.getAll('disputes')).filter((x) => x.attemptId === attempt.id && x.status === 'open');
   if (mark.score > attempt.score) for (const x of open) await d.put('disputes', { ...x, status: 'accepted' });
   notifyChange();
