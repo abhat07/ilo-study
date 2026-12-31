@@ -2,7 +2,7 @@
  * One question, start to finish: answer → marking → feedback (+ help chat).
  * Shared by mixed sessions, lecture lessons and recaps. Remount with key={item.id} for each question.
  */
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail } from '../types';
 import { AiUnavailableError } from '../ai/client';
@@ -160,6 +160,10 @@ export function QuestionCard(props: {
     sent.current = true;
     submit(conf, skipped).catch((e) => { sent.current = false; throw e; });
   };
+  // Submit and "I guessed" take two presses, so a stray Enter sends nothing. Changing the answer, or the other button, starts again.
+  const [armed, setArmed] = useState<Confidence | null>(null);
+  useLayoutEffect(() => setArmed(null), [choice, picks, text, order, addOn]);
+  const press = (conf: Confidence) => (armed === conf ? send(conf) : setArmed(conf));
   // what is still on its way after the mark is shown: the rest of the reply, or a stronger marker's check
   const [pending, setPending] = useState<'' | 'rest' | 'check'>('');
   const [checkedFrom, setCheckedFrom] = useState<MarkDetail | null>(null);
@@ -217,7 +221,7 @@ export function QuestionCard(props: {
     }
   };
 
-  // Keyboard: Enter submits, Shift+Enter submits as a guess (in a written answer it's a new line). A–D or 1–4 pick a
+  // Keyboard: Enter twice submits, Shift+Enter twice submits as a guess (in a written answer it's a new line). A–D or 1–4 pick a
   // multiple-choice option. After the feedback, Enter goes on to the next question.
   const shownFeedbackAt = useRef(0);
   useEffect(() => {
@@ -230,13 +234,14 @@ export function QuestionCard(props: {
     if (el?.closest('.help-panel, .calc') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lesson-peek') || document.querySelector('dialog[open]')) return;
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     if (phase === 'answer') {
-      if (e.key === 'Enter' && !e.repeat && !(e.shiftKey && item.type === 'short')) {
+      if (e.key === 'Enter' && !(e.shiftKey && item.type === 'short')) {
         if (el?.tagName === 'TEXTAREA' && el !== document.querySelector('.q-card textarea')) return;
+        if (e.repeat) return e.preventDefault(); // holding Enter down is one press, on a focused button too
         // a focused button other than an option (Submit, "I guessed", "I don't know") keeps its own Enter
         if (el?.tagName === 'BUTTON' && !el.classList.contains('opt') && !el.classList.contains('mv')) return;
         if (responseString() === null) return;
         e.preventDefault(); // also stops a focused option clicking again
-        if (Date.now() - shownAt.current > 500) send(e.shiftKey ? 2 : 3); // not the Enter that opened this question, pressed twice
+        if (Date.now() - shownAt.current > 500) press(e.shiftKey ? 2 : 3); // not the Enter that opened this question, pressed twice
         return;
       }
       if ((item.type === 'mcq' || item.type === 'multi') && !typing) {
@@ -302,10 +307,10 @@ export function QuestionCard(props: {
             {item.type === 'number' && <NumberInput value={text} onChange={setText} />}
             {hintOpen && item.hint && <div class="q-guide" role="status">Hint: {item.hint}</div>}
             <div class="answer-actions">
-              <button class="btn primary big" disabled={responseString() === null} onClick={() => send(3)}>Submit</button>
-              {item.type !== 'short' && <button class="btn big" disabled={responseString() === null} title="Submits your answer. If it's right, it comes back sooner." onClick={() => send(2)}>I guessed</button>}
+              <button class="btn primary big" disabled={responseString() === null} onClick={() => press(3)}>{armed === 3 ? 'Press again to submit' : 'Submit'}</button>
+              {item.type !== 'short' && <button class="btn big" disabled={responseString() === null} title="Submits your answer. If it's right, it comes back sooner." onClick={() => press(2)}>{armed === 2 ? 'Press again to submit' : 'I guessed'}</button>}
             </div>
-            <div class="small muted answer-keys"><kbd>Enter</kbd> to submit · <kbd>Shift</kbd>+<kbd>Enter</kbd> {item.type === 'short' ? 'for a new line' : 'if you guessed'}{item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</div>
+            <div class="small muted answer-keys"><kbd>Enter</kbd> twice to submit · <kbd>Shift</kbd>+<kbd>Enter</kbd> {item.type === 'short' ? 'for a new line' : 'twice if you guessed'}{item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</div>
             <div class="row" style={{ marginTop: '6px' }}>
               {!addOn && <button class="btn ghost sm" onClick={() => send(1, true)}>I don't know — show me</button>}
               {!!item.hint && !hintOpen && <button class="btn ghost sm" title="Counts as half evidence, and the question comes back a little sooner." onClick={() => { setHintOpen(true); hintedRef.current = true; }}>Hint</button>}
