@@ -11,7 +11,7 @@
  *  - optionally ~/.ilo-study-writer.json: { "repo": "owner/ilo-study-data", "claude": "/path/to/claude", "codeNotes": true }
  *    (codeNotes: also try one notepad note a run, on a local branch; see scripts/codeNotes.ts)
  * With --lessons it only readies the next lessons: repeated steps merged, 3D scenes chosen.
- * `npm run write-ahead:schedule` makes a Mac run it daily (see scripts/schedule.mjs).
+ * `npm run write-ahead:schedule` makes a Mac run it by itself, with --auto (see scripts/schedule.mjs and scripts/due.mjs).
  */
 import 'fake-indexeddb/auto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -19,12 +19,27 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync, unlinkSync } from
 import { homedir, hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dueRun } from './due.mjs';
 import { noteWorktree } from './noteWorktree.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const stamp = () => new Date().toLocaleString('en-GB');
 const log = (m) => console.log(`[${stamp()}] ${m}`);
 const fail = (m) => { console.error(`[${stamp()}] ${m}`); process.exit(1); };
+
+// ---- started by the schedule: only when a run is due and the Mac is really awake
+const statePath = join(homedir(), '.ilo-study-writer-state.json');
+const auto = process.argv.includes('--auto');
+let state = {};
+try { state = JSON.parse(readFileSync(statePath, 'utf8')); } catch { /* first run */ }
+const save = (more) => writeFileSync(statePath, JSON.stringify(state = { ...state, ...more }));
+let lessonsOnly = process.argv.includes('--lessons');
+if (auto) {
+  const awake = /Graphics/.test(spawnSync('pmset', ['-g', 'systemstate'], { encoding: 'utf8' }).stdout ?? '');
+  const due = dueRun({ now: Date.now(), awake, state });
+  if (!due) process.exit(0);
+  lessonsOnly = due === 'lessons';
+}
 
 // ---- one run at a time (the schedule and a manual run could overlap)
 const lock = join(tmpdir(), 'ilo-study-writer.lock');
@@ -34,6 +49,9 @@ if (existsSync(lock)) {
 }
 writeFileSync(lock, String(process.pid));
 process.on('exit', () => { try { unlinkSync(lock); } catch { /* gone */ } });
+if (auto) save({ tried: Date.now() });
+// a Mac left alone would doze off mid-run; closing the lid still sleeps it
+if (process.platform === 'darwin') spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).on('error', () => {}).unref();
 
 // ---- settings
 const cfgPath = join(homedir(), '.ilo-study-writer.json');
@@ -111,15 +129,14 @@ const noteEnv = () => Object.fromEntries(
 const { createServer, createServerModuleRunner } = await import('vite');
 const server = await createServer({ root, configFile: join(root, 'vite.config.ts'), logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false } });
 const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
-let code = 0, finished = false;
+let code = 0, lessonsDone; // undefined: stopped before the lessons were through
 try {
   const { run } = await runner.import('/scripts/writer.ts');
   const { codeNote } = await runner.import('/scripts/codeNotes.ts');
   const lib = await runner.import('/scripts/claudeCode.ts');
   const { GitHubRemote } = await runner.import('/src/sync/remote.ts');
   const bin = claudeBin();
-  const lessonsOnly = process.argv.includes('--lessons');
-  const modules = process.argv.slice(2).filter((a) => a !== '--lessons');
+  const modules = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const remote = new GitHubRemote(repo, token());
   let stopped = false; // the usage limit, or Claude Code signed out
   const backend = (call) => callClaude(bin, lib)(call).catch((e) => { stopped ||= e instanceof lib.StopRun; throw e; });
@@ -129,7 +146,7 @@ try {
   for (let attempt = 1; ; attempt++) {
     try {
       const r = await run({ remote, backend, device, modules, log, lessonsOnly });
-      finished = lessonsOnly && !modules.length && !r.error && r.lessonsDone === true;
+      lessonsDone = r.lessonsDone;
       if (r.error) code = 2;
       break;
     } catch (e) {
@@ -153,6 +170,6 @@ try {
   await runner.close();
   await server.close();
 }
-// every lesson is ready: the evening run has nothing left to do, so it leaves the schedule (last, as this stops the run itself)
-if (finished) { log('Every lesson is ready: removing the lessons run from the schedule.'); execFileSync(process.execPath, [join(root, 'scripts/schedule.mjs'), '--lessons-off'], { stdio: 'inherit' }); }
+// a daily run that got through the lessons counts, even if the question jobs were cut short: they carry on tomorrow
+if (auto && lessonsDone !== undefined) save({ [lessonsOnly ? 'lessons' : 'full']: Date.now(), lessonsDone });
 process.exit(code);
