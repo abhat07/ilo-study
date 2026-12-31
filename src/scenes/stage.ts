@@ -5,14 +5,19 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { CATALOGUE } from './catalogue';
 import { cell } from './cell';
 import { chart } from './chart';
+import { alleles, chromatin } from './chromatin';
 import { dna } from './dna';
+import { family } from './family';
 import { gene } from './gene';
+import { lab } from './lab';
+import { pcr } from './pcr';
+import { plasmid } from './plasmid';
 import { type Family, tint, V } from './kit';
 import { polymerase } from './polymerase';
 import { photolyase } from './photolyase';
 import { type Scene, stateAt } from './spec';
 
-const FAMILIES: Record<Scene['f'], (names: Record<string, string>) => Family | Promise<Family>> = { dna, polymerase, photolyase, gene, chart, cell };
+const FAMILIES: Record<Scene['f'], (names: Record<string, string>) => Family | Promise<Family>> = { dna, polymerase, photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family };
 
 let shared: { R: T.WebGLRenderer; env: T.Texture } | null = null;
 /** One WebGL context for the whole app: a lesson has 70 steps and browsers allow about 16. Throws if there is no WebGL. */
