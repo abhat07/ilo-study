@@ -158,8 +158,8 @@ const ESSAY_MARK_SCHEMA = obj({
 });
 interface EssayMarkOut { parts: { points: PointOut[]; major_error: string; first_class: boolean; percent: number; first_gap: string }[]; review: string }
 
-/** "Nearly all of the expected material" (department criteria): the share of points a first needs, with quality on top. */
-const FIRST_SHARE = 0.85;
+/** "Nearly all of the expected material" (department criteria): the share of points a first needs, with quality on top. One half mark may be missing from 3 or 4 points. */
+const FIRST_SHARE = 0.83;
 
 export const ESSAY_MARK_SYSTEM = `You are an experienced, fair examiner marking a second-year Biological Sciences student's mini essay (written in 10-15 minutes, from memory) at Imperial College London. Mark each part separately, in order.
 
@@ -213,7 +213,7 @@ async function remarkEssay(q: EssayQ, answers: string[], mark: EssayMark, reason
     purpose: 'essay mark (disputed)',
     tier: 'MARK',
     system: disputeSystem(true),
-    user: `${essayText(q, answers)}\n\nFIRST MARK (points the question doesn't ask for are already left out):\n${mark.parts.map((p, i) => `PART (${'abc'[i]})\n${decided(p.points, starts[i])}${p.error ? `\nMAJOR ERROR (costs the part 5%): ${p.error}` : ''}`).join('\n')}\n\nTHE STUDENT'S REASON:\n<reason>\n${reason.slice(0, 500)}\n</reason>`,
+    user: `${essayText(q, answers)}\n\nFIRST MARK (points the question doesn't ask for are already left out):\n${mark.parts.map((p, i) => `PART (${'abc'[i]})\n${decided(p.points, starts[i])}${p.error ? `\nMAJOR ERROR (costs the part 5% and caps it at 58%): ${p.error}` : ''}`).join('\n')}\n\nTHE STUDENT'S REASON:\n<reason>\n${reason.slice(0, 500)}\n</reason>`,
     schema: DISPUTE_SCHEMA,
     maxTokens: 4000,
     expectedOutputTokens: 700,

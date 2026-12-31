@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, notifyChange } from '../db';
 import { AiUnavailableError } from '../ai/client';
-import { MAJOR_ERROR, classOf, CLASS_NAME, ESSAY_PASS, essayStatus, essayXp, loadEssays, loadQuestion, loadTries, type EssayQ, type EssayTry } from '../engine/essay';
+import { classOf, coveragePct, CLASS_NAME, ESSAY_PASS, essayStatus, essayXp, loadEssays, loadQuestion, loadTries, type EssayQ, type EssayTry } from '../engine/essay';
 import { disputeEssay, submitEssay, writeEssay } from '../learn/essays';
 import { isDemo } from '../mode';
 import { syncNow } from '../sync/sync';
@@ -131,7 +131,7 @@ export function Essay({ moduleId, lectureId }: { moduleId: string; lectureId: st
           <h2>({String.fromCharCode(97 + i)}) {got}/{pts.length} · {part?.pct ?? 0}%</h2>
           <p class="small muted essay-ask">{p.ask}</p>
           <MarkPoints points={pts} />
-          {part?.error && <p class="essay-major"><b>Main error (−{MAJOR_ERROR}%):</b> {part.error}</p>}
+          {part?.error && <p class="essay-major"><b>Main error (−{coveragePct(got / Math.max(1, pts.length)) - part.pct}%):</b> {part.error}</p>}
           {part?.firstGap && <div class="first-gaps"><b>For a first:</b> {part.firstGap}</div>}
         </section>;
       })}

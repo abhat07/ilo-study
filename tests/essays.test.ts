@@ -3,6 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { disputedMark, readMark, readEssay } from '../src/learn/essays';
+import { partPct } from '../src/engine/essay';
 import { enforceReset } from '../src/sync/reset';
 
 const base: any = {
@@ -33,7 +34,7 @@ describe('lecture essay reading and marking', () => {
     expect(mark.parts[0].pct).toBe(0); expect(mark.parts[1].pct).toBe(68);
     expect(() => readMark(q as any, [], { ...out, parts: out.parts.slice(0, 1) })).toThrow('The marker missed a part of the essay. Try again.');
   });
-  it('requires 85% of a part points for first-class quality', () => {
+  it('requires 83% of a part points for first-class quality', () => {
     const q = readEssay(base, []) as { parts: { weight: number }[] };
     const make = (full: number, total: number) => Array.from({ length: total }, (_, i) => ({ point: `p${i}`, asked: true, credit: i < full ? 'full' as const : 'none' as const, reasoning: '', line: `p${i}`, note: '' }));
     const mark = readMark(q as any, ['answer', 'answer'], { parts: [
@@ -43,14 +44,20 @@ describe('lecture essay reading and marking', () => {
     expect(mark.parts[0].pct).toBe(64); // 80% of points is below the first threshold
     expect(mark.parts[1].pct).toBe(78); // 85% plus first-class quality is a First
   });
-  it('a major error costs a part 5%, blocks a first, and comes back only when the dispute withdraws it', () => {
+  it('a first can miss one half mark on a 3-point part, not a whole point', () => {
+    const q = { parts: [{ weight: 50 }, { weight: 50 }] } as any;
+    const part = (credits: ('full' | 'half' | 'none')[]) => ({ points: credits.map((credit, i) => ({ point: `p${i}`, asked: true, credit, reasoning: '', line: `p${i}`, note: '' })), major_error: '', first_class: true, percent: 72, first_gap: '' });
+    expect(readMark(q, ['a', 'b'], { parts: [part(['full', 'half', 'full']), part(['full', 'none', 'full'])], review: 'x' }).parts.map((p) => p.pct)).toEqual([72, 62]);
+  });
+  it('a major error below the cap costs 5%', () => expect([partPct(0.5, 'x'), partPct(0.5), partPct(1, 'x')]).toEqual([47, 52, 58]));
+  it('a major error caps a full part at a 2:2, blocks a first, and comes back only when the dispute withdraws it', () => {
     const q = { parts: [{ weight: 50 }, { weight: 50 }] } as any;
     const points = [0, 1].map((i) => ({ point: `p${i}`, asked: true, credit: 'full' as const, reasoning: '', line: `p${i}`, note: '' }));
     const part = (major_error: string) => ({ points, major_error, first_class: true, percent: 78, first_gap: '' });
     const mark = readMark(q, ['a', 'b'], { parts: [part('Mixed up X and Y.'), part('')], review: 'x' });
-    expect(mark.parts.map((p) => p.pct)).toEqual([63, 78]);
+    expect(mark.parts.map((p) => p.pct)).toEqual([58, 78]);
     const reply = { contested: [], first_gap: '', reply: 'r' };
-    expect(disputedMark(q, mark, { ...reply, withdrawn: [] }).parts[0].pct).toBe(63);
+    expect(disputedMark(q, mark, { ...reply, withdrawn: [] }).parts[0].pct).toBe(58);
     const back = disputedMark(q, mark, { ...reply, withdrawn: ['(a)'] });
     expect(back.parts.map((p) => p.pct)).toEqual([68, 78]);
     expect(back.parts[0].error).toBeUndefined();

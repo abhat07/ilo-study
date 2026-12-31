@@ -17,7 +17,7 @@ export const TRY_PREFIX = 'essay:try:';
 /** One part: the ideas its mark scheme looks for, and what lifts it to a first. */
 export interface EssayPart { ask: string; weight: number; points: string[]; first: string; model: string }
 export interface EssayQ { at: number; upd: number; lectureId: string; moduleId: string; n: number; title: string; concepts: string[]; intro: string; data?: QData; parts: EssayPart[] }
-export interface PartMark { pct: number; points: MarkPoint[]; /** a serious misunderstanding, corrected: it costs the part MAJOR_ERROR */ error?: string; /** every point made but not yet a first */ firstGap?: string; /** marks before 30 Dec 2026 */ comment?: string }
+export interface PartMark { pct: number; points: MarkPoint[]; /** a serious misunderstanding, corrected: it costs the part MAJOR_ERROR and caps it at ERROR_CAP */ error?: string; /** every point made but not yet a first */ firstGap?: string; /** marks before 30 Dec 2026 */ comment?: string }
 /** `feedback` is the tutor's review; `gaps` is only on marks before 30 Dec 2026; `reply` answers a dispute. */
 export interface EssayMark { pct: number; parts: PartMark[]; feedback: string; gaps?: string[]; reply?: string }
 export interface EssayTry {
@@ -39,7 +39,9 @@ export function coveragePct(share: number): number {
 }
 /** What a part "marred by major errors" (department criteria) loses: half a class. A whole class made a half mark swing it by 10%. */
 export const MAJOR_ERROR = 5;
-export const partPct = (share: number, error?: string) => Math.max(0, coveragePct(share) - (error ? MAJOR_ERROR : 0));
+/** The best a part with a major error can get: a 2:1 "lacks significant errors of understanding" (department criteria). */
+export const ERROR_CAP = 58;
+export const partPct = (share: number, error?: string) => error ? Math.min(ERROR_CAP, Math.max(0, coveragePct(share) - MAJOR_ERROR)) : coveragePct(share);
 export const CLASS_NAME: Record<EssayClass, string> = { fail: 'Fail', third: 'Third', '2:2': '2:2', '2:1': '2:1', first: 'First', 'high first': 'High first' };
 export const ESSAY_XP: Record<EssayClass, number> = { fail: 20, third: 50, '2:2': 100, '2:1': 100, first: 150, 'high first': 200 };
 /** Below this the essay comes back. */
