@@ -126,10 +126,10 @@ describe('marking a written answer', () => {
     expect(again.check).toBeUndefined();
   });
   it('reads the marks and feedback from a reply still streaming, once the feedback is finished', () => {
-    const full = JSON.stringify({ points: [{ point: 'p', asked: true, credit: 'full', reasoning: 'r', line: 'p', note: '' }], first_class: false, exam_percent: 0, confidence: 'high', first_gaps: ['a'], model_answer: 'm' });
+    const full = JSON.stringify({ points: [{ point: 'p', asked: true, credit: 'full', reasoning: 'r', line: 'p', note: '' }], first_class: false, exam_percent: 0, confidence: 'high', tip: 't', first_gaps: ['a'], model_answer: 'm' });
     const cut = full.indexOf(',"first_gaps"');
     expect(earlyMark(full.slice(0, cut))).toBeNull(); // feedback may still be going
-    expect(earlyMark(full.slice(0, cut + 20))).toMatchObject({ first_class: false, points: [{ credit: 'full' }] });
+    expect(earlyMark(full.slice(0, cut + 20))).toMatchObject({ first_class: false, tip: 't', points: [{ credit: 'full' }] });
     expect(earlyMark(full.slice(0, full.indexOf('"first_gaps"')))).toBeNull();
   });
   it('a dispute is re-marked by the stronger marker, with the reason', async () => {
@@ -137,6 +137,13 @@ describe('marking a written answer', () => {
     setBackend(async (c) => { seen.push(`${c.tier}|${c.user.includes('says it') ? 'reason' : ''}`); return { contested: [1, 2].map((n) => ({ n, asked: true, credit: 'full' as const, reasoning: 'It is implied.', line: 'Restored.', note: '' })), withdrawn: [], first_gap: '', reply: 'Accepted.' }; });
     expect((await remarkShortAI(q, 'Taq', 'says it in other words', markFrom(out('high', 0)))).score).toBe(1);
     expect(seen).toEqual(['MARK|reason']);
+  });
+  it('a dispute that raises the mark drops the old tip, which may correct what was just credited; one that changes nothing keeps it', async () => {
+    const mark = markFrom({ ...out('high', 0), tip: 'Old tip.' });
+    const reply = (ns: number[], tip: string) => setBackend(async () => ({ contested: ns.map((n) => ({ n, asked: true, credit: 'full' as const, reasoning: 'r', line: 'l', note: '' })), withdrawn: [], first_gap: '', tip, reply: 'r' }));
+    reply([1], ''); expect((await remarkShortAI(q, 'Taq', 'why', mark)).tip).toBeUndefined();
+    reply([1], 'New tip.'); expect((await remarkShortAI(q, 'Taq', 'why', mark)).tip).toBe('New tip.');
+    reply([], ''); expect((await remarkShortAI(q, 'Taq', 'why', mark)).tip).toBe('Old tip.');
   });
 });
 });
@@ -170,6 +177,15 @@ describe('markFrom', () => {
     expect(markFrom(out([point('full'), point('full'), point('full')])).firstGaps).toEqual(['gap']);
     expect(markFrom(out([point('full'), point('half'), point('full')])).firstGaps).toBeUndefined();
     expect(markFrom(out([point('full'), point('full')])).firstGaps).toBeUndefined();
+  });
+  it('gives a tip whenever the mark shown is under 100%, and none at 100%', () => {
+    const tipOf = (points: ReturnType<typeof point>[], first = false, exam_percent = 76) => markFrom({ ...out(points, first), exam_percent, tip: ' Link A to B. ' }).tip;
+    expect(tipOf([point('full'), point('half')])).toBe('Link A to B.');
+    expect(tipOf([point('full'), point('full'), point('full')])).toBe('Link A to B.'); // every point made is 68%
+    expect(tipOf([point('full'), point('full'), point('full')], true)).toBe('Link A to B.');
+    expect(tipOf([point('full'), point('full'), point('full')], true, 100)).toBeUndefined();
+    expect(tipOf([point('full'), point('full')])).toBeUndefined();
+    expect(markFrom(out([point('none')])).tip).toBeUndefined(); // a mark saved before tips
   });
 });
 

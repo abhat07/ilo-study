@@ -24,7 +24,7 @@ export function mockRespond(call: JsonCall): unknown {
     const essay = call.purpose.startsWith('essay');
     const records = [...u.matchAll(/^(\d+)\. (.*?) \| credit: (full|half|none) \| (.*)$/gm)];
     const first = records.find((m) => m[3] !== 'full');
-    if (!first) return { contested: [], withdrawn: [], first_gap: '', reply: '(Demo) The existing mark stands.' } satisfies DisputeOut;
+    if (!first) return { contested: [], withdrawn: [], first_gap: '', tip: '', reply: '(Demo) The existing mark stands.' } satisfies DisputeOut;
     return { contested: [{ n: Number(first[1]), asked: true, credit: 'full', reasoning: '(Demo) Reconsidered in light of your explanation.', line: `(Demo) ${first[2]}`, note: '(Demo) Credit restored.' }], withdrawn: [], first_gap: essay ? '(Demo) Link the evidence to the mechanism.' : '(Demo) Add one specific scientific link.', reply: '(Demo) Your explanation supports this point, so I have restored its mark.' } satisfies DisputeOut;
   }
   if (call.purpose.startsWith('essay mark')) {
@@ -109,6 +109,7 @@ export function mockRespond(call: JsonCall): unknown {
       first_class: points.length >= 3 && points.every((p) => p.credit === 'full') && hit > points.length * 2,
       exam_percent: points.length >= 3 && points.every((p) => p.credit === 'full') && hit > points.length * 2 ? 72 : 0,
       confidence: 'high',
+      tip: '(Demo) You named the process but not its cause. Link the two: one step happens because of the step before it.',
       first_gaps: points.length >= 3 && points.every((p) => p.credit === 'full') ? ['(Demo) Add a precise link between the mechanism and its result.'] : [],
       model_answer: points.length >= 3 ? `(Demo) ${model}` : '',
     } satisfies MarkOut;

@@ -185,6 +185,8 @@ export interface MarkDetail {
   feedback?: string;
   /** every point made but not yet a first: what would make it one (before 30 Dec 2026, every gap to a first) */
   firstGaps?: string[];
+  /** AI-marked written answers under 100%: a line or two on the mix-up or gap this answer shows */
+  tip?: string;
   /** marks got and available, for the verdict line of AI-marked written answers */
   marks?: { got: number; of: number };
   /** one-sentence version saved before firstGaps existed */

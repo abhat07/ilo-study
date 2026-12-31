@@ -148,6 +148,9 @@ function tally(points: MarkPoint[], firstPct = 0): Pick<MarkDetail, 'score' | 'm
   };
 }
 
+/** The tip, unless the mark you see is already 100% (every point made can still be 68%). */
+const tipFor = (t: Pick<MarkDetail, 'score' | 'exam'>, tip = '') => (tip.trim() && (t.exam?.pct ?? t.score * 100) < 100 ? { tip: tip.trim() } : {});
+
 /** The marker's reply as a mark. Only points the question asks for count or are shown; the app does the adding up. */
 export function markFrom(raw: MarkOut): MarkDetail {
   const out = tidy(raw); // replies still streaming in, or saved before this check, haven't been through askWhole
@@ -163,6 +166,7 @@ export function markFrom(raw: MarkOut): MarkDetail {
     ...t,
     points,
     confidence: out.confidence,
+    ...tipFor(t, out.tip),
     ...(t.exam && t.score === 1 && t.exam.cls !== 'first' && gaps.length ? { firstGaps: gaps } : {}),
     ...(t.exam && out.model_answer.trim() ? { modelAnswer: out.model_answer.trim() } : {}),
     ...(out.change_reason?.trim() ? { changeReason: out.change_reason.trim() } : {}),
@@ -201,10 +205,12 @@ export async function remarkShortAI(it: Item, response: string, reason: string, 
     effort: 'low',
   }), clean);
   const points = applyDispute(before, out.contested), t = tally(points);
-  const { exam: was, firstGaps: _, ...rest } = mark;
+  const { exam: was, firstGaps: _, tip: oldTip, ...rest } = mark;
   const exam = t.exam && was && was.pct > t.exam.pct ? was : t.exam;
   const gap = points.length >= 3 && t.score === 1 && exam?.cls !== 'first' ? out.first_gap.trim() || mark.firstGaps?.[0] : '';
-  return { ...rest, ...t, points, ...(exam ? { exam } : {}), ...(gap ? { firstGaps: [gap] } : {}), changeReason: out.reply.trim() };
+  // the old tip may correct something that has just been given credit, so it only stays with an unchanged mark
+  const tip = out.tip?.trim() || (t.score === mark.score ? oldTip : '');
+  return { ...rest, ...t, points, ...(exam ? { exam } : {}), ...tipFor({ ...t, exam }, tip), ...(gap ? { firstGaps: [gap] } : {}), changeReason: out.reply.trim() };
 }
 
 /** Self-marking fallback: the student ticks the rubric points they covered. */

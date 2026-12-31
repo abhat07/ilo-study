@@ -580,6 +580,7 @@ function Feedback(props: { item: Item; mark: MarkDetail; attempt: Attempt; order
           {ai ? <>
             <MarkPoints points={result.points ?? []} />
             {!!result.firstGaps?.length && <div class="first-gaps"><b>For a first:</b>{result.firstGaps.length === 1 ? <span> {result.firstGaps[0]}</span> : <ul>{result.firstGaps.map((g, i) => <li key={i}>{g}</li>)}</ul>}</div>}
+            {result.tip && <div class="first-gaps"><b>Tip:</b> {result.tip}</div>}
             <details class="next-level"><summary>{item.diagram ? 'Model answer and diagram' : 'Model answer'}</summary>{model}{item.diagram && <div><div class="small muted">Model diagram</div>{item.diagram.svg ? <ModelDiagram svg={item.diagram.svg} alt={item.diagram.ask} /> : <Visual v={item.diagram.model} />}<details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details></div>}</details>
           </> : <details class="next-level" open><summary>{item.diagram ? 'Model answer and diagram' : 'Model answer'}</summary><div><b>What the marker looked for</b> <span class="tag warn">self-marked</span></div>{points}{model}{item.diagram && <div><div class="small muted">Model diagram</div>{item.diagram.svg ? <ModelDiagram svg={item.diagram.svg} alt={item.diagram.ask} /> : <Visual v={item.diagram.model} />}<details class="small"><summary>Features it must show</summary><Visual v={item.diagram.model} /></details></div>}</details>}
         </>);
