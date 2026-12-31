@@ -1,5 +1,5 @@
 import type { MarkPoint } from '../types';
-import { creditOf, noCode } from '../engine/marking';
+import { creditOf, isFiller, noCode } from '../engine/marking';
 import { Icon } from './Icon';
 
 /** Split paired **text** into safe text and underlined nodes. Unmatched markers are stripped. */
@@ -25,7 +25,7 @@ export function MarkPoints({ points }: { points: MarkPoint[] }) {
         <span class="mark-point-line">{markLineParts(line).map((part, j) => 'fix' in part ? <span class="fix" key={j}>{part.fix}</span> : <span key={j}>{part.text}</span>)}</span>
         <span class="mark-point-credit">{credit === 'full' ? '1' : credit === 'half' ? '½' : '0'}</span>
       </span>
-      {note && <span class="mark-point-note">({note})</span>}
+      {note && !(credit === 'full' && isFiller(note)) && <span class="mark-point-note">({note})</span>}
     </li>;
   })}</ul>;
 }

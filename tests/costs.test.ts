@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { saveConfirmedIlos } from '../src/ingest/pipeline';
 import { monthKey, reserveSpend, setBackend } from '../src/ai/client';
-import { applyDispute, earlyMark, markFrom, markShortAI, markShortFast, remarkShortAI } from '../src/engine/marking';
+import { applyDispute, earlyMark, isFiller, markFrom, markShortAI, markShortFast, remarkShortAI } from '../src/engine/marking';
 import { coveragePct } from '../src/engine/essay';
 import { markLineParts } from '../src/ui/MarkPoints';
 import { newCard } from '../src/engine/scheduler';
@@ -240,5 +240,12 @@ describe('applyDispute', () => {
     expect(applyDispute(pts, [{ n: 2, asked: false, credit: 'none', reasoning: '', line: '', note: '' }])).toHaveLength(2);
     const one = [point('full'), point('none')].map(({ asked, ...p }) => ({ ...p, awarded: p.credit === 'full' }));
     expect(applyDispute(one, [{ n: 1, asked: false, credit: 'full', reasoning: '', line: '', note: '' }])).toHaveLength(2);
+  });
+});
+
+describe('filler notes on full-mark points', () => {
+  it('spots a note that says nothing and keeps one that helps', () => {
+    for (const note of ['Ok.', 'OK', 'Good.', 'Correct!', 'Well explained.', 'Nothing to add.', 'None', 'N/A']) expect(isFiller(note), note).toBe(true);
+    for (const note of ['Say why: the repeat is copied twice.', 'Correct term: slipped mispairing.', 'Add "microsatellite".', 'Right strand, not left.', '3 bp', '']) expect(isFiller(note), note).toBe(false);
   });
 });
