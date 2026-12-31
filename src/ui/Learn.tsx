@@ -38,7 +38,7 @@ import { loadValley } from '../valley/state';
 import { VALLEY_SHOWN } from '../valley/shown';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
 import { simpleFor, simpleStep, splitTerms } from '../learn/simple';
-import { builtTo, canRebuild, rebuildStart, stepDrawings } from '../learn/buildUp';
+import { builtTo, stepDrawings } from '../learn/buildUp';
 import { ModelDiagram } from './QuestionCard';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'predict' | 'error';
@@ -399,39 +399,12 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
           <div class="card center section-done">
             <h2>{doneSection.title}: complete</h2>
             <p class="muted small">{REVIEWS_IN_ANKI ? 'Every step read and every question answered.' : data.fast ? 'Every step read and every quick question answered. Its written questions come back in review.' : 'Every step read and every question answered. It comes back in review, with more written questions.'}</p>
-            {canRebuild(doneSection.visual) && <RebuildDiagram visual={doneSection.visual} />}
             <button class="btn primary big" onClick={() => { setDoneSection(null); setMode('loading'); void askNext(true); }}>Continue →</button>
           </div>
         )}
 
         {mode === 'done' && <LectureDone lecture={lecture} data={data} moduleId={moduleId} />}
       </div>
-    </div>
-  );
-}
-
-/** Put the labels back on the section's diagram, one slot at a time. Practice only: nothing is recorded. */
-function RebuildDiagram({ visual }: { visual: LearnSection['visual'] }) {
-  // with no descriptions at all the order is the only clue, so the first label is given
-  const [placed, setPlaced] = useState(() => (visual.items.every((x) => !x.detail.trim()) ? 1 : 0));
-  const [message, setMessage] = useState('');
-  const [choices] = useState(() => visual.items.map((_, i) => ({ i, r: Math.random() })).sort((a, b) => a.r - b.r).map((x) => x.i));
-  const total = visual.items.length;
-  const masked = rebuildStart(visual);
-  const choose = (i: number) => {
-    if (i !== placed) return setMessage('Not that one, try another.');
-    setPlaced(placed + 1);
-    setMessage(placed + 1 === total ? 'You rebuilt it.' : '');
-  };
-  return (
-    <div class="rebuild">
-      <b>Optional: rebuild the diagram</b>
-      <p class="small muted">Pick the label for the highlighted part. Practice only, not marked.</p>
-      <Visual v={{ ...masked, items: masked.items.map((it, i) => (i < placed ? visual.items[i] : it)) }} active={placed < total ? placed : undefined} />
-      <div class="row">
-        {choices.filter((i) => i >= placed).map((i) => <button type="button" class="btn sm" key={i} onClick={() => choose(i)}>{visual.items[i].label}</button>)}
-      </div>
-      <div class="small muted" role="status">{message}</div>
     </div>
   );
 }

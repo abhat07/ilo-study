@@ -17,7 +17,7 @@ Home shows today’s target, review links, planned lessons, module progress, exa
 | 1 | Module selection, upload, ILO parsing + confirmation, retrieval session, API key, spending cap, data notice | **Done** |
 | 2 | Spaced repetition (FSRS), mastery model | **Done** |
 | 3 | Genetics module; re-ingestion and sync for new uploads | **Done** (Genetics works the same way as AMB; re-upload diffing is in) |
-| 4 | More interactive formats | **Started**: drag-to-order, self-explanation prompts, simple lesson lines and technical terms, build-up diagrams and an optional unscored rebuild. Diagram labelling, Punnett/Hardy-Weinberg/PCR simulations and sketch-and-compare are not built yet |
+| 4 | More interactive formats | **Started**: drag-to-order, self-explanation prompts, simple lesson lines, technical terms and build-up diagrams. Diagram labelling, Punnett/Hardy-Weinberg/PCR simulations and sketch-and-compare are not built yet |
 | 5 | Past papers | Not started (by design: do earlier phases first) |
 
 **Not yet verified against the real API.** The full flow was tested end to end in the browser with a built-in fake
@@ -390,7 +390,7 @@ of a lecture reads the lecture back at a tenth of the input price (`requestParam
 Sections written in an older format (or before the lecture had a transcript) are rewritten the first time you open
 the lecture, as long as you haven't started them. Sections you've started keep their questions and answers.
 
-**Simple lines and key terms** (`src/learn/simple.ts`). Each step can show one short everyday-language explanation and tappable meanings for technical terms. The write-ahead computer writes them (subscription, up to 20 sections a run, unfinished ones first) from the step text only, and sync as `simple:<sectionId>`. Old lines are ignored if the step text changes. **Lecture on one page** (`#/m/<module>/l/<lecture>/page`) shows a lecture outline or lets you fill in labels for steps you've already read; this practice does not record answers or change progress. Lesson diagrams build up as you read, and completed sections offer an optional unscored diagram rebuild.
+**Simple lines and key terms** (`src/learn/simple.ts`). Each step can show one short everyday-language explanation and tappable meanings for technical terms. The write-ahead computer writes them (subscription, up to 20 sections a run, unfinished ones first) from the step text only, and sync as `simple:<sectionId>`. Old lines are ignored if the step text changes. **Lecture on one page** (`#/m/<module>/l/<lecture>/page`) shows a lecture outline or lets you fill in labels for steps you've already read; this practice does not record answers or change progress. Lesson diagrams build up as you read.
 
 The home card's main button continues the next unfinished lecture. "🔀 Mixed review" still runs the original
 cross-module session; lesson questions you haven't reached yet are kept out of it.

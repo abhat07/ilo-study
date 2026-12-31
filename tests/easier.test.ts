@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { splitTerms, needsSimple, simpleStep } from '../src/learn/simple';
-import { maskLabel, builtTo, canRebuild, rebuildStart, stepDrawings } from '../src/learn/buildUp';
+import { maskLabel, builtTo, stepDrawings } from '../src/learn/buildUp';
 import type { Item, LearnSection, Visual } from '../src/types';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
@@ -57,22 +57,17 @@ describe('simple lesson lines and build-up diagrams', () => {
     expect((await (await db()).get('kv', 'simple:s') as any).at).toBeUndefined();
     setBackend(null);
   });
-  it('masks label words and reveals built items cumulatively, preserving compare separators', () => {
+  it('masks label words and reveals built items cumulatively', () => {
     expect(maskLabel('DNA polymerase binds the template strand', 'polymerase strand')).toBe('DNA ____ binds the template ____');
     const points = [{ text: '', quote: '', chunkId: '', visualItem: 2 }, { text: '', quote: '', chunkId: '', visualItem: 0 }];
     const s = section(points, visual);
     expect(builtTo(s, -1).items.map((x) => x.label)).toEqual(['?', '(+)', '?']);
     expect(builtTo(s, 0).items.map((x) => x.label)).toEqual(['?', '(+)', 'Tail']);
     expect(builtTo(s, 1)).toBe(visual);
-    expect(rebuildStart(visual).items[0].detail).toContain(' | ');
   });
-  it('builds up parts diagrams too, and only offers a rebuild when every slot has a clue', () => {
+  it('builds up parts diagrams too', () => {
     const parts: Visual = { ...visual, kind: 'parts', columns: [] };
     const pts = [0, 1, 2].map((visualItem) => ({ text: '', quote: '', chunkId: '', visualItem }));
     expect(builtTo(section(pts, parts), 0).items.map((x) => x.label)).toEqual(["5' cap", '?', '?']);
-    const bare = visual.items.map((x) => ({ ...x, detail: '' }));
-    expect(canRebuild(parts)).toBe(true);
-    expect(canRebuild({ ...parts, items: bare })).toBe(false);
-    expect(canRebuild({ ...parts, kind: 'process', items: bare })).toBe(true);
   });
 });

@@ -46,14 +46,3 @@ export function builtTo(section: LearnSection, index: number): Visual {
   const reached = new Set(section.points.filter((p, k) => k <= index || p.repeatOf).map((p) => p.visualItem).filter((n): n is number => n !== undefined && n >= 0));
   return { ...v, items: v.items.map((item, i) => reached.has(i) || !section.points.some((p) => p.visualItem === i) ? item : { ...item, label: '?', detail: '' }) };
 }
-
-/** Worth rebuilding: 3+ distinct labels, and each slot has a clue (its description, or its place in the order). */
-export function canRebuild(v: Visual): boolean {
-  if (v.kind === 'none' || v.items.length < 3 || new Set(v.items.map((x) => x.label)).size < v.items.length) return false;
-  return v.kind === 'process' || v.kind === 'cycle' || v.items.every((x) => x.detail.replace(/\|/g, '').trim());
-}
-
-/** The diagram with every label hidden and its descriptions kept as clues. */
-export function rebuildStart(visual: Visual): Visual {
-  return { ...visual, items: visual.items.map((item) => ({ ...item, label: '?', detail: maskLabel(item.detail, item.label) })) };
-}

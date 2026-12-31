@@ -748,8 +748,6 @@ select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); 
 .step-card .simple-line { margin: 8px 0; padding: 10px 14px; max-width: 65ch; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
 .step-card .simple-line b { font-size: var(--fs-footnote); color: var(--brand); }
 .step-card .term-meaning { margin: 4px 0 8px; }
-.rebuild { text-align: left; margin: 14px 0; }
-.rebuild .row { margin: 10px 0 6px; flex-wrap: wrap; }
 .lecture-page li { margin: 10px 0; }
 .lecture-page li input { display: block; width: min(100%, 320px); margin: 6px 0; }
 .step-card .so-far { margin-top: 10px; font-size: var(--fs-callout); }
