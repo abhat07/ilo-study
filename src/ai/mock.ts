@@ -299,6 +299,7 @@ export function mockRespond(call: JsonCall): unknown {
     return { tips: ((u.match(/^- ([A-Z]+-\d+):/gm) ?? []).slice(0, 3).map((x) => ({ ilo_id: x.slice(2, -1), reminder: '(Demo) one-line reminder of the key idea.' }))) };
   }
   if (call.purpose === 'repeat check') return { groups: [] };
+  if (call.purpose === 'step merges') return { merges: [], facts: [], checks: [] };
   if (call.purpose === 'point groups') return { groups: [] };
   if (call.purpose === 'step repeats' || call.purpose === 'question repeats') return { repeats: [], checks: [] };
   if (['question audit', 'answer key check', 'answer reasons check'].includes(call.purpose)) return { questions: [] };

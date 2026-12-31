@@ -17,7 +17,7 @@ import type { Item, LearnPoint, LearnSection, Lecture } from '../types';
 
 export const REPEAT_REASON = 'Repeats another question in this lecture';
 
-const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+export const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const ints = { type: 'array', items: { type: 'integer' } };
 const FIND = obj({ repeats: { type: 'array', items: obj({ n: { type: 'integer' }, covered_by: ints }) } });
 const VERIFY = obj({ checks: { type: 'array', items: obj({ n: { type: 'integer' }, missing: { type: 'string' }, covered_by: ints }) } });
@@ -72,7 +72,11 @@ const sameKind = (q: Item, by: Item) =>
 const mustKeep = (q: Item) => q.seenCount > 0 || (q.pointIndex ?? -1) < 0 || !!q.data || q.transfer || q.type === 'number';
 
 /** Changes when the lecture's sections or their steps change, so a rewritten or moved lesson is checked again. */
-const signature = (secs: LearnSection[]) => sha256(JSON.stringify(secs.map((s) => [s.id, s.points.map((p) => p.text)])));
+export const signature = (secs: LearnSection[]) => sha256(JSON.stringify(secs.map((s) => [s.id, s.points.map((p) => p.text)])));
+
+/** A step you've read or answered a question on: the checks leave it as it is. */
+export const started = (s: LearnSection, k: number, items: Map<string, Item>) =>
+  k < readToOf(s) || s.itemIds.some((id) => { const q = items.get(id); return q?.pointIndex === k && q.seenCount > 0; });
 
 /** Work out one lecture's repeats. Returns the records to save; nothing is written here. */
 export async function lectureRepeats(secs: LearnSection[], items: Map<string, Item>, iloText: (id: string) => string) {
@@ -85,7 +89,7 @@ export async function lectureRepeats(secs: LearnSection[], items: Map<string, It
   }
 
   const steps = fresh.flatMap((s) => s.points.map((p, k) => ({ s, k, p })).filter(({ p }) => !p.repeatOf));
-  const touched = (s: LearnSection, k: number) => k < readToOf(s) || s.itemIds.some((id) => { const q = now.get(id); return q?.pointIndex === k && q.seenCount > 0; });
+  const touched = (s: LearnSection, k: number) => started(s, k, now);
   const heads = <T extends { s: LearnSection }>(xs: T[]) => (i: number) => (i && xs[i - 1].s === xs[i].s ? '' : `\nSECTION: ${xs[i].s.title}. Learning outcome: ${iloText(xs[i].s.iloId)}\n`);
   const hide = await findRepeats('step repeats', STEPS_FIND, STEPS_VERIFY, steps.map(({ s, k, p }) => ({
     text: `[${p.label ?? ''}] ${p.text}`,

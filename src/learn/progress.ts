@@ -8,7 +8,7 @@
  * finished: a later miss (essay, review, recap) is rescheduled by FSRS, it doesn't reopen the lecture.
  */
 import { db, notifyChange } from '../db';
-import type { Attempt, Item, LearnSection, Lecture } from '../types';
+import type { Attempt, Item, LearnPoint, LearnSection, Lecture } from '../types';
 import { isDue, retrievability } from '../engine/scheduler';
 import { sectionsOf } from './lectures';
 import { dueKeys, groupOf, movedLinkBack } from './points';
@@ -78,7 +78,7 @@ export function fastSections(sections: LearnSection[], items: Map<string, Item>)
  * held-back questions would leave the lesson. `fast`: the fast pass lesson instead.
  */
 export function lessonSections(sections: LearnSection[], items: Map<string, Item>, fast = false): LearnSection[] {
-  if (fast) return fastSections(sections, items);
+  if (fast) return fastSections(sections, items).map((s) => trimMerged(s, items));
   const rank = (i: Item) => (i.seenCount > 0 ? 100 : 0) + (i.kind === 'link' ? 0 : 10) + i.level;
   const replaced = replacedGroups(items);
   return sections.map((s) => {
@@ -88,8 +88,37 @@ export function lessonSections(sections: LearnSection[], items: Map<string, Item
       if (!b || rank(i) > rank(b) || (rank(i) === rank(b) && i.id < b.id)) best.set(groupOf(i)!, i);
     }
     const held = new Set(written.filter((i) => replaced.has(groupOf(i)) || best.get(groupOf(i)!) !== i).map((i) => i.id));
-    return held.size ? { ...s, itemIds: s.itemIds.filter((id) => !held.has(id)) } : s;
+    return trimMerged(held.size ? { ...s, itemIds: s.itemIds.filter((id) => !held.has(id)) } : s, items);
   });
+}
+
+/**
+ * Fewer steps after merging (learn/fold.ts), so proportionally fewer questions: a subtopic (or the end of the section) with half its
+ * steps left asks half its questions, at least one, and one per step shown. Answered ones stay. Then a quick question where a
+ * merged step used to be, which brings the idea back later in the lesson. The rest are first asked in review.
+ */
+function trimMerged(s: LearnSection, items: Map<string, Item>): LearnSection {
+  if (!s.points.some(isFolded)) return s;
+  const groups = new Map<string, Item[]>();
+  for (const i of liveItems(s, items)) {
+    const g = (i.pointIndex ?? -1) >= 0 ? groupOf(i)! : 'end';
+    groups.set(g, [...(groups.get(g) ?? []), i]);
+  }
+  const drop = new Set<string>();
+  for (const [g, qs] of groups) {
+    const steps = s.points.map((p, k) => ({ p, k })).filter(({ p, k }) => (!p.repeatOf || isFolded(p)) && (g === 'end' || groupOf({ id: '', sectionId: s.id, pointIndex: k }) === g));
+    const shown = steps.filter(({ p }) => !p.repeatOf).length;
+    const first = new Set<number>();
+    const rank = new Map([...qs].sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0) || Number(a.kind === 'link') - Number(b.kind === 'link') || (a.id < b.id ? -1 : 1)).map((i) => {
+      const k = i.pointIndex ?? -1;
+      if (i.seenCount > 0) { first.add(k); return [i.id, 0]; }
+      if (k >= 0 && !s.points[k].repeatOf && !first.has(k)) { first.add(k); return [i.id, 1]; }
+      return [i.id, k >= 0 && isFolded(s.points[k]) && QUICK.includes(i.type) ? 2 : 3];
+    }));
+    const keep = Math.max(1, g === 'end' ? 0 : shown, Math.ceil((qs.length * shown) / (steps.length || 1)));
+    [...qs].sort((a, b) => rank.get(a.id)! - rank.get(b.id)! || (a.id < b.id ? -1 : 1)).slice(keep).forEach((i) => { if (!i.seenCount) drop.add(i.id); });
+  }
+  return drop.size ? { ...s, itemIds: s.itemIds.filter((id) => !drop.has(id)) } : s;
 }
 
 export interface SectionState {
@@ -98,6 +127,10 @@ export interface SectionState {
   correct: number;
   total: number;
 }
+
+/** Hidden because its facts were moved into another step (learn/fold.ts), not because that one taught them already. */
+export const FOLD = 'fold:';
+export const isFolded = (p: LearnPoint) => !!p.repeatOf?.startsWith(FOLD);
 
 /** The steps a lesson shows, with their stored positions: all but those an earlier step already teaches (learn/repeats.ts). */
 export const shownSteps = (section: LearnSection) => section.points.map((p, k) => ({ p, k })).filter(({ p }) => !p.repeatOf);

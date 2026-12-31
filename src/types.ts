@@ -305,7 +305,9 @@ export interface LearnPoint {
   label?: string; // 1-4 word step heading, e.g. "Denaturation"
   visualItem?: number; // which item of the section's diagram this step is (-1/undefined: none)
   stressed?: boolean; // the lecturer stressed this (e.g. "this comes up in the exam")
-  repeatOf?: string; // the key of an earlier step in this lecture that already teaches all of it: skipped in the lesson (learn/repeats.ts)
+  repeatOf?: string; // the key of an earlier step in this lecture that already teaches all of it: skipped in the lesson (learn/repeats.ts). "fold:" + key: its facts were moved into that step (learn/fold.ts), and it is shown again if that step loses them
+  /** this step also teaches the steps in `from`: its own wording before that, and where their facts come from */
+  merged?: { was: string; from: string[]; sources: { chunkId: string; quote: string }[] };
 }
 
 export interface Visual {
@@ -336,7 +338,7 @@ export interface LearnSection {
   /** when its exam-style context questions were written (sections written before they existed get them later) */
   context?: number;
   /** when the computer checked this lecture for repeated steps, and which version of the lecture it saw */
-  repeats?: { at: number; sig: string };
+  repeats?: { at: number; sig: string; /** its repeated steps have been merged too (learn/fold.ts) */ folded?: true };
   updatedAt: number;
 }
 

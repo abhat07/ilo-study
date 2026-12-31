@@ -17,13 +17,14 @@
  *    it are dropped and lesson reading progress recorded before it is cleared, on both sides, before merging
  *  - images (slide pictures, metadata only): union; removed wins; uploaded/pruned flags are kept once set
  */
-import type { Attempt, Chunk, Dispute, GenLog, Ilo, IngestEvent, Item, LearnSection, Lecture, Module, SessionRecord, SlideImage, SourceFile, SpendRecord } from '../types';
+import type { Attempt, Chunk, Dispute, GenLog, Ilo, IngestEvent, Item, LearnPoint, LearnSection, Lecture, Module, SessionRecord, SlideImage, SourceFile, SpendRecord } from '../types';
 import { ALL_STORES } from '../db';
 import { replayCard } from '../engine/scheduler';
 import { NOT_POOL } from '../engine/generate';
 import { historyOf, isProgressKey, isSyncedGameKey, RESET_KEY } from './reset';
 import { capPoints, sharePointCards } from '../learn/points';
 import { REPEAT_REASON } from '../learn/repeats';
+import { settleFolds } from '../learn/fold';
 import { readToOf } from '../learn/progress';
 import { examsFrom } from '../plan/store';
 import type { DailyPaper } from '../engine/daily';
@@ -148,18 +149,27 @@ export function mergeSection(x: LearnSection, y: LearnSection): LearnSection {
 }
 
 /**
- * Hidden repeats (learn/repeats.ts) come from the side checked last, whichever side is newer otherwise. A step the other
- * side has read stays shown, and when both have the same check a step is hidden only if both hide it.
+ * Hidden and merged repeats (learn/repeats.ts, learn/fold.ts) come from the side checked last, whichever side is newer
+ * otherwise. A step the other side has read stays shown, in the words it was read in, and when both have the same check a
+ * step is hidden or merged only if both agree. (settleFolds then brings back any step whose merge was undone.)
  */
 function mergeRepeats(x: LearnSection, y: LearnSection, base: LearnSection): Partial<LearnSection> {
-  if ((!x.repeats && !y.repeats) || x.points.length !== y.points.length || x.points.some((p, k) => p.text !== y.points[k].text)) return {};
+  const first = (p: LearnPoint) => p.merged?.was ?? p.text;
+  if ((!x.repeats && !y.repeats) || x.points.length !== y.points.length || x.points.some((p, k) => first(p) !== first(y.points[k]))) return {};
   const [last, other] = (y.repeats?.at ?? 0) > (x.repeats?.at ?? 0) ? [y, x] : [x, y];
   const tie = last.repeats!.at === other.repeats?.at;
   const read = readToOf(other);
   const hidden = (k: number) => last.points[k].repeatOf && (other.points[k].repeatOf || (!tie && k >= read));
+  const wording = (k: number) => {
+    const l = last.points[k], o = other.points[k];
+    return l.text === o.text ? base.points[k] : (tie ? !o.merged : k < read) ? o : l;
+  };
   return {
     repeats: last.repeats,
-    points: base.points.map(({ repeatOf: _, ...p }, k) => (hidden(k) ? { ...p, repeatOf: last.points[k].repeatOf } : p)),
+    points: base.points.map((_, k) => {
+      const { repeatOf: _r, ...p } = wording(k);
+      return hidden(k) ? { ...p, repeatOf: last.points[k].repeatOf } : p;
+    }),
   };
 }
 
@@ -290,7 +300,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   items = items.map((it) => (retire.has(it.id) ? { ...it, status: 'retired' as const, flagReason: DUP_REASON } : it));
   // repair: lesson questions the duplicate check used to retire by mistake (a rewritten lesson reused the old keys)
   const liveIlos = new Set(ilos.map((i) => i.id));
-  const sections = unionBy(A.sections, B.sections, (s) => s.id, mergeSection);
+  const sections = settleFolds(unionBy(A.sections, B.sections, (s) => s.id, mergeSection));
   const inLesson = new Set(sections.filter((s) => liveIlos.has(s.iloId)).flatMap((s) => s.itemIds));
   items = items.map((it) =>
     it.status === 'retired' && it.flagReason === DUP_REASON && inLesson.has(it.id) && it.iloIds.every((i) => liveIlos.has(i))

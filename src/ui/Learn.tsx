@@ -565,7 +565,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
         {(scene || drawing) && section.visual.kind !== 'none' && section.visual.items.length >= 2 && toolButton('overview', 'Whole section')}
       </div>
       {tool === 'simple' && simple?.line && <div class="simple-line">{simple.line}</div>}
-      {tool === 'source' && <div class="step-source"><SourceQuote chunkId={p.chunkId} quote={p.quote} /><ChunkSlide chunkId={p.chunkId} /></div>}
+      {tool === 'source' && <div class="step-source"><SourceQuote chunkId={p.chunkId} quote={p.quote} />{p.merged?.sources.map((x, i) => <SourceQuote key={i} chunkId={x.chunkId} quote={x.quote} />)}<ChunkSlide chunkId={p.chunkId} /></div>}
       {tool === 'sofar' && <ol class="so-far">{steps.slice(0, pos).map(({ p: q, k }) => <li key={k}><b>{q.label || `Step ${k + 1}`}:</b> {q.text}</li>)}</ol>}
       {tool === 'overview' && <div class="lesson-step-art"><Visual v={builtTo(section, index)} active={p.visualItem} /></div>}
       {review ? (

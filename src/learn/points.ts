@@ -9,7 +9,7 @@ import { callJSON, orSkip } from '../ai/client';
 import { capToExam, gradeFor, isDue, newCard, replayCard, review, standing } from '../engine/scheduler';
 import { daysToExam, midnight } from '../plan/deadline';
 import { examDate, fastPass } from '../plan/store';
-import { lessonSections, liveItems, readToOf } from './progress';
+import { isFolded, lessonSections, liveItems, readToOf } from './progress';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item, Lecture, LearnSection } from '../types';
 import { REVIEWS_IN_ANKI } from '../anki';
@@ -173,7 +173,7 @@ export const openedSections = (sections: LearnSection[]) => new Set(sections.fil
 /** The lesson section a question belongs to, inside the lesson or joined to one of its steps. */
 export const homeOf = (i: Item) => i.sectionId ?? (i.point?.startsWith('st_') ? i.point.slice(3, i.point.lastIndexOf('_')) : undefined);
 
-/** What review may ask, for every module, from what's stored: covered(), minus questions on a lesson section you haven't opened, lesson questions you haven't reached yet (a lesson's held-back written ones are reached once their step is read and their subtopic answered), ones still waiting on other lessons, and modules whose exam is over. */
+/** What review may ask, for every module, from what's stored: covered(), minus questions on a lesson section you haven't opened, lesson questions you haven't reached yet (a lesson's held-back written ones are reached once their step is read and their subtopic answered, an end-of-section one held back by merged steps once the section is read), ones still waiting on other lessons, and modules whose exam is over. */
 export async function reviewable(): Promise<(i: Item) => boolean> {
   const d = await db();
   const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
@@ -182,19 +182,19 @@ export async function reviewable(): Promise<(i: Item) => boolean> {
   const ok = (i: Item) => { const home = homeOf(i); return inLecture(i) && (!home || !stored.has(home) || started.has(home)); };
   // (a link-back moved out of an older lesson joins its step's turns once you've answered that step)
   const reached = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
-  const held = new Set<string>();
+  const held = new Set<string>(), heldEnd = new Set<string>();
   const map = new Map(items.map((i) => [i.id, i]));
   const asked = new Set(lessonSections(sections, map, await fastPass()).flatMap((s) => s.itemIds));
   for (const s of sections) {
     const n = s.points.length, readTo = readToOf(s);
     for (const i of liveItems(s, map)) {
       const k = i.pointIndex ?? -1;
-      if (!asked.has(i.id) && (k >= 0 ? readTo > k : n ? readTo >= n : !!s.seenAt)) held.add(i.id);
+      if (!asked.has(i.id) && (k >= 0 ? readTo > k : n ? readTo >= n : !!s.seenAt)) { held.add(i.id); if (k < 0 && s.points.some(isFolded)) heldEnd.add(i.id); }
     }
   }
   const over = new Set<string>();
   for (const id of new Set(items.map((i) => i.moduleId))) if (daysToExam(await examDate(id)) < 0) over.add(id);
-  return (i) => !over.has(i.moduleId) && ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !((movedLinkBack(i) || held.has(i.id)) && reached.has(pointOf(i))));
+  return (i) => !over.has(i.moduleId) && ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !((movedLinkBack(i) || held.has(i.id)) && (reached.has(pointOf(i)) || heldEnd.has(i.id))));
 }
 
 const SCHEMA = {

@@ -290,6 +290,16 @@ format, so a question that brings together ideas tested separately always stays.
 calculation questions, a step the lecturer stressed (unless the one that stays is stressed too), a section's only step,
 or a step's only question. Nothing is deleted or reworded, and a lecture is checked again if its lesson changes. New
 lessons are checked the same way after they are written (telling the writer not to repeat itself made it drop facts).
+
+**One idea, one step** (`src/learn/fold.ts`). A step that repeats others but adds one new fact can't be hidden, so the
+computer then merges a lecture's unread steps on the same idea into the first of them (at most 90 words) and hides the rest.
+A merge is used only if every fact, listed from the original steps alone, is then found unchanged in the merged step by a
+separate check that quotes the words stating it, the device finds those words there, every number, name and abbreviation is still there, and nothing was added.
+One that fails is rewritten once, then left alone. Steps you've read or answered a question on are never changed. The original
+wording is kept, **Source** shows the quotes of every step merged in, and if you read a step in its old words on another
+device meanwhile, the steps merged into it come back. Questions shrink in proportion to the steps (at least one per step
+shown), some staying where the merged step was, so the idea is tested again later in the lesson; the rest are first asked in
+review. It does up to 3 lectures per module per run, first thing, starting from the last one you've started.
 Repeats between lectures are left alone: they are useful review.
 
 **Time estimates.** Each lecture shows roughly how long it takes and how much is left (lecture list, home button,

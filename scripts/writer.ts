@@ -5,7 +5,7 @@
  */
 import { REVIEWS_IN_ANKI } from '../src/anki';
 import { byModule, db, kvSet } from '../src/db';
-import { RefusedError, StuckError, setBackend, type JsonCall } from '../src/ai/client';
+import { AiUnavailableError, RefusedError, StuckError, setBackend, type JsonCall } from '../src/ai/client';
 import { syncOnce } from '../src/sync/sync';
 import type { Remote } from '../src/sync/remote';
 import { buildLectures } from '../src/learn/lectures';
@@ -22,6 +22,7 @@ import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
+import { foldNext } from '../src/learn/fold';
 import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions, auditRubrics } from '../src/learn/audit';
@@ -51,6 +52,8 @@ const SIMPLE_PER_RUN = 20;
 const HINT_BATCHES = 3;
 /** batches of the answer and reason check per module per run (25 questions each) */
 const KEY_BATCHES = 8;
+/** Lectures per module whose repeated steps are merged each run: two modules make 6 a day, ahead of the 3 or 4 the student studies. */
+export const FOLDS_PER_RUN = 3;
 /** Requests with no reply (15 minutes each) before the run gives up: one is skipped, several mean something is wrong. */
 const MAX_STUCK = 3;
 
@@ -113,6 +116,19 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   let evidenceLeft = EVIDENCE_PER_RUN;
   let simpleLeft = SIMPLE_PER_RUN;
   try {
+    // first, so a run cut short has still readied the next lessons: steps on one idea become one step, the next lecture you'll study first
+    const merging = new Set(mods), tried = new Set<string>();
+    for (let i = 0; i < FOLDS_PER_RUN; i++) for (const mod of merging) {
+      const f = await unlessDeclined<Awaited<ReturnType<typeof foldNext>> | 'skipped'>(`merging repeated steps for ${mod.name}`, () => foldNext(mod.id, tried), 'skipped').catch((e) => {
+        if (e instanceof AiUnavailableError) throw e; // the usage limit
+        log(`${mod.name}: repeated steps not merged: ${(e as Error).message}`); // the other jobs still run
+        return 'skipped' as const;
+      });
+      if (f === 'skipped') continue;
+      if (!f) { merging.delete(mod); continue; }
+      log(`${mod.name} · Lecture ${f.lecture.number}: ${f.merges ? `${f.steps + f.merges} steps on the same ideas merged into ${f.merges}` : 'no steps to merge'}`);
+      await syncOnce(remote, device);
+    }
     for (const mod of mods) {
       const lectures = await buildLectures(mod.id); // the jobs below read these
       if (setupJobs.on) {
