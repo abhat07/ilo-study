@@ -1036,7 +1036,7 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 .model-pop-bar { display: flex; justify-content: flex-end; }
 .model-pop img { min-height: 0; width: 100%; max-height: calc(90dvh - 90px); object-fit: contain; border-radius: 10px; background: #fff; }
 .diagram-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; align-items: start; }
-.model-drawing { width: 100%; display: block; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.model-drawing { cursor: zoom-in; width: 100%; display: block; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
 .next-level .vis, .detail-why .vis, .help-msg .vis { margin-top: 8px; }
 
 

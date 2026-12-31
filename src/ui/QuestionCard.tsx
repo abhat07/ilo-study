@@ -384,7 +384,7 @@ export function ModelDiagram(props: { svg: string; alt: string }) {
     return () => document.removeEventListener('keydown', key);
   }, [full]);
   return (<>
-    <img class="model-drawing" src={src} alt={props.alt} />
+    <img class="model-drawing" src={src} alt={props.alt} onClick={() => setFull(true)} />
     <button class="btn ghost sm" onClick={() => setFull(true)}><Icon name="expand" size={13} /> Make bigger</button>
     {full && createPortal(
       <div class="modal-back popout" onPointerDown={(e) => { if (e.target === e.currentTarget) setFull(false); }}>
