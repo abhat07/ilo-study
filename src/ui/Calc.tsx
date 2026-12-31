@@ -115,6 +115,9 @@ export function Calc() {
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false); // the line is showing a result: the next key starts a new sum
   const [open, setOpen] = useState(false);
+  // on a phone it stays folded away behind a button, so it doesn't cover the question or answer box
+  const phone = matchMedia('(max-width: 800px), (pointer: coarse)').matches;
+  const [shown, setShown] = useState(false);
   const box = useRef<HTMLInputElement>(null);
   const ans = hist[0]?.a ?? 0;
   // where you dragged it (remembered); null = its usual place
@@ -208,5 +211,12 @@ export function Calc() {
       </div>
     </aside>
   );
-  return floating ? createPortal(ui, document.body) : ui;
+  const placed = floating ? createPortal(ui, document.body) : ui;
+  if (!phone) return placed;
+  return (
+    <>
+      <button type="button" class="btn calc-toggle" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide calculator' : 'Calculator'}</button>
+      {shown && placed}
+    </>
+  );
 }

@@ -235,6 +235,7 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    * **Calculator** (`src/ui/Calc.tsx`): sits beside data and calculation questions (including multiple choice between numbers) in lessons, review and MCQ practice, and works like Google's. Type or
      press keys; both go in where the cursor is, and the arrow keys move it. The letter x multiplies, like `*`. After "=", a sign carries on from the
      answer (`Ans`) and a number starts again. `%` follows Google: 100 + 10% is 110, 20% + 30% is 0.5. The clock shows recent sums.
+     On a phone or tablet it stays hidden behind a **Calculator** button, and closes again for each new question.
    * **Data and graphs** (`src/ui/DataView.tsx`): a small table, or a line, bar or scatter chart drawn from it (first
      column = x axis, numbers or categories such as genotypes; "Show the numbers" opens the table). Made-up numbers
      are labelled "hypothetical data". The AI marker, explainer and helper get the data as text

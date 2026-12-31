@@ -1119,6 +1119,7 @@ button.tr-btn { background: none; border: 0; padding: 0; margin-left: 8px; font:
 /* calculator beside data and calculation questions (in the card's flow on narrow screens) */
 .calc { margin-top: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; width: 240px; box-sizing: border-box; }
 @media (min-width: 1180px) { .calc { position: fixed; right: 16px; top: 120px; z-index: 5; margin: 0; } }
+.calc-toggle { display: block; margin: 10px 0; }
 .calc-head { display: flex; align-items: center; min-height: 24px; }
 .calc-grip { flex: 1; cursor: grab; user-select: none; touch-action: none; font-size: var(--fs-footnote); color: var(--muted); }
 .calc-grip:active { cursor: grabbing; }
