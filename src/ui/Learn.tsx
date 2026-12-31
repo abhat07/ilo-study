@@ -356,7 +356,8 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
 
         {mode === 'step' && stepSec && step && !peek && (
           <StepCard
-            key={`${stepSec.id}-${step.index}`}
+            // a sync can reword an unread step while it is open: start it again, as its parts and scene have changed
+            key={`${stepSec.id}-${step.index}-${stepSec.points[step.index]?.text}`}
             section={stepSec}
             index={step.index}
             items={data.items}
