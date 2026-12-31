@@ -26,7 +26,7 @@ const families = Object.entries(CATALOGUE).map(([id, f]) =>
 
 export const SCENE_SYSTEM = `You choose animated 3D diagrams for the steps of a university biology lesson. The student learns visually and struggles with blocks of text: the picture must show exactly what the words say, as they say it. You don't draw. You pick a family of ready-made 3D parts and say which states it moves through.
 
-Each step's text is cut into numbered clauses. A scene plays in 1 to 4 stages. Each stage shows the text up to one clause and moves the picture to match it.
+Each step's text is cut into numbered clauses. A scene plays in 1 to 5 stages. Each stage shows the text up to one clause and moves the picture to match it.
 - to: the number of the last clause the stage shows. Stages go forward, and the last stage ends at the step's last clause. Start a new stage where the picture changes; keep clauses together when they describe one thing.
 - set: states to move to in this stage, in the order they happen (1 to 3 is best). States stay as they are until changed. Values are written as text, e.g. "0.6" or "left".
 - show: 1 to 3 label ids to show in this stage, for things that are visible at its end.
@@ -38,6 +38,8 @@ Rules:
 - Aim for a scene on most steps: this student needs one. Look past the first idea. Comparisons, trade-offs, amounts, rates and costs ("more", "slower", "cheaper", "a larger share") are chart bars with the things compared as names and y as what is measured, heights showing only which is larger. A result seen on a gel or plate is the lab family. A method can be shown by the thing it acts on. A step about a consequence can show that consequence.
 - family "none" (empty lists) is right when a picture would add nothing or mislead: history, naming, a list of unrelated points, arithmetic.
 - Something should change in most scenes, in time with the text. Steps next to each other should not look identical: show what is new in each.
+- Two proteins never share a place on the DNA or RNA: move one off first. Take a protein off once its job is done. Close cuts (nick "none") when the text says they are sealed.
+- A stage shows at most about two sentences of new text; split a longer step into more stages, even if little changes.
 - Respect every "needs" note. Don't name a label for a thing that isn't on screen.
 - UK spelling. One entry for every step given.
 

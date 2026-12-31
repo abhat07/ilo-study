@@ -215,7 +215,7 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    from that lecture's passages, and a verbatim quote checked on the device (steps that fail the check are
    dropped). Admin and anecdotes are left out. Step text and its growing diagram stay visible together.
    A step can have a **3D scene** (`src/scenes/`): the text appears in parts, each part plays a short loop until
-   Next or Enter, and the view can be dragged to turn. Scenes are data that pick from checked parts
+   Next or Enter, and the view can be dragged to turn. A step over 45 words shows only the current part and the one before. Scenes are data that pick from checked parts
    (`catalogue.ts`), are matched by the step's exact wording and never add to it; Genetics L4 ships in
    `src/scenes/ready/`. For later lectures the write-ahead computer chooses them (`src/scenes/write.ts`), 3 lectures
    a module each run, straight after repeated steps are merged and in the order you study. A second, separate request

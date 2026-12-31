@@ -527,6 +527,8 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
       </div>
     );
   }
+  // a long step shows only the part before and the current one, so it stays on one screen; Back and the dots reach the rest
+  const from = p.text.split(/\s+/).length > 45 ? Math.max(0, stage - 1) : 0;
   const label = p.label || `Step ${pos + 1}`;
   const toolButton = (id: NonNullable<typeof tool>, text: string) => (
     <button type="button" class="study-tool-button" aria-expanded={tool === id} onClick={() => setTool(tool === id ? null : id)}>{text}</button>
@@ -541,9 +543,9 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
       {pos === 0 && (
         <>
           <h2 class="ex-title">{section.title}</h2>
-          {ilo && <div class="ilo-line">ILO: {ilo.text}</div>}
-          <AimsLine section={section} />
-          {section.intro && <p class="ex-intro">{section.intro}</p>}
+          {ilo && !stage && <div class="ilo-line">ILO: {ilo.text}</div>}
+          {!stage && <AimsLine section={section} />}
+          {!stage && section.intro && <p class="ex-intro">{section.intro}</p>}
         </>
       )}
       <div class="step-dots" aria-label={`Step ${pos + 1} of ${n}`}>
@@ -551,7 +553,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
       </div>
       <div class="step-k">Step {pos + 1} of {n}</div>
       <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording"><Icon name="star" size={12} /> Lecturer stressed this</span>}</h3>
-          {scene ? <div class="step-text">{scene.stages.slice(0, review ? undefined : stage + 1).map((g, i) => <p key={i} class={i === stage ? 'now' : 'said'}>{withTerms(clauses(p.text).slice(i ? scene.stages[i - 1].to + 1 : 0, g.to + 1).join('').trim())}</p>)}</div>
+          {scene ? <div class="step-text">{scene.stages.map((g, i) => (i < from || (i > stage && !(review && !from))) ? null : <p key={i} class={i === stage ? 'now' : 'said'}>{withTerms(clauses(p.text).slice(i ? scene.stages[i - 1].to + 1 : 0, g.to + 1).join('').trim())}</p>)}</div>
             : <p class="step-text">{withTerms(p.text)}</p>}
           {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
         </div>
