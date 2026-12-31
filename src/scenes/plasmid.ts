@@ -13,12 +13,12 @@ export function plasmid(names: Record<string, string>): Family {
   const chrom = new Strand(C.chrom, 0.8); G.add(chrom); const minis = [...Array(9).keys()].map((k) => { const m = shadow(new T.Mesh(new T.TorusGeometry(4.6, 0.85, 12, 48), C.resist)); G.add(m); return m; });
   const at = (a: number, r: number, open = 0): V3 => V(Math.sin(a) * r, Math.cos(a) * r - open * 3, 0); // a: clockwise from the top
   return {
-    G, fit: [58, 50], bad: () => false, anchor: (id) => where.get(id) ?? null,
+    G, fit: [58, 55], bad: () => false, anchor: (id) => where.get(id) ?? null,
     draw(v, t) {
       where.clear(); const cell = ease(v.cell), cut = ease(v.cut), J = Math.max(v['insert.joined'], v['insert.backwards']), near = v['insert.near'], ins = Math.max(J, near), f = v.features > 0.5, half = 0.09 + 0.5 * cut, grow = 1 + 0.12 * J;
       const twist = t * 0.35, dbl = (a0: number, a1: number, key: string, pose: (a: number) => V3) => { const n = Math.max(6, Math.round(Math.abs(a1 - a0) * 26)); for (const s of [0, 1]) arcs[key][s].set([[...Array(n + 1).keys()].map((k) => { const a = a0 + (a1 - a0) * k / n, p = pose(a), q = a * 14 + twist + s * 2.5, out = p.clone().normalize(); return p.addScaledVector(out, 1.7 * Math.cos(q)).add(V(0, 0, 1.7 * Math.sin(q))); })]); };
       const P = (a: number) => at(a, R0 * grow), on = (key: string, y: boolean) => { for (const s of arcs[key]) s.visible = y; };
-      ring.scale.setScalar(1.25 - 0.72 * cell); ring.position.set(24 * cell, -5 * (1 - cell) - 3 * cell, 0); ring.rotation.z = 0.05 * Math.sin(t * 0.5);
+      ring.scale.setScalar(1.25 - 0.72 * cell); ring.position.set(24 * cell, -8 * (1 - cell) - 3 * cell, 0); ring.rotation.z = 0.05 * Math.sin(t * 0.5);
       dbl(half, 2 * Math.PI - half, 'back', P); dbl(2.0, 2.75, 'ori', (a) => P(a).add(V(0, 0, 0.35))); dbl(3.7, 4.9, 'resist', (a) => P(a).add(V(0, 0, 0.35)));
       const shut = clamp(1 - cut * 5); on('site', shut > 0.02 || J < 0.5); dbl(shut > 0.02 ? -0.22 : half, shut > 0.02 ? 0.22 : half + 0.16, 'site', P); on('ori', f); on('resist', f); on('site', f && shut > 0.02);
       // the insert floats above the opening, then settles between the cut ends

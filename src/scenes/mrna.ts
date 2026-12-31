@@ -1,0 +1,34 @@
+/** One mRNA, 5′ on the left, with everything that acts on it. u runs from 0 (cap) to 1 (tail end). */
+import * as T from 'three';
+import { clamp, ease, type Family, matte, NEW, protein, random, shadow, Strand, V, type V3 } from './kit';
+
+const START = 0.24, STOP = 0.66, TAIL = 0.82, AT: Record<string, number> = { "5' end": 0.02, "5' UTR": 0.13, coding: 0.45, "3' UTR": 0.74, tail: 0.91 };
+export function mrna(names: Record<string, string>): Family {
+  const G = new T.Group(), where = new Map<string, V3>(), add = <M extends T.Object3D>(m: M) => { G.add(m); return m; }, ball = (r: number, m: T.Material) => add(shadow(new T.Mesh(new T.SphereGeometry(r, 28, 20), m)));
+  const utr = matte('#c4577f'), code = matte('#8b3f8f'), tailM = matte('#dd9ab2'), S = { u5: add(new Strand(utr, 1.05)), c: add(new Strand(code, 1.7)), u3: add(new Strand(utr, 1.05)), t: add(new Strand(tailM, 1.05)), d: add(new Strand(matte(NEW), 1.05)), s: add(new Strand(matte('#4fa05f'), 1)) };
+  const cap = ball(3.1, matte('#e0b03c')), beads = [...Array(11).keys()].map(() => ball(1.8, tailM)), stop = ball(3, matte('#d9432f'));
+  const ribo = [...Array(4).keys()].map((k) => { const g = add(new T.Group()), big = protein('large subunit', '#6f96c2', 7.4), sm = protein('small subunit', '#a9c1dc', 5.4); big.position.y = 6; sm.position.y = -4; sm.scale.y = 0.75; const chain = [...Array(9).keys()].map(() => { const m = shadow(new T.Mesh(new T.SphereGeometry(1.5, 20, 14), matte('#e0b03c'))); g.add(m); return m; }); g.add(big, sm); return { g, chain, k }; }), small = add(protein('small subunit', '#a9c1dc', 6));
+  const P = [add(protein(names.p1 ?? 'p1', '#4fa088', 6.6)), add(protein(names.p2 ?? 'p2', '#8b77cf', 6.6))], snip = add(protein('nuclease', '#d9632f', 5.4)), rnd = random('dust'), dust = [...Array(18).keys()].map(() => { const m = ball(1, utr); m.userData = { u: rnd(), x: rnd() * 2 - 1, y: rnd() * 2 - 1 }; return m; });
+  return {
+    G, fit: [62, 34], bad: (id) => id === 'cut' || id === 'stop', anchor: (id) => where.get(id) ?? null,
+    draw(v, t) {
+      where.clear(); const L = ease(v.loop), at = (u: number): V3 => { const line = V(-52 + 104 * u, 3.2 * Math.sin(u * 9 + t * 0.7), 2 * Math.cos(u * 7 + t * 0.5)), a = Math.PI * (0.56 + 1.88 * u), ring = V(27 * Math.cos(a), 1 + 22 * Math.sin(a), 0); return line.lerp(ring, L); };
+      const e5 = v["eat.from 5' end"], e3 = v["eat.from 3' end"], cut = ease(v['eat.cut']), lo = 0.62 * e5, end = TAIL + (1 - TAIL) * v.tail, hi = Math.min(end, 1 - 0.62 * e3), hp = ease(v.hairpin);
+      const shift = (u: number) => { const p = at(u); if (hp > 0.02 && u > 0.09 && u < 0.18) { const q = (u - 0.09) / 0.09, h = 15 * hp; const s = q < 0.42 ? q / 0.42 : q > 0.58 ? (1 - q) / 0.42 : 1; p.y += s * h; p.x += (q < 0.5 ? -1 : 1) * (q > 0.35 && q < 0.65 ? 2.6 : 1.3) * Math.min(1, s * 2) * hp - (q - 0.5) * 7 * hp; } if (cut > 0.02) p.x += (u < 0.5 ? -6 : 6) * cut; return p; };
+      const run = (a: number, b: number): V3[][] => { a = Math.max(a, lo); b = Math.min(b, hi); if (b - a < 0.008) return []; const n = Math.max(3, Math.round((b - a) * 90)); return [[...Array(n + 1).keys()].map((k) => shift(a + (b - a) * k / n))]; };
+      S.u5.set(run(0, START)); S.c.set(cut > 0.05 ? [...run(START, 0.485), ...run(0.515, STOP)] : run(START, STOP)); S.u3.set(run(STOP, TAIL)); S.t.set(run(TAIL, 1));
+      const mid = (a: number, b: number) => (a + b) / 2, live = (u: number) => u > lo + 0.01 && u < hi - 0.01;
+      cap.visible = v.cap > 0.03 && lo < 0.02; cap.scale.setScalar(Math.max(0.001, v.cap)); cap.position.copy(shift(0)); if (cap.visible && v.cap > 0.5) where.set('cap', cap.position);
+      beads.forEach((b, k) => { const u = TAIL + 0.015 + (1 - TAIL - 0.02) * k / 10; b.visible = u < hi; b.position.copy(shift(u)); }); if (hi > TAIL + 0.06) where.set('tail', shift(mid(TAIL, hi)));
+      if (live(0.07)) where.set('utr5', shift(0.07)); if (live(0.6)) where.set('coding', shift(0.6)); if (live(0.7)) where.set('utr3', shift(0.7)); if (hp > 0.5 && live(0.13)) where.set('hairpin', shift(0.135));
+      stop.visible = v.stop > 0.03 && live(0.42); stop.scale.setScalar(Math.max(0.001, v.stop)); stop.position.copy(shift(0.42)).add(V(0, 0, 2)); if (stop.visible) where.set('stop', stop.position);
+      const last = v.stop > 0.5 ? 0.41 : STOP; ribo.forEach((r) => { const x = clamp(v.ribosomes - r.k), f = ((r.k * 0.25 + t * 0.03) % 1), u = START + 0.02 + (last - START - 0.03) * f; r.g.visible = x > 0.03 && live(u); if (!r.g.visible) return; r.g.scale.setScalar(0.7 * x); r.g.position.copy(shift(u)); r.chain.forEach((m, k) => { m.visible = k < 1 + f * 9; m.position.set(-2 - k * 0.7 + Math.sin(k * 1.4 + t) * 1.2, 13 + k * 2.1, 3); }); if (r.k === 0 && x > 0.5) { where.set('ribosome', r.g.position.clone().add(V(0, 5, 7))); where.set('protein', r.g.position.clone().add(V(-3, 14 + f * 12, 4))); } });
+      const sc = ease(v.scan); small.visible = v.scan > 0.02; small.position.copy(shift(0.02 + (START - 0.02) * sc)).add(V(0, -2, 0)); small.scale.setScalar(clamp(v.scan * 5)); if (sc > 0.5) where.set('scan', small.position.clone().add(V(0, -3, 5)));
+      P.forEach((m, k) => { let on = 0; const p = V(0); for (const [name, u] of Object.entries(AT)) { const w = v[`p${k + 1}.${name}`]; if (w > 0.001) { on += w; p.addScaledVector(shift(Math.min(u, Math.max(hi - 0.01, 0))), w); } } m.visible = on > 0.03; if (!m.visible) return; p.divideScalar(on); const out = L > 0.5 ? p.clone().sub(V(0, 1, 0)).normalize() : V(0, k ? -1 : 1, 0); m.position.copy(p).addScaledVector(out, 5 + 26 * (1 - ease(on))).add(V(0, 0, k ? 2 : -1)); if (on > 0.6) where.set(`p${k + 1}`, m.position.clone().add(V(0, 0, 6))); });
+      const sm = Math.max(v['small.part match'], v['small.full match']), full = v['small.full match'] > 0.5; const pts = [...Array(13).keys()].map((k) => { const u = 0.69 + 0.1 * k / 12, p = shift(u); p.y -= 3.6 + 20 * (1 - ease(sm)) + (full || k < 7 ? 0 : 5 * Math.sin((k - 6) / 6 * Math.PI * 0.6)); return p; }); S.s.set(sm > 0.03 && live(0.74) ? [pts] : []); if (sm > 0.6 && live(0.74)) where.set('small', pts[6]);
+      const nib = e5 > 0.05 ? shift(lo) : e3 > 0.05 ? shift(hi) : shift(0.5); const eat = Math.max(e5, e3, cut); snip.visible = eat > 0.05; snip.position.copy(nib).add(V(0, cut > 0.05 ? 7 + 8 * cut : 0, 2)); snip.scale.setScalar(clamp(eat * 4)); if (cut > 0.5) where.set('cut', V(0, at(0.5).y, 2));
+      dust.forEach((m) => { const g = e5 > 0.05 ? m.userData.u * 0.62 : 1 - m.userData.u * 0.62, gone = e5 > 0.05 ? g < lo : e3 > 0.05 && g > hi && g < end; m.visible = gone; if (gone) m.position.copy(at(g)).add(V(m.userData.x * 4, m.userData.y * 7 - 3, 0)); });
+      const cd = v.cdna; S.d.set(cd > 0.03 ? [[...Array(41).keys()].map((k) => { const p = shift(hi - 0.01 - (hi - 0.03) * cd * k / 40); p.y -= 4.4; return p; })] : []); if (cd > 0.4) { const p = shift(hi - (hi - 0.03) * cd * 0.6); p.y -= 4.4; where.set('cdna', p); }
+    },
+  };
+}

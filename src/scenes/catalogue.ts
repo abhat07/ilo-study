@@ -6,7 +6,7 @@ export interface Key {
   what: string;
 }
 export interface FamilyInfo { use: string; keys: Record<string, Key>; labels: Record<string, string> }
-export type FamilyId = 'dna' | 'polymerase' | 'photolyase' | 'gene' | 'chart' | 'cell' | 'chromatin' | 'alleles' | 'plasmid' | 'pcr' | 'lab' | 'family';
+export type FamilyId = 'dna' | 'polymerase' | 'photolyase' | 'gene' | 'chart' | 'cell' | 'chromatin' | 'alleles' | 'plasmid' | 'pcr' | 'lab' | 'family' | 'mrna' | 'population' | 'tree' | 'genome' | 'embryo' | 'delivery';
 
 const PLACE = ['off', 'middle', 'left', 'right', 'left end', 'right end', 'above'];
 const slot = (i: number): Key => ({ is: PLACE, what: `protein ${i} (give its name in names.p${i}): where it sits on the DNA; "off" is away from it; "above" is waiting beside it` });
@@ -74,7 +74,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
   chart: {
     use: 'A simple graph. Numbers may only be shown in names, and only if they are in the step. Bar heights are relative (0 to 1).',
     keys: {
-      kind: { is: ['bars', 'bell', 'lines', 'curve', 'peak'], what: 'bars (up to 4), a bell-shaped distribution, two straight lines, one rising curve, or a peak along a chromosome above a threshold' },
+      kind: { is: ['bars', 'bell', 'lines', 'curve', 'peak', 'trace'], what: 'bars (up to 4, for comparing amounts, costs, speeds or shares), a bell-shaped distribution, two straight lines, one curve that rises faster and faster, a peak along a chromosome above a threshold, or a sequencing trace of coloured peaks' },
       a: { is: 1, what: 'bar 1 height; or line 1 at the left' }, b: { is: 1, what: 'bar 2 height; or line 1 at the right' }, c: { is: 1, what: 'bar 3 height; or line 2 at the left' }, d: { is: 1, what: 'bar 4 height; or line 2 at the right' },
       grow: { is: 1, what: 'the graph has been drawn in' },
       spread: { is: 1, what: 'how wide the bell is' }, shift: { is: 1, what: 'how far the bell has moved to the right' },
@@ -137,19 +137,22 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     use: 'Copying DNA by PCR: strands separating, primers binding, extension from the primer 3′ ends, and doubling each cycle.',
     keys: {
       melt: { is: 1, what: 'the two strands are apart' },
-      primers: { is: ['away', 'bound', 'mispaired', 'each other'], what: 'primers: not there, bound at both ends of the target, bound with a wrong 3′ end, or stuck to each other (primer dimer)' },
+      primers: { is: ['away', 'bound', 'inner', 'mispaired', 'each other', 'folded'], what: 'primers: not there, bound at both ends of the target, bound further in (nested PCR), bound with a wrong 3′ end, stuck to each other (primer dimer), or folded back on themselves (hairpin)' },
+      tail: { is: 1, what: "extra bases on the primers' 5′ ends that don't pair with the template (such as a restriction site); needs primers bound" },
       extend: { is: 1, what: 'new DNA grown from the primers; needs primers bound' },
       enzyme: { is: 1, what: 'the thermostable polymerase is on the strands' },
       cycles: { is: 5, what: 'show the pile of copies after this many cycles instead of one molecule (doubles each time; 0 shows the molecule)' },
+      errors: { is: 1, what: 'some of the copies carry copying errors; needs cycles' },
+      circle: { is: 1, what: 'inverse PCR: the digested DNA joined into a circle, with the primers facing outwards round it (hides the linear molecule)' },
     },
-    labels: { template: 'template', forward: 'forward primer', reverse: 'reverse primer', end: "3' end", new: 'new DNA', enzyme: 'DNA polymerase', copies: 'copies', dimer: 'primer dimer' },
+    labels: { template: 'template', forward: 'forward primer', reverse: 'reverse primer', end: "3' end", new: 'new DNA', enzyme: 'DNA polymerase', copies: 'copies', dimer: 'primer dimer', hairpin: 'primer folded on itself', tail: "extra 5' sequence", error: 'copying error', circle: 'joined into a circle', known: 'known sequence', unknown: 'unknown flank' },
   },
   lab: {
     use: 'Bench methods: a gel, a blot onto a membrane, an agar plate of colonies or plaques, or a tube.',
     keys: {
       kind: { is: ['gel', 'plate', 'tube'], what: 'which piece of lab ware' },
       run: { is: 1, what: 'gel: the DNA has run down the gel, small pieces furthest' },
-      sizes: { is: ['ladder and samples', 'one band', 'smear'], what: 'gel: what the lanes show' },
+      sizes: { is: ['ladder and samples', 'one band', 'many bands', 'no band', 'smear'], what: 'gel: what the lanes show (the left lane is always size markers)' },
       transfer: { is: 1, what: 'gel or plate: a membrane has lifted a copy off' },
       probe: { is: 1, what: 'a labelled probe lights up only the matching band or spots; needs transfer' },
       grown: { is: 1, what: 'plate: colonies or plaques have grown' },
@@ -169,5 +172,98 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       select: { is: 1, what: 'the most extreme individuals of the second generation are picked out' },
     },
     labels: { p1: 'parent 1', p2: 'parent 2', f1: 'offspring', f2: 'next generation', mark: 'epigenetic mark', select: 'chosen', genes: 'two gene copies' },
+  },
+  mrna: {
+    use: 'One messenger RNA and what happens to it: cap, untranslated regions, coding region and poly(A) tail; ribosomes translating it; proteins or small RNAs binding; a hairpin; decay from its ends or a cut in the middle; reverse transcription to cDNA.',
+    keys: {
+      cap: { is: 1, from: 1, what: "the 5' cap is present (left end)" },
+      tail: { is: 1, from: 1, what: "length of the poly(A) tail (right end): 0 none, 1 full" },
+      loop: { is: 1, what: "the two ends are held together, so the mRNA is a closed loop" },
+      hairpin: { is: 1, what: "a folded hairpin in the 5' untranslated region" },
+      ribosomes: { is: 4, what: 'ribosomes on the coding region (whole numbers), moving to the right with growing protein chains' },
+      scan: { is: 1, what: "a small ribosome subunit at the 5' end: 0 is not there, 1 is arrived at the start codon" },
+      stop: { is: 1, what: 'an early stop codon in the coding region' },
+      p1: { is: ['off', "5' end", "5' UTR", 'coding', "3' UTR", 'tail'], what: 'protein or complex 1 and where it binds (name it in names.p1)' },
+      p2: { is: ['off', "5' end", "5' UTR", 'coding', "3' UTR", 'tail'], what: 'protein or complex 2 (names.p2)' },
+      small: { is: ['off', 'part match', 'full match'], what: "a small RNA (miRNA or siRNA) paired in the 3' UTR, partly or fully" },
+      eat: { is: ['none', "from 5' end", "from 3' end", 'cut'], what: 'the mRNA is degraded from one end, or cut in the middle' },
+      cdna: { is: 1, what: "a cDNA strand copied from the mRNA, starting at the right (3') end" },
+    },
+    labels: { cap: "5' cap", utr5: "5' UTR", coding: 'coding region', utr3: "3' UTR", tail: 'poly(A) tail', ribosome: 'ribosome', protein: 'new protein', scan: 'small subunit', hairpin: 'hairpin', stop: 'early stop codon', p1: 'protein', p2: 'protein', small: 'microRNA', cut: 'cut', cdna: 'cDNA' },
+  },
+  population: {
+    use: 'One or two populations of individuals, each a bead coloured by its allele or genotype: allele frequencies, drift, bottlenecks, selection, migration, isolation, inbreeding, diversity.',
+    keys: {
+      two: { is: 1, what: 'a second population beside the first' },
+      freq: { is: 1, from: 0.5, what: 'share of the orange allele in the first population (exact numbers belong in names only if the step gives them)' },
+      freq2: { is: 1, from: 0.5, what: 'share of the orange allele in the second population' },
+      size: { is: 1, from: 1, what: 'how many individuals there are: 1 is large, 0.15 a small or bottlenecked population' },
+      size2: { is: 1, from: 1, what: 'the same for the second population' },
+      genotypes: { is: 1, what: 'each individual shows its two alleles (homozygotes and heterozygotes)' },
+      inbred: { is: 1, what: 'fewer heterozygotes than expected at the same allele frequency; needs genotypes' },
+      migrate: { is: ['none', 'one way', 'both ways'], what: 'individuals move between the two populations; needs two' },
+      barrier: { is: 1, what: 'a barrier stands between the populations; needs two' },
+    },
+    labels: { pop1: 'population 1', pop2: 'population 2', orange: 'allele A', blue: 'allele B', hetero: 'heterozygote', migrant: 'migrants', barrier: 'barrier' },
+  },
+  tree: {
+    use: 'A branching tree, time running left to right: species or genes splitting, dating, comparing trees, gene duplication, ancestry going back to one ancestor.',
+    keys: {
+      grow: { is: 1, what: 'the tree has grown to the present; 0.5 is about half way' },
+      split: { is: 1, what: 'the first split is marked' },
+      changes: { is: 1, what: 'mutations marked along the branches, at a steady rate' },
+      fast: { is: 1, what: 'one branch has many more changes than the others' },
+      group: { is: 1, what: 'one group of related tips is coloured' },
+      lost: { is: 1, what: 'one branch dies out before the present' },
+      host: { is: 1, what: 'a second tree mirrors the first (such as hosts and parasites)' },
+      back: { is: 1, what: 'the lines are traced back from the present to the shared ancestor' },
+    },
+    labels: { root: 'common ancestor', split: 'split', tips: 'present day', change: 'mutation', fast: 'fast branch', group: 'related group', lost: 'lost', host: 'second tree', time: 'time' },
+  },
+  genome: {
+    use: 'Chromosomes as strips of coloured blocks (genes, exons, markers): linkage, crossing over, haplotypes, duplication, gene families, repeats, polyploidy, inversion, exon shuffling, and sequencing reads being assembled.',
+    keys: {
+      copies: { is: 4, from: 1, what: 'how many matching strips are shown (whole numbers): 2 for a homologous pair or two species, 4 for polyploidy' },
+      differ: { is: 1, what: 'the strips have different colours (two parents, haplotypes or species); needs copies 2 or more' },
+      cross: { is: 1, what: 'the first two strips have swapped their right-hand parts by crossing over; needs copies 2 and differ' },
+      marker: { is: 1, what: 'marker flags along the strip' },
+      target: { is: 1, what: 'one block is picked out (a causal gene, new gene or variant)' },
+      duplicate: { is: 3, what: 'extra copies of the picked-out block next to it (whole numbers); needs target' },
+      diverge: { is: 1, what: 'the extra copies have changed (new colours); needs duplicate' },
+      repeats: { is: 1, what: 'many scattered identical repeats, such as transposon copies' },
+      invert: { is: 1, what: 'a middle section is turned round' },
+      reads: { is: ['none', 'short', 'long'], what: 'sequencing reads lined up under the strip, overlapping' },
+      gap: { is: 1, what: 'a gap in the assembly that the short reads cannot cross; needs reads' },
+      broken: { is: 1, what: 'the strip is cut into fragments that move apart' },
+    },
+    labels: { strip: 'chromosome', first: 'copy 1', second: 'copy 2', cross: 'crossover', marker: 'marker', target: 'gene', copy: 'extra copy', repeat: 'repeat', invert: 'turned round', reads: 'reads', gap: 'gap', fragments: 'fragments' },
+  },
+  embryo: {
+    use: 'A row or sheet of cells in a developing embryo or tissue: a morphogen gradient, thresholds giving different cell fates, segments, cells dying, cells pointing the same way, or a reporter gene switched on in some cells.',
+    keys: {
+      gradient: { is: 1, what: 'a signal spreads from the left end, strongest there' },
+      fates: { is: 1, what: 'cells turn into three types according to how much signal they get' },
+      segments: { is: 1, what: 'cells form repeating stripes (segments)' },
+      switched: { is: ['none', 'one segment', 'wrong segment', 'middle'], what: 'a gene is on in some cells (glowing): in one segment, in a wrong segment as well (homeotic change), or in the middle' },
+      point: { is: ['none', 'same way', 'muddled'], what: 'each cell has a hair: all pointing one way (planar polarity) or muddled' },
+      death: { is: 1, what: 'cells between the others die and vanish (apoptosis)' },
+      mutant: { is: 1, what: 'the source of the signal is lost, so the gradient is flat; needs gradient' },
+    },
+    labels: { source: 'signal source', low: 'low signal', high: 'high signal', fate1: 'cell type 1', fate2: 'cell type 2', fate3: 'cell type 3', segment: 'segment', on: 'gene on', wrong: 'gene on in the wrong place', hair: 'cell hair', death: 'cells dying' },
+  },
+  delivery: {
+    use: 'Getting nucleic acid or protein into a cell: a virus, lipid nanoparticle, Agrobacterium, gold particle or bare DNA reaching the cell, releasing its cargo, and the cargo staying in the cytoplasm or entering the nucleus; protein being made.',
+    keys: {
+      carrier: { is: ['none', 'virus', 'lipid particle', 'bacterium', 'gold particle'], what: 'what carries the cargo' },
+      cargo: { is: ['DNA', 'mRNA', 'protein'], what: 'what is carried (protein includes Cas9 with its guide RNA)' },
+      reach: { is: ['outside', 'at the membrane', 'inside'], what: 'where the carrier (or bare cargo) is' },
+      release: { is: 1, what: 'the cargo is free inside the cell; needs reach inside' },
+      nucleus: { is: 1, what: 'the cargo has entered the nucleus; needs release' },
+      joined: { is: 1, what: "the cargo DNA is part of the cell's own chromosome; needs nucleus" },
+      product: { is: 1, what: 'the cell makes protein from it' },
+      alarm: { is: 1, what: 'immune sensors in the cell react to the foreign RNA or carrier' },
+      plant: { is: 1, what: 'the cell is a plant cell with a wall' },
+    },
+    labels: { carrier: 'carrier', cargo: 'cargo', cell: 'cell', nucleus: 'nucleus', chromosome: 'chromosome', joined: 'joined into chromosome', product: 'protein made', alarm: 'immune sensor', wall: 'cell wall' },
   },
 };

@@ -23,6 +23,7 @@ import { writeLinks } from '../src/learn/crosslinks';
 import { dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
 import { foldNext } from '../src/learn/fold';
+import { scenesNext } from '../src/scenes/write';
 import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
 import { auditQuestions, auditRubrics } from '../src/learn/audit';
@@ -54,6 +55,8 @@ const HINT_BATCHES = 3;
 const KEY_BATCHES = 8;
 /** Lectures per module whose repeated steps are merged each run: two modules make 6 a day, ahead of the 3 or 4 the student studies. */
 export const FOLDS_PER_RUN = 3;
+/** Lectures per module given 3D scenes each run. Stops by itself once every unread lecture has them. */
+export const SCENES_PER_RUN = 3;
 /** Requests with no reply (15 minutes each) before the run gives up: one is skipped, several mean something is wrong. */
 const MAX_STUCK = 3;
 
@@ -127,6 +130,19 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       if (f === 'skipped') continue;
       if (!f) { merging.delete(mod); continue; }
       log(`${mod.name} · Lecture ${f.lecture.number}: ${f.merges ? `${f.steps + f.merges} steps on the same ideas merged into ${f.merges}` : 'no steps to merge'}`);
+      await syncOnce(remote, device);
+    }
+    // then a 3D scene for each step that suits one, in its final wording
+    const drawing = new Set(mods), seen = new Set<string>();
+    for (let i = 0; i < SCENES_PER_RUN; i++) for (const mod of drawing) {
+      const s = await unlessDeclined<Awaited<ReturnType<typeof scenesNext>> | 'skipped'>(`3D scenes for ${mod.name}`, () => scenesNext(mod.id, seen), 'skipped').catch((e) => {
+        if (e instanceof AiUnavailableError) throw e; // the usage limit
+        log(`${mod.name}: 3D scenes not made: ${(e as Error).message}`);
+        return 'skipped' as const;
+      });
+      if (s === 'skipped') continue;
+      if (!s) { drawing.delete(mod); continue; }
+      log(`${mod.name} · Lecture ${s.lecture.number}: 3D scenes for ${s.scenes} of ${s.steps} steps`);
       await syncOnce(remote, device);
     }
     for (const mod of mods) {

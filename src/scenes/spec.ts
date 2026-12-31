@@ -64,7 +64,8 @@ export function sceneProblem(scene: unknown, text: string): string | null {
   for (const [k, name] of Object.entries(s.names ?? {})) {
     if (!cat.labels[k]) return `unknown name ${k}`;
     if (typeof name !== 'string' || !name.trim() || name.length > 34) return 'name too long';
-    if (numbersIn(name).some((x) => !text.includes(x))) return `a number in “${name}” isn't in the step`;
+    // “gene 1” and “gene 2” are only names; anything bigger has to come from the step
+    if (numbersIn(name).some((x) => !/^[1-4]$/.test(x) && !text.includes(x))) return `a number in “${name}” isn't in the step`;
   }
   return null;
 }

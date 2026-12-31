@@ -217,7 +217,10 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    A step can have a **3D scene** (`src/scenes/`): the text appears in parts, each part plays a short loop until
    Next or Enter, and the view can be dragged to turn. Scenes are data that pick from checked parts
    (`catalogue.ts`), are matched by the step's exact wording and never add to it; Genetics L4 ships in
-   `src/scenes/ready/`. Polymerase and photolyase are measured structures (PDB 1KLN/1L3S, 1TEZ); other proteins
+   `src/scenes/ready/`. For later lectures the write-ahead computer chooses them (`src/scenes/write.ts`), 3 lectures
+   a module each run, straight after repeated steps are merged and in the order you study. A second, separate request
+   checks each one against the step, and a step nothing suits keeps the picture it had. It asks for nothing once every
+   unread step has been looked at. Polymerase and photolyase are measured structures (PDB 1KLN/1L3S, 1TEZ); other proteins
    are simplified shapes. Without a scene, or without WebGL, the step shows the picture it had before. Review
    every stage on one page with `npm run dev` and `/art/scenes/sheet.html`.
    Where a model diagram from one of the section's questions fits a step (matched on the device by shared words,

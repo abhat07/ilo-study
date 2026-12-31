@@ -7,17 +7,23 @@ import { cell } from './cell';
 import { chart } from './chart';
 import { alleles, chromatin } from './chromatin';
 import { dna } from './dna';
+import { delivery } from './delivery';
+import { embryo } from './embryo';
 import { family } from './family';
 import { gene } from './gene';
+import { genome } from './genome';
 import { lab } from './lab';
+import { mrna } from './mrna';
 import { pcr } from './pcr';
 import { plasmid } from './plasmid';
+import { population } from './population';
+import { tree } from './tree';
 import { type Family, tint, V } from './kit';
 import { polymerase } from './polymerase';
 import { photolyase } from './photolyase';
 import { type Scene, stateAt } from './spec';
 
-const FAMILIES: Record<Scene['f'], (names: Record<string, string>) => Family | Promise<Family>> = { dna, polymerase, photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family };
+const FAMILIES: Record<Scene['f'], (names: Record<string, string>) => Family | Promise<Family>> = { dna, polymerase, photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family, mrna, population, tree, genome, embryo, delivery };
 
 let shared: { R: T.WebGLRenderer; env: T.Texture } | null = null;
 /** One WebGL context for the whole app: a lesson has 70 steps and browsers allow about 16. Throws if there is no WebGL. */

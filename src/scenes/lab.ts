@@ -3,7 +3,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ease, type Family, matte, random, shadow, V, type V3 } from './kit';
 
-const LANES: [number, number][][] = [[[0.15, 1], [0.3, 1], [0.45, 1], [0.62, 1], [0.8, 1]], [[0.36, 1.3]], [[0.22, 1], [0.7, 0.9]], [[0.55, 1.2]]]; // how far down, how bright
+const LANES: [number, number][][] = [[[0.15, 1], [0.3, 1], [0.45, 1], [0.62, 1], [0.8, 1]], [[0.36, 1.3], [0.2, 0.8], [0.58, 0.9], [0.75, 0.7]], [[0.22, 1], [0.7, 0.9], [0.42, 0.8], [0.55, 0.7]], [[0.55, 1.2], [0.3, 0.8], [0.68, 0.8]]]; // how far down, how bright
 export function lab(): Family {
   const G = new T.Group(), gel = new T.Group(), plate = new T.Group(), tube = new T.Group(), sheet = new T.Group(), where = new Map<string, V3>(); G.add(gel, plate, tube, sheet); G.rotation.x = -0.42;
   const box = (g: T.Group, w: number, h: number, d: number, m: T.Material, r = 1) => { const x = shadow(new T.Mesh(new RoundedBoxGeometry(w, h, d, 4, r), m)); g.add(x); return x; }, glass = (c: string, o: number) => matte(c, { transparent: true, opacity: o, depthWrite: false, roughness: 0.2 });
@@ -28,8 +28,8 @@ export function lab(): Family {
       where.clear(); const K = (k: string) => v[`kind.${k}`] > 0.5, lift = ease(v.transfer); gel.visible = K('gel'); plate.visible = K('plate'); tube.visible = K('tube'); sheet.visible = lift > 0.02 && !K('tube'); const sc = 1 - 0.36 * lift; gel.scale.setScalar(sc); plate.scale.setScalar(sc); gel.position.x = plate.position.x = -25 * lift;
       const put = (id: string, p: V3, g: T.Object3D) => where.set(id, g.localToWorld(p.clone())); G.updateMatrixWorld(true);
       if (K('gel')) {
-        const one = v['sizes.one band'], sm = v['sizes.smear'], run = ease(v.run);
-        lanes.forEach((l, k) => l.forEach((b, j) => { const vis = k === 0 || (one > 0.5 ? j === 0 : sm > 0.5 ? k === 1 : true), y = one > 0.5 && k ? 0.45 : b.y; b.m.visible = vis; b.m.position.set(b.x, 24 - 46 * y * run - 1, 0.4); b.m.scale.set(1, b.s, 1); })); smear.visible = sm > 0.5; smear.scale.y = Math.max(0.05, run); smear.position.y = 24 - 23 * run; (smear.material as T.ShaderMaterial).uniforms.a.value = sm;
+        const one = v['sizes.one band'], many = v['sizes.many bands'] > 0.5, no = v['sizes.no band'] > 0.5, sm = v['sizes.smear'], run = ease(v.run);
+        lanes.forEach((l, k) => l.forEach((b, j) => { const vis = k === 0 || (no ? false : one > 0.5 ? j === 0 : sm > 0.5 ? k === 1 && j === 0 : many || j < [9, 1, 2, 1][k]), y = one > 0.5 && k ? 0.45 : b.y; b.m.visible = vis; b.m.position.set(b.x, 24 - 46 * y * run - 1, 0.4); b.m.scale.set(1, b.s, 1); })); smear.visible = sm > 0.5; smear.scale.y = Math.max(0.05, run); smear.position.y = 24 - 23 * run; (smear.material as T.ShaderMaterial).uniforms.a.value = sm;
         put('wells', V(7.5, 25, 1), gel); if (run > 0.5) { put('small', V(-22.5, -14, 1), gel); put('large', V(-22.5, 16, 1), gel); put('ladder', V(-22.5, 3, 1), gel); }
       }
       if (K('plate')) {
