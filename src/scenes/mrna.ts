@@ -10,7 +10,7 @@ export function mrna(names: Record<string, string>): Family {
   const ribo = [...Array(4).keys()].map((k) => { const g = add(new T.Group()), big = protein('large subunit', '#6f96c2', 7.4), sm = protein('small subunit', '#a9c1dc', 5.4); big.position.y = 6; sm.position.y = -4; sm.scale.y = 0.75; const chain = [...Array(9).keys()].map(() => { const m = shadow(new T.Mesh(new T.SphereGeometry(1.5, 20, 14), matte('#e0b03c'))); g.add(m); return m; }); g.add(big, sm); return { g, chain, k }; }), small = add(protein('small subunit', '#a9c1dc', 6));
   const P = [add(protein(names.p1 ?? 'p1', '#4fa088', 6.6)), add(protein(names.p2 ?? 'p2', '#8b77cf', 6.6))], snip = add(protein('nuclease', '#d9632f', 5.4)), rnd = random('dust'), dust = [...Array(18).keys()].map(() => { const m = ball(1, utr); m.userData = { u: rnd(), x: rnd() * 2 - 1, y: rnd() * 2 - 1 }; return m; });
   return {
-    G, fit: [62, 34], bad: (id) => id === 'cut' || id === 'stop', anchor: (id) => where.get(id) ?? null,
+    G, fit: [62, 39], bad: (id) => id === 'cut' || id === 'stop', anchor: (id) => where.get(id) ?? null,
     draw(v, t) {
       where.clear(); const L = ease(v.loop), at = (u: number): V3 => { const line = V(-52 + 104 * u, 3.2 * Math.sin(u * 9 + t * 0.7), 2 * Math.cos(u * 7 + t * 0.5)), a = Math.PI * (0.56 + 1.88 * u), ring = V(27 * Math.cos(a), 1 + 22 * Math.sin(a), 0); return line.lerp(ring, L); };
       const e5 = v["eat.from 5' end"], e3 = v["eat.from 3' end"], cut = ease(v['eat.cut']), lo = 0.62 * e5, end = TAIL + (1 - TAIL) * v.tail, hi = Math.min(end, 1 - 0.62 * e3), hp = ease(v.hairpin);
