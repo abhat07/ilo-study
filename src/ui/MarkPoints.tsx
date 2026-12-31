@@ -1,5 +1,5 @@
 import type { MarkPoint } from '../types';
-import { creditOf } from '../engine/marking';
+import { creditOf, noCode } from '../engine/marking';
 import { Icon } from './Icon';
 
 /** Split paired **text** into safe text and underlined nodes. Unmatched markers are stripped. */
@@ -19,13 +19,13 @@ export function markLineParts(value: string): ({ text: string } | { fix: string 
 export function MarkPoints({ points }: { points: MarkPoint[] }) {
   return <ul class="mark-points">{points.map((p, i) => {
     const credit = creditOf(p), label = credit === 'full' ? 'Right' : credit === 'half' ? 'Half right' : 'Missed';
-    const line = p.line ?? p.point;
+    const line = noCode(p.line ?? p.point), note = noCode(p.note ?? ''); // marks saved before the marker's text was cleaned
     return <li class={credit === 'full' ? 'ok' : credit === 'half' ? 'half' : 'miss'} key={i}>
       <span class="mark-point-main"><span class="mark-point-icon" role="img" aria-label={label}><Icon name={credit === 'full' ? 'check' : credit === 'half' ? 'half' : 'close'} size={15} /></span>
         <span class="mark-point-line">{markLineParts(line).map((part, j) => 'fix' in part ? <span class="fix" key={j}>{part.fix}</span> : <span key={j}>{part.text}</span>)}</span>
         <span class="mark-point-credit">{credit === 'full' ? '1' : credit === 'half' ? '½' : '0'}</span>
       </span>
-      {p.note && <span class="mark-point-note">({p.note})</span>}
+      {note && <span class="mark-point-note">({note})</span>}
     </li>;
   })}</ul>;
 }

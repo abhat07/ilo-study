@@ -160,6 +160,10 @@ describe('mark point line parsing', () => {
 });
 
 describe('markFrom', () => {
+  it("cuts a stray code call off the marker's text and leaves ordinary writing alone", () => {
+    const [bad, ok] = [{ ...point('full'), note: "Say no product forms without liver extract.'.replace('','')" }, { ...point('full'), note: "The strain's His- (e.g. TA98) reverts; join(s) at 5' ends." }];
+    expect(markFrom(out([bad, ok])).points!.map((p) => p.note)).toEqual(['Say no product forms without liver extract.', ok.note]);
+  });
   it('ignores unasked points, sums half credit and limits first gaps to full marks on 3+ points', () => {
     const m = markFrom(out([point('full'), point('half'), point('none', false)]));
     expect(m).toMatchObject({ marks: { got: 1.5, of: 2 }, points: [{ credit: 'full' }, { credit: 'half' }] });

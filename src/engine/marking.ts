@@ -106,10 +106,13 @@ export const wholeReply = (points: MarkOut['points'], expected: number) =>
   points.length >= Math.max(1, expected) && clean(points);
 /** No stray tags in anything the student reads (the reasoning isn't shown, and may quote the prompt). */
 export const clean = (out: unknown) => !/<\/?[a-z_]+>/i.test(JSON.stringify(out, (k, v) => (k === 'reasoning' ? undefined : v)));
+/** Cuts a stray code call the marker sometimes tacks on to a sentence ("…liver extract.'.replace('','')"); the words around it are fine. */
+export const noCode = (s: string) => s.replace(/['"`]?\.(?:replace(?:All)?|trim|strip|join|split|format|concat|slice|substring|toString|to(?:Lower|Upper)Case)\([^()]*\)/g, '');
+const tidy = <T>(out: T): T => JSON.parse(JSON.stringify(out), (_, v) => (typeof v === 'string' ? noCode(v) : v));
 export async function askWhole<T>(ask: () => Promise<T>, whole: (out: T) => boolean): Promise<T> {
   for (let i = 0; i < 2; i++) {
     const out = await ask();
-    if (whole(out)) return out;
+    if (whole(out)) return tidy(out);
   }
   throw new Error("The marker's reply was incomplete. Try again.");
 }
@@ -146,7 +149,8 @@ function tally(points: MarkPoint[], firstPct = 0): Pick<MarkDetail, 'score' | 'm
 }
 
 /** The marker's reply as a mark. Only points the question asks for count or are shown; the app does the adding up. */
-export function markFrom(out: MarkOut): MarkDetail {
+export function markFrom(raw: MarkOut): MarkDetail {
+  const out = tidy(raw); // replies still streaming in, or saved before this check, haven't been through askWhole
   const asked = out.points.filter((p) => p.asked);
   const points: MarkPoint[] = (asked.length ? asked : out.points).map(({ point, reasoning, credit, line, note }) => ({
     point, reasoning, credit, awarded: credit === 'full', line: line.trim() || point, ...(credit !== 'none' && note.trim() ? { note: note.trim() } : {}),
@@ -244,7 +248,7 @@ export async function reviewAnswer(it: Item, studentAnswer: string, correct: str
   const key = `explain:${it.id}:${(await sha256(studentAnswer.trim().toLowerCase())).slice(0, 12)}`;
   const cached = await kvGet<ReviewOut | null>(key, null);
   if (cached && 'acceptable' in cached) return cached;
-  const out = await callJSON<ReviewOut>({
+  const out = tidy(await callJSON<ReviewOut>({
     purpose: 'feedback',
     tier: 'BULK',
     system: REVIEW_SYSTEM,
@@ -253,7 +257,7 @@ export async function reviewAnswer(it: Item, studentAnswer: string, correct: str
     maxTokens: 3000,
     expectedOutputTokens: 350,
     effort: 'low',
-  });
+  }));
   if (it.type !== 'cloze' || !studentAnswer.trim()) out.acceptable = false;
   await kvSet(key, out);
   return out;
