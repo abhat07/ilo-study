@@ -160,10 +160,10 @@ export function QuestionCard(props: {
     sent.current = true;
     submit(conf, skipped).catch((e) => { sent.current = false; throw e; });
   };
-  // Submit and "I guessed" take two presses, so a stray Enter sends nothing. Changing the answer, or the other button, starts again.
-  const [armed, setArmed] = useState<Confidence | null>(null);
-  useLayoutEffect(() => setArmed(null), [choice, picks, text, order, addOn]);
-  const press = (conf: Confidence) => (armed === conf ? send(conf) : setArmed(conf));
+  // A written answer takes two presses, so a stray Enter sends nothing. Changing the answer starts again.
+  const [armed, setArmed] = useState(false);
+  useLayoutEffect(() => setArmed(false), [text, addOn]);
+  const press = (conf: Confidence) => (armed || item.type !== 'short' ? send(conf) : setArmed(true));
   // what is still on its way after the mark is shown: the rest of the reply, or a stronger marker's check
   const [pending, setPending] = useState<'' | 'rest' | 'check'>('');
   const [checkedFrom, setCheckedFrom] = useState<MarkDetail | null>(null);
@@ -221,7 +221,7 @@ export function QuestionCard(props: {
     }
   };
 
-  // Keyboard: Enter twice submits, Shift+Enter twice submits as a guess (in a written answer it's a new line). A–D or 1–4 pick a
+  // Keyboard: Enter submits (twice in a written answer), Shift+Enter submits as a guess (in a written answer it's a new line). A–D or 1–4 pick a
   // multiple-choice option. After the feedback, Enter goes on to the next question.
   const shownFeedbackAt = useRef(0);
   useEffect(() => {
@@ -307,10 +307,10 @@ export function QuestionCard(props: {
             {item.type === 'number' && <NumberInput value={text} onChange={setText} />}
             {hintOpen && item.hint && <div class="q-guide" role="status">Hint: {item.hint}</div>}
             <div class="answer-actions">
-              <button class="btn primary big" disabled={responseString() === null} onClick={() => press(3)}>{armed === 3 ? 'Press again to submit' : 'Submit'}</button>
-              {item.type !== 'short' && <button class="btn big" disabled={responseString() === null} title="Submits your answer. If it's right, it comes back sooner." onClick={() => press(2)}>{armed === 2 ? 'Press again to submit' : 'I guessed'}</button>}
+              <button class="btn primary big" disabled={responseString() === null} onClick={() => press(3)}>{armed ? 'Press again to submit' : 'Submit'}</button>
+              {item.type !== 'short' && <button class="btn big" disabled={responseString() === null} title="Submits your answer. If it's right, it comes back sooner." onClick={() => send(2)}>I guessed</button>}
             </div>
-            <div class="small muted answer-keys"><kbd>Enter</kbd> twice to submit · <kbd>Shift</kbd>+<kbd>Enter</kbd> {item.type === 'short' ? 'for a new line' : 'twice if you guessed'}{item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</div>
+            <div class="small muted answer-keys"><kbd>Enter</kbd> {item.type === 'short' ? 'twice ' : ''}to submit · <kbd>Shift</kbd>+<kbd>Enter</kbd> {item.type === 'short' ? 'for a new line' : 'if you guessed'}{item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</div>
             <div class="row" style={{ marginTop: '6px' }}>
               {!addOn && <button class="btn ghost sm" onClick={() => send(1, true)}>I don't know — show me</button>}
               {!!item.hint && !hintOpen && <button class="btn ghost sm" title="Counts as half evidence, and the question comes back a little sooner." onClick={() => { setHintOpen(true); hintedRef.current = true; }}>Hint</button>}

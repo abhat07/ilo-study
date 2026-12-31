@@ -596,10 +596,10 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   same but brings a right answer back sooner (the interval "Unsure" used to give; Submit counts as "Fairly sure"). A wrong
   answer comes back soon either way, and guessing never costs XP. Until 30 December 2026 four confidence buttons did this;
   those ratings stay on old answers and still set their part of the schedule and XP. Newer answers are saved with `unrated`.
-  Both buttons take **two presses**, so a stray Enter sends nothing: the first changes the button to "Press again to submit",
-  and changing your answer starts again. Holding Enter down counts as one press.
-* **Keyboard, start to finish:** type your answer (or pick an option with A–D / 1–4), then press **Enter** twice to submit or
-  **Shift+Enter** twice if you guessed. In a written answer Shift+Enter is a new line. Enter moves on after the feedback and
+  A written answer takes **two presses**, so a stray Enter sends nothing: the first changes the button to "Press again to
+  submit", and changing your answer starts again. Holding Enter down counts as one press. Every other type takes one press.
+* **Keyboard, start to finish:** type your answer (or pick an option with A–D / 1–4), then press **Enter** to submit or
+  **Shift+Enter** if you guessed. In a written answer, press Enter twice; Shift+Enter is a new line. Enter moves on after the feedback and
   from a lesson step.
 
 ### MCQ practice (`src/ui/Practice.tsx`, `src/engine/daily.ts`, `#/mcq`)
