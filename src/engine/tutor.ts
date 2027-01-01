@@ -57,7 +57,7 @@ export async function askTutor(args: {
       message: args.message.slice(0, 600),
     }),
     schema: TUTOR_SCHEMA,
-    maxTokens: 3000,
+    maxTokens: 6000,
     expectedOutputTokens: 400,
     effort: 'low',
   });

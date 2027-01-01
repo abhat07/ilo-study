@@ -2,7 +2,7 @@
 
 A study app for one Imperial Biological Sciences student, used in a Mac browser only. It turns their lecture slides, transcripts and ILOs into retrieval practice scheduled with FSRS. The goal is exams on the 12th and 14th (20 MCQ + 2 essays with weighted subparts), and keeping them studying on low-motivation days. Stack: Vite + TypeScript + Preact, IndexedDB (`idb`), `ts-fsrs`. All data is on the device; sync goes to a private GitHub repo. AI calls cost real money.
 
-Read this file, then go straight to the files below. Read `README.md` (66 KB) only for the section about a feature's behaviour (`grep -n '^## ' README.md`), never whole.
+Read this file, then go straight to the files below. Read `README.md` (about 100 KB) only for the section about a feature's behaviour (`grep -n '^## ' README.md`), never whole.
 
 ## Commands
 
@@ -24,6 +24,7 @@ npm run dev                                             # local app; demo mode v
 - `src/learn/`: lessons. `core.ts`/`points.ts`/`sections.ts` content, `progress.ts` time estimates, `writeAhead.ts`/`writer.ts` lesson writing, `briefing.ts`, `map.ts`, `predict.ts`
 - `src/plan/`: exam plan, daily target and review forecast (`target.ts`)
 - `src/papers/`: past papers (parse, store, guide)
+- `src/scenes/`: animated 3D diagrams for lesson steps (`catalogue.ts` parts, `write.ts` prompts)
 - `src/ingest/`: PDF/PPTX/VTT → passages, OCR, ILO detection, `pipeline.ts`
 - `src/sync/`: GitHub sync, `merge.ts` conflict merge
 - `src/valley/`: the 3D valley, hidden since 30 Dec 2026 (`VALLEY_SHOWN` in `shown.ts`; gate anything valley on it) (`state.ts` rewards, `scene.ts` opens the 3D world, `seasons.ts`); models and Blender scripts in `art/valley/`; UI in `ui/Valley*.tsx`

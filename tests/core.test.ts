@@ -300,6 +300,10 @@ describe('pricing', () => {
     expect(costGBP('claude-haiku-5-5', u)).toBeLessThan(costGBP('claude-opus-5-5', u) / 30);
   });
   it('treats unknown models as expensive', () => {
+    // Haiku: five times the rate once the whole prompt, cached part included, passes 100,000 tokens
+    const haiku = (input: number, cached: number) => costGBP('claude-haiku-5-5', { input_tokens: input, output_tokens: 1000, cache_read_input_tokens: cached });
+    expect(haiku(20_000, 80_000)).toBeCloseTo((0.002 + 0.0005 + 0.0008) * 0.8, 8);
+    expect(haiku(20_000, 80_001) / haiku(20_000, 80_000)).toBeCloseTo(5, 3);
     expect(costGBP('mystery', { input_tokens: 1e6, output_tokens: 0 })).toBeGreaterThanOrEqual(8);
   });
 });
@@ -378,11 +382,12 @@ describe('help chat hints', () => {
     expect(estimateMastery(hinted, new Map()).value).toBeLessThan(estimateMastery(clean, new Map()).value);
   });
   it('the prompt tells the helper not to reveal answers before the student has answered', async () => {
-    const { tutorUser, TUTOR_SYSTEM } = await import('../src/ai/prompts');
+    const { tutorUser, TUTOR_SYSTEM, VISUAL_RULES } = await import('../src/ai/prompts');
     const before = tutorUser({ ilo: 'x', passage: 'p', where: 'w', question: 'q', options: [], answered: false, studentAnswer: '', correctAnswer: 'SECRET', history: [], message: 'what is it?' });
     expect(before).not.toContain('SECRET');
     expect(before).toContain('NOT answered');
     expect(TUTOR_SYSTEM).toMatch(/never state/i);
+    expect(TUTOR_SYSTEM).toContain(VISUAL_RULES);
   });
 });
 

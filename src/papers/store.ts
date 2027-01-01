@@ -165,5 +165,7 @@ export async function examinedTags(moduleId: string): Promise<Map<string, number
 
 /** The module's exam style guide, from all its papers (style only, so mock papers can be used too). */
 export async function styleGuide(moduleId: string): Promise<string> {
-  return (await papersFor(moduleId)).filter((p) => p.guide).map((p) => p.guide!.trim()).join('\n\n');
+  const guide = (await papersFor(moduleId)).filter((p) => p.guide).map((p) => p.guide!.trim()).join('\n\n');
+  // guides saved before this line was added may say diagrams earn marks
+  return guide && `${guide}\n\nThe student only types answers: ignore anything above about drawing or including diagrams.`;
 }

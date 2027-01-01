@@ -24,8 +24,8 @@ export const GUIDE_SYSTEM = `You analyse a university past exam paper (second-ye
 
 1. style_guide: a guide for writing practice questions in the same STYLE, so a student is ready for how this module examines. The content of future papers may be completely different, so describe HOW knowledge is assessed, never WHAT was assessed:
 - the multiple-choice format (select-all-that-apply wording, number of options, negative marking, how often they use data, figures, calculations or "rank/order" questions, how distractors are built);
-- the essay format (how questions are split into weighted parts, command words such as describe / discuss / explain / evaluate, scenario-based questions, data or calculations inside essays, drawing graphs or diagrams);
-- what the mark schemes reward for top marks (e.g. experimental evidence, worked equations with explanation, named examples, quantitative detail, synthesis across lectures or modules, diagrams) and what limits marks.
+- the essay format (how questions are split into weighted parts, command words such as describe / discuss / explain / evaluate, scenario-based questions, data or calculations inside essays);
+- what the mark schemes reward for top marks (e.g. experimental evidence, worked equations with explanation, named examples, quantitative detail, synthesis across lectures or modules) and what limits marks. Leave out anything about drawing: the student only types answers.
 Rules: bullet points, at most 220 words, UK English. NEVER name any topic, organism, gene, molecule, experiment, person, number or example from this paper, even as an illustration.
 
 2. questions: for every question, which of the module's ILOs it examines (ilo_ids, possibly several; [] if none fit). ref is "Q1", "Q2"… for multiple choice in order, and "E1", "E2"… for essays in order.`;

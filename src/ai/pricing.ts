@@ -30,6 +30,9 @@ const PRICES: Record<string, Price> = {
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'claude-sonnet-5': { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
 };
+/** Haiku 5.5 costs five times as much, input and output, when the whole prompt is over 100,000 tokens. */
+const longPrompt = (model: string, u: UsageLike) =>
+  model === 'claude-haiku-5-5' && u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) > 100_000 ? 5 : 1;
 const MOST_EXPENSIVE: Price = { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 };
 
 /**
@@ -53,7 +56,7 @@ export function costGBP(model: string, u: UsageLike): number {
       (u.cache_read_input_tokens ?? 0) * p.cacheRead +
       (u.cache_creation_input_tokens ?? 0) * p.cacheWrite) /
     1_000_000;
-  return usd * USD_TO_GBP;
+  return usd * longPrompt(model, u) * USD_TO_GBP;
 }
 
 /** Rough pre-call estimate: ~4 characters per token for input, typical output for the purpose. */

@@ -202,7 +202,7 @@ export async function remarkShortAI(it: Item, response: string, reason: string, 
     system: disputeSystem(false),
     user: `${question}\n\nFIRST MARK (points the question doesn't ask for are already left out):\n${decided(before)}\n\nTHE STUDENT'S REASON:\n<reason>\n${reason.slice(0, 500)}\n</reason>`,
     schema: DISPUTE_SCHEMA,
-    maxTokens: 3000,
+    maxTokens: 6000,
     expectedOutputTokens: 500,
     effort: 'low',
   }), clean);
@@ -262,7 +262,7 @@ export async function reviewAnswer(it: Item, studentAnswer: string, correct: str
     system: REVIEW_SYSTEM,
     user: reviewUser(TYPE_NAME[it.type], questionText(it), correct, studentAnswer, await passageFor(it), await iloText(it)),
     schema: REVIEW_SCHEMA,
-    maxTokens: 3000,
+    maxTokens: 6000,
     expectedOutputTokens: 350,
     effort: 'low',
   }));

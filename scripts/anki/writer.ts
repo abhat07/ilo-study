@@ -21,7 +21,7 @@ Bad: "What is the evidence that slippage causes indels in lacI?" (three facts: m
 
 Never drop a qualifier that makes a fact true: say Type II restriction enzymes USUALLY recognise palindromes, LTR retrotransposons have long terminal repeats (not all Class I elements), ddNTPs lack the 3′ hydroxyl.
 
-Facts often got wrong: a slippage loop on the new strand means insertion, on the template deletion. 8-oxo-dG pairs with A and gives a G:C to T:A transversion. Use synthetase, not synthase. 0.1 ng of human DNA is not enough for 10,000 copies.`;
+Facts often got wrong, for lectures that cover them: a slippage loop on the new strand means insertion, on the template deletion. 8-oxo-dG pairs with A and gives a G:C to T:A transversion. Write enzyme names exactly as the passage gives them (synthetase and synthase are different). 0.1 ng of human DNA is not enough for 10,000 copies.`;
 
 const strings = { type: 'array', items: { type: 'string' } };
 const CARD = {
