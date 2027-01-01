@@ -7,7 +7,6 @@
   },
   "stages": [
    {
-    "to": 0,
     "set": {
      "reads": "long"
     },
@@ -17,7 +16,6 @@
     ]
    },
    {
-    "to": 1,
     "set": {
      "reads": "short",
      "gap": 1
@@ -36,7 +34,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "reads": "long"
     },
@@ -46,7 +43,6 @@
     ]
    },
    {
-    "to": 3,
     "set": {
      "reads": "short",
      "gap": 1
@@ -67,7 +63,6 @@
   },
   "stages": [
    {
-    "to": 4,
     "set": {
      "p1": "tail"
     },
@@ -77,7 +72,6 @@
     ]
    },
    {
-    "to": 5,
     "set": {
      "cdna": 1
     },
@@ -100,7 +94,6 @@
   },
   "stages": [
    {
-    "to": 0,
     "set": {},
     "show": [
      "wells",
@@ -108,7 +101,6 @@
     ]
    },
    {
-    "to": 1,
     "set": {
      "sizes": "two bands",
      "run": 1
@@ -119,7 +111,6 @@
     ]
    },
    {
-    "to": 2,
     "set": {
      "sizes": "two bands over a smear"
     },
@@ -140,7 +131,6 @@
   },
   "stages": [
    {
-    "to": 0,
     "set": {
      "open": 1
     },
@@ -149,7 +139,6 @@
     ]
    },
    {
-    "to": 1,
     "set": {
      "phosphate": 1
     },
@@ -170,7 +159,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "reading": "messy start"
     },
@@ -192,7 +180,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "reading": "overlapping"
     },
@@ -201,14 +188,12 @@
     ]
    },
    {
-    "to": 3,
     "set": {},
     "show": [
      "peak"
     ]
    },
    {
-    "to": 5,
     "set": {},
     "show": [
      "peak"
@@ -227,7 +212,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "reading": "small second peak"
     },
@@ -248,7 +232,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "kind": "trace",
      "grow": 1
@@ -256,14 +239,12 @@
     "show": []
    },
    {
-    "to": 4,
     "set": {},
     "show": [
      "peak"
     ]
    },
    {
-    "to": 6,
     "set": {},
     "show": [
      "peak"
@@ -282,7 +263,6 @@
   },
   "stages": [
    {
-    "to": 2,
     "set": {
      "twogenes": 1
     },
@@ -291,7 +271,6 @@
     ]
    },
    {
-    "to": 4,
     "set": {
      "twogenes": 0,
      "steps": 0
@@ -314,14 +293,12 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {},
     "show": [
      "x"
     ]
    },
    {
-    "to": 3,
     "set": {
      "shift": 0.8
     },
@@ -342,7 +319,6 @@
   },
   "stages": [
    {
-    "to": 2,
     "set": {
      "copies": 1
     },
@@ -351,7 +327,6 @@
     ]
    },
    {
-    "to": 3,
     "set": {
      "copies": 3,
      "differ": 1
@@ -362,7 +337,6 @@
     ]
    },
    {
-    "to": 5,
     "set": {
      "repeats": 1
     },
@@ -384,7 +358,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "grow": 1
     },
@@ -394,7 +367,6 @@
     ]
    },
    {
-    "to": 2,
     "set": {
      "grow": 1
     },
@@ -416,7 +388,6 @@
   },
   "stages": [
    {
-    "to": 0,
     "set": {
      "grow": 1
     },
@@ -426,7 +397,6 @@
     ]
    },
    {
-    "to": 1,
     "set": {},
     "show": [
      "peak",
@@ -449,7 +419,6 @@
   },
   "stages": [
    {
-    "to": 0,
     "set": {
      "grow": 1
     },
@@ -459,7 +428,6 @@
     ]
    },
    {
-    "to": 1,
     "set": {},
     "show": [
      "peak",
@@ -477,7 +445,6 @@
   },
   "stages": [
    {
-    "to": 0,
     "set": {
      "copies": 4,
      "differ": 1
@@ -499,7 +466,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "fates": 1
     },
@@ -508,7 +474,6 @@
     ]
    },
    {
-    "to": 2,
     "set": {
      "death": 1
     },
@@ -526,7 +491,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {},
     "show": [
      "utr3",
@@ -534,7 +498,6 @@
     ]
    },
    {
-    "to": 5,
     "set": {},
     "show": [
      "utr3",
@@ -542,7 +505,6 @@
     ]
    },
    {
-    "to": 7,
     "set": {},
     "show": [
      "utr3"
@@ -561,7 +523,6 @@
   },
   "stages": [
    {
-    "to": 4,
     "set": {
      "sizes": "two bands"
     },
@@ -571,7 +532,6 @@
     ]
    },
    {
-    "to": 5,
     "set": {
      "run": 1
     },
@@ -581,7 +541,6 @@
     ]
    },
    {
-    "to": 7,
     "set": {},
     "show": [
      "small",
@@ -600,7 +559,6 @@
   },
   "stages": [
    {
-    "to": 0,
     "set": {
      "small": "full match"
     },
@@ -609,7 +567,6 @@
     ]
    },
    {
-    "to": 3,
     "set": {
      "p1": "3' UTR",
      "eat": "cut in 3' UTR"
@@ -629,7 +586,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "p1": "3' UTR"
     },
@@ -639,7 +595,6 @@
     ]
    },
    {
-    "to": 3,
     "set": {
      "ribosomes": 2
     },
@@ -649,7 +604,6 @@
     ]
    },
    {
-    "to": 5,
     "set": {
      "p1": "off",
      "eat": "cut in 3' UTR",
@@ -671,7 +625,6 @@
   },
   "stages": [
    {
-    "to": 0,
     "set": {
      "grow": 1,
      "spread": 0.4
@@ -681,7 +634,6 @@
     ]
    },
    {
-    "to": 1,
     "set": {
      "spread": 0.7
     },
@@ -700,7 +652,6 @@
   },
   "stages": [
    {
-    "to": 1,
     "set": {
      "gradient": 1,
      "fates": 1
@@ -710,7 +661,6 @@
     ]
    },
    {
-    "to": 3,
     "set": {
      "gradient": 0,
      "fates": 0,

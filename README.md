@@ -215,16 +215,19 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    denaturation → annealing → extension → why it repeats). Each step has a short name, 1–3 sentences written only
    from that lecture's passages, and a verbatim quote checked on the device (steps that fail the check are
    dropped). Admin and anecdotes are left out. Step text and its growing diagram stay visible together.
-   A step can have a **3D scene** (`src/scenes/`): the text appears in parts, each part plays a short loop until
-   Next or Enter, and the view can be dragged to turn. A step over 45 words shows only the current part and the one before. Scenes are data that pick from checked parts
-   (`catalogue.ts`), are matched by the step's exact wording and never add to it; Genetics L4 ships in
-   `src/scenes/ready/`. For later lectures the write-ahead computer chooses them (`src/scenes/write.ts`), 3 lectures
-   a module each run, straight after repeated steps are merged and in the order you study. A second, separate request
-   checks each one against the step, and a step nothing suits keeps the picture it had. It asks for nothing once every
-   unread step has been looked at. When new parts are added, `CATALOGUE_V` in `catalogue.ts` goes up by one, and the
-   steps nothing suited before are looked at again on the next run; scenes already chosen are kept. Polymerase and photolyase are measured structures (PDB 1KLN/1L3S, 1TEZ); other proteins
-   are simplified shapes. Without a scene, or without WebGL, the step shows the picture it had before. Review
-   every stage on one page with `npm run dev` and `/art/scenes/sheet.html`.
+   A step shows all its text at once, a sentence to a line. Beside it there may be a **diagram** (`src/scenes/`): a still
+   picture, or one animation of a process. Nothing moves until you press Play; it runs once and stops, with a caption
+   saying what is happening and a slider to go back and forth. Each process has one animation in a lecture, and many steps
+   have no diagram. DNA, proofreading and bar charts are flat drawings (`flat.ts`), because lifelike enzymes hid the part
+   that mattered. Other families are 3D; only those whose shape matters can be turned (`turn` in `catalogue.ts`). Bars are
+   to scale and always still; other graphs move only when something changes them (`tidy` in `spec.ts`).
+   Genetics L4 and L5 and AMB L5 were chosen by hand (`src/scenes/ready/`, with corrections in `fixes.json`). For other
+   lectures the write-ahead computer chooses (`write.ts`), 3 lectures a module each run. Free checks (sound states, captions,
+   bars that match the step's numbers) come first, then a second look that turns down anything false, unclear with the
+   text covered, needless or repeated. Scenes from before these rules (no `r: 3`) are replaced on the next runs and shown in the new
+   player until then. Raise `CATALOGUE_V` by one when adding a family, so steps nothing suited are looked at again; raise
+   `RULES` when the rules change, so every chosen scene is. Photolyase is a measured structure (PDB 1TEZ). Without a scene, the
+   step shows the picture it had before. Review every stage on one page with `npm run dev` and `/art/scenes/sheet.html`.
    Where a model diagram from one of the section's questions fits a step (matched on the device by shared words,
    `stepDrawings` in `src/learn/buildUp.ts`), it takes that place and **Whole section** opens the growing one. Simpler
    wording, source material, step chat and earlier steps are behind short disclosures. Text and diagram sit side by

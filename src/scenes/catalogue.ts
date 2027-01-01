@@ -5,13 +5,18 @@ export interface Key {
   from?: string | number;
   what: string;
 }
-export interface FamilyInfo { use: string; keys: Record<string, Key>; labels: Record<string, string> }
+export interface FamilyInfo {
+  /** its 3D shape is worth turning by hand: proteins on DNA, chromatin, membranes */
+  turn?: true;
+  /** a result or a layout, not a process: always a still picture */
+  still?: true;
+  use: string; keys: Record<string, Key>; labels: Record<string, string> }
 export type FamilyId = 'dna' | 'polymerase' | 'photolyase' | 'gene' | 'chart' | 'cell' | 'chromatin' | 'alleles' | 'plasmid' | 'pcr' | 'lab' | 'family' | 'mrna' | 'population' | 'tree' | 'genome' | 'embryo' | 'delivery' | 'tissue' | 'construct' | 'splice' | 'cas9' | 'ribosome' | 'capture' | 'develop' | 'crop' | 'blood' | 'membrane';
 /** Raise this when a family or state is added: steps that nothing suited before are then looked at again. */
-export const CATALOGUE_V = 2;
+export const CATALOGUE_V = 3;
 
 const PLACE = ['off', 'middle', 'left', 'right', 'left end', 'right end', 'above'];
-const slot = (i: number): Key => ({ is: PLACE, what: `protein ${i} (give its name in names.p${i}): where it sits on the DNA; "off" is away from it; "above" is waiting beside it` });
+const slot = (i: number): Key => ({ is: PLACE, what: `protein ${i} (give its name in names.p${i}): where it sits on the DNA (once the DNA is broken, the left and right ends are the broken ends); "off" is away from it; "above" is waiting beside it` });
 
 export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
   dna: {
@@ -35,23 +40,24 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       rna: { is: 1, what: 'an RNA being copied from the top strand (so damage in the top strand blocks it); needs open' },
       copied: { is: 1, from: 1, what: 'how much of the bottom strand exists: during replication it is copied from the top strand, from right to left; 0.45 is stopped at the damage. Name the bottom "new strand"' },
       light: { is: ['none', 'uv', 'blue'], what: 'a light ray hits the middle' },
-      p1: slot(1), p2: slot(2), p3: slot(3), p4: slot(4),
+      p1: slot(1), p2: slot(2), p3: slot(3), p4: slot(4), p5: slot(5),
     },
-    labels: { lesion: 'damage', lost: 'base lost', top: 'damaged strand', bottom: 'intact strand', nick: 'cut', gap: 'gap', fill: 'new DNA', ends: 'broken ends', overhang: "3' overhang", phosphate: 'phosphate', methyl: 'methyl group', coat: 'coating protein', sister: 'sister chromatid', loop: 'D-loop', copy: 'new DNA', rna: 'RNA', light: 'light', p1: 'protein', p2: 'protein', p3: 'protein', p4: 'protein' },
+    labels: { lesion: 'damage', lost: 'base lost', top: 'damaged strand', bottom: 'intact strand', nick: 'cut', gap: 'gap', fill: 'new DNA', ends: 'broken ends', overhang: "3' overhang", phosphate: 'phosphate', methyl: 'methyl group', coat: 'coating protein', sister: 'sister chromatid', loop: 'D-loop', copy: 'new DNA', rna: 'RNA', light: 'light', p1: 'protein', p2: 'protein', p3: 'protein', p4: 'protein', p5: 'protein' },
   },
   polymerase: {
-    use: 'DNA polymerase I (measured structure) copying a template and proofreading a wrong base.',
+    use: 'DNA polymerase copying a template and proofreading a wrong base.',
     keys: {
       added: { is: 5, what: 'correct nucleotides added so far (whole numbers)' },
       wrong: { is: 1, what: 'a wrong base (C opposite A) has been added as the third nucleotide; needs added 2' },
       back: { is: 1, what: 'the strand end moves up into the proofreading part' },
       cut: { is: 1, what: 'the wrong base is cut off; needs back' },
       arrow: { is: ['none', 'builds', 'removes'], what: 'an arrow along the strand in the direction of building or of proofreading' },
-      close: { is: 1, what: 'the view moves in on the newest base pair and the enzyme fades' },
+      close: { is: 1, what: 'no longer used: leave it out' },
     },
-    labels: { pol: 'polymerase part', exo: 'proofreading part', new: 'new strand', template: 'template strand', wrong: "C can't pair with A", out: 'wrong base cut off', right: 'T pairs with A', builds: "builds 5' to 3'", removes: "removes 3' to 5'" },
+    labels: { pol: 'polymerase part', exo: 'proofreading site', new: 'new strand', template: 'template strand', wrong: "C can't pair with A", out: 'wrong base cut off', right: 'T pairs with A', builds: "builds 5' to 3'", removes: "removes 3' to 5'" },
   },
   photolyase: {
+    turn: true,
     use: 'UV light joining two thymines, the helix bending, and CPD photolyase (measured structure) splitting them with blue light.',
     keys: {
       light: { is: ['none', 'uv', 'blue'], what: 'which light hits the thymines' },
@@ -83,7 +89,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       spread: { is: 1, what: 'how wide the bell is' }, shift: { is: 1, what: 'how far the bell has moved to the right' },
       steps: { is: 1, what: 'the bell is made of separate classes (1) or smooth (0)' }, twogenes: { is: 1, what: 'bell: exactly the five classes two additive genes give, in proportions 1:4:6:4:1; shift 0.8 then makes the allele frequency 0.9' }, tail: { is: 1, what: 'the far right of the bell is marked (above a threshold)' },
     },
-    labels: { a: 'first', b: 'second', c: 'third', d: 'fourth', x: 'across', y: 'up', top: 'most common', tail: 'above the threshold', line1: 'line 1', line2: 'line 2', peak: 'peak', threshold: 'threshold', mess: 'messy start', ct: 'Ct', ct2: 'Ct', rising: 'exponential phase', plateau: 'plateau', flat: 'no-template control', extra: 'extra peak', half: 'half-life', free: 'free mRNA', subunits: 'ribosome subunits', mono: 'one ribosome', poly: 'polysomes' },
+    labels: { a: 'first', b: 'second', c: 'third', d: 'fourth', a2: 'amount over bar 1, from the step', b2: 'over bar 2', c2: 'over bar 3', d2: 'over bar 4', x: 'across', y: 'up', top: 'most common', tail: 'above the threshold', line1: 'line 1', line2: 'line 2', peak: 'peak', threshold: 'threshold', mess: 'messy start', ct: 'Ct', ct2: 'Ct', rising: 'exponential phase', plateau: 'plateau', flat: 'no-template control', extra: 'extra peak', half: 'half-life', free: 'free mRNA', subunits: 'ribosome subunits', mono: 'one ribosome', poly: 'polysomes' },
   },
   cell: {
     use: 'What happens to cells and tissue: a cell with its nucleus and chromosomes, sunlight damage, mutations building up, division, a tumour, or cells dying and tissue thinning.',
@@ -99,6 +105,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     labels: { cell: 'cell', nucleus: 'nucleus', dna: 'DNA', damage: 'damage', stalled: 'stalled RNA polymerase', light: 'UV light', tumour: 'tumour', death: 'cell death', lost: 'cells lost' },
   },
   chromatin: {
+    turn: true,
     use: 'DNA wrapped round nucleosomes (histone cores with tails): packing, histone marks, DNA methylation, and whether a gene can be read.',
     keys: {
       open: { is: 1, from: 0.5, what: 'how loosely packed: 0 is tightly packed and silent, 1 is open' },
@@ -169,6 +176,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     labels: { wells: 'wells', small: 'small pieces', large: 'large pieces', smear: 'smear', ladder: 'size markers', membrane: 'membrane', probe: 'probe signal', plate: 'agar plate', white: 'white colony', blue: 'blue colony', spot: 'colony', plaque: 'plaque', tube: 'tube', top: 'top layer', bottom: 'bottom layer', dots: 'molecules', spots: 'known sequences', bright: 'bright spot', dim: 'faint spot' },
   },
   family: {
+    still: true,
     use: 'Generations: two parents, their offspring and the next generation, for crosses, inheritance of a mark, additive alleles, mapping populations and selection.',
     keys: {
       parents: { is: ['different', 'same'], from: 'different', what: 'two contrasting parents (orange and blue) or two alike' },
@@ -213,6 +221,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     labels: { pop1: 'population 1', pop2: 'population 2', orange: 'allele A', blue: 'allele B', hetero: 'heterozygote', migrant: 'migrants', barrier: 'barrier' },
   },
   tree: {
+    still: true,
     use: 'A branching tree, time running left to right: species or genes splitting, dating, comparing trees, gene duplication, ancestry going back to one ancestor.',
     keys: {
       grow: { is: 1, what: 'the tree has grown to the present; 0.5 is about half way' },
@@ -315,6 +324,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     labels: { exon: 'exon', exon2: 'exon 2', exon3: 'exon 3', intron: 'intron', rna1: 'mature mRNA', rna2: 'another mRNA', circle: 'circular RNA', join: 'back-splice join', reads: 'reads', junction: 'read across an intron' },
   },
   cas9: {
+    turn: true,
     use: 'CRISPR: Cas9 (or another DNA-cutting Cas protein of that kind) with its guide RNA on a DNA target, the cut and its repair, dead Cas9 or a nickase carrying another enzyme, base and prime editing; or the CRISPR array in a bacterium taking in phage DNA. Not for Cas12a\'s staggered cut or for RNA targets.',
     keys: {
       cas: { is: 1, what: 'Cas9 with its guide RNA is at the DNA' },
@@ -335,6 +345,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     labels: { cas: 'Cas9', guide: 'guide RNA', scaffold: 'guide scaffold', pam: 'PAM', target: 'target sequence', dna: 'DNA', cut: 'cut', donor: 'donor template', joined: 'bases lost', repaired: 'new sequence', effector: 'fused enzyme', edit: 'base changed', write: 'newly written DNA', repeat: 'repeat', spacer: 'spacer', phage: 'phage', fragment: 'phage DNA fragment', newspacer: 'new spacer', long: 'long precursor RNA', crrna: 'crRNA' },
   },
   ribosome: {
+    turn: true,
     use: 'A close-up inside one ribosome: codons, tRNAs in the P and A sites, the peptide bond, moving along one codon, stopping and release, and protein factors helping. Names of the mRNA\'s sequence are not shown.',
     keys: {
       units: { is: ['together', 'small only', 'apart'], what: 'both subunits, only the small one (as in initiation), or the two separating' },
@@ -405,6 +416,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     labels: { vessel: 'capillary', round: 'red blood cell', sickle: 'sickled cell', fibres: 'HbS fibres', block: 'blocked' },
   },
   membrane: {
+    turn: true,
     use: 'One protein crossing a membrane seven times: a light-sensitive channel or receptor (channelrhodopsin, rhodopsin), a receptor with its signal molecule, or any seven-helix membrane protein. Outside is above, inside the cell below.',
     keys: {
       pigment: { is: 1, what: 'the light-absorbing part (chromophore) inside the protein' },

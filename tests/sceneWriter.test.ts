@@ -8,7 +8,7 @@ import { sceneFor, sceneKey } from '../src/scenes/store';
 import { mergeSnapshots } from '../src/sync/merge';
 import type { LearnSection } from '../src/types';
 
-const draft = (step: number, o: object = {}) => ({ step, family: 'dna', start: [{ key: 'lesion', value: 'bulky' }], names: [], stages: [{ to: 0, set: [{ key: 'gap', value: '12' }], show: ['gap'] }], ...o });
+const draft = (step: number, o: object = {}) => ({ step, family: 'dna', start: [{ key: 'lesion', value: 'bulky' }], names: [], stages: [{ say: 'the patch is cut out', set: [{ key: 'gap', value: '12' }], show: ['gap'] }], ...o });
 const none = (step: number) => ({ step, family: 'none', start: [], names: [], stages: [] });
 /** answers the requests for scenes in turn, and the checks in turn */
 const reply = (scenes: object[][], wrong: object[][] = []) => { const asked: string[] = []; setBackend(async (c: any) => { asked.push(c.user); return c.schema.properties.scenes ? { scenes: scenes.shift() ?? [] } : { wrong: wrong.shift() ?? [] }; }); return asked; };
@@ -22,7 +22,7 @@ describe('choosing scenes on the Mac', () => {
   it('keeps a sound scene, and "none" as null', async () => {
     reply([[draft(1), none(2)]]);
     const { scenes } = await chooseScenes('L', steps);
-    expect(scenes[steps[0].text]).toMatchObject({ f: 'dna', start: { lesion: 'bulky' }, stages: [{ to: 0, set: { gap: 12 } }] });
+    expect(scenes[steps[0].text]).toMatchObject({ f: 'dna', start: { lesion: 'bulky' }, r: 3, stages: [{ set: { gap: 12 } }] });
     expect(scenes[steps[1].text]).toBeNull();
   });
   it('asks again when the check says a scene would mislead, and drops it if the second is no better', async () => {
@@ -36,15 +36,8 @@ describe('choosing scenes on the Mac', () => {
     const { scenes } = await chooseScenes('L', steps);
     expect(scenes).toEqual({ [steps[0].text]: null });
   });
-  it('labels every bar and never opens a chart empty', () => {
-    const s = toScene({ step: 1, family: 'chart', start: [], names: [{ key: 'a', value: 'Taq' }, { key: 'b', value: 'Pfu' }], stages: [{ to: 0, set: [], show: ['y'] }, { to: 1, set: [{ key: 'a', value: '1' }, { key: 'b', value: '0.3' }], show: [] }] }, 'One is fast. The other is slow and careful.')!;
-    expect(s.stages[0]).toMatchObject({ set: { a: 1, b: 0.3 }, show: ['a', 'b'] });
-    expect(s.start).toEqual({ grow: 1 });
-  });
-
-  it('draws in a trace from the start, and never calls sound DNA damaged', () => {
-    expect(toScene({ step: 1, family: 'chart', start: [{ key: 'kind', value: 'trace' }], names: [], stages: [{ to: 0, set: [], show: ['peak'] }] }, 'Each peak is one base.')!.stages[0].set!.grow).toBe(1);
-    expect(toScene({ step: 1, family: 'dna', start: [], names: [], stages: [{ to: 0, set: [{ key: 'open', value: '1' }], show: ['top'] }] }, 'The strands part.')!.names!.top).toBe('one strand');
+  it('never calls sound DNA damaged', () => {
+    expect(toScene({ step: 1, family: 'dna', start: [], names: [], stages: [{ say: '', set: [{ key: 'open', value: '1' }], show: ['top'] }] })!.names!.top).toBe('one strand');
   });
 
   it('takes the next lecture you will study, waits for later ones to be merged, and stops when all are done', async () => {
@@ -68,7 +61,7 @@ describe('choosing scenes on the Mac', () => {
   });
 
   it('looks again at steps nothing suited once there are new families, and keeps good scenes', async () => {
-    const d = await db(), good = toScene(draft(1), 'Has a scene.');
+    const d = await db(), good = toScene(draft(1));
     await d.put('lectures', { id: 'L1', moduleId: 'M', number: 1, title: 'T', iloIds: ['O'] } as any);
     await d.put('sections', sec('L1', ['Has a scene.', 'Had none.', 'Had none either.'], { repeats: { at: 1, sig: 's', folded: true } }));
     await d.put('kv', { upd: 1, steps: { 'Has a scene.': good, 'Had none.': null, 'Had none either.': null } }, sceneKey('L1|O'));
@@ -80,6 +73,18 @@ describe('choosing scenes on the Mac', () => {
     reply([[none(1)]]);
     await scenesNext('M');
     expect(await scenesLeft('M')).toBe(0);
+  });
+
+  it('replaces scenes from before the new rules, and keeps the old one if the reply misses it', async () => {
+    const d = await db(), old = { ...toScene(draft(1))!, r: undefined };
+    await d.put('lectures', { id: 'L1', moduleId: 'M', number: 1, title: 'T', iloIds: ['O'] } as any);
+    await d.put('sections', sec('L1', ['Old one.', 'Old two.'], { repeats: { at: 1, sig: 's', folded: true } }));
+    await d.put('kv', { upd: 1, v: 2, steps: { 'Old one.': old, 'Old two.': old } }, sceneKey('L1|O'));
+    expect(await scenesLeft('M')).toBe(2);
+    reply([[draft(1)]]);
+    await scenesNext('M');
+    expect(await scenesLeft('M')).toBe(1);
+    expect(await sceneFor((await d.get('sections', 'L1|O'))!, 'Old two.')).toMatchObject({ f: 'dna' });
   });
 
   it('survives a sync, newest first', () => {

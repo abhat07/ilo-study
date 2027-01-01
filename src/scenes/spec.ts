@@ -1,20 +1,22 @@
 /**
  * Lesson scenes as data. A scene names a family (a set of 3D parts already checked by eye) and, for each stage, which of the
- * family's states to move to. It never holds positions, sizes or cameras, and never repeats the step's words: a stage only
- * says which clause of the step it ends at, so a scene can't add or change a fact in the text.
+ * family's states to move to. It never holds positions, sizes or cameras, and its only words are labels and short captions.
  */
 import { CATALOGUE, type FamilyId } from './catalogue';
 
 export type Value = number | string;
 export interface Stage {
-  /** the last clause (0-based) this stage shows */
-  to: number;
   /** states to move to, one after another */
   set?: Record<string, Value>;
   /** labels to show */
   show?: string[];
+  /** a few words under the picture while this happens: "wrong base cut off" */
+  say?: string;
 }
+/** Scenes chosen under today's rules carry this. The Mac looks again at any that don't: they were made to loop, in parts. */
+export const RULES = 3;
 export interface Scene {
+  r?: number;
   f: FamilyId;
   /** where things are before the first stage */
   start?: Record<string, Value>;
@@ -23,15 +25,8 @@ export interface Scene {
   stages: Stage[];
 }
 
-/** The step's text cut where a reader would pause. Joined together the clauses are exactly the text. */
-export function clauses(text: string): string[] {
-  const out: string[] = [];
-  for (const sentence of text.match(/[\s\S]+?(?:[.!?](?=\s+[A-Z0-9“"(])\s+|$)/g) ?? [text]) {
-    const parts = sentence.split(/(?<=[,;:]\s)(?=(?:and|but|so|because|which|while|whereas|where|then|when|leaving|releasing|restoring|although|as)\b)/);
-    for (const p of parts) if (out.length && (p.trim().length < 18 || (parts.indexOf(p) > 0 && out[out.length - 1].trim().length < 18))) out[out.length - 1] += p; else out.push(p);
-  }
-  return out;
-}
+/** The step's sentences, each shown on its own line. */
+export const sentences = (text: string) => text.match(/[\s\S]+?(?:[.!?](?=\s+[A-Z0-9“"(])\s+|$)/g) ?? [text];
 
 const numbersIn = (s: string) => s.match(/\d+(?:\.\d+)?/g) ?? [];
 
@@ -39,7 +34,7 @@ const numbersIn = (s: string) => s.match(/\d+(?:\.\d+)?/g) ?? [];
 export function sceneProblem(scene: unknown, text: string): string | null {
   const s = scene as Scene, cat = CATALOGUE[s?.f];
   if (!cat) return 'unknown family';
-  if (!Array.isArray(s.stages) || !s.stages.length || s.stages.length > 5) return 'needs 1 to 5 stages';
+  if (!Array.isArray(s.stages) || !s.stages.length || s.stages.length > 6) return 'needs 1 to 6 stages';
   const badSet = (set: Record<string, Value> | undefined) => {
     for (const [k, v] of Object.entries(set ?? {})) {
       const key = cat.keys[k];
@@ -50,17 +45,13 @@ export function sceneProblem(scene: unknown, text: string): string | null {
   };
   const start = badSet(s.start);
   if (start) return start;
-  const n = clauses(text).length;
-  let last = -1;
   for (const g of s.stages) {
-    if (!Number.isInteger(g.to) || g.to <= last || g.to >= n) return 'stages must end at later clauses';
-    last = g.to;
     const bad = badSet(g.set);
     if (bad) return bad;
     if (g.show?.some((id) => !cat.labels[id])) return 'unknown label';
     if ((g.show?.length ?? 0) > 4) return 'too many labels';
+    if (g.say && (g.say.length > 64 || numbersIn(g.say).some((x) => !text.includes(x)))) return 'a caption is too long or has a number the step lacks';
   }
-  if (last !== n - 1) return 'the last stage must end at the last clause';
   for (const [k, name] of Object.entries(s.names ?? {})) {
     if (!cat.labels[k]) return `unknown name ${k}`;
     if (typeof name !== 'string' || !name.trim() || name.length > 34) return 'name too long';
@@ -80,19 +71,45 @@ export function numbers(f: FamilyId, set: Record<string, Value>): Record<string,
   return out;
 }
 
-const MOVE = 1.5, STEP = 1.05;
-export const stageLength = (g: Stage) => Math.max(2, 0.4 + (Object.keys(g.set ?? {}).length - 1) * STEP + MOVE);
-const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+/**
+ * The scene as it is shown. A graph has everything on it from the start, and moves only if something already there changes.
+ * Results, trees and charts of fixed amounts are pictures: they stay still on their last state.
+ */
+export function tidy(scene: Scene): Scene {
+  const start: Record<string, Value> = { ...scene.start };
+  let stages = scene.stages.map((g) => ({ ...g, set: { ...g.set } as Record<string, Value> }));
+  if (scene.f === 'chart') start.grow = 1;
+  const given = scene.f === 'chart' ? () => true : scene.f === 'lab' ? (k: string) => ['kind', 'sizes', 'run', 'spots', 'grown', 'dots'].includes(k) : () => false;
+  for (const g of stages) for (const [k, x] of Object.entries(g.set)) if (given(k) && (k === 'grow' || !start[k])) { start[k] ??= x; delete g.set[k]; }
+  const now: Record<string, Value> = { ...start };
+  for (const g of stages) for (const [k, x] of Object.entries(g.set)) { const key = CATALOGUE[scene.f].keys[k]; if ((now[k] ?? key.from ?? (Array.isArray(key.is) ? key.is[0] : 0)) === x) delete g.set[k]; else now[k] = x; }
+  if (CATALOGUE[scene.f].still || !stages.some((g) => Object.keys(g.set).length)) {
+    const last = stages[stages.length - 1], seen = [...new Set([...(last.show ?? []), ...stages.flatMap((g) => g.show ?? [])])];
+    return { ...scene, start: now, stages: [{ set: {}, show: scene.f === 'chart' ? seen : last.show?.length ? last.show : seen.slice(0, 3), say: stages.length === 1 ? last.say : undefined }] };
+  }
+  return { ...scene, start, stages };
+}
+export const moves = (s: Scene) => s.stages.some((g) => Object.keys(g.set ?? {}).length > 0);
 
-/** Every part's state `t` seconds into stage `n`. Changes happen in the order written, overlapping slightly. */
+/** Each change finishes before the next begins, then there is a moment to read the caption. Bases are added one at a time. */
+const MOVE = 1.5, PAUSE = 1, LEAD = 0.2;
+const secs = (k: string, x: Value, from: number, to: number) => (k === 'added' ? Math.max(1, Math.abs(to - from)) * 1.3 : x === 'off' || x === 'none' ? 0.6 : MOVE);
+const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+function timing(scene: Scene) {
+  let added = Number(scene.start?.added ?? 0);
+  return scene.stages.map((g) => { let at = LEAD; const turns = Object.entries(g.set ?? {}).map(([k, x]) => { const len = secs(k, x, added, Number(x)); if (k === 'added') added = Number(x); const turn = { k, x, at, len }; at += len; return turn; }); return { turns, len: at + PAUSE }; });
+}
+export const stageLengths = (scene: Scene) => timing(scene).map((g) => g.len);
+
+/** Every part's state `t` seconds into stage `n`. Changes happen in the order written. */
 export function stateAt(scene: Scene, n: number, t: number): Record<string, number> {
   const start = Object.fromEntries(Object.entries(CATALOGUE[scene.f].keys).map(([k, x]) => [k, x.from ?? (Array.isArray(x.is) ? x.is[0] : 0)]));
   const st = numbers(scene.f, { ...start, ...scene.start });
-  for (let i = 0; i <= n; i++) {
-    Object.entries(scene.stages[i].set ?? {}).forEach(([k, v], j) => {
-      const x = i < n ? 1 : smooth((t - 0.3 - j * STEP) / MOVE);
-      for (const [q, to] of Object.entries(numbers(scene.f, { [k]: v }))) st[q] += (to - st[q]) * x;
-    });
-  }
+  timing(scene).slice(0, n + 1).forEach(({ turns }, i) => {
+    for (const { k, x, at, len } of turns) {
+      const p = i < n ? 1 : k === 'added' ? Math.min(1, Math.max(0, (t - at) / len)) : smooth((t - at) / len);
+      for (const [q, to] of Object.entries(numbers(scene.f, { [k]: x }))) st[q] += (to - st[q]) * p;
+    }
+  });
   return st;
 }

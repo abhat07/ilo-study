@@ -14,7 +14,6 @@ import { cell } from './cell';
 import { chart } from './chart';
 import { alleles, chromatin } from './chromatin';
 import { construct } from './construct';
-import { dna } from './dna';
 import { delivery } from './delivery';
 import { embryo } from './embryo';
 import { family } from './family';
@@ -29,11 +28,10 @@ import { splice } from './splice';
 import { tissue } from './tissue';
 import { tree } from './tree';
 import { type Family, tint, V } from './kit';
-import { polymerase } from './polymerase';
 import { photolyase } from './photolyase';
 import { type Scene, stateAt } from './spec';
 
-const FAMILIES: Record<Scene['f'], (names: Record<string, string>) => Family | Promise<Family>> = { dna, polymerase, photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family, mrna, population, tree, genome, embryo, delivery, tissue, construct, splice, blood, capture, cas9, crop, develop, membrane, ribosome };
+const FAMILIES: Record<Exclude<Scene['f'], 'dna' | 'polymerase'>, (names: Record<string, string>) => Family | Promise<Family>> = { photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family, mrna, population, tree, genome, embryo, delivery, tissue, construct, splice, blood, capture, cas9, crop, develop, membrane, ribosome };
 
 let shared: { R: T.WebGLRenderer; env: T.Texture } | null = null;
 /** One WebGL context for the whole app: a lesson has 70 steps and browsers allow about 16. Throws if there is no WebGL. */
@@ -43,9 +41,6 @@ function renderer() {
   R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NeutralToneMapping;
   return shared = { R, env: new T.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture };
 }
-
-/** A bar that only rises in a later stage has no label yet: it would read as zero. */
-const barToCome = (s: Scene, n: number, id: string) => s.f === 'chart' && /^[abcd]$/.test(id) && !(id in (s.start ?? {})) && !s.stages.slice(0, n + 1).some((g) => id in (g.set ?? {}));
 
 export interface Player {
   /** draw stage n, `t` seconds in */
@@ -58,14 +53,14 @@ export interface Player {
 /** Put a scene in `box`. `onTurn` is told when the view has been turned by hand. */
 export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn: (turned: boolean) => void): Promise<Player> {
   const { R, env } = renderer();
-  const fam = await FAMILIES[scene.f](scene.names ?? {});
+  const fam = await FAMILIES[scene.f as keyof typeof FAMILIES](scene.names ?? {});
   const S = new T.Scene(); S.environment = env; S.environmentIntensity = 0.42; S.add(fam.G);
   const key = new T.DirectionalLight('#fff6ea', 2.5), fill = new T.DirectionalLight('#cfe0ff', 0.5);
   key.position.set(-60, 95, 120); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -85, right: 85, top: 85, bottom: -85, near: 20, far: 330 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.5; key.shadow.radius = 5;
   fill.position.set(90, -20, 60); S.add(key, fill); tint(dark);
   const cam = new T.PerspectiveCamera(22, 1, 10, 1200), el = R.domElement; el.style.cssText = 'display:block;width:100%;height:100%;touch-action:pan-y'; box.prepend(el);
-  const ctl = new OrbitControls(cam, el); ctl.enablePan = ctl.enableZoom = false; ctl.rotateSpeed = 0.8;
+  const ctl = new OrbitControls(cam, el); ctl.enablePan = ctl.enableZoom = false; ctl.enabled = !!CATALOGUE[scene.f].turn; if (!ctl.enabled) el.style.touchAction = 'auto'; ctl.rotateSpeed = 0.8;
   let turned = false; ctl.addEventListener('start', () => { turned = true; onTurn(true); });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'scene-lines'); box.append(svg);
   const tags = new Map<string, { div: HTMLElement; line: SVGLineElement; dot: SVGCircleElement }>();
@@ -102,7 +97,7 @@ export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn
     draw(n, t) {
       const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
       const v = stateAt(scene, n, t), size = R.getSize(new T.Vector2()); if (size.x !== w || size.y !== h) R.setSize(w, h, false);
-      fam.draw(v, t); S.updateMatrixWorld(true); camera(v, w, h); R.render(S, cam); labels((scene.stages[n].show ?? []).filter((id) => !barToCome(scene, n, id)), w, h);
+      fam.draw(v, t); S.updateMatrixWorld(true); camera(v, w, h); R.render(S, cam); labels(scene.stages[n].show ?? [], w, h);
     },
     home() { turned = false; onTurn(false); },
     close() {

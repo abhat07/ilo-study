@@ -1,1 +1,1090 @@
-{"Prokaryotic DNA replication is highly accurate, with fewer than one error per 10^9 nucleotides inserted. This accuracy depends on the DNA polymerases checking their own work.":{"f":"polymerase","stages":[{"to":0,"set":{"added":2},"show":["new","template"]},{"to":1,"set":{"added":3},"show":["pol","exo"]}]},"DNA polymerase I and DNA polymerase III both have proofreading activity. Proofreading is therefore built into the enzymes that copy the DNA.":{"f":"polymerase","stages":[{"to":0,"set":{"added":1},"show":["pol","exo"]},{"to":1,"set":{"back":1},"show":["exo"]}]},"A DNA polymerase copies the template and can check the base it has just added. If that base is wrong, the polymerase can step back and remove it.":{"f":"polymerase","stages":[{"to":0,"set":{"added":2,"wrong":1,"close":1},"show":["wrong"]},{"to":1,"set":{"close":0,"back":1},"show":["pol","exo"]}]},"Proofreading is carried out by a 3' to 5' exonuclease activity. This runs in the opposite direction to DNA polymerisation, which adds nucleotides 5' to 3'.":{"f":"polymerase","start":{"added":2,"wrong":1,"back":1},"stages":[{"to":0,"set":{"arrow":"removes"},"show":["exo","removes"]},{"to":1,"set":{"arrow":"none","back":0},"show":["pol"]},{"to":2,"set":{"cut":1,"arrow":"builds","added":4},"show":["builds"]}]},"The mispaired nucleotide is excised, and the correct nucleotide is then paired with the template and added. Synthesis then continues in the 5' to 3' direction.":{"f":"polymerase","start":{"added":2,"wrong":1,"back":1},"stages":[{"to":0,"set":{"cut":1},"show":["exo","out"]},{"to":1,"set":{"back":0,"close":1,"added":3},"show":["right"]},{"to":2,"set":{"close":0,"added":5},"show":["new","template"]}]},"DNA polymerase I has three activities: 5' to 3' polymerase activity for filling gaps, 3' to 5' exonuclease activity for proofreading, and 5' to 3' exonuclease activity for removing RNA primers.":{"f":"polymerase","stages":[{"to":0,"set":{"added":3,"arrow":"builds"},"show":["pol","exo","builds"]},{"to":1,"set":{"arrow":"none"},"show":["pol","exo"]}]},"Before proofreading, the polymerase alone makes about one error per 100,000 nucleotides copied during replication.":{"f":"polymerase","start":{"added":2},"stages":[{"to":0,"set":{"wrong":1,"close":1},"show":["wrong"]}]},"Each correction step improves accuracy about 100-fold. Proofreading takes the polymerase error rate from about 1 in 100,000 to about 1 in 10 million.":{"f":"chart","start":{"a":1,"b":1},"names":{"a":"1 in 100,000","b":"1 in 10 million","y":"errors"},"stages":[{"to":0,"set":{"grow":1},"show":["a","y"]},{"to":1,"set":{"b":0.03},"show":["a","b","y"]}]},"Errors made during replication are first checked by the DNA polymerase itself. Its proofreading activity removes mispaired bases before they can become fixed mutations.":{"f":"polymerase","start":{"added":2},"stages":[{"to":0,"set":{"wrong":1,"close":1},"show":["wrong"]},{"to":1,"set":{"close":0,"back":1,"cut":1},"show":["exo"]}]},"Direct reversal fixes damage by chemically restoring the altered base in place. The DNA backbone is not cut and no new DNA is synthesised.":{"f":"dna","start":{"lesion":"altered"},"names":{"lesion":"altered base","top":"backbone not cut"},"stages":[{"to":0,"set":{"lesion":"none"},"show":["lesion"]},{"to":1,"set":{},"show":["top","bottom"]}]},"UV light forms cyclobutane pyrimidine dimers between adjacent thymines. CPD photolyase binds the dimer and splits it back into the original monomers.":{"f":"photolyase","stages":[{"to":0,"set":{"light":"uv","dimer":1},"show":["uv","dimer"]},{"to":1,"set":{"light":"none","enzyme":1,"dimer":0},"show":["enzyme"]}]},"The photolyase cofactor must be activated by light, mainly blue light. Light therefore also drives the repair of the damage that UV light causes.":{"f":"photolyase","start":{"dimer":1,"enzyme":1},"stages":[{"to":0,"set":{"light":"blue"},"show":["blue","enzyme"]},{"to":1,"set":{"dimer":0},"show":["blue","enzyme"]}]},"MGMT removes alkyl groups from guanine, such as the methyl group at the O6 position. It transfers the alkyl group onto a cysteine in its own active site.":{"f":"dna","start":{"lesion":"alkyl","p1":"above"},"names":{"p1":"MGMT","lesion":"alkyl group on guanine"},"stages":[{"to":0,"set":{"p1":"middle"},"show":["p1","lesion"]},{"to":1,"set":{"lesion":"none","p1":"above"},"show":["p1"]}]},"MGMT is irreversibly inactivated and degraded after each transfer. If alkylation is too extensive, the enzyme pool is saturated and repair fails.":{"f":"dna","start":{"lesion":"alkyl","p1":"middle"},"names":{"p1":"MGMT used up","lesion":"alkyl group not removed"},"stages":[{"to":0,"set":{"lesion":"none","p1":"above"},"show":["p1"]},{"to":1,"set":{"lesion":"alkyl"},"show":["lesion"]}]},"BER repairs small, non-bulky base damage such as methylation, deamination, oxidation or spontaneous base loss. A DNA glycosylase releases the altered base, leaving an abasic site.":{"f":"dna","start":{"p1":"above"},"names":{"p1":"DNA glycosylase","lesion":"altered base","lost":"abasic site"},"stages":[{"to":0,"set":{"lesion":"altered"},"show":["lesion"]},{"to":1,"set":{"p1":"middle","lesion":"lost"},"show":["p1"]},{"to":2,"set":{"p1":"off"},"show":["lost"]}]},"Base excision repair removes only the damaged base, whereas nucleotide excision repair removes a longer stretch of nucleotides. These two pathways must be distinguished.":{"f":"dna","start":{"lesion":"altered"},"names":{"lost":"only the base goes","gap":"longer stretch removed"},"stages":[{"to":0,"set":{"lesion":"lost"},"show":["lost"]},{"to":1,"set":{"lesion":"bulky","gap":11},"show":["gap"]},{"to":2,"set":{"fill":1},"show":["fill"]}]},"NER removes a patch of about 30 nucleotides around bulky, helix-distorting damage. The resulting gap is refilled using the complementary strand as template.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"gap":"about 30 nucleotides removed","bottom":"template"},"stages":[{"to":0,"set":{"nick":"both","bend":0,"gap":12},"show":["gap"]},{"to":1,"set":{"fill":1,"nick":"none"},"show":["fill","bottom"]}]},"Bacterial NER is a simpler pathway built on the Uvr proteins, which cut on either side of the lesion. Eukaryotic NER uses a larger set of subunits and more complex machinery.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"p1":"Uvr proteins","p2":"Uvr proteins","p3":"larger set of subunits","p4":"larger set of subunits"},"stages":[{"to":0,"set":{"p1":"left","p2":"right"},"show":["p1","p2","lesion"]},{"to":1,"set":{"nick":"both"},"show":["nick","p1","p2"]},{"to":2,"set":{"p1":"off","p2":"off","p3":"left","p4":"right"},"show":["p3","lesion"]}]},"Eukaryotic NER has two entry routes. Transcription-coupled NER repairs transcribed DNA when RNA polymerase stalls, while global genome repair covers the rest of the genome.":{"f":"dna","start":{"lesion":"bulky"},"names":{"p1":"stalled RNA polymerase","p2":"global genome repair"},"stages":[{"to":0,"set":{"bend":1},"show":["lesion"]},{"to":1,"set":{"open":1,"rna":0.8,"p1":"middle"},"show":["p1","rna","lesion"]},{"to":2,"set":{"rna":0,"p1":"off","open":0,"p2":"middle"},"show":["p2"]}]},"Mismatch repair corrects base mismatches left after replication. It is conserved across most living organisms and was best characterised in E. coli.":{"f":"dna","names":{"lesion":"mismatch","top":"new strand"},"stages":[{"to":0,"set":{"lesion":"mismatch"},"show":["lesion","top"]},{"to":1,"set":{"gap":9,"fill":1},"show":["fill"]}]},"Double-strand breaks, such as those caused by X-rays, are repaired by two systems: non-homologous end joining and homologous recombination.":{"f":"dna","names":{"ends":"double-strand break"},"stages":[{"to":0,"set":{"apart":1},"show":["ends"]}]},"NHEJ begins when Ku70 and Ku80 bind the broken ends. The ends are then processed and ligated, with XRCC4 bridging the DNA to the ligase LIG4.":{"f":"dna","start":{"apart":1},"names":{"p1":"Ku70 and Ku80","p2":"Ku70 and Ku80","p3":"XRCC4 and LIG4"},"stages":[{"to":0,"set":{"p1":"left","p2":"right"},"show":["p1","p2"]},{"to":1,"set":{"p1":"off","p2":"off","apart":0,"p3":"middle"},"show":["p3"]}]},"Homologous recombination uses an undamaged sister chromatid as its template. Broken ends are trimmed to single-stranded overhangs that search for and invade the sister.":{"f":"dna","start":{"apart":1},"names":{"sister":"undamaged sister","overhang":"single-stranded overhang"},"stages":[{"to":0,"set":{"sister":1},"show":["sister","ends"]},{"to":1,"set":{"trim":1,"invade":1},"show":["overhang","sister"]}]},"The information needed to rebuild the missing sequence is copied from the sister chromatid. This is why homologous recombination can restore the original sequence accurately.":{"f":"dna","start":{"apart":1,"trim":1,"sister":1,"invade":1},"names":{"copy":"copied sequence","sister":"sister chromatid"},"stages":[{"to":0,"set":{"copy":1},"show":["copy","sister"]},{"to":1,"set":{},"show":["copy","sister"]}]},"A last category is error-prone repair, known in E. coli as the SOS response. It lets replication pass damage that would otherwise block it, at the cost of mutation.":{"f":"dna","start":{"lesion":"dimer","bend":1,"copied":0.2},"names":{"lesion":"damage blocks copying","p1":"error-prone repair","bottom":"new strand"},"stages":[{"to":0,"set":{"copied":0.45},"show":["lesion","bottom"]},{"to":1,"set":{"p1":"middle","copied":1},"show":["p1","bottom"]}]},"Sometimes a quick repair that introduces errors is better than leaving the DNA unrepaired. Leaving it broken would block transcription or replication, so error-prone repair is retained.":{"f":"dna","start":{"lesion":"bulky","copied":0.45},"names":{"lesion":"unrepaired damage","bottom":"new strand, with errors"},"stages":[{"to":0,"set":{"copied":1},"show":["lesion","bottom"]},{"to":1,"set":{"copied":0.45},"show":["lesion"]},{"to":2,"set":{"copied":1},"show":["bottom"]}]},"In E. coli, Pol V is induced through the SOS response. It bypasses the blocked replication fork using an error-prone polymerase that lacks proofreading.":{"f":"dna","start":{"lesion":"dimer","bend":1,"copied":0.45},"names":{"p1":"Pol V","lesion":"blocked fork","bottom":"new strand"},"stages":[{"to":0,"set":{"p1":"above"},"show":["p1","lesion"]},{"to":1,"set":{"p1":"middle","copied":1},"show":["p1","bottom"]}]},"During replication, DNA polymerase proofreading removes a wrongly added base. The correct base is then inserted, so the error is corrected before it becomes a fixed mutation.":{"f":"polymerase","start":{"added":2,"wrong":1},"stages":[{"to":0,"set":{"back":1,"cut":1},"show":["exo","out"]},{"to":1,"set":{"back":0,"added":3},"show":["pol"]},{"to":2,"set":{"close":1},"show":["right"]}]},"Nucleotide excision repair cuts the phosphodiester backbone on either side of the damage. A exonuclease removes the stretch, then DNA polymerase and ligase copy and seal the gap.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"bottom":"strand being copied"},"stages":[{"to":0,"set":{"nick":"both"},"show":["nick","lesion"]},{"to":1,"set":{"gap":12},"show":["gap"]},{"to":2,"set":{"fill":1,"nick":"none"},"show":["fill","bottom"]}]},"In bacterial NER, a UvrA dimer binds upstream of the damage and loads UvrB. The UvrA2UvrB2 complex scans the DNA for the lesion, and UvrA is then released.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"p1":"UvrA dimer","p2":"UvrB"},"stages":[{"to":0,"set":{"p1":"left","p2":"left"},"show":["p1","p2","lesion"]},{"to":1,"set":{"p1":"middle","p2":"middle"},"show":["p1","p2"]},{"to":2,"set":{"p1":"off"},"show":["p2"]}]},"UvrB recruits UvrC, which cuts the damaged strand on either side of the lesion. The helicase UvrD then removes the damaged strand, and the gap is filled and ligated.":{"f":"dna","start":{"lesion":"bulky","bend":1,"p1":"left"},"names":{"p1":"UvrB","p2":"UvrC","p3":"UvrD helicase"},"stages":[{"to":0,"set":{"p2":"right"},"show":["p1","p2"]},{"to":1,"set":{"nick":"both"},"show":["nick","lesion"]},{"to":2,"set":{"p1":"off","p2":"off","p3":"middle","gap":12},"show":["p3","gap"]},{"to":3,"set":{"p3":"off","fill":1,"nick":"none"},"show":["fill"]}]},"When RNA polymerase stalls at a lesion, CSA and CSB bind the stalled complex and recruit TFIIH. TFIIH contains the XPB and XPD helicases that open the DNA.":{"f":"dna","start":{"lesion":"bulky","open":1,"rna":0.8,"p1":"middle"},"names":{"p1":"RNA polymerase","p2":"CSA and CSB","p3":"TFIIH"},"stages":[{"to":0,"set":{"p2":"right","p3":"left"},"show":["p1","p2","p3","rna"]},{"to":1,"set":{"p1":"off","p2":"off","rna":0},"show":["p3","lesion"]}]},"Global genome repair covers the whole genome, whether or not the DNA is transcribed. Damage sensors scan for helix-distorting damage and then recruit the repair machinery.":{"f":"dna","start":{"lesion":"bulky","bend":1,"p1":"above"},"names":{"p1":"damage sensor","p2":"repair machinery"},"stages":[{"to":0,"set":{"p1":"left end"},"show":["p1"]},{"to":1,"set":{"p1":"middle","p2":"above"},"show":["p1","p2"]}]},"After TFIIH opens the DNA, XPA is recruited. XPA then brings in RPA, which coats the undamaged strand and protects it while the damaged strand is processed.":{"f":"dna","start":{"lesion":"bulky","p1":"left"},"names":{"p1":"TFIIH","p2":"XPA","coat":"RPA","top":"damaged strand","bottom":"undamaged strand"},"stages":[{"to":0,"set":{"open":1,"p2":"right"},"show":["p1","p2"]},{"to":1,"set":{"coat":1},"show":["coat"]},{"to":2,"set":{},"show":["coat","top","bottom"]}]},"The XPF–ERCC1 complex and XPG make incisions in the damaged strand, one at the 5' side and one at the 3' side of the damage. Polymerase and ligase then complete the repair.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"p1":"XPF–ERCC1","p2":"XPG"},"stages":[{"to":0,"set":{"p1":"left","p2":"right","nick":"both","gap":12},"show":["p1","p2","gap"]},{"to":1,"set":{"p1":"off","p2":"off","fill":1,"nick":"none"},"show":["fill"]}]},"In E. coli, the template strand carries methylated GATC sites, but the new strand is only methylated later. This lets the repair system tell which strand holds the error.":{"f":"dna","names":{"methyl":"methylated GATC","bottom":"template strand","top":"new strand","lesion":"the error is here"},"stages":[{"to":0,"set":{"methyl":"old strand"},"show":["methyl","bottom"]},{"to":1,"set":{},"show":["top","methyl"]},{"to":2,"set":{"lesion":"mismatch"},"show":["lesion","top","bottom"]}]},"MutS recognises the mismatch, and MutL and MutH are then recruited. MutH cuts the unmethylated new strand, the incorrect base is excised and the gap is resynthesised.":{"f":"dna","start":{"lesion":"mismatch","methyl":"old strand"},"names":{"lesion":"mismatch","p1":"MutS","p2":"MutL","p3":"MutH","top":"new strand","bottom":"methylated template"},"stages":[{"to":0,"set":{"p1":"middle"},"show":["p1","lesion"]},{"to":1,"set":{"p2":"left","p3":"right"},"show":["p2","p3"]},{"to":2,"set":{"nick":"right","p1":"off","p2":"off","p3":"off","gap":9,"fill":1},"show":["fill","bottom"]}]},"Double-strand breaks, for example from X-rays, can be repaired by non-homologous end joining. Ku70 and Ku80 bind the broken ends and recruit DNA-PKcs, which aligns the ends.":{"f":"dna","names":{"p1":"Ku70 and Ku80","p2":"Ku70 and Ku80","p3":"DNA-PKcs"},"stages":[{"to":0,"set":{"apart":1},"show":["ends"]},{"to":1,"set":{"p1":"left","p2":"right","p3":"above"},"show":["p1","p2","p3"]},{"to":2,"set":{"p3":"middle","apart":0.35},"show":["p3"]}]},"DNA-PKcs recruits and activates the endonuclease Artemis, which trims the broken ends. XRCC4 bridges the DNA to the ligase LIG4, which seals the ends.":{"f":"dna","start":{"apart":1},"names":{"p1":"Artemis","p2":"XRCC4 and LIG4"},"stages":[{"to":0,"set":{"p1":"above"},"show":["p1","ends"]},{"to":1,"set":{"p1":"middle"},"show":["p1"]},{"to":2,"set":{"p1":"off","p2":"middle","apart":0.2},"show":["p2"]},{"to":3,"set":{"apart":0},"show":["p2"]}]},"Homologous recombination repairs a double-strand break using the undamaged sister chromatid as a template. Because the sister carries the same sequence, the original sequence can be restored.":{"f":"dna","start":{"apart":1},"names":{"sister":"same sequence on the sister"},"stages":[{"to":0,"set":{"sister":1},"show":["ends","sister"]},{"to":1,"set":{},"show":["sister"]}]},"The MRN complex binds the broken ends and an endonuclease trims the 5' ends, leaving 3' single-stranded overhangs. Rad51 coats these overhangs and searches for the sister chromatid.":{"f":"dna","start":{"apart":1},"names":{"p1":"MRN complex","p2":"endonuclease","coat":"Rad51"},"stages":[{"to":0,"set":{"p1":"left","p2":"right","trim":1},"show":["p1","p2"]},{"to":1,"set":{"p1":"off","p2":"off"},"show":["overhang"]},{"to":2,"set":{"coat":1,"sister":1},"show":["coat","sister"]}]},"The invading 3' end displaces the opposite strand, forming a D-loop, and primes DNA synthesis from the sister template. The strands then anneal and ligation seals the nick.":{"f":"dna","start":{"apart":1,"trim":1,"sister":1},"names":{"top":"ends joined again"},"stages":[{"to":0,"set":{"invade":1},"show":["loop","sister"]},{"to":1,"set":{"copy":1},"show":["copy","sister"]},{"to":2,"set":{"invade":0,"copy":0,"trim":0,"sister":0,"apart":0},"show":["top"]}]},"UV damage stalls Pol III. Active RecA, bound to single-stranded DNA with single-strand binding protein, induces expression of UmuC and UmuD, the subunits of Pol V.":{"f":"dna","start":{"lesion":"dimer","bend":1,"copied":0.2,"p1":"right"},"names":{"p1":"Pol III","p2":"Pol V","lesion":"UV damage","bottom":"new strand"},"stages":[{"to":0,"set":{"copied":0.45},"show":["lesion","bottom","p1"]},{"to":1,"set":{"p1":"off","p2":"above"},"show":["p2","lesion"]}]},"Leaving damaged DNA unrepaired would stall transcription or replication and could kill the cell. Error-prone repair is kept because it lets the cell survive, at the cost of some mutations.":{"f":"cell","names":{"damage":"mutation stays"},"stages":[{"to":0,"set":{"damage":1,"stalled":1},"show":["damage","stalled"]},{"to":1,"set":{"stalled":0},"show":["cell","damage"]}]},"In eukaryotes, PCNA forms a sliding clamp at the replication fork. Rad6 ubiquitinates PCNA, which switches the fork to a bypass polymerase that can copy past the lesion.":{"f":"dna","start":{"lesion":"bulky","copied":0.45},"names":{"p1":"PCNA clamp","p2":"Rad6","p3":"bypass polymerase","bottom":"new strand"},"stages":[{"to":0,"set":{"p1":"right"},"show":["p1","bottom"]},{"to":1,"set":{"p2":"above"},"show":["p2","lesion"]},{"to":2,"set":{"p2":"off","p3":"middle","copied":1},"show":["p3","p1"]}]},"XP results from a defect in the nucleotide excision repair (NER) pathway, which makes patients highly sensitive to sunlight (UV).":{"f":"dna","start":{"lesion":"dimer"},"names":{"p1":"defective NER protein","lesion":"damage stays","light":"sunlight (UV)"},"stages":[{"to":0,"set":{"bend":1,"p1":"above"},"show":["lesion","p1"]},{"to":1,"set":{"light":"uv"},"show":["light","lesion"]}]},"Patients with XP develop cancer early, including skin cancer and malignant melanoma.":{"f":"cell","start":{"count":"tissue"},"names":{"tumour":"skin cancer"},"stages":[{"to":0,"set":{"damage":1,"tumour":1},"show":["tumour"]}]},"UV light creates bulky lesions such as thymine dimers, which distort the DNA helix. NER detects this distortion and removes the lesion.":{"f":"dna","names":{"lesion":"thymine dimer","light":"UV light"},"stages":[{"to":0,"set":{"light":"uv","lesion":"dimer"},"show":["light","lesion"]},{"to":1,"set":{"light":"none","bend":1},"show":["lesion"]},{"to":2,"set":{"gap":12,"fill":1},"show":["fill"]}]},"In transcription-coupled NER (TC-NER), a lesion on the transcribed strand stalls RNA polymerase, which starts the repair.":{"f":"dna","start":{"lesion":"bulky","open":1,"p1":"right","rna":0.4},"names":{"p1":"RNA polymerase","p2":"repair starts","top":"transcribed strand"},"stages":[{"to":0,"set":{"p1":"middle","rna":0.8},"show":["p1","rna","lesion"]},{"to":1,"set":{"p2":"above"},"show":["p2"]}]},"CSA and CSB bind the stalled complex and recruit TFIIH, a ten-subunit transcription factor complex that includes the XPB and XPD helicases.":{"f":"dna","start":{"lesion":"bulky","open":1,"rna":0.8,"p1":"middle"},"names":{"p1":"stalled complex","p2":"CSA and CSB","p3":"TFIIH"},"stages":[{"to":0,"set":{"p2":"right","p3":"left"},"show":["p1","p2","p3"]}]},"XPB and XPD are helicases within TFIIH. XPD helicase activity opens the DNA further, so repair proteins can reach the lesion.":{"f":"dna","start":{"lesion":"bulky","open":0.4},"names":{"p1":"XPB","p2":"XPD","lesion":"lesion can be reached"},"stages":[{"to":0,"set":{"p1":"left","p2":"right"},"show":["p1","p2"]},{"to":1,"set":{"open":1},"show":["p2"]},{"to":2,"set":{"p1":"off","p2":"off"},"show":["lesion"]}]},"XPF-ERCC1 and XPG make incisions on either side of the damage, releasing a short stretch of about 30 nucleotides for removal.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"p1":"XPF-ERCC1","p2":"XPG","gap":"about 30 nucleotides"},"stages":[{"to":0,"set":{"p1":"left","p2":"right","nick":"both"},"show":["p1","p2","nick"]},{"to":1,"set":{"p1":"off","p2":"off","gap":12},"show":["gap"]}]},"In XP, stalled transcription is still recognised and cell death is prevented. The defective XP protein means the original damage cannot be repaired.":{"f":"dna","start":{"lesion":"bulky","open":1,"rna":0.8,"p1":"middle"},"names":{"p1":"stalled RNA polymerase","p2":"recognised","p3":"defective XP protein","lesion":"damage not repaired"},"stages":[{"to":0,"set":{"p2":"right"},"show":["p1","p2"]},{"to":1,"set":{"p1":"off","p2":"off","rna":0,"p3":"above"},"show":["p3","lesion"]}]},"Unrepaired damage accumulates as mutations, which can lead to cancer, especially if they affect the regulation of cell division.":{"f":"cell","start":{"count":"tissue"},"names":{"damage":"mutations","tumour":"cancer"},"stages":[{"to":0,"set":{"damage":1},"show":["damage"]},{"to":1,"set":{"tumour":1},"show":["tumour"]}]},"Mutations in CSA or CSB mean the cell cannot recognise stalled transcription complexes, so TC-NER is not started.":{"f":"dna","start":{"lesion":"bulky","open":1,"rna":0.8,"p1":"middle"},"names":{"p1":"stalled, not recognised","p2":"mutated CSA or CSB"},"stages":[{"to":0,"set":{"p2":"above"},"show":["p1","p2","lesion"]},{"to":1,"set":{"p2":"off"},"show":["p1","lesion"]}]},"Stalled transcription that is not recognised activates apoptosis, because cell death is preferred to propagating cells with DNA damage.":{"f":"cell","start":{"damage":1},"names":{"death":"apoptosis"},"stages":[{"to":0,"set":{"stalled":1},"show":["stalled","nucleus"]},{"to":1,"set":{"death":1},"show":["death"]}]},"Loss of cells through apoptosis contributes to the premature ageing symptoms of CS.":{"f":"cell","start":{"count":"tissue","damage":1},"names":{"lost":"cells lost by apoptosis"},"stages":[{"to":0,"set":{"death":1},"show":["lost"]}]},"XP and CS both involve TC-NER, but fail at different steps: XP cells cannot repair the damage, while CS cells cannot recognise stalled complexes.":{"f":"cell","start":{"damage":1},"names":{"damage":"XP: not repaired","stalled":"CS: not recognised"},"stages":[{"to":0,"set":{"stalled":1},"show":["stalled","damage"]},{"to":1,"set":{"stalled":0},"show":["damage"]},{"to":2,"set":{"stalled":1,"death":1},"show":["stalled"]}]},"Each Mendel pea phenotype can be traced to a DNA change. A full account names the affected gene, the type of mutation, and how the altered gene product produces the trait.":{"f":"gene","stages":[{"to":0,"set":{"change":"one base"},"show":["gene","change"]},{"to":1,"set":{"mrna":1},"show":["change","mrna"]},{"to":2,"set":{"protein":1,"effect":"swapped"},"show":["protein","effect"]}]},"The first mutation is an insertion of six nucleotides into a protein-coding sequence, rather than a change of a single base.":{"f":"gene","names":{"change":"six extra nucleotides"},"stages":[{"to":0,"set":{"change":"insertion","mrna":1},"show":["change","mrna"]}]},"Because six is a multiple of three, the insertion keeps the codons in frame and produces no frameshift. The protein gains two extra amino acids.":{"f":"gene","start":{"change":"insertion","mrna":1},"names":{"codons":"still in frame","effect":"two extra amino acids"},"stages":[{"to":0,"set":{"codons":1},"show":["codons"]},{"to":1,"set":{"protein":1,"effect":"two extra"},"show":["effect","protein"]}]},"A single G-to-A substitution lies at an intron splice site. The sequences at the edges of the intron are needed for the spliceosome to recognise it.":{"f":"gene","start":{"intron":"normal"},"names":{"site":"G-to-A at the splice site"},"stages":[{"to":0,"set":{"intron":"broken site"},"show":["site"]},{"to":1,"set":{"mrna":1},"show":["site","intron","exon"]}]},"Because the spliceosome cannot recognise the intron, the whole intron is not spliced out, so the mature mRNA keeps intron sequence.":{"f":"gene","start":{"intron":"broken site"},"names":{"kept":"intron not removed","site":"site not recognised"},"stages":[{"to":0,"set":{"mrna":1},"show":["site","kept"]},{"to":1,"set":{"protein":0},"show":["mrna","kept"]}]},"A single nucleotide substitution in a coding sequence replaces one amino acid with another. Here, alanine is swapped for threonine in an enzyme involved in gibberellin production.":{"f":"gene","names":{"effect":"alanine to threonine"},"stages":[{"to":0,"set":{"change":"one base","mrna":1},"show":["change"]},{"to":1,"set":{"protein":1,"effect":"swapped"},"show":["effect"]}]},"The wrinkled-seed mutation is a transposon inserted into the gene encoding starch branching enzyme, which disrupts that gene.":{"f":"gene","names":{"change":"transposon","effect":"enzyme disrupted"},"stages":[{"to":0,"set":{"change":"transposon"},"show":["change"]},{"to":1,"set":{"mrna":1,"protein":1,"effect":"cut short"},"show":["effect"]}]},"The effect of a mutation depends on what it alters. A splice-site change can leave an entire intron in the mRNA, a larger effect than a two-amino-acid insertion.":{"f":"gene","names":{"kept":"entire intron kept"},"stages":[{"to":0,"set":{"mrna":1},"show":["mrna"]},{"to":1,"set":{"intron":"broken site"},"show":["site","kept"]}]},"Prokaryotic DNA replication is highly accurate, with fewer than one error per 10^9 nucleotides inserted. This accuracy depends on the DNA polymerases checking their own work. Before proofreading, the polymerase alone makes about one error per 100,000 nucleotides copied. Each correction step improves accuracy about 100-fold. Proofreading takes the polymerase error rate from about 1 in 100,000 to about 1 in 10 million.":{"f":"chart","start":{"kind":"bars","grow":1},"names":{"a":"polymerase alone","b":"with proofreading","y":"error rate"},"stages":[{"to":2,"set":{"a":0.9},"show":["a","b","y"]},{"to":4,"set":{"b":0.1},"show":["a","b","y"]}]},"Proofreading is built into the enzymes that copy the DNA: DNA polymerase I and DNA polymerase III both have it. A polymerase copies the template and can check the base it has just added. If that base is wrong, it can step back and remove it, by a 3' to 5' exonuclease activity, opposite to polymerisation, which adds nucleotides 5' to 3'. The mispaired nucleotide is excised, then the correct nucleotide is paired with the template and added. Synthesis then continues 5' to 3'.":{"f":"polymerase","start":{},"names":{},"stages":[{"to":1,"set":{"added":2,"arrow":"builds"},"show":["new","template","builds"]},{"to":2,"set":{"wrong":1,"back":1,"arrow":"removes"},"show":["wrong","exo","removes"]},{"to":4,"set":{"cut":1},"show":["out","exo"]},{"to":6,"set":{"back":0,"arrow":"builds","added":4},"show":["right","builds","new"]}]},"UV light forms cyclobutane pyrimidine dimers between adjacent thymines. CPD photolyase binds the dimer and splits it back into the original monomers. The photolyase cofactor must be activated by light, mainly blue light, so light also drives the repair of the damage that UV light causes.":{"f":"photolyase","start":{},"names":{},"stages":[{"to":0,"set":{"light":"uv","dimer":1},"show":["uv","dimer"]},{"to":1,"set":{"enzyme":1},"show":["enzyme","dimer"]},{"to":3,"set":{"light":"blue","dimer":0},"show":["blue","thymines","enzyme"]}]},"MGMT removes alkyl groups from guanine, such as the methyl group at the O6 position. It transfers the alkyl group onto a cysteine in its own active site. MGMT is irreversibly inactivated and degraded after each transfer. If alkylation is too extensive, the enzyme pool is saturated and repair fails.":{"f":"dna","start":{"lesion":"alkyl"},"names":{"p1":"MGMT","lesion":"alkyl group on guanine"},"stages":[{"to":0,"set":{"p1":"above"},"show":["lesion","p1"]},{"to":1,"set":{"p1":"middle","lesion":"none"},"show":["p1"]},{"to":3,"set":{"p1":"off","lesion":"alkyl"},"show":["lesion"]}]},"BER repairs small, non-bulky base damage such as methylation, deamination, oxidation or spontaneous base loss. A DNA glycosylase releases the altered base, leaving an abasic site. Base excision repair removes only the damaged base, whereas nucleotide excision repair removes a longer stretch of nucleotides. These two pathways must be distinguished.":{"f":"dna","start":{"lesion":"altered"},"names":{"p1":"DNA glycosylase","lesion":"damaged base","gap":"longer stretch (NER)"},"stages":[{"to":0,"set":{},"show":["lesion"]},{"to":2,"set":{"p1":"middle","lesion":"lost"},"show":["p1","lost"]},{"to":3,"set":{},"show":["lost","p1"]},{"to":5,"set":{"p1":"off","lesion":"none","gap":13},"show":["gap"]}]},"NER removes a patch of about 30 nucleotides around bulky, helix-distorting damage. It cuts the phosphodiester backbone on either side of the damage. A exonuclease removes the stretch. DNA polymerase and ligase then copy and seal the gap, which is refilled using the complementary strand as template.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"p1":"exonuclease","p2":"DNA polymerase","gap":"about 30 nucleotides removed","bottom":"template"},"stages":[{"to":0,"set":{},"show":["lesion"]},{"to":1,"set":{"nick":"both"},"show":["nick","lesion"]},{"to":2,"set":{"p1":"middle","gap":12,"bend":0},"show":["p1","gap"]},{"to":4,"set":{"p1":"off","p2":"middle","fill":1,"nick":"none"},"show":["fill","bottom","p2"]}]},"Bacterial NER is a simpler pathway built on the Uvr proteins, which cut on either side of the lesion; eukaryotic NER uses a larger set of subunits and more complex machinery. A UvrA dimer binds upstream of the damage and loads UvrB. The UvrA2UvrB2 complex scans the DNA for the lesion, and UvrA is then released. UvrB recruits UvrC, which cuts the damaged strand on either side of the lesion. The helicase UvrD then removes the damaged strand, and the gap is filled and ligated.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"p1":"UvrA","p2":"UvrB","p3":"UvrC","p4":"UvrD helicase"},"stages":[{"to":2,"set":{"p1":"left","p2":"above"},"show":["p1","p2","lesion"]},{"to":4,"set":{"p1":"off","p2":"middle"},"show":["p2","lesion"]},{"to":6,"set":{"p2":"left","p3":"right","nick":"both"},"show":["p3","nick"]},{"to":7,"set":{"p2":"off","p3":"off","p4":"middle","gap":12,"bend":0},"show":["p4","gap"]},{"to":8,"set":{"p4":"off","fill":1,"nick":"none"},"show":["fill"]}]},"Mismatch repair corrects base mismatches left after replication. It is conserved across most living organisms and was best characterised in E. coli. There, the template strand carries methylated GATC sites, but the new strand is only methylated later, letting the system tell which strand holds the error. MutS recognises the mismatch, and MutL and MutH are recruited. MutH cuts the unmethylated new strand, the incorrect base is excised and the gap is resynthesised.":{"f":"dna","start":{"lesion":"mismatch"},"names":{"p1":"MutS","p2":"MutL","p3":"MutH","methyl":"methylated GATC","top":"new strand","bottom":"template strand"},"stages":[{"to":3,"set":{"methyl":"old strand"},"show":["methyl","top","bottom"]},{"to":4,"set":{"p1":"middle"},"show":["p1","lesion"]},{"to":5,"set":{"p2":"right","p3":"left"},"show":["p2","p3"]},{"to":6,"set":{"nick":"left","p1":"off","gap":6,"lesion":"none","fill":1},"show":["p3","gap","fill"]}]},"Double-strand breaks, for example from X-rays, can be repaired by non-homologous end joining (NHEJ), which begins when Ku70 and Ku80 bind the broken ends. They recruit DNA-PKcs, which aligns the ends. DNA-PKcs recruits and activates the endonuclease Artemis, which trims the broken ends. The ends are then processed and ligated: XRCC4 bridges the DNA to the ligase LIG4, which seals the ends.":{"f":"dna","start":{"apart":1},"names":{"p1":"Ku70 and Ku80","p2":"DNA-PKcs","p3":"Artemis","p4":"XRCC4 and LIG4"},"stages":[{"to":1,"set":{"p1":"left end"},"show":["p1","ends"]},{"to":3,"set":{"p2":"right end","apart":0.3},"show":["p2","ends"]},{"to":5,"set":{"p1":"off","p3":"left end"},"show":["p3","ends"]},{"to":7,"set":{"p2":"off","p3":"off","apart":0,"p4":"middle"},"show":["p4"]}]},"Homologous recombination uses an undamaged sister chromatid as its template. The MRN complex binds the broken ends and an endonuclease trims the 5' ends, leaving 3' single-stranded overhangs. Rad51 coats these overhangs and searches for the sister chromatid, and the overhangs invade it. The invading 3' end displaces the opposite strand, forming a D-loop, and primes DNA synthesis from the sister template. The strands then anneal and ligation seals the nick.":{"f":"dna","start":{"apart":1},"names":{"p1":"MRN complex","p2":"endonuclease","coat":"Rad51"},"stages":[{"to":2,"set":{"sister":1,"p1":"left","p2":"right","trim":1},"show":["p1","p2","overhang"]},{"to":4,"set":{"p1":"off","p2":"off","coat":1,"invade":1},"show":["coat","sister","loop"]},{"to":7,"set":{"copy":1},"show":["loop","copy"]}]},"Homologous recombination repairs a double-strand break using the undamaged sister chromatid as a template. Because the sister carries the same sequence, the information needed to rebuild the missing sequence is copied from it. This is why homologous recombination can restore the original sequence accurately.":{"f":"dna","start":{"apart":1,"trim":1},"names":{"copy":"copied from sister"},"stages":[{"to":0,"set":{"sister":1},"show":["sister","overhang"]},{"to":2,"set":{"invade":1,"copy":1},"show":["copy","sister"]}]},"A last category is error-prone repair, known in E. coli as the SOS response. It lets replication pass damage that would otherwise block it, at the cost of mutation. Leaving damaged DNA unrepaired would block transcription or replication and could kill the cell. A quick repair that introduces errors can be better, so error-prone repair is retained: it lets the cell survive, at the cost of some mutations.":{"f":"cell","start":{},"names":{},"stages":[{"to":1,"set":{"light":"uv","damage":0.6},"show":["light","damage"]},{"to":2,"set":{"stalled":1},"show":["stalled","damage"]},{"to":4,"set":{"stalled":0,"light":"none","damage":0.3},"show":["cell","damage"]}]},"UV damage stalls Pol III. Active RecA, bound to single-stranded DNA with single-strand binding protein, induces expression of UmuC and UmuD, the subunits of Pol V. In E. coli, Pol V is thus induced through the SOS response. It bypasses the blocked replication fork using an error-prone polymerase that lacks proofreading.":{"f":"dna","start":{"lesion":"dimer","copied":0.7},"names":{"p1":"Pol III","p2":"RecA","p3":"Pol V","coat":"single-strand binding protein","bottom":"new strand"},"stages":[{"to":0,"set":{"copied":0.45,"p1":"middle"},"show":["p1","lesion"]},{"to":1,"set":{"coat":1,"p2":"right"},"show":["p2","coat"]},{"to":3,"set":{"p1":"off","p3":"middle","copied":1},"show":["p3","bottom"]}]},"In transcription-coupled NER (TC-NER), a lesion on the transcribed strand stalls RNA polymerase, which starts the repair. CSA and CSB bind the stalled complex and recruit TFIIH, a ten-subunit transcription factor complex that includes the XPB and XPD helicases. These helicases open the DNA. XPD helicase activity opens it further, so repair proteins can reach the lesion.":{"f":"dna","start":{"lesion":"bulky","bend":1},"names":{"p1":"RNA polymerase","p2":"CSA and CSB","p3":"TFIIH"},"stages":[{"to":1,"set":{"open":0.3,"rna":1,"p1":"middle"},"show":["p1","lesion","rna"]},{"to":2,"set":{"p2":"left","p3":"right"},"show":["p2","p3"]},{"to":3,"set":{"open":0.6},"show":["p3","lesion"]},{"to":5,"set":{"open":1},"show":["p3","lesion"]}]},"After TFIIH opens the DNA, XPA is recruited. XPA then brings in RPA, which coats the undamaged strand and protects it while the damaged strand is processed. The XPF–ERCC1 complex and XPG make incisions in the damaged strand, one at the 5' side and one at the 3' side of the damage, releasing a short stretch of about 30 nucleotides for removal. Polymerase and ligase then complete the repair.":{"f":"dna","start":{"lesion":"bulky","open":1,"p1":"left"},"names":{"p1":"TFIIH","p2":"XPA","p3":"RPA","p4":"XPF–ERCC1 and XPG","gap":"about 30 nucleotides removed","bottom":"undamaged strand"},"stages":[{"to":0,"set":{"p2":"middle"},"show":["p2","p1"]},{"to":2,"set":{"p3":"right"},"show":["p3","bottom"]},{"to":4,"set":{"p2":"off","p4":"middle","nick":"both","gap":12},"show":["p4","nick","gap"]},{"to":5,"set":{"p1":"off","p3":"off","p4":"off","fill":1,"nick":"none","open":0},"show":["fill","bottom"]}]},"XP results from a defect in the nucleotide excision repair (NER) pathway, which makes patients highly sensitive to sunlight (UV). In XP, stalled transcription is still recognised and cell death is prevented, but the defective XP protein means the original damage cannot be repaired. Unrepaired damage accumulates as mutations, which can lead to cancer, especially if they affect the regulation of cell division. Patients develop cancer early, including skin cancer and malignant melanoma.":{"f":"cell","start":{},"names":{},"stages":[{"to":1,"set":{"light":"uv","damage":0.5},"show":["light","damage"]},{"to":3,"set":{"stalled":1},"show":["stalled","dna"]},{"to":4,"set":{"damage":1},"show":["damage"]},{"to":6,"set":{"stalled":0,"count":"tissue","tumour":1},"show":["tumour"]}]},"Cockayne syndrome (CS) causes dwarfism, deafness, learning difficulties and premature ageing. Mutations in CSA or CSB mean the cell cannot recognise stalled transcription complexes, so TC-NER is not started. Stalled transcription that is not recognised activates apoptosis, because cell death is preferred to propagating cells with DNA damage. Loss of cells through apoptosis contributes to the premature ageing symptoms of CS.":{"f":"cell","start":{},"names":{},"stages":[{"to":2,"set":{"light":"uv","damage":0.5,"stalled":1},"show":["stalled","light"]},{"to":4,"set":{"death":1},"show":["death","cell"]},{"to":5,"set":{"count":"tissue","death":0.7},"show":["lost"]}]},"The first mutation is an insertion of six nucleotides into a protein-coding sequence, rather than a change of a single base. Because six is a multiple of three, the insertion keeps the codons in frame and produces no frameshift. The protein gains two extra amino acids.":{"f":"gene","start":{},"names":{"change":"six-nucleotide insertion","effect":"two extra amino acids"},"stages":[{"to":0,"set":{"change":"insertion"},"show":["change","gene"]},{"to":1,"set":{"mrna":1,"codons":1},"show":["mrna","codons"]},{"to":2,"set":{"protein":1,"effect":"two extra"},"show":["protein","effect"]}]},"A single G-to-A substitution lies at an intron splice site. The sequences at the edges of the intron are needed for the spliceosome to recognise it. Because the spliceosome cannot recognise the intron, the whole intron is not spliced out, so the mature mRNA keeps intron sequence.":{"f":"gene","start":{"intron":"normal"},"names":{"change":"G-to-A substitution","site":"splice site"},"stages":[{"to":1,"set":{"intron":"broken site","change":"one base"},"show":["change","site"]},{"to":3,"set":{"mrna":1},"show":["mrna","kept"]}]},"A single nucleotide substitution in a coding sequence replaces one amino acid with another. Here, alanine is swapped for threonine in an enzyme involved in gibberellin production. Gibberellin is a plant growth hormone that affects height, so a change in the enzyme that makes it produces a dwarf plant.":{"f":"gene","start":{},"names":{"change":"single base change","effect":"alanine swapped for threonine"},"stages":[{"to":0,"set":{"change":"one base"},"show":["change","gene"]},{"to":3,"set":{"mrna":1,"protein":1,"effect":"swapped"},"show":["protein","effect"]}]},"The wrinkled-seed mutation is a transposon inserted into the gene encoding starch branching enzyme, which disrupts that gene. Starch is a polymer of sugar with branches, and the branching enzyme introduces them. Disrupting this enzyme alters starch structure, which is linked to wrinkled seeds.":{"f":"gene","start":{},"names":{"change":"transposon inserted"},"stages":[{"to":1,"set":{"change":"transposon"},"show":["gene","change"]},{"to":5,"set":{},"show":["change"]}]}}
+{
+"Prokaryotic DNA replication is highly accurate, with fewer than one error per 10^9 nucleotides inserted. This accuracy depends on the DNA polymerases checking their own work. Before proofreading, the polymerase alone makes about one error per 100,000 nucleotides copied. Each correction step improves accuracy about 100-fold. Proofreading takes the polymerase error rate from about 1 in 100,000 to about 1 in 10 million.": {
+"r": 3,
+"f": "chart",
+"start": {
+"a": 1,
+"b": 0.01,
+"grow": 1
+},
+"names": {
+"a": "polymerase alone",
+"b": "with proofreading",
+"a2": "about 1 in 100,000",
+"b2": "about 1 in 10 million",
+"y": "Errors per nucleotide copied"
+},
+"stages": [
+{
+"set": {},
+"show": [
+"a",
+"b",
+"y"
+],
+"say": "about 100-fold fewer errors"
+}
+]
+},
+"Proofreading is built into the enzymes that copy the DNA: DNA polymerase I and DNA polymerase III both have it. A polymerase copies the template and can check the base it has just added. If that base is wrong, it can step back and remove it, by a 3' to 5' exonuclease activity, opposite to polymerisation, which adds nucleotides 5' to 3'. The mispaired nucleotide is excised, then the correct nucleotide is paired with the template and added. Synthesis then continues 5' to 3'.": {
+"r": 3,
+"f": "polymerase",
+"start": {},
+"names": {},
+"stages": [
+{
+"set": {
+"added": 2
+},
+"show": [],
+"say": "bases are added 5′ to 3′"
+},
+{
+"set": {
+"wrong": 1
+},
+"show": [
+"wrong"
+],
+"say": "a wrong base is added: C cannot pair with A"
+},
+{
+"set": {
+"back": 1
+},
+"show": [],
+"say": "the strand end moves to the proofreading site"
+},
+{
+"set": {
+"cut": 1
+},
+"show": [
+"out"
+],
+"say": "the wrong base is cut off"
+},
+{
+"set": {
+"back": 0,
+"added": 4
+},
+"show": [
+"right"
+],
+"say": "the right base goes in and copying carries on"
+}
+]
+},
+"DNA polymerase I has three activities: 5' to 3' polymerase activity for filling gaps, 3' to 5' exonuclease activity for proofreading, and 5' to 3' exonuclease activity for removing RNA primers.": null,
+"Errors made during replication are first checked by the DNA polymerase itself. Its proofreading activity removes mispaired bases before they can become fixed mutations.": null,
+"Direct reversal fixes damage by chemically restoring the altered base in place. The DNA backbone is not cut and no new DNA is synthesised.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "altered"
+},
+"names": {
+"lesion": "altered base",
+"top": "backbone not cut"
+},
+"stages": [
+{
+"set": {
+"lesion": "none"
+},
+"show": [
+"lesion",
+"top"
+],
+"say": "the altered base is restored in place"
+}
+]
+},
+"UV light forms cyclobutane pyrimidine dimers between adjacent thymines. CPD photolyase binds the dimer and splits it back into the original monomers. The photolyase cofactor must be activated by light, mainly blue light, so light also drives the repair of the damage that UV light causes.": {
+"r": 3,
+"f": "photolyase",
+"start": {},
+"names": {},
+"stages": [
+{
+"set": {
+"light": "uv",
+"dimer": 1
+},
+"show": [
+"uv",
+"dimer"
+],
+"say": "UV light joins two neighbouring thymines"
+},
+{
+"set": {
+"light": "none",
+"enzyme": 1
+},
+"show": [
+"enzyme",
+"dimer"
+],
+"say": "CPD photolyase binds the dimer"
+},
+{
+"set": {
+"light": "blue",
+"dimer": 0
+},
+"show": [
+"blue",
+"enzyme"
+],
+"say": "blue light powers the split"
+}
+]
+},
+"MGMT removes alkyl groups from guanine, such as the methyl group at the O6 position. It transfers the alkyl group onto a cysteine in its own active site. MGMT is irreversibly inactivated and degraded after each transfer. If alkylation is too extensive, the enzyme pool is saturated and repair fails.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "alkyl"
+},
+"names": {
+"p1": "MGMT",
+"lesion": "alkyl group on guanine"
+},
+"stages": [
+{
+"set": {
+"p1": "middle"
+},
+"show": [
+"lesion"
+],
+"say": "MGMT binds the altered guanine"
+},
+{
+"set": {
+"lesion": "none"
+},
+"show": [],
+"say": "the alkyl group moves onto MGMT"
+},
+{
+"set": {
+"p1": "off"
+},
+"show": [],
+"say": "MGMT is used up and degraded"
+}
+]
+},
+"BER repairs small, non-bulky base damage such as methylation, deamination, oxidation or spontaneous base loss. A DNA glycosylase releases the altered base, leaving an abasic site. Base excision repair removes only the damaged base, whereas nucleotide excision repair removes a longer stretch of nucleotides. These two pathways must be distinguished.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "altered"
+},
+"names": {
+"p1": "DNA glycosylase",
+"lesion": "damaged base",
+"lost": "abasic site"
+},
+"stages": [
+{
+"set": {
+"p1": "middle"
+},
+"show": [
+"lesion"
+],
+"say": "a glycosylase finds the damaged base"
+},
+{
+"set": {
+"lesion": "lost"
+},
+"show": [
+"lost"
+],
+"say": "only the damaged base is released"
+},
+{
+"set": {
+"p1": "off"
+},
+"show": [
+"lost"
+],
+"say": "an abasic site is left"
+}
+]
+},
+"NER removes a patch of about 30 nucleotides around bulky, helix-distorting damage. It cuts the phosphodiester backbone on either side of the damage. A exonuclease removes the stretch. DNA polymerase and ligase then copy and seal the gap, which is refilled using the complementary strand as template.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "bulky",
+"bend": 1
+},
+"names": {
+"p1": "exonuclease",
+"p2": "DNA polymerase and ligase",
+"lesion": "bulky damage",
+"gap": "about 30 nucleotides removed",
+"bottom": "template"
+},
+"stages": [
+{
+"set": {
+"nick": "both"
+},
+"show": [
+"nick",
+"lesion"
+],
+"say": "the backbone is cut on either side"
+},
+{
+"set": {
+"p1": "middle",
+"gap": 13
+},
+"show": [
+"gap"
+],
+"say": "the damaged stretch is removed"
+},
+{
+"set": {
+"p1": "off",
+"p2": "middle",
+"fill": 1,
+"nick": "none"
+},
+"show": [
+"fill",
+"bottom"
+],
+"say": "the gap is filled from the template and sealed"
+}
+]
+},
+"Bacterial NER is a simpler pathway built on the Uvr proteins, which cut on either side of the lesion; eukaryotic NER uses a larger set of subunits and more complex machinery. A UvrA dimer binds upstream of the damage and loads UvrB. The UvrA2UvrB2 complex scans the DNA for the lesion, and UvrA is then released. UvrB recruits UvrC, which cuts the damaged strand on either side of the lesion. The helicase UvrD then removes the damaged strand, and the gap is filled and ligated.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "bulky",
+"bend": 1
+},
+"names": {
+"p1": "UvrA",
+"p2": "UvrB",
+"p3": "UvrC",
+"p4": "UvrD helicase"
+},
+"stages": [
+{
+"set": {
+"p1": "left",
+"p2": "above"
+},
+"show": [
+"lesion"
+],
+"say": "UvrA binds upstream and loads UvrB"
+},
+{
+"set": {
+"p1": "off",
+"p2": "middle"
+},
+"show": [
+"lesion"
+],
+"say": "UvrB stays at the damage; UvrA leaves"
+},
+{
+"set": {
+"p3": "right",
+"nick": "both"
+},
+"show": [
+"nick"
+],
+"say": "UvrC cuts on either side of the damage"
+},
+{
+"set": {
+"p2": "off",
+"p3": "off",
+"p4": "middle",
+"gap": 13
+},
+"show": [
+"gap"
+],
+"say": "UvrD removes the damaged strand"
+},
+{
+"set": {
+"p4": "off",
+"fill": 1,
+"nick": "none"
+},
+"show": [
+"fill"
+],
+"say": "the gap is filled and ligated"
+}
+]
+},
+"Eukaryotic NER has two entry routes. Transcription-coupled NER repairs transcribed DNA when RNA polymerase stalls, while global genome repair covers the rest of the genome.": null,
+"Mismatch repair corrects base mismatches left after replication. It is conserved across most living organisms and was best characterised in E. coli. There, the template strand carries methylated GATC sites, but the new strand is only methylated later, letting the system tell which strand holds the error. MutS recognises the mismatch, and MutL and MutH are recruited. MutH cuts the unmethylated new strand, the incorrect base is excised and the gap is resynthesised.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "mismatch",
+"methyl": "old strand"
+},
+"names": {
+"p1": "MutS",
+"p2": "MutL",
+"p3": "MutH",
+"lesion": "mismatch",
+"methyl": "methylated GATC",
+"top": "new strand",
+"bottom": "template strand"
+},
+"stages": [
+{
+"set": {
+"p1": "middle"
+},
+"show": [
+"lesion",
+"methyl"
+],
+"say": "MutS recognises the mismatch"
+},
+{
+"set": {
+"p2": "right",
+"p3": "left"
+},
+"show": [
+"lesion",
+"methyl"
+],
+"say": "MutL and MutH are recruited"
+},
+{
+"set": {
+"nick": "left"
+},
+"show": [
+"nick",
+"methyl"
+],
+"say": "MutH cuts the unmethylated new strand"
+},
+{
+"set": {
+"p1": "off",
+"p2": "off",
+"p3": "off",
+"gap": 13
+},
+"show": [
+"gap",
+"methyl"
+],
+"say": "the incorrect base is excised"
+},
+{
+"set": {
+"lesion": "none",
+"fill": 1,
+"nick": "none"
+},
+"show": [
+"fill"
+],
+"say": "the gap is resynthesised"
+}
+]
+},
+"Double-strand breaks, such as those caused by X-rays, are repaired by two systems: non-homologous end joining and homologous recombination.": {
+"r": 3,
+"f": "dna",
+"start": {
+"apart": 1
+},
+"names": {
+"ends": "double-strand break"
+},
+"stages": [
+{
+"set": {},
+"show": [
+"ends"
+],
+"say": "both strands are broken"
+}
+]
+},
+"Double-strand breaks, for example from X-rays, can be repaired by non-homologous end joining (NHEJ), which begins when Ku70 and Ku80 bind the broken ends. They recruit DNA-PKcs, which aligns the ends. DNA-PKcs recruits and activates the endonuclease Artemis, which trims the broken ends. The ends are then processed and ligated: XRCC4 bridges the DNA to the ligase LIG4, which seals the ends.": {
+"r": 3,
+"f": "dna",
+"start": {
+"apart": 1
+},
+"names": {
+"p1": "Ku70 and Ku80",
+"p2": "Ku70 and Ku80",
+"p3": "DNA-PKcs",
+"p4": "Artemis",
+"p5": "XRCC4 and LIG4"
+},
+"stages": [
+{
+"set": {
+"p1": "left end",
+"p2": "right end"
+},
+"show": [
+"ends"
+],
+"say": "Ku70 and Ku80 bind the broken ends"
+},
+{
+"set": {
+"p3": "above",
+"apart": 0.45
+},
+"show": [],
+"say": "DNA-PKcs is recruited and aligns the ends"
+},
+{
+"set": {
+"p1": "off",
+"p2": "off",
+"p4": "middle"
+},
+"show": [],
+"say": "Artemis trims the broken ends"
+},
+{
+"set": {
+"p3": "off",
+"p4": "off",
+"p5": "middle",
+"apart": 0
+},
+"show": [],
+"say": "LIG4, held by XRCC4, seals the ends"
+}
+]
+},
+"Homologous recombination uses an undamaged sister chromatid as its template. The MRN complex binds the broken ends and an endonuclease trims the 5' ends, leaving 3' single-stranded overhangs. Rad51 coats these overhangs and searches for the sister chromatid, and the overhangs invade it. The invading 3' end displaces the opposite strand, forming a D-loop, and primes DNA synthesis from the sister template. The strands then anneal and ligation seals the nick.": {
+"r": 3,
+"f": "dna",
+"start": {
+"apart": 1
+},
+"names": {
+"p1": "MRN complex",
+"p2": "endonuclease",
+"coat": "Rad51"
+},
+"stages": [
+{
+"set": {
+"p1": "left end",
+"p2": "right end"
+},
+"show": [
+"ends"
+],
+"say": "the MRN complex binds the broken ends"
+},
+{
+"set": {
+"trim": 1
+},
+"show": [
+"overhang"
+],
+"say": "the 5′ ends are trimmed, leaving 3′ overhangs"
+},
+{
+"set": {
+"p1": "off",
+"p2": "off",
+"coat": 1
+},
+"show": [
+"coat"
+],
+"say": "Rad51 coats the overhangs"
+},
+{
+"set": {
+"sister": 1,
+"invade": 1
+},
+"show": [
+"sister",
+"loop"
+],
+"say": "an overhang invades the sister: a D-loop forms"
+},
+{
+"set": {
+"copy": 1
+},
+"show": [
+"copy"
+],
+"say": "new DNA is copied from the sister"
+}
+]
+},
+"Homologous recombination repairs a double-strand break using the undamaged sister chromatid as a template. Because the sister carries the same sequence, the information needed to rebuild the missing sequence is copied from it. This is why homologous recombination can restore the original sequence accurately.": null,
+"A last category is error-prone repair, known in E. coli as the SOS response. It lets replication pass damage that would otherwise block it, at the cost of mutation. Leaving damaged DNA unrepaired would block transcription or replication and could kill the cell. A quick repair that introduces errors can be better, so error-prone repair is retained: it lets the cell survive, at the cost of some mutations.": null,
+"UV damage stalls Pol III. Active RecA, bound to single-stranded DNA with single-strand binding protein, induces expression of UmuC and UmuD, the subunits of Pol V. In E. coli, Pol V is thus induced through the SOS response. It bypasses the blocked replication fork using an error-prone polymerase that lacks proofreading.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "dimer",
+"copied": 0.2
+},
+"names": {
+"p1": "Pol III",
+"p2": "RecA",
+"p3": "Pol V",
+"lesion": "UV damage",
+"coat": "single-strand binding protein",
+"bottom": "new strand"
+},
+"stages": [
+{
+"set": {
+"copied": 0.45,
+"p1": "middle"
+},
+"show": [
+"lesion",
+"bottom"
+],
+"say": "UV damage stalls Pol III"
+},
+{
+"set": {
+"coat": 1,
+"p2": "left"
+},
+"show": [
+"coat"
+],
+"say": "RecA binds the single-stranded DNA"
+},
+{
+"set": {
+"p1": "off",
+"p2": "off",
+"coat": 0,
+"p3": "middle",
+"copied": 1
+},
+"show": [
+"lesion",
+"bottom"
+],
+"say": "Pol V copies past the damage, without proofreading"
+}
+]
+},
+"During replication, DNA polymerase proofreading removes a wrongly added base. The correct base is then inserted, so the error is corrected before it becomes a fixed mutation.": null,
+"In transcription-coupled NER (TC-NER), a lesion on the transcribed strand stalls RNA polymerase, which starts the repair. CSA and CSB bind the stalled complex and recruit TFIIH, a ten-subunit transcription factor complex that includes the XPB and XPD helicases. These helicases open the DNA. XPD helicase activity opens it further, so repair proteins can reach the lesion.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "bulky",
+"bend": 1,
+"open": 0.5,
+"rna": 0.3,
+"p1": "right"
+},
+"names": {
+"p1": "RNA polymerase",
+"p2": "CSA and CSB",
+"p3": "TFIIH"
+},
+"stages": [
+{
+"set": {
+"p1": "middle",
+"rna": 1
+},
+"show": [
+"lesion",
+"rna"
+],
+"say": "RNA polymerase stalls at the lesion"
+},
+{
+"set": {
+"p2": "left"
+},
+"show": [
+"lesion"
+],
+"say": "CSA and CSB bind the stalled complex"
+},
+{
+"set": {
+"p3": "right"
+},
+"show": [
+"lesion"
+],
+"say": "they recruit TFIIH"
+},
+{
+"set": {
+"open": 1
+},
+"show": [
+"lesion"
+],
+"say": "its helicases open the DNA further"
+}
+]
+},
+"Global genome repair covers the whole genome, whether or not the DNA is transcribed. Damage sensors scan for helix-distorting damage and then recruit the repair machinery.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "bulky",
+"bend": 1,
+"p1": "left end"
+},
+"names": {
+"p1": "damage sensor",
+"p2": "repair machinery"
+},
+"stages": [
+{
+"set": {
+"p1": "middle"
+},
+"show": [
+"lesion"
+],
+"say": "a sensor scans and finds the distortion"
+},
+{
+"set": {
+"p2": "above"
+},
+"show": [
+"lesion"
+],
+"say": "it recruits the repair machinery"
+}
+]
+},
+"After TFIIH opens the DNA, XPA is recruited. XPA then brings in RPA, which coats the undamaged strand and protects it while the damaged strand is processed. The XPF–ERCC1 complex and XPG make incisions in the damaged strand, one at the 5' side and one at the 3' side of the damage, releasing a short stretch of about 30 nucleotides for removal. Polymerase and ligase then complete the repair.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "bulky",
+"bend": 1,
+"open": 1,
+"p1": "left"
+},
+"names": {
+"p1": "TFIIH",
+"p2": "XPA",
+"p3": "RPA",
+"p4": "XPF–ERCC1 and XPG",
+"gap": "about 30 nucleotides removed",
+"bottom": "undamaged strand"
+},
+"stages": [
+{
+"set": {
+"p2": "middle"
+},
+"show": [
+"lesion"
+],
+"say": "XPA is recruited"
+},
+{
+"set": {
+"p3": "right"
+},
+"show": [
+"lesion",
+"bottom"
+],
+"say": "RPA protects the undamaged strand"
+},
+{
+"set": {
+"p2": "off",
+"p4": "middle",
+"nick": "both"
+},
+"show": [
+"nick"
+],
+"say": "XPF–ERCC1 and XPG cut either side of the damage"
+},
+{
+"set": {
+"gap": 13
+},
+"show": [
+"gap"
+],
+"say": "the damaged stretch is released"
+},
+{
+"set": {
+"p1": "off",
+"p3": "off",
+"p4": "off",
+"open": 0,
+"fill": 1,
+"nick": "none"
+},
+"show": [
+"fill"
+],
+"say": "polymerase and ligase complete the repair"
+}
+]
+},
+"In eukaryotes, PCNA forms a sliding clamp at the replication fork. Rad6 ubiquitinates PCNA, which switches the fork to a bypass polymerase that can copy past the lesion.": {
+"r": 3,
+"f": "dna",
+"start": {
+"lesion": "bulky",
+"copied": 0.45,
+"p1": "right"
+},
+"names": {
+"p1": "PCNA clamp",
+"p2": "Rad6",
+"p3": "bypass polymerase",
+"bottom": "new strand"
+},
+"stages": [
+{
+"set": {
+"p2": "above"
+},
+"show": [
+"lesion",
+"bottom"
+],
+"say": "copying stops at the lesion; Rad6 tags PCNA"
+},
+{
+"set": {
+"p2": "off",
+"p3": "middle",
+"copied": 1
+},
+"show": [
+"lesion",
+"bottom"
+],
+"say": "a bypass polymerase copies past the lesion"
+}
+]
+},
+"Xeroderma pigmentosa (XP) and Cockayne syndrome (CS) are named after the DNA repair proteins whose mutation causes each disease.": null,
+"XP results from a defect in the nucleotide excision repair (NER) pathway, which makes patients highly sensitive to sunlight (UV). In XP, stalled transcription is still recognised and cell death is prevented, but the defective XP protein means the original damage cannot be repaired. Unrepaired damage accumulates as mutations, which can lead to cancer, especially if they affect the regulation of cell division. Patients develop cancer early, including skin cancer and malignant melanoma.": {
+"r": 3,
+"f": "cell",
+"start": {
+"light": "uv",
+"damage": 0.4
+},
+"names": {
+"damage": "damage not repaired"
+},
+"stages": [
+{
+"set": {
+"damage": 1
+},
+"show": [
+"damage"
+],
+"say": "in XP, UV damage cannot be repaired"
+},
+{
+"set": {
+"light": "none",
+"count": "tissue",
+"tumour": 1
+},
+"show": [
+"tumour"
+],
+"say": "mutations build up and a tumour can form"
+}
+]
+},
+"Cockayne syndrome (CS) causes dwarfism, deafness, learning difficulties and premature ageing. Mutations in CSA or CSB mean the cell cannot recognise stalled transcription complexes, so TC-NER is not started. Stalled transcription that is not recognised activates apoptosis, because cell death is preferred to propagating cells with DNA damage. Loss of cells through apoptosis contributes to the premature ageing symptoms of CS.": {
+"r": 3,
+"f": "cell",
+"start": {
+"light": "uv",
+"damage": 0.5
+},
+"names": {},
+"stages": [
+{
+"set": {
+"stalled": 1
+},
+"show": [
+"stalled"
+],
+"say": "in CS, a stalled polymerase is not recognised"
+},
+{
+"set": {
+"light": "none",
+"death": 1
+},
+"show": [
+"death"
+],
+"say": "the cell dies by apoptosis"
+},
+{
+"set": {
+"count": "tissue",
+"death": 0.7
+},
+"show": [
+"lost"
+],
+"say": "lost cells add to premature ageing"
+}
+]
+},
+"UV light creates bulky lesions such as thymine dimers, which distort the DNA helix. NER detects this distortion and removes the lesion.": {
+"r": 3,
+"f": "dna",
+"start": {},
+"names": {
+"lesion": "thymine dimer",
+"light": "UV light"
+},
+"stages": [
+{
+"set": {
+"light": "uv",
+"lesion": "dimer"
+},
+"show": [
+"light",
+"lesion"
+],
+"say": "UV light joins two thymines"
+},
+{
+"set": {
+"light": "none",
+"bend": 1
+},
+"show": [
+"lesion"
+],
+"say": "the helix is distorted"
+},
+{
+"set": {
+"gap": 13
+},
+"show": [
+"gap"
+],
+"say": "NER removes the lesion"
+},
+{
+"set": {
+"fill": 1
+},
+"show": [
+"fill"
+],
+"say": "the gap is filled"
+}
+]
+},
+"XP and CS both involve TC-NER, but fail at different steps: XP cells cannot repair the damage, while CS cells cannot recognise stalled complexes.": null,
+"Each Mendel pea phenotype can be traced to a DNA change. A full account names the affected gene, the type of mutation, and how the altered gene product produces the trait.": {
+"r": 3,
+"f": "gene",
+"start": {
+"change": "one base"
+},
+"names": {},
+"stages": [
+{
+"set": {
+"mrna": 1
+},
+"show": [
+"change",
+"mrna"
+],
+"say": "the altered gene is copied into mRNA"
+},
+{
+"set": {
+"protein": 1,
+"effect": "swapped"
+},
+"show": [
+"protein",
+"effect"
+],
+"say": "the protein made from it is changed"
+}
+]
+},
+"For many years only about half of the DNA changes behind Mendel's pea mutants were known. A 2025 genome-level study has since extended this picture.": null,
+"The first mutation is an insertion of six nucleotides into a protein-coding sequence, rather than a change of a single base. Because six is a multiple of three, the insertion keeps the codons in frame and produces no frameshift. The protein gains two extra amino acids.": {
+"r": 3,
+"f": "gene",
+"start": {},
+"names": {
+"change": "six-nucleotide insertion",
+"effect": "two extra amino acids"
+},
+"stages": [
+{
+"set": {
+"change": "insertion"
+},
+"show": [
+"change"
+],
+"say": "six nucleotides are inserted"
+},
+{
+"set": {
+"mrna": 1,
+"codons": 1
+},
+"show": [
+"mrna",
+"codons"
+],
+"say": "the codons stay in frame"
+},
+{
+"set": {
+"protein": 1,
+"effect": "two extra"
+},
+"show": [
+"protein",
+"effect"
+],
+"say": "the protein gains two amino acids"
+}
+]
+},
+"A single G-to-A substitution lies at an intron splice site. The sequences at the edges of the intron are needed for the spliceosome to recognise it. Because the spliceosome cannot recognise the intron, the whole intron is not spliced out, so the mature mRNA keeps intron sequence.": {
+"r": 3,
+"f": "gene",
+"start": {
+"intron": "normal"
+},
+"names": {
+"change": "G-to-A substitution",
+"site": "splice site"
+},
+"stages": [
+{
+"set": {
+"intron": "broken site",
+"change": "one base"
+},
+"show": [
+"change",
+"site"
+],
+"say": "one base changes at the splice site"
+},
+{
+"set": {
+"mrna": 1
+},
+"show": [
+"mrna",
+"kept"
+],
+"say": "the whole intron stays in the mRNA"
+}
+]
+},
+"A single nucleotide substitution in a coding sequence replaces one amino acid with another. Here, alanine is swapped for threonine in an enzyme involved in gibberellin production. Gibberellin is a plant growth hormone that affects height, so a change in the enzyme that makes it produces a dwarf plant.": {
+"r": 3,
+"f": "gene",
+"start": {
+"change": "one base",
+"mrna": 1,
+"protein": 1,
+"effect": "swapped"
+},
+"names": {
+"change": "single base change",
+"effect": "alanine swapped for threonine"
+},
+"stages": [
+{
+"set": {},
+"show": [
+"change",
+"effect",
+"protein"
+],
+"say": "one base changed, one amino acid changed"
+}
+]
+},
+"The wrinkled-seed mutation is a transposon inserted into the gene encoding starch branching enzyme, which disrupts that gene. Starch is a polymer of sugar with branches, and the branching enzyme introduces them. Disrupting this enzyme alters starch structure, which is linked to wrinkled seeds.": {
+"r": 3,
+"f": "gene",
+"start": {},
+"names": {
+"change": "transposon inserted",
+"gene": "starch branching enzyme gene"
+},
+"stages": [
+{
+"set": {
+"change": "transposon"
+},
+"show": [
+"gene",
+"change"
+],
+"say": "a transposon inserts and disrupts the gene"
+}
+]
+},
+"The effect of a mutation depends on what it alters. A splice-site change can leave an entire intron in the mRNA, a larger effect than a two-amino-acid insertion.": null,
+"Mendel's traits are described by dominant and recessive alleles. Dominant alleles are written as capital letters and recessive alleles as lower-case letters.": null
+}

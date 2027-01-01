@@ -39,7 +39,7 @@ import { VALLEY_SHOWN } from '../valley/shown';
 import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/predict';
 import { simpleFor, simpleStep, splitTerms } from '../learn/simple';
 import { builtTo, stepDrawings } from '../learn/buildUp';
-import { clauses } from '../scenes/spec';
+import { sentences } from '../scenes/spec';
 import { sceneFor } from '../scenes/store';
 import { StepScene } from './StepScene';
 import { ModelDiagram } from './QuestionCard';
@@ -491,24 +491,23 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
   useEffect(() => setTool(null), [section.id, index]);
   // Enter moves on (after a short pause, so the Enter that answered the last question doesn't skip this step)
   const found = useLive(() => { const t = section.points[index]?.text; return t ? sceneFor(section, t) : Promise.resolve(null); }, [section.id, index]);
-  const [noScene, setNoScene] = useState(false), [stageAt, setStage] = useState<number | null>(null);
-  const scene = noScene ? null : found ?? null;
-  const stage = scene ? stageAt ?? (review ? scene.stages.length - 1 : 0) : 0, more = !!scene && !review && stage < scene.stages.length - 1;
+  const [noScene, setNoScene] = useState(false);
+  const scene = useMemo(() => (noScene ? null : found ?? null), [noScene, JSON.stringify(found)]); // the same scene read again must not restart it
   const next = useRef(onNext);
-  next.current = more ? () => setStage(stage + 1) : onNext;
+  next.current = onNext;
   useEffect(() => {
     const shown = Date.now();
     const on = (e: KeyboardEvent) => {
       if (document.querySelector('.model-pop')) return;
       const el = e.target as HTMLElement | null;
       if (e.key !== 'Enter' || e.repeat || e.shiftKey || Date.now() - shown < 600) return;
-      if (el?.closest('.help-panel') || el?.tagName === 'TEXTAREA' || el?.tagName === 'INPUT' || el?.tagName === 'BUTTON') return;
+      if (el?.closest('.help-panel') || el?.tagName === 'TEXTAREA' || (el?.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'range') || el?.tagName === 'BUTTON') return;
       e.preventDefault();
       next.current();
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [section.id, index, stage]);
+  }, [section.id, index]);
   const steps = shownSteps(section);
   const n = steps.length;
   const pos = steps.findIndex((x) => x.k === index); // its place among the steps shown
@@ -528,8 +527,6 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
       </div>
     );
   }
-  // a long step shows only the part before and the current one, so it stays on one screen; Back and the dots reach the rest
-  const from = p.text.split(/\s+/).length > 45 ? Math.max(0, stage - 1) : 0;
   const label = p.label || `Step ${pos + 1}`;
   const toolButton = (id: NonNullable<typeof tool>, text: string) => (
     <button type="button" class="study-tool-button" aria-expanded={tool === id} onClick={() => setTool(tool === id ? null : id)}>{text}</button>
@@ -544,9 +541,9 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
       {pos === 0 && (
         <>
           <h2 class="ex-title">{section.title}</h2>
-          {ilo && !stage && <div class="ilo-line">ILO: {ilo.text}</div>}
-          {!stage && <AimsLine section={section} />}
-          {!stage && section.intro && <p class="ex-intro">{section.intro}</p>}
+          {ilo && <div class="ilo-line">ILO: {ilo.text}</div>}
+          <AimsLine section={section} />
+          {section.intro && <p class="ex-intro">{section.intro}</p>}
         </>
       )}
       <div class="step-dots" aria-label={`Step ${pos + 1} of ${n}`}>
@@ -554,11 +551,10 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
       </div>
       <div class="step-k">Step {pos + 1} of {n}</div>
       <h3 class="step-label">{label}{p.stressed && <span class="tag warn stressed" title="The lecturer stressed this in the recording"><Icon name="star" size={12} /> Lecturer stressed this</span>}</h3>
-          {scene ? <div class="step-text">{scene.stages.map((g, i) => (i < from || (i > stage && !(review && !from))) ? null : <p key={i} class={i === stage ? 'now' : 'said'}>{withTerms(clauses(p.text).slice(i ? scene.stages[i - 1].to + 1 : 0, g.to + 1).join('').trim())}</p>)}</div>
-            : <p class="step-text">{withTerms(p.text)}</p>}
+          <div class="step-text">{sentences(p.text).map((x, i) => <p key={i}>{withTerms(x.trim())}</p>)}</div>
           {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
         </div>
-        <div class="lesson-step-art">{found === undefined ? null : scene ? <StepScene key={p.text} scene={scene} text={p.text} stage={stage} onStage={setStage} onFail={() => setNoScene(true)} /> : drawing ? <ModelDiagram key={drawing.id} svg={drawing.diagram!.svg!} alt={drawing.diagram!.ask} /> : <Visual v={builtTo(section, index)} active={p.visualItem} />}</div>
+        <div class="lesson-step-art">{found === undefined ? null : scene ? <StepScene key={p.text} scene={scene} onFail={() => setNoScene(true)} /> : drawing ? <ModelDiagram key={drawing.id} svg={drawing.diagram!.svg!} alt={drawing.diagram!.ask} /> : <Visual v={builtTo(section, index)} active={p.visualItem} />}</div>
       </div>
       <div class="lesson-step-tools">
         {simple?.line && toolButton('simple', 'Simpler')}
@@ -579,9 +575,9 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
         </div>
       ) : (
         <div class="row step-nav">
-          {(onBack || stage > 0) && <button class="btn" onClick={stage > 0 ? () => setStage(stage - 1) : onBack} aria-label={stage > 0 ? 'Back to the previous part' : 'Back to the previous step'}><Icon name="chevron-left" size={14} /> Back</button>}
+          {onBack && <button class="btn" onClick={onBack} aria-label="Back to the previous step"><Icon name="chevron-left" size={14} /> Back</button>}
           <button class="btn primary big" onClick={() => next.current()}>
-            {more ? 'Show next →' : questions ? `Got it: question on ${label} →` : nextLabel ? `Next: ${nextLabel} →` : 'Finish this section →'}
+            {questions ? `Got it: question on ${label} →` : nextLabel ? `Next: ${nextLabel} →` : 'Finish this section →'}
           </button>
         </div>
       )}
