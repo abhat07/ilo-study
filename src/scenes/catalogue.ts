@@ -76,7 +76,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
   chart: {
     use: 'A simple graph. Numbers may only be shown in names, and only if they are in the step. Bar heights are relative (0 to 1).',
     keys: {
-      kind: { is: ['bars', 'bell', 'lines', 'curve', 'peak', 'trace', 'amplification', 'melt', 'decay', 'rhythm', 'polysome'], what: 'bars (up to 4, for comparing amounts, costs, speeds or shares), a bell-shaped distribution, two straight lines, one curve that rises faster and faster, a peak along a chromosome above a threshold, a sequencing trace of coloured peaks, qPCR amplification curves crossing a threshold, a qPCR melt curve, amounts falling over time (decay), a daily rhythm, or a polysome profile (absorbance down a gradient)' },
+      kind: { is: ['bars', 'bell', 'lines', 'curve', 'peak', 'trace', 'amplification', 'melt', 'decay', 'rhythm', 'polysome', 'manhattan'], what: 'bars (up to 4, for comparing amounts, costs, speeds or shares), a bell-shaped distribution, two straight lines, one curve that rises faster and faster, a peak along a chromosome above a threshold, a sequencing trace of coloured peaks, qPCR amplification curves crossing a threshold, a qPCR melt curve, amounts falling over time (decay), a daily rhythm, a polysome profile (absorbance down a gradient), or a Manhattan plot (GWAS: one dot per SNP along the genome, peak and threshold)' },
       a: { is: 1, what: 'bar 1 height; or line 1 at the left; amplification: how early sample 1 rises (more template is earlier: 0.9 early, 0.2 late); melt: height of the one sharp peak; decay: how fast sample 1 falls; rhythm: how strongly line 1 swings; polysome: how many ribosomes sit in polysomes' }, b: { is: 1, what: 'bar 2 height; or line 1 at the right; or the same for sample 2 (0: not shown); melt: height of an extra low-temperature peak' }, c: { is: 1, what: 'bar 3 height; or line 2 at the left; amplification: 1 adds a flat line, a control with no template' }, d: { is: 1, what: 'bar 4 height; or line 2 at the right' },
       grow: { is: 1, what: 'the graph has been drawn in' },
       reading: { is: ['clear', 'messy start', 'overlapping', 'small second peak'], what: 'trace: how good the read is. Use the one the step describes' },
@@ -192,7 +192,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       p1: { is: ['off', "5' end", "5' UTR", 'coding', "3' UTR", 'tail'], what: 'protein or complex 1 and where it binds (name it in names.p1)' },
       p2: { is: ['off', "5' end", "5' UTR", 'coding', "3' UTR", 'tail'], what: 'protein or complex 2 (names.p2)' },
       small: { is: ['off', 'part match', 'full match'], what: "a small RNA (miRNA or siRNA) paired in the 3' UTR, partly or fully" },
-      eat: { is: ['none', "from 5' end", "from 3' end", 'cut'], what: 'the mRNA is degraded from one end, or cut in the middle' },
+      eat: { is: ['none', "from 5' end", "from 3' end", 'cut', "cut in 3' UTR"], what: "the mRNA is degraded from one end, cut in the coding region, or cut in the 3' UTR (as where a siRNA pairs)" },
       cdna: { is: 1, what: "a cDNA strand copied from the mRNA, starting at the right (3') end" },
     },
     labels: { cap: "5' cap", utr5: "5' UTR", coding: 'coding region', utr3: "3' UTR", tail: 'poly(A) tail', ribosome: 'ribosome', protein: 'new protein', scan: 'small subunit', hairpin: 'hairpin', stop: 'early stop codon', p1: 'protein', p2: 'protein', small: 'microRNA', cut: 'cut', cdna: 'cDNA' },

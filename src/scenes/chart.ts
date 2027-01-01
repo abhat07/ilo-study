@@ -1,7 +1,7 @@
 /** Simple graphs in the same soft 3D look. Relative heights only: any number shown comes from the step's own words. */
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { clamp, ease, type Family, matte, shadow, Strand, V, type V3 } from './kit';
+import { clamp, ease, type Family, matte, random, shadow, Strand, V, type V3 } from './kit';
 
 const W = 92, H = 50, X0 = -W / 2, Y0 = -26;
 export function chart(names: Record<string, string>): Family {
@@ -11,6 +11,8 @@ export function chart(names: Record<string, string>): Family {
   const count = Math.max(1, ['a', 'b', 'c', 'd'].filter((k) => names[k]).length), bars = COL.map((c) => box(13, 1, matte(c)));
   const cols = [...Array(41).keys()].map(() => add(shadow(new T.Mesh(new T.BoxGeometry(1, 1, 7), matte(COL[0]))))), hot = matte('#e8542f'), blue = matte(COL[0]);
   const l1 = add(new Strand(matte(COL[0]), 1.1)), l2 = add(new Strand(matte(COL[1]), 1.1)), curve = add(new Strand(matte(COL[2]), 1.2)), dash = add(new Strand(matte('#d9632f'), 0.35));
+  const snp = [COL[0], '#8fa9c0'].map((c) => { const m = new T.InstancedMesh(new T.SphereGeometry(0.85, 14, 10), matte(c), 420); m.frustumCulled = false; return add(shadow(m)); }), rnd = random('snps'), HITS = [[0.27, 0.66], [0.61, 0.95]], SNPS = [...Array(640).keys()].map((k) => { const u = (k + rnd()) / 640, h = HITS.reduce((m, [x, top]) => Math.max(m, Math.abs(u - x) < 0.016 ? top * (1 - 0.75 * (Math.abs(u - x) / 0.016) ** 0.7) * (0.45 + 0.55 * rnd()) : 0), 0); return { u, h: Math.max(h, 0.02 + 0.3 * rnd() ** 2.2), c: Math.floor(u * 14) % 2, z: rnd() * 2 }; }), M4 = new T.Matrix4();
+  HITS.forEach(([x, top]) => { for (let k = 0; k < 22; k++) { const q = k / 21; SNPS.push({ u: x + (rnd() - 0.5) * 0.03 * q, h: top * (1 - 0.72 * q), c: Math.floor(x * 14) % 2, z: 3 }); } });
   const TR = ['#4d9b5e', '#cf5b52', '#dcab2f', '#3a93a0'].map((c) => add(new Strand(matte(c), 0.75))), CALL = [0, 2, 1, 3, 3, 0, 1, 2, 0, 3, 1, 2];
   return {
     G, fit: [58, 40], bad: (id) => id === 'tail' || id === 'threshold', anchor: (id) => where.get(id) ?? null,
@@ -44,8 +46,9 @@ export function chart(names: Record<string, string>): Family {
       if (K('decay')) { const fa = (u: number) => 0.92 * Math.exp(-u * 5 * v.a), fb = (u: number) => 0.92 * Math.exp(-u * 5 * v.b); pair(fa, fb); if (g > 0.9) { where.set('line1', at2(fa, 0.55)); if (v.b > 0.01) where.set('line2', at2(fb, 0.8)); if (v.a > 0.14) where.set('half', at2(fa, Math.LN2 / (5 * v.a))); } }
       if (K('rhythm')) { const w = (q: number) => (u: number) => 0.45 - 0.4 * q * Math.cos(u * 6 * Math.PI), fa = w(v.a), fb = w(v.b - 0.02); pair(fa, fb); if (g > 0.9) { where.set('line1', at2(fa, 0.5)); if (v.b > 0.01) where.set('line2', at2(fb, 0.83)); } }
       if (K('polysome')) { const fa = (u: number) => 0.05 + 0.5 * Math.exp(-u * 26) + 0.16 * gauss(u, 0.2, 0.018) + 0.24 * gauss(u, 0.28, 0.02) + (0.85 - 0.3 * v.a) * gauss(u, 0.39, 0.024) + v.a * 0.72 * [0.54, 0.64, 0.73, 0.81, 0.88].reduce((h, m, i) => h + (1 - i * 0.1) * gauss(u, m, 0.022), 0); l1.set(plot(fa)); l2.set([]); if (g > 0.9) { where.set('free', at2(fa, 0.02)); where.set('subunits', at2(fa, 0.28)); where.set('mono', at2(fa, 0.39)); if (v.a > 0.1) where.set('poly', at2(fa, 0.64)); } }
+      const man = K('manhattan'); snp.forEach((m, c) => { m.visible = man; if (!man) return; let n = 0; for (const s of SNPS) if (s.c === c && s.u <= g + 0.001) m.setMatrixAt(n++, M4.makeTranslation(X0 + 2 + (W - 4) * s.u, Y0 + 2 + H * 0.88 * s.h, s.z)); m.count = n; m.instanceMatrix.needsUpdate = true; }); if (man) { where.set('threshold', V(X0 + W * 0.1, Y0 + H * 0.5)); if (g > 0.7) where.set('peak', V(X0 + 2 + (W - 4) * 0.61, Y0 + 2 + H * 0.88 * 0.95, 3)); }
       const f = K('curve') ? (u: number) => u ** 3 * 0.95 : (u: number) => 0.08 + 0.06 * Math.sin(u * 21) + 0.8 * Math.exp(-((u - 0.6) ** 2) / 0.006);
-      const on = K('curve') || K('peak'), flat = K('amplification') && v.c > 0.5, pts = [...Array(61).keys()].filter((k) => k / 60 <= Math.max(0.05, g)).map((k) => V(X0 + 2 + (W - 4) * k / 60, Y0 + 2 + H * f(k / 60))); if (!flat) curve.set(on ? [pts] : []); const dh = K('peak') ? H * 0.5 : 2 + H * 0.88 * TH; dash.set(K('peak') || K('amplification') ? [...Array(15).keys()].map((k) => [V(X0 + W * k / 15, Y0 + dh), V(X0 + W * (k + 0.55) / 15, Y0 + dh)]) : []);
+      const on = K('curve') || K('peak'), flat = K('amplification') && v.c > 0.5, pts = [...Array(61).keys()].filter((k) => k / 60 <= Math.max(0.05, g)).map((k) => V(X0 + 2 + (W - 4) * k / 60, Y0 + 2 + H * f(k / 60))); if (!flat) curve.set(on ? [pts] : []); const dh = K('peak') || man ? H * 0.5 : 2 + H * 0.88 * TH; dash.set(K('peak') || man || K('amplification') ? [...Array(15).keys()].map((k) => [V(X0 + W * k / 15, Y0 + dh), V(X0 + W * (k + 0.55) / 15, Y0 + dh)]) : []);
       if (K('peak')) { where.set('threshold', V(X0 + W * 0.12, Y0 + H * 0.5)); if (g > 0.7) where.set('peak', V(X0 + 2 + (W - 4) * 0.6, Y0 + 2 + H * f(0.6))); } if (K('curve') && g > 0.7) where.set('top', pts[pts.length - 1]);
     },
   };

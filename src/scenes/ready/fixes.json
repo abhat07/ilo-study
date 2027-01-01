@@ -371,5 +371,294 @@
     ]
    }
   ]
+ },
+ "A GWAS tests very many SNPs, so significance must be very stringent. Manhattan plots show -log10(P) for each SNP along the genome; higher values mean a lower probability.": {
+  "f": "chart",
+  "start": {
+   "kind": "manhattan"
+  },
+  "names": {
+   "peak": "associated SNPs",
+   "threshold": "significance threshold",
+   "y": "-log10(P)"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "grow": 1
+    },
+    "show": [
+     "peak",
+     "y"
+    ]
+   },
+   {
+    "to": 2,
+    "set": {
+     "grow": 1
+    },
+    "show": [
+     "peak",
+     "threshold"
+    ]
+   }
+  ]
+ },
+ "A Manhattan plot shows the association of each SNP across the genome. Higher -log10(p) values mean a lower probability that the association arose by chance.": {
+  "f": "chart",
+  "start": {
+   "kind": "manhattan"
+  },
+  "names": {
+   "y": "-log10(p)",
+   "x": "Position in genome"
+  },
+  "stages": [
+   {
+    "to": 0,
+    "set": {
+     "grow": 1
+    },
+    "show": [
+     "peak",
+     "x"
+    ]
+   },
+   {
+    "to": 1,
+    "set": {},
+    "show": [
+     "peak",
+     "y",
+     "threshold"
+    ]
+   }
+  ]
+ },
+ "The 2007 Crohn's scan identified eight loci, including four new ones. Each locus is a region of association, not yet a causal gene.": {
+  "f": "chart",
+  "start": {
+   "kind": "manhattan"
+  },
+  "names": {
+   "y": "association signal",
+   "x": "position along genome",
+   "peak": "associated locus",
+   "threshold": "significance threshold"
+  },
+  "stages": [
+   {
+    "to": 0,
+    "set": {
+     "grow": 1
+    },
+    "show": [
+     "peak",
+     "threshold"
+    ]
+   },
+   {
+    "to": 1,
+    "set": {},
+    "show": [
+     "peak",
+     "x"
+    ]
+   }
+  ]
+ },
+ "Mammals have four Hox clusters, labelled A, B, C and D, each on a different chromosome.": {
+  "f": "genome",
+  "start": {},
+  "names": {
+   "first": "Hox cluster A",
+   "second": "Hox cluster D"
+  },
+  "stages": [
+   {
+    "to": 0,
+    "set": {
+     "copies": 4,
+     "differ": 1
+    },
+    "show": [
+     "strip",
+     "first",
+     "second"
+    ]
+   }
+  ]
+ },
+ "Apoptosis, or programmed cell death, is a key process in development in both plants and animals. It contributes to morphogenesis alongside cell division and differentiation. It is visible in the developing mouse paw and contributes to leaf morphogenesis in Monstera.": {
+  "f": "embryo",
+  "start": {},
+  "names": {
+   "death": "apoptosis",
+   "fate3": "cells"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "fates": 1
+    },
+    "show": [
+     "fate3"
+    ]
+   },
+   {
+    "to": 2,
+    "set": {
+     "death": 1
+    },
+    "show": [
+     "death"
+    ]
+   }
+  ]
+ },
+ "Downstream of the coding sequence lies the 3' UTR, which contains further regulatory sequences. These do not encode protein but can affect the lifetime of the mRNA. Using a different poly(A) site changes the length of the 3' UTR. This alters which regulatory sequences the mRNA carries, while the coding sequence is unchanged. Transcripts from one gene can carry different regulatory sequences, so their isoforms may be regulated differently and one gene can have more than one regulatory outcome.": {
+  "f": "mrna",
+  "start": {},
+  "names": {
+   "utr3": "3' UTR: regulatory sequences"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {},
+    "show": [
+     "utr3",
+     "coding"
+    ]
+   },
+   {
+    "to": 5,
+    "set": {},
+    "show": [
+     "utr3",
+     "tail"
+    ]
+   },
+   {
+    "to": 7,
+    "set": {},
+    "show": [
+     "utr3"
+    ]
+   }
+  ]
+ },
+ "RNA is first converted to cDNA, and then PCR is run with primers placed in exons flanking the variable exon, so one primer pair amplifies both isoforms. Including the exon makes the product longer, so the isoforms give products of different sizes. Gel electrophoresis separates them by size, so relative abundance can be compared. A shift in relative abundance between two conditions, using the same primers, is evidence for regulated alternative splicing.": {
+  "f": "lab",
+  "start": {
+   "kind": "gel"
+  },
+  "names": {
+   "small": "exon skipped",
+   "large": "exon included"
+  },
+  "stages": [
+   {
+    "to": 4,
+    "set": {
+     "sizes": "two bands"
+    },
+    "show": [
+     "wells",
+     "ladder"
+    ]
+   },
+   {
+    "to": 5,
+    "set": {
+     "run": 1
+    },
+    "show": [
+     "small",
+     "large"
+    ]
+   },
+   {
+    "to": 7,
+    "set": {},
+    "show": [
+     "small",
+     "large",
+     "ladder"
+    ]
+   }
+  ]
+ },
+ "Short interfering RNAs (siRNAs) are short RNAs that are perfectly complementary to their target mRNA. Binding of an siRNA to its target leads to decay of that mRNA. siRNAs arise when long double-stranded RNA, viral or endogenous, is cut into short fragments by Dicer. The siRNA pathway acts as an early defence against viruses and repetitive elements, whose double-stranded RNA is processed into siRNAs. siRNA-directed silencing does not block translation: the RNA-induced silencing complex (RISC) cuts the perfectly matched target mRNA endonucleolytically, so the mRNA is decayed.": {
+  "f": "mrna",
+  "start": {},
+  "names": {
+   "small": "siRNA",
+   "p1": "RISC"
+  },
+  "stages": [
+   {
+    "to": 0,
+    "set": {
+     "small": "full match"
+    },
+    "show": [
+     "small"
+    ]
+   },
+   {
+    "to": 3,
+    "set": {
+     "p1": "3' UTR",
+     "eat": "cut in 3' UTR"
+    },
+    "show": [
+     "p1",
+     "cut"
+    ]
+   }
+  ]
+ },
+ "The effect of IRP binding depends on where the IRE sits in the mRNA, so the same protein can reduce or increase translation. In transferrin receptor mRNA, IRP bound to a 3' UTR element hides an endonuclease cleavage site. The mRNA is then stabilised and translated when iron is low. When iron is abundant, IRP leaves, the site is exposed, the mRNA is degraded, and less transferrin receptor is made.": {
+  "f": "mrna",
+  "start": {},
+  "names": {
+   "p1": "IRP"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "p1": "3' UTR"
+    },
+    "show": [
+     "p1",
+     "utr3"
+    ]
+   },
+   {
+    "to": 3,
+    "set": {
+     "ribosomes": 2
+    },
+    "show": [
+     "p1",
+     "ribosome"
+    ]
+   },
+   {
+    "to": 5,
+    "set": {
+     "p1": "off",
+     "eat": "cut in 3' UTR",
+     "ribosomes": 0
+    },
+    "show": [
+     "cut"
+    ]
+   }
+  ]
  }
 }
