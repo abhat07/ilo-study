@@ -17,6 +17,8 @@ export interface Family {
   fit: [number, number];
   /** where to look from for this state; near < 1 moves closer. Default: straight on, everything in view */
   view?: (v: Record<string, number>) => { at: V3; near: number; from: V3 };
+  /** DNA lying left to right: it turns, by itself or by hand, round its own length */
+  roll?: true;
   /** parts of the state that turn the label warning-coloured */
   bad?: (id: string) => boolean;
   dispose?: () => void;

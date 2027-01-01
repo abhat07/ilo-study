@@ -58,7 +58,7 @@ export interface Player {
 export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn: (turned: boolean) => void): Promise<Player> {
   const { R, env } = renderer();
   const fam = await FAMILIES[scene.f as keyof typeof FAMILIES](scene.names ?? {}, String(scene.start?.kind));
-  const spin = scene.spin && !matchMedia('(prefers-reduced-motion: reduce)').matches, began = performance.now();
+  const spin = scene.spin && !matchMedia('(prefers-reduced-motion: reduce)').matches; let began = performance.now();
   const S = new T.Scene(); S.environment = env; S.environmentIntensity = 0.42; S.add(fam.G);
   const key = new T.DirectionalLight('#fff6ea', 2.5), fill = new T.DirectionalLight('#cfe0ff', 0.5);
   key.position.set(-60, 95, 120); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
@@ -67,6 +67,14 @@ export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn
   const cam = new T.PerspectiveCamera(22, 1, 10, 1200), el = R.domElement; el.style.cssText = 'display:block;width:100%;height:100%;touch-action:pan-y'; box.prepend(el);
   const ctl = new OrbitControls(cam, el); ctl.enablePan = ctl.enableZoom = false; ctl.enabled = !!CATALOGUE[scene.f].turn; if (!ctl.enabled) el.style.touchAction = 'auto'; ctl.rotateSpeed = 0.8;
   let turned = false; ctl.addEventListener('start', () => { turned = true; onTurn(true); });
+  // DNA is rolled by moving the camera and lights round its length, so the labels still find their parts
+  const X = V(1, 0, 0), round = new T.Quaternion(), lamps = [key, fill].map((l) => [l, l.position.clone()] as const); let roll = 0, held: [number, number] | null = null;
+  if (fam.roll && ctl.enabled) {
+    ctl.enabled = false; el.style.touchAction = 'none';
+    el.onpointerdown = (e) => { held = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); turned = true; onTurn(true); };
+    el.onpointermove = (e) => { if (!held) return; roll += (e.clientY - held[1] - (e.clientX - held[0])) * 0.012; held = [e.clientX, e.clientY]; }; // the turns follow the pointer, up and down or along
+    el.onpointerup = el.onpointercancel = () => { held = null; };
+  }
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'scene-lines'); box.append(svg);
   const tags = new Map<string, { div: HTMLElement; line: SVGLineElement; dot: SVGCircleElement }>();
   const tag = (id: string) => {
@@ -80,7 +88,8 @@ export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn
     const f = fam.view?.(v) ?? { at: V(0), near: 1, from: V(0, 0, 1) }, half = Math.tan(cam.fov * Math.PI / 360);
     cam.aspect = w / h; cam.updateProjectionMatrix(); want.copy(f.at); near = f.near;
     const d = Math.max(fam.fit[1] / half, fam.fit[0] / (half * cam.aspect)) * near;
-    const o = turned ? cam.position.clone().sub(look).normalize() : f.from.clone().normalize(); look.copy(want); ctl.target.copy(look); cam.position.copy(look).addScaledVector(o, d); cam.lookAt(look); cam.updateMatrixWorld();
+    const o = turned && !fam.roll ? cam.position.clone().sub(look).normalize() : f.from.clone().normalize();
+    if (fam.roll) { round.setFromAxisAngle(X, -roll); o.applyQuaternion(round); cam.up.set(0, 1, 0).applyQuaternion(round); for (const [l, p] of lamps) l.position.copy(p).applyQuaternion(round); } look.copy(want); ctl.target.copy(look); cam.position.copy(look).addScaledVector(o, d); cam.lookAt(look); cam.updateMatrixWorld();
   };
   /** Labels sit in the clear margin above and below the parts, spread out so none overlap. */
   function labels(show: string[], w: number, h: number) {
@@ -102,9 +111,9 @@ export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn
     draw(n, t) {
       const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
       const v = stateAt(scene, n, t), size = R.getSize(new T.Vector2()); if (size.x !== w || size.y !== h) R.setSize(w, h, false);
-      fam.draw(v, t); if (spin && !turned) fam.G.rotation.y = (performance.now() - began) / 1000 * 2 * Math.PI / TURN; S.updateMatrixWorld(true); camera(v, w, h); R.render(S, cam); labels(scene.stages[n].show ?? [], w, h);
+      fam.draw(v, t); if (spin && !turned) { const a = (performance.now() - began) / 1000 * 2 * Math.PI / TURN; if (fam.roll) roll = a; else fam.G.rotation.y = a; } S.updateMatrixWorld(true); camera(v, w, h); R.render(S, cam); labels(scene.stages[n].show ?? [], w, h);
     },
-    home() { turned = false; onTurn(false); },
+    home() { turned = false; roll = 0; began = performance.now(); onTurn(false); },
     close() {
       ctl.dispose(); el.remove(); svg.remove(); for (const g of tags.values()) g.div.remove(); key.shadow.map?.dispose(); fam.dispose?.();
       fam.G.traverse((o) => { const m = o as T.Mesh; if (m.isMesh && !m.geometry.userData.keep) m.geometry.dispose(); });

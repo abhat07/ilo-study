@@ -18,7 +18,7 @@ export function cas9(names: Record<string, string>): Family {
   const phage = new T.Group(), pd = new Strand(matte('#b8b0a2'), 1); const capsid = shadow(new T.Mesh(new T.IcosahedronGeometry(7), matte('#b58a63', { flatShading: true }))); capsid.position.set(-36, 24, 0); pd.set([[V(-29, 24), V(-18, 25), V(-6, 23), V(8, 25), V(20, 24)]]); phage.add(capsid, pd); arr.add(phage);
   const rr = [0, 1, 2, 3].map((k) => { const a = new Strand(grey, 1.1), b = new Strand(hm[k], 1.1), g = new T.Group(); g.add(a, b); arr.add(g); return { g, a, b }; });
   return {
-    G, fit: [56, 41], bad: () => false, anchor: (id) => where.get(id) ?? null,
+    G, fit: [56, 41], roll: true, bad: () => false, anchor: (id) => where.get(id) ?? null,
     draw(v, t) {
       where.clear(); const isArr = v.array > 0.5; one.visible = !isArr; arr.visible = isArr;
       if (isArr) {

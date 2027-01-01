@@ -97,5 +97,5 @@ const MAKE: Record<string, () => Part | Promise<Part>> = {
 
 export async function model(_names: Record<string, string>, kind: string): Promise<Family> {
   const p = await MAKE[kind]();
-  return { G: p.G, fit: p.fit, draw() {}, anchor: () => null, view: () => ({ at: V(0), near: 1.06, from: p.from ?? V(0, 0.12, 1) }) };
+  return { G: p.G, fit: p.fit, roll: kind === 'dna' || undefined, draw() {}, anchor: () => null, view: () => ({ at: V(0), near: 1.06, from: p.from ?? V(0, 0.12, 1) }) };
 }

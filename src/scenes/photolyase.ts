@@ -19,7 +19,7 @@ export async function photolyase(): Promise<Family> {
     return { s: r(-0.6, 8.6 * k, -k).add(o), q: frame(r(0.6, -k, 0.11 * k), r(0, 0, k)) };
   };
   return {
-    G, fit: [52, 42], bad: (id) => id === 'dimer', anchor: (id) => where.get(id) ?? null,
+    G, fit: [52, 42], roll: true, bad: (id) => id === 'dimer', anchor: (id) => where.get(id) ?? null,
     view: (v) => ({ at: V(0, 13 * ease(v.enzyme), 0), near: 1 + 0.32 * ease(v.enzyme), from: V(0, 0, 1) }),
     draw(v, t) {
       where.clear(); const dm = v.dimer;
