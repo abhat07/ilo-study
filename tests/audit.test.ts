@@ -72,6 +72,18 @@ describe('marking point check', () => {
   afterEach(() => setBackend(undefined as any));
 
   const pts = (...p: string[]) => p.map((point) => ({ point, marks: 1 }));
+  it('never counts the old "consider" line as asking for a point: the student no longer sees it', async () => {
+    await (await db()).put('items', item({ id: 'a', type: 'short', guide: 'Consider both.', rubric: pts('Cleaves X-gal', 'Must be a tetramer') }));
+    const sent: string[] = [];
+    setBackend(async (c) => {
+      sent.push(c.user);
+      return { questions: c.tier === 'BULK' ? [{ n: 1, drop: [2] }] : [] };
+    });
+    await auditRubrics('M');
+    expect(sent).toHaveLength(2);
+    expect(sent.join()).not.toContain('Consider both.');
+  });
+
   /** The first check suggests; the second answers for each suggested point. */
   const checks = (drop: number[], second: { point: number; asked_by?: string; remove?: boolean }[] | Error, extra = {}) => {
     const tiers: string[] = [];
@@ -86,11 +98,10 @@ describe('marking point check', () => {
   const points = async (id = 'a') => (await (await db()).get('items', id))!.rubric.map((p) => p.point);
 
   it('drops a point only when both checks agree, once per question', async () => {
-    await (await db()).put('items', item({ id: 'a', type: 'short', qualityChecked: true, guide: 'Consider both.', rubric: pts('Cleaves X-gal', 'Releases a blue product', 'Must be a tetramer') }));
+    await (await db()).put('items', item({ id: 'a', type: 'short', qualityChecked: true, rubric: pts('Cleaves X-gal', 'Releases a blue product', 'Must be a tetramer') }));
     const tiers = checks([3, 3, 99], [{ point: 3 }, { point: 1 }]); // point 1 was never suggested
     expect(await auditRubrics('M')).toBe(1);
     expect(await points()).toEqual(['Cleaves X-gal', 'Releases a blue product']);
-    expect((await (await db()).get('items', 'a'))!.guide).toBeUndefined();
     expect(await auditRubrics('M')).toBeNull();
     expect(tiers).toEqual(['BULK', 'MARK']);
   });

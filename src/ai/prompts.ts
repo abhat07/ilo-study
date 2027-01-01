@@ -91,8 +91,8 @@ CONTEXT AND DATA (exam essays are built on these)
 - data.kind: "table", "line", "bar" or "scatter" ("none" when the question has no data; then title, labels = "" and columns, rows = []). columns = headings with units; rows = 2-20 rows of cell text, each exactly as long as columns. For charts the first column is the x axis (numbers, or categories such as genotypes, chromosomes or time points) and every other column is one numeric series; a scatter of individuals has one row per individual (e.g. "AA" | "12.4"). x_label and y_label name the axes with units. The numbers must be realistic and consistent with the biology the material teaches, and must actually answer the question. Set hypothetical = true unless every number is copied from the material. Never mention a figure or graph that isn't in data.
 - The concept tested must still come from the material, and source_quote quotes the passage that teaches it; the scenario, organism and numbers may be new.
 
-GUIDANCE
-- For a written (short) question worth 3 or more marks, fill guide: a light steer on what to cover, the way past-paper essay questions add "You may wish to consider..." or "Refer to...". At most 18 words, naming 2-3 broad areas (e.g. "Consider the molecular mechanism, the experimental evidence for it, and one consequence for the organism."). Point the direction; never list the marking points or give the answer away. For every other question, guide = "".`;
+WRITTEN QUESTIONS
+- The prompt alone must make clear every idea the rubric gives marks for, without listing or hinting at the marking points: no "Consider…" or "You may wish to…" line.`;
 
 /** The module's exam style guide (from its past papers), added to question-writing requests. */
 export const styleBlock = (guide: string) => guide.trim()
@@ -118,7 +118,6 @@ export const GEN_SCHEMA = obj({
       accepted_answers: strArr,
       steps: strArr,
       tolerance: { type: 'number' },
-      guide: str,
       data: obj({
         kind: { type: 'string', enum: ['none', 'table', 'line', 'bar', 'scatter'] },
         title: str,
@@ -146,8 +145,6 @@ export interface GenItemOut {
   /** number: absolute error still counted right */
   tolerance?: number;
   data?: GenDataOut;
-  /** short, 3+ marks: a light steer on what to cover ("" otherwise) */
-  guide?: string;
   transfer: boolean;
   prompt: string;
   options: string[];

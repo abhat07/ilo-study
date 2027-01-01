@@ -142,7 +142,7 @@ export interface Item {
   drawingFree?: boolean;
   /** when its content was last changed after it was written (sync keeps the newer content; answers and schedule merge separately) */
   editedAt?: number;
-  /** a longer written question: a light steer on what to cover, like a past-paper essay's "consider..." */
+  /** older questions only: a "consider..." line, no longer written or shown because it gave the marking points away */
   guide?: string;
   /** a nudge written ahead by the write-ahead computer, shown on request before answering ('' = tried, none usable) */
   hint?: string;

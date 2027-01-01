@@ -39,8 +39,8 @@ describe('dropDrawings', () => {
     await store.put('items', item('a-ok', { prompt: 'Draw and label a PCR cycle.', rubric: [{ point: 'Draw the stages', marks: 2 }, { point: 'Names the enzymes', marks: 1 }] }));
     await store.put('items', item('z-bad', { prompt: 'Sketch the structure of a plasmid.', rubric: [{ point: 'Sketches the origin', marks: 2 }] }));
     setBackend(async () => ({ questions: [
-      { n: 1, action: 'rewrite', prompt: 'Describe a PCR cycle and name its enzymes.', answer: 'Denaturation, annealing and extension use specific enzymes.', guide: '', rubric: [{ point: 'Describes the stages', marks: 2 }, { point: 'Names the enzymes', marks: 1 }] },
-      { n: 2, action: 'rewrite', prompt: 'Describe the plasmid origin.', answer: 'The origin is where replication begins.', guide: '', rubric: [{ point: 'Describes the origin', marks: 1 }] },
+      { n: 1, action: 'rewrite', prompt: 'Describe a PCR cycle and name its enzymes.', answer: 'Denaturation, annealing and extension use specific enzymes.', rubric: [{ point: 'Describes the stages', marks: 2 }, { point: 'Names the enzymes', marks: 1 }] },
+      { n: 2, action: 'rewrite', prompt: 'Describe the plasmid origin.', answer: 'The origin is where replication begins.', rubric: [{ point: 'Describes the origin', marks: 1 }] },
     ] }));
 
     expect(await rewordDrawingQuestions('M')).toBe(2);

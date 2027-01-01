@@ -30,10 +30,9 @@ const REWORD_SCHEMA = {
           action: { type: 'string', enum: ['rewrite', 'retire'] },
           prompt: { type: 'string' },
           answer: { type: 'string' },
-          guide: { type: 'string' },
           rubric: { type: 'array', items: { type: 'object', properties: { point: { type: 'string' }, marks: { type: 'integer' } }, required: ['point', 'marks'], additionalProperties: false } },
         },
-        required: ['n', 'action', 'prompt', 'answer', 'guide', 'rubric'],
+        required: ['n', 'action', 'prompt', 'answer', 'rubric'],
         additionalProperties: false,
       },
     },
@@ -42,23 +41,23 @@ const REWORD_SCHEMA = {
   additionalProperties: false,
 };
 
-export const REWORD_DRAWINGS_SYSTEM = `You rewrite exam-practice questions for a second-year Biological Sciences undergraduate so they can be answered entirely in words. Never ask the student to draw, sketch, label a drawing, include a diagram, or rely on information that can only be shown in a picture. For example, change "Draw and label X" to "Describe the structure of X, naming each part and where it sits". Keep the science and question type the same. Return a new prompt, model answer, guide and rubric. Replace every drawing rubric point with an equivalent written point. The rewritten rubric MUST have exactly the same total marks as the original rubric. If a question cannot sensibly be answered in words, retire it. Return one result for every numbered question.`;
+export const REWORD_DRAWINGS_SYSTEM = `You rewrite exam-practice questions for a second-year Biological Sciences undergraduate so they can be answered entirely in words. Never ask the student to draw, sketch, label a drawing, include a diagram, or rely on information that can only be shown in a picture. For example, change "Draw and label X" to "Describe the structure of X, naming each part and where it sits". Keep the science and question type the same. Return a new prompt, model answer and rubric. Replace every drawing rubric point with an equivalent written point. The rewritten rubric MUST have exactly the same total marks as the original rubric. If a question cannot sensibly be answered in words, retire it. Return one result for every numbered question.`;
 
 /** Rewrite legacy questions whose wording still relies on drawing. Null means none remain to check. */
 export async function rewordDrawingQuestions(moduleId: string): Promise<number | null> {
   const wait = await waiting('drawing');
   const todo = (await byModule('items', moduleId))
-    .filter((item) => item.status === 'active' && !item.paper && !item.drawingFree && !wait.has(item.id) && [item.prompt, item.answer, item.guide ?? '', ...item.rubric.map((point) => point.point)].some((text) => DRAWING_WORDS.test(text)))
+    .filter((item) => item.status === 'active' && !item.paper && !item.drawingFree && !wait.has(item.id) && [item.prompt, item.answer, ...item.rubric.map((point) => point.point)].some((text) => DRAWING_WORDS.test(text)))
     .slice(0, DIAGRAM_BATCH);
   return todo.length ? eachHalf('drawing', 'Still asks for a drawing', todo, rewordBatch) : null;
 }
 
 async function rewordBatch(todo: Item[]): Promise<number> {
-  const out = await callJSON<{ questions: { n: number; action: 'rewrite' | 'retire'; prompt: string; answer: string; guide: string; rubric: { point: string; marks: number }[] }[] }>({
+  const out = await callJSON<{ questions: { n: number; action: 'rewrite' | 'retire'; prompt: string; answer: string; rubric: { point: string; marks: number }[] }[] }>({
     purpose: 'reword drawing questions',
     tier: 'BULK',
     system: REWORD_DRAWINGS_SYSTEM,
-    user: todo.map((item, index) => `${index + 1}. [${item.type}] PROMPT: ${item.prompt}\nANSWER: ${item.answer}\nGUIDE: ${item.guide ?? ''}\nRUBRIC (point — marks): ${item.rubric.map((point) => `${point.point} — ${point.marks}`).join('; ')}`).join('\n\n'),
+    user: todo.map((item, index) => `${index + 1}. [${item.type}] PROMPT: ${item.prompt}\nANSWER: ${item.answer}\nRUBRIC (point — marks): ${item.rubric.map((point) => `${point.point} — ${point.marks}`).join('; ')}`).join('\n\n'),
     schema: REWORD_SCHEMA,
     maxTokens: 16_000,
     expectedOutputTokens: 1800,
@@ -90,7 +89,7 @@ async function rewordBatch(todo: Item[]): Promise<number> {
       hint: undefined,
       prompt: result.prompt.trim(),
       answer: result.answer.trim(),
-      guide: result.guide.trim(),
+      guide: undefined,
       rubric: result.rubric,
       drawingFree: true,
       editedAt: Date.now(),

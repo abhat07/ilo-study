@@ -59,7 +59,7 @@ const RUBRIC_SCHEMA = listOf({ n: { type: 'integer' }, drop: { type: 'array', it
 // asked_by comes first, so the question is searched for the point before anything is decided
 const CONFIRM_SCHEMA = listOf({ n: { type: 'integer' }, point: { type: 'integer' }, asked_by: { type: 'string' }, remove: { type: 'boolean' } });
 
-const ASKED = `The student sees only the question (and its guide and data, if given). A marking point is asked for if a well-prepared student reading only the question would know that idea is wanted. It need not be named: a direct answer to any part of the question, or a step needed to explain what was asked, counts as asked. An extra fact, further consequence, named example or technique detail the question never asks for does not.`;
+const ASKED = `The student sees only the question (and its data, if given). A marking point is asked for if a well-prepared student reading only the question would know that idea is wanted. It need not be named: a direct answer to any part of the question, or a step needed to explain what was asked, counts as asked. An extra fact, further consequence, named example or technique detail the question never asks for does not.`;
 
 export const RUBRIC_AUDIT_SYSTEM = `${ASKED}
 
@@ -68,11 +68,11 @@ Check each question part by part (each "and", "why", "how", "state", "compare" i
 export const RUBRIC_CONFIRM_SYSTEM = `You are the second check before a marking point is permanently removed from an exam-practice question. ${ASKED}
 
 A first check suggested removing the points listed under SUGGESTED. It is often wrong. For each suggested point return n (the question), point (its number) and:
-- asked_by: the exact words of the question or guide that ask for this idea, or "" if none do. Look at every part of the question. If the point answers a part that no remaining point answers, quote that part.
+- asked_by: the exact words of the question that ask for this idea, or "" if none do. Look at every part of the question. If the point answers a part that no remaining point answers, quote that part.
 - remove: true only if asked_by is "" and the remaining points still make a complete, sensible mark scheme for every part of the question. If in doubt, false.`;
 
 const rubricBlock = (it: Item, n: number) =>
-  `${n}. QUESTION: ${it.prompt}${it.data ? `\nDATA: ${dataText(it.data)}` : ''}${it.guide ? `\nGUIDE: ${it.guide}` : ''}\nMODEL ANSWER: ${it.answer}\nMARKING POINTS:\n${it.rubric.map((p, k) => `${k + 1}. ${p.point} (${p.marks})`).join('\n')}`;
+  `${n}. QUESTION: ${it.prompt}${it.data ? `\nDATA: ${dataText(it.data)}` : ''}\nMODEL ANSWER: ${it.answer}\nMARKING POINTS:\n${it.rubric.map((p, k) => `${k + 1}. ${p.point} (${p.marks})`).join('\n')}`;
 
 /** An evidence card's "What was done" and "What it found and showed" points, one sentence each (not split after an initial: T. H. Morgan). */
 export const splitEvidence = (rubric: Item['rubric']): Item['rubric'] => rubric.flatMap((r) => {
@@ -114,7 +114,6 @@ async function rubricBatch(todo: Item[]): Promise<number> {
     const next: Item = { ...it, rubricChecked: true, editedAt: Date.now() };
     if (drops.length) {
       next.rubric = it.rubric.filter((_, p) => !drops.includes(p + 1));
-      if (next.rubric.reduce((n, p) => n + p.marks, 0) < 3) delete next.guide; // a guide is only for 3+ marks
       changed++;
     }
     await d.put('items', next);

@@ -88,7 +88,7 @@ export async function alreadyAsked(moduleId: string, iloId: string): Promise<str
 }
 
 /** The type-specific fields of a question (shared by lessons and review questions). */
-export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data' | 'guide'> {
+export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex' | 'correctIndices' | 'distractorWhy' | 'steps' | 'rubric' | 'tolerance' | 'data'> {
   const choice = g.type === 'mcq' || g.type === 'multi';
   return {
     options: choice ? g.options : [],
@@ -97,7 +97,6 @@ export function itemFields(g: GenItemOut): Pick<Item, 'options' | 'correctIndex'
     distractorWhy: choice ? g.option_explanations : [],
     steps: g.type === 'order' ? g.steps : [],
     rubric: g.type === 'short' ? g.rubric.filter((r) => !DRAWING_WORDS.test(r.point)) : [],
-    ...(g.type === 'short' && g.guide?.trim() && g.rubric.reduce((n, r) => n + r.marks, 0) >= 3 ? { guide: g.guide.trim() } : {}),
     ...(g.type === 'number' ? { tolerance: Math.max(0, Number(g.tolerance) || 0) } : {}),
     ...(toData(g.data) ? { data: toData(g.data) } : {}),
   };
