@@ -11,7 +11,8 @@ import { byModule, db, notifyChange, uid } from '../db';
 import type { Attempt, Confidence, Ilo, Item, MarkDetail, SessionRecord } from '../types';
 import { estimateMastery } from './mastery';
 import { capToExam, endOfToday, isDue, retrievability, review, standing } from './scheduler';
-import { dueKeys, groupOf, ideaOf, pointCards, pointOf, joinSubtopics } from '../learn/points';
+import { dueKeys, groupOf, ideaOf, pointCards, pointOf, joinSubtopics, reviewOrder, takesTurns } from '../learn/points';
+import { isQuick } from '../learn/progress';
 import { REVIEWS_IN_ANKI } from '../anki';
 import { levelFor } from './generate';
 import { examDate } from '../plan/store';
@@ -48,8 +49,13 @@ export interface SessionCtx {
   tries?: Record<string, number>;
   /** module review: points still to do, the one on screen included */
   left?: number;
-  /** module review: stop after this many points (a later exam's part of the day, see plan/target.ts toDo) */
+  /** module review: stop after this many points (what today's target still asks for, see plan/target.ts toDo) */
   limit?: number;
+  /** module review: written questions you haven't met, best first (points.ts newWritten), and how many today still brings in */
+  fresh?: Item[];
+  freshLeft?: number;
+  /** module review once its lectures are finished: it carries on past what's due (openNext) */
+  open?: boolean;
 }
 
 export async function masteryMap(moduleId: string): Promise<Record<string, number>> {
@@ -58,6 +64,35 @@ export async function masteryMap(moduleId: string): Promise<Record<string, numbe
   const out: Record<string, number> = {};
   for (const ilo of ilos) out[ilo.id] = estimateMastery(attempts.filter((a) => a.iloIds.includes(ilo.id)), im).value;
   return out;
+}
+
+/** Every 5th review question is one of the day's new written ones, while any are left. */
+const FRESH_EVERY = 5;
+/** Recall an open review brings every topic up to before it turns to unseen questions. */
+export const OPEN_RECALL = 0.9;
+
+/**
+ * An open review with nothing due: topics never asked, then ones not reviewed yet, then those you're likeliest to have
+ * forgotten on your weakest ILOs, then questions you haven't seen (every 4th a written one). Null when there's nothing left.
+ */
+export function openNext(items: Item[], ctx: Pick<SessionCtx, 'served' | 'fresh'>, mastery: Record<string, number>, answeredToday: Set<string>, now = new Date()): Item | null {
+  const byId = new Map(items.map((i) => [i.id, i])), active = items.filter((i) => i.status === 'active');
+  const served = new Set(ctx.served.map((id) => pointOf(byId.get(id) ?? { id })));
+  const met = new Set(items.filter((i) => i.seenCount > 0).map(pointOf)), cards = pointCards(items);
+  const weak = (i: Item) => (i.iloIds.length ? Math.min(...i.iloIds.map((x) => mastery[x] ?? 0)) : 0.5);
+  const jitter = (i: Item) => hashStr(i.id + ctx.served.length);
+  const first = (xs: Item[]) => xs.sort((a, b) => weak(a) - weak(b) || reviewOrder(a, b) || jitter(a) - jitter(b))[0];
+  const rest = active.filter((i) => !served.has(pointOf(i)) && !answeredToday.has(pointOf(i)));
+  const never = first(rest.filter((i) => groupOf(i) && !met.has(pointOf(i))));
+  if (never) return never;
+  const seen = rest.filter((i) => met.has(pointOf(i))), card = (i: Item) => cards.get(pointOf(i)) ?? i.card;
+  const again = first(seen.filter((i) => card(i).reps <= 1)) ?? first(seen.filter((i) => retrievability(card(i), now) < OPEN_RECALL));
+  if (again) return again;
+  // by question, not topic: a topic asked already still has others you haven't seen
+  const asked = new Set(ctx.served), last = new Set(ctx.served.slice(-2).map((id) => pointOf(byId.get(id) ?? { id })));
+  const left = active.filter((i) => i.seenCount === 0 && !asked.has(i.id)), apart = left.filter((i) => !last.has(pointOf(i))), unseen = apart.length ? apart : left;
+  const quick = first(unseen.filter(isQuick)), can = new Set(unseen.map((i) => i.id)), written = ctx.fresh?.find((i) => can.has(i.id)) ?? first(unseen.filter((i) => !isQuick(i)));
+  return (ctx.served.length % 4 === 3 ? written ?? quick : quick ?? written) ?? null;
 }
 
 export async function startSession(moduleId: string, filter?: (i: Item) => boolean, review = false): Promise<SessionCtx> {
@@ -157,7 +192,7 @@ export function selectNext(
     if (misses && !ctx.review) return undefined;
     // another question on the same idea if there is one: the least missed when stuck, else the least practised
     const others = items.filter((x) => x.status === 'active' && x.id !== it.id && ideaOf(x) === ideaOf(it));
-    return others.sort((a, b) => (misses?.get(a.id) ?? 0) - (misses?.get(b.id) ?? 0) || a.seenCount - b.seenCount)[0] ?? it;
+    return others.sort((a, b) => (ctx.review ? Number(isQuick(b)) - Number(isQuick(a)) : 0) || (misses?.get(a.id) ?? 0) - (misses?.get(b.id) ?? 0) || a.seenCount - b.seenCount)[0] ?? it;
   };
   const retries = ctx.retry.map((r) => ({ after: r.after, it: retryItem(r) })).filter((r) => !!r.it) as { after: number; it: Item }[];
   const ready = retries.find((r) => r.after <= n)?.it;
@@ -179,7 +214,7 @@ export function selectNext(
     if (!g || it.status !== 'active') continue;
     const t = turn.get(g);
     const miss = (x: Item) => stuck.get(g)?.get(x.id) ?? 0; // a stuck point asks its least-missed question
-    if (!t || (offIdea(it) - offIdea(t) || miss(it) - miss(t) || it.seenCount - t.seenCount || hashStr(it.id + n) - hashStr(t.id + n)) < 0) turn.set(g, it);
+    if (!t || ((ctx.review ? Number(takesTurns(t)) - Number(takesTurns(it)) : 0) || offIdea(it) - offIdea(t) || miss(it) - miss(t) || it.seenCount - t.seenCount || hashStr(it.id + n) - hashStr(t.id + n)) < 0) turn.set(g, it);
   }
   const cards = pointCards(items);
   const examSlot = (n + 1) % EXAM_SLOT_EVERY === 0;
@@ -196,6 +231,8 @@ export function selectNext(
     if (answered.has(pointOf(it))) {
       const card = cards.get(pointOf(it)) ?? it.card; // the point's schedule
       if (!isDue(card, dueBy)) s = 0.1; // filler only
+      // a module review's day is limited: what you got wrong, then topics not reviewed yet, then your weakest ILOs
+      else if (ctx.review) s = 3 + (focus.has(pointOf(it)) ? 6 : 0) + (card.reps <= 1 ? 3 : 0) + (1 - m) * 2 + (1 - retrievability(card, now)) + (isDue(card, dayStart) ? 1 : 0);
       else s = 3 + (1 - retrievability(card, now)) * 2 + (isDue(card, dayStart) ? 3 : 0); // the backlog (due before today) first
     } else {
       s = 2 + (1 - m) * 1.5;
@@ -237,7 +274,16 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   }
   const confusable = confusablePairs(attempts, all);
   const stuck = stuckPoints(all, attempts);
-  const it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck, missedIdeas(all, attempts));
+  const missed = missedIdeas(all, attempts);
+  let it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck, missed);
+  if (ctx.review && room > 0) {
+    const asked = new Set(ctx.served.map((id) => pointOf(all.find((x) => x.id === id) ?? { id }))), today = new Date().setHours(0, 0, 0, 0);
+    const answeredToday = new Set(attempts.filter((a) => a.at >= today).map((a) => pointOf(all.find((x) => x.id === a.itemId) ?? { id: a.itemId })));
+    const fresh = (ctx.freshLeft ?? 0) > 0 && (!it || (ctx.served.length + 1) % FRESH_EVERY === 0)
+      ? ctx.fresh?.find((f) => !asked.has(pointOf(f)) && !answeredToday.has(pointOf(f)) && all.some((x) => x.id === f.id && x.status === 'active' && x.seenCount === 0)) : undefined;
+    if (fresh) { it = all.find((x) => x.id === fresh.id)!; ctx.freshLeft!--; }
+    else if (!it && ctx.open) it = openNext(items, ctx, mastery, answeredToday);
+  }
   if (it) {
     const point = pointOf(it);
     ctx.fix = stuck.has(point) && !ctx.reread?.some((id) => pointOf(all.find((x) => x.id === id) ?? { id }) === point) ? it.id : undefined; // one fix-it round a point
@@ -245,12 +291,12 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
     const prev = all.find((x) => x.id === ctx.served[ctx.served.length - 1]);
     const partner = prev?.iloIds.find((x) => it.iloIds.some((y) => confusable.get(y)?.has(x)));
     if (partner) (ctx.paired ??= {})[it.id] = partner;
-    const missOf = (r: { itemId: string }) => all.find((x) => x.id === r.itemId) ?? it;
+    const now = it, missOf = (r: { itemId: string }) => all.find((x) => x.id === r.itemId) ?? now;
     ctx.swapped = ctx.retry.some((r) => r.itemId !== it.id && ideaOf(missOf(r)) === ideaOf(it)) ? it.id : undefined;
     ctx.retry = ctx.retry.filter((r) => ideaOf(missOf(r)) !== ideaOf(it) && !(ctx.review && pointOf(missOf(r)) === point));
     if (ctx.review) {
       const open = dueKeys(items, endOfToday());
-      ctx.left = Math.min(open.size, Math.max(0, room)) + ctx.retry.length + (open.has(point) ? 0 : 1);
+      ctx.left = Math.min(open.size + (ctx.freshLeft ?? 0), Math.max(0, room)) + ctx.retry.length + (open.has(point) ? 0 : 1);
     }
     ctx.served.push(it.id);
   }
@@ -269,7 +315,7 @@ export async function askable(ctx: SessionCtx, max: number): Promise<number> {
 /** Module review: what is still to do, from what's stored now (answering a point moves it past today). */
 export async function reviewLeft(ctx: SessionCtx): Promise<number> {
   const items = (await byModule('items', ctx.record.moduleId)).filter(ctx.filter ?? (() => true));
-  return Math.min(dueKeys(items, endOfToday()).size, Math.max(0, (ctx.limit ?? Infinity) - Object.keys(ctx.tries ?? {}).length));
+  return Math.min(dueKeys(items, endOfToday()).size + (ctx.freshLeft ?? 0), Math.max(0, (ctx.limit ?? Infinity) - Object.keys(ctx.tries ?? {}).length));
 }
 
 // ---------------- marking (local, free) ----------------
@@ -418,6 +464,7 @@ export async function recordAttempt(
     ...(hinted ? { hinted: true } : {}),
     ...(isRetry ? { retry: true } : {}),
     ...(ctx.quick ? { quick: true } : {}),
+    ...(ctx.review && fresh.seenCount === 0 ? { extra: true } : {}),
   };
   const exam = await examDate(fresh.moduleId); // awaited before the transaction opens
   const byItem = new Map<string, Attempt[]>();

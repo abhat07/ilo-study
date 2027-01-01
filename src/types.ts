@@ -228,6 +228,8 @@ export interface Attempt {
   retry?: boolean;
   /** answered since the four confidence buttons went (30 Dec 2026): `confidence` is 3 for Submit and 2 for "I guessed", not a rating you gave */
   unrated?: boolean;
+  /** first met in a module review, not its lesson */
+  extra?: boolean;
   /** answered in MCQ practice (or Quick, before it): earns no XP, and its confidence was assumed, not given */
   quick?: boolean;
 }

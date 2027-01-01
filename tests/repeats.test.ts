@@ -107,7 +107,7 @@ describe('lessons with hidden steps', () => {
 
   it('still asks a question that was kept on a hidden step', () => {
     const s = { ...hide(sec('B', ['0', '1', '2'], ['b1']), 1), readTo: 1 };
-    expect(next(s, map([q('b1', 'B', 1)]))).toMatchObject({ kind: 'item', item: { id: 'b1' } });
+    expect(next(s, map([q('b1', 'B', 1, { type: 'mcq' })]))).toMatchObject({ kind: 'item', item: { id: 'b1' } });
   });
 
   it('takes them out of the time estimate', () => {

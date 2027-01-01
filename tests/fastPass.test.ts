@@ -13,12 +13,13 @@ import type { Attempt, Item, LearnSection } from '../src/types';
 
 const DAY = 86_400_000;
 const T = Date.UTC(2026, 11, 20);
-const item = (o: Partial<Item>): Item => ({ id: 'a', moduleId: 'M', lectureId: 'M-L1', sectionId: 'S', iloIds: ['O1'], type: 'cloze', prompt: 'p', answer: 'x', cacheKey: 'k' + o.id, status: 'active', seenCount: 0, createdAt: T, card: newCard(new Date(T)), source: { chunkId: 'c', quote: '', fileName: 'f', locator: { kind: 'page', page: 1 }, chunkHash: '' }, ...o }) as Item;
+// (a lecture begun under the old rule, which fast pass shortens the most)
+const item = (o: Partial<Item>): Item => ({ id: 'a', moduleId: 'LIFE50011', lectureId: 'LIFE50011-L1', sectionId: 'S', iloIds: ['O1'], type: 'cloze', prompt: 'p', answer: 'x', cacheKey: 'k' + o.id, status: 'active', seenCount: 0, createdAt: T, card: newCard(new Date(T)), source: { chunkId: 'c', quote: '', fileName: 'f', locator: { kind: 'page', page: 1 }, chunkHash: '' }, ...o }) as Item;
 const section = (itemIds: string[], o: Partial<LearnSection> = {}): LearnSection => ({
-  id: 'S', moduleId: 'M', lectureId: 'M-L1', iloId: 'O1', order: 0, title: 't', intro: '', points: Array.from({ length: 6 }, (_, k) => ({ text: `step ${k}`, quote: '', chunkId: 'c' })),
+  id: 'S', moduleId: 'LIFE50011', lectureId: 'LIFE50011-L1', iloId: 'O1', order: 0, title: 't', intro: '', points: Array.from({ length: 6 }, (_, k) => ({ text: `step ${k}`, quote: '', chunkId: 'c' })),
   itemIds, chunkIds: [], updatedAt: 1, ...o,
 }) as any;
-const right = (itemId: string): Attempt => ({ id: 'at-' + itemId, itemId, moduleId: 'M', iloIds: ['O1'], sessionId: 's', at: Date.now(), confidence: 3, response: 'r', score: 1, durationMs: 1, mark: {} }) as any;
+const right = (itemId: string): Attempt => ({ id: 'at-' + itemId, itemId, moduleId: 'LIFE50011', iloIds: ['O1'], sessionId: 's', at: Date.now(), confidence: 3, response: 'r', score: 1, durationMs: 1, mark: {} }) as any;
 const map = (items: Item[]) => new Map(items.map((i) => [i.id, i]));
 const due = { ...newCard(new Date(T)), state: 2, reps: 1, stability: 2, difficulty: 5, last_review: new Date(Date.now() - 3 * DAY), due: new Date(Date.now() - DAY) } as Item['card'];
 const pause = () => new Promise((r) => setTimeout(r, 2)); // settings are ordered by the millisecond
@@ -34,12 +35,12 @@ const lesson = () => [
 
 async function store(items = lesson(), sec: Partial<LearnSection> = {}) {
   const d = await db();
-  await d.put('modules', { id: 'M', short: 'M', name: 'M', createdAt: 1, iloStatus: 'confirmed' });
-  await d.put('ilos', { id: 'O1', moduleId: 'M', text: 'x', lecture: 'Lecture 1', order: 0 });
-  await d.put('lectures', { id: 'M-L1', moduleId: 'M', number: 1, title: 'One', fileIds: [], iloIds: ['O1'], updatedAt: 1, userEdited: true });
+  await d.put('modules', { id: 'LIFE50011', short: 'LIFE50011', name: 'LIFE50011', createdAt: 1, iloStatus: 'confirmed' });
+  await d.put('ilos', { id: 'O1', moduleId: 'LIFE50011', text: 'x', lecture: 'Lecture 1', order: 0 });
+  await d.put('lectures', { id: 'LIFE50011-L1', moduleId: 'LIFE50011', number: 1, title: 'One', fileIds: [], iloIds: ['O1'], updatedAt: 1, userEdited: true });
   await d.put('sections', section(items.map((i) => i.id), sec));
   for (const i of items) await d.put('items', i);
-  await setExamDate('M', '2099-01-12');
+  await setExamDate('LIFE50011', '2099-01-12');
   return d;
 }
 
@@ -83,7 +84,7 @@ describe('fast pass', () => {
   it('finishes a lecture on its quick questions, and reopens it when turned off', async () => {
     const d = await store(lesson(), { readTo: 6, seenAt: 1 });
     for (const id of ['quick', 'only']) await d.put('attempts', right(id));
-    const row = async () => (await lectureOverview('M'))[0];
+    const row = async () => (await lectureOverview('LIFE50011'))[0];
     const full = await row();
     expect(full.st.done).toBe(false);
     await setFastPass(true);
@@ -113,13 +114,13 @@ describe('fast pass', () => {
     expect(await ok()).toBe(false);
   });
 
-  it('a due subtopic asks its unseen written question', async () => {
+  it('a due subtopic asks its quick question, not its unseen written one', async () => {
     const items = lesson().slice(0, 2).map((i) => ({ ...i, card: due, seenCount: i.id === 'quick' ? 1 : 0 }));
     await store(items, { readTo: 3 });
     const next = async () => selectNext(items.filter(await reviewable()), { served: [], retry: [], review: true }, {}, (i) => i.id)?.id;
     expect(await next()).toBe('quick');
     await setFastPass(true);
-    expect(await next()).toBe('written');
+    expect(await next()).toBe('quick');
   });
 
   it('switching mid-day is not progress, and work after it still counts', async () => {

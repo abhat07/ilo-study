@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAi, useLive, useSync } from './common';
-import { load, reviewLabel, reviewMinutes, targetTasks, targetStart } from './HomeParts';
-import { loadTarget, todaysLectures, DAILY_XP_GOAL } from '../plan/target';
+import { load, reviewLabel, targetTasks, targetStart } from './HomeParts';
+import { loadTarget, reviewTime, todaysLectures, DAILY_XP_GOAL } from '../plan/target';
 import { reviewsLeft } from './neural/summary';
 import { examDaysText } from '../welcome';
 import { greeting } from './fun';
@@ -61,7 +61,7 @@ export function Home() {
       {start && (REVIEWS_IN_ANKI && start.path === '/anki' ? <button class="btn primary home-start" onClick={() => openHelper('open')}>Start Anki</button> : <a class="btn primary home-start" href={`#${start.path}`}>Start</a>)}
       <div class="home-columns">
         <section><h2>Today</h2>
-          {REVIEWS_IN_ANKI ? <AnkiStatus /> : reviews.map((module) => <a class="home-row" href={`#/m/${module.id}/review`} key={module.id}><i class="module-dot" style={themeStyle(themeFor({ short: module.short }))} /><span>{module.toDo ? `${reviewLabel(module)} · ${module.toDo} to do` : `${module.short} reviews done`}</span><span>{module.toDo ? fmtMin(reviewMinutes(module)) : '✓'}</span></a>)}
+          {REVIEWS_IN_ANKI ? <AnkiStatus /> : reviews.map((module) => <a class="home-row" href={`#/m/${module.id}/review`} key={module.id}><i class="module-dot" style={themeStyle(themeFor({ short: module.short }))} /><span>{module.toDo ? `${reviewLabel(module)} · ${module.toDo} to do` : `${module.short} reviews done${module.open ? ', carry on' : ''}`}</span><span>{module.toDo ? fmtMin(reviewTime(module)) : '✓'}</span></a>)}
           {papers?.map((x) => <a class="home-row" href={`#/mcq/${x.m.id}`} key={x.id}><i class="module-dot" style={themeStyle(themeFor(x.m))} /><span>{x.m.short} MCQ paper</span><span>{paperStatus(x)}</span></a>)}
           {tasks.map((task) => <a class="home-row" href={`#${task.path}`} key={task.key}><i class="module-dot" style={themeStyle(themeFor({ short: task.short }))} /><span>{task.label}</span><span>{task.done ? '✓' : fmtMin(task.minutes)}</span></a>)}
           {!tasks.length && !reviews.length && <p class="muted">Today’s target is complete.</p>}

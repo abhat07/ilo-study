@@ -130,16 +130,11 @@ describe('the exam is a hard deadline', () => {
     expect([6, 7, 8, 9, 10, 11].map(share)).toEqual([60, 66, 72, 78, 84, 90]);
     const due = both.map((m) => ({ ...m, progress: m.lectures, dueNow: 20 }));
     const at11 = +new Date(2027, 0, 11, 10);
-    expect(reviewGoals(due, at11, LB)).toEqual({ G: 4, A: 20 });
-    const t = computeTarget(due, dayGoals(due, LB, at11), new Set(), LB, at11);
-    expect(t.modules.map((m) => [m.id, m.toDo, m.dueNow])).toEqual([['A', 20, 20], ['G', 4, 20]]);
-    // AMB's exam is over: Genetics gets everything
-    expect(reviewGoals([due[0]], +new Date(2027, 0, 12, 10), LB)).toEqual({ G: 20 });
-    // a pile held back is shared over the two days left, and cleared on the last one
-    expect(reviewGoals([{ ...due[0], dueNow: 118 }], +new Date(2027, 0, 12, 10), LB)).toEqual({ G: 60 });
-    expect(reviewGoals([{ ...due[0], dueNow: 84 }], +new Date(2027, 0, 13, 10), LB)).toEqual({ G: 84 });
-    // before the learn-by date every review still counts in full
-    expect(reviewGoals(due, +new Date(2027, 0, 4, 10), LB)).toEqual({ G: 15, A: 15 });
+    const pile = due.map((m) => ({ ...m, dueNow: 100, dueMinutes: 50 }));
+    const t = computeTarget(pile, dayGoals(pile, LB, at11), new Set(), LB, at11);
+    expect(t.modules.map((m) => [m.id, m.toDo, m.dueNow])).toEqual([['A', 56, 100], ['G', 24, 100]]);
+    // AMB's exam is over: Genetics gets all the time
+    expect(reviewGoals([pile[0]], +new Date(2027, 0, 12, 10))).toEqual({ G: 80 });
     const plan = computePlan(both.map((m) => ({ id: m.id, short: m.short, exam: m.exam!, lectures: [], due: 0, weak: [] })), at11, LB);
     expect(plan.days[0].tasks.map((x) => [x.short, x.minutes])).toEqual([['GEN', 10], ['AMB', 70]]);
     expect(plan.days[2].tasks.map((x) => [x.short, x.minutes])).toEqual([['GEN', 80]]);
@@ -204,10 +199,10 @@ describe('the exam is a hard deadline', () => {
     expect((await loadPlan()).today.find((t) => t.due)?.label).toBe('M recap: 2 questions due');
   });
 
-  it('the day before the exam asks for every review left', () => {
+  it('the day before the exam asks for more', () => {
     const m: TargetModuleIn = { id: 'A', short: 'AMB', exam: EXAM, lectures: 1, uploaded: 1, complete: true, progress: 1, dueNow: 70 };
-    expect(reviewGoals([m], +at('2027-01-10')).A).toBe(30);
-    expect(reviewGoals([m], +at('2027-01-11')).A).toBe(70);
+    expect(reviewGoals([{ ...m, dueNow: 900, open: true }], +at('2027-01-10')).A).toBe(200);
+    expect(reviewGoals([{ ...m, dueNow: 900, open: true }], +at('2027-01-11')).A).toBe(300);
   });
 
   it('once the exam is over, the module is no longer reviewed or planned', async () => {

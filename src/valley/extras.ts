@@ -32,8 +32,9 @@ export interface FieldNote { n: number; at: number; memory: string }
 export function fieldNotes(sections: LearnSection[], items: Map<string, Item>, attempts: Attempt[], latest: Latest): FieldNote[] {
   const byItem = new Map<string, Attempt[]>();
   for (const a of attempts) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
+  const lessons = lessonSections(sections, items);
   const done = sections
-    .filter((s) => s.itemIds.length && sectionState(lessonSections([s], items)[0], items, latest).done)
+    .filter((s, k) => s.itemIds.length && sectionState(lessons[k], items, latest).done)
     .map((s) => {
       const mine = s.itemIds.flatMap((id) => byItem.get(id) ?? []);
       return { s, mine, at: Math.max(0, ...mine.map((a) => a.at)) };

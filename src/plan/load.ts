@@ -2,11 +2,10 @@
 import { byModule } from '../db';
 import { estimateMastery } from '../engine/mastery';
 import { lectureOverview, type LectureRow } from '../learn/overview';
-import { reviewable } from '../learn/points';
 import { sortedModules } from '../db';
 import { computePlan, type Plan, type PlanLecture, type PlanModuleIn } from './plan';
 import { ESTIMATED_LECTURES, examDate, learnByDate, uploadsComplete } from './store';
-import { reviewCounts } from './target';
+import { loadTarget, reviewTime } from './target';
 
 /** Minutes assumed for a lecture not uploaded yet: the average of yours so far, else 40. */
 export const DEFAULT_LECTURE_MIN = 40;
@@ -35,20 +34,20 @@ export async function plannedLectures(moduleId: string, rows?: LectureRow[]): Pr
 
 export async function loadPlan(now = Date.now()): Promise<Plan> {
   const mods: PlanModuleIn[] = [];
-  const ok = await reviewable();
+  const target = await loadTarget(now);
   for (const m of await sortedModules()) {
     const [rows, ilos, items, attempts] = await Promise.all([
       lectureOverview(m.id), byModule('ilos', m.id), byModule('items', m.id), byModule('attempts', m.id),
     ]);
     const im = new Map(items.map((i) => [i.id, i]));
-    const { dueNow, dueMinutes } = reviewCounts(items.filter(ok), attempts, now, m.id); // the same count as Home
+    const today = target?.modules.find((x) => x.id === m.id), due = today?.toDo ?? 0; // the same count as Home
     const taught = new Set(attempts.flatMap((a) => a.iloIds));
     mods.push({
       id: m.id,
       short: m.short,
       exam: await examDate(m.id),
       lectures: (await plannedLectures(m.id, rows)).lectures,
-      due: dueNow, dueMinutes,
+      due, dueMinutes: today ? reviewTime(today) : 0,
       weak: ilos.filter((i) => taught.has(i.id)).map((i) => ({
         id: i.id, text: i.text, mastery: estimateMastery(attempts.filter((a) => a.iloIds.includes(i.id)), im).value,
       })),

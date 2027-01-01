@@ -10,7 +10,8 @@ import { clearGaps, noteGap, waiting } from './gaps';
 import { capToExam, gradeFor, isDue, newCard, replayCard, review, standing } from '../engine/scheduler';
 import { daysToExam, midnight } from '../plan/deadline';
 import { examDate, fastPass } from '../plan/store';
-import { isFolded, lessonSections, liveItems, readToOf } from './progress';
+import { closingQuestions, isFolded, isQuick, latestScores, lectureState, lessonSections, liveItems, readToOf } from './progress';
+import { sectionsOf } from './lectures';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item, Lecture, LearnSection } from '../types';
 import { REVIEWS_IN_ANKI } from '../anki';
@@ -176,8 +177,13 @@ export const homeOf = (i: Item) => i.sectionId ?? (i.point?.startsWith('st_') ? 
 
 /** What review may ask, for every module, from what's stored: covered(), minus questions on a lesson section you haven't opened, lesson questions you haven't reached yet (a lesson's held-back written ones are reached once their step is read and their subtopic answered, an end-of-section one held back by merged steps once the section is read), ones still waiting on other lessons, and modules whose exam is over. */
 export async function reviewable(): Promise<(i: Item) => boolean> {
+  return (await reviewScope()).ok;
+}
+
+/** reviewable(), and the unanswered written questions review can bring in, best first (newWritten). In a finished lecture every held-back question is reached. */
+export async function reviewScope(): Promise<{ ok: (i: Item) => boolean; fresh: Item[] }> {
   const d = await db();
-  const [sections, lectures, items] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items')]);
+  const [sections, lectures, items, attempts] = await Promise.all([d.getAll('sections'), d.getAll('lectures'), d.getAll('items'), d.getAll('attempts')]);
   const started = openedSections(sections), stored = new Set(sections.map((s) => s.id));
   const inLecture = covered(sections, lectures, started);
   const ok = (i: Item) => { const home = homeOf(i); return inLecture(i) && (!home || !stored.has(home) || started.has(home)); };
@@ -185,7 +191,9 @@ export async function reviewable(): Promise<(i: Item) => boolean> {
   const reached = new Set(items.filter((i) => i.seenCount > 0).map(pointOf));
   const held = new Set<string>(), heldEnd = new Set<string>();
   const map = new Map(items.map((i) => [i.id, i]));
-  const asked = new Set(lessonSections(sections, map, await fastPass()).flatMap((s) => s.itemIds));
+  const lessons = lessonSections(sections, map, await fastPass()), latest = latestScores(attempts);
+  const asked = new Set(lessons.flatMap((s) => s.itemIds));
+  const done = new Set(lectures.filter((l) => lectureState(l, sectionsOf(l, lessons), map, latest).done).map((l) => l.id));
   for (const s of sections) {
     const n = s.points.length, readTo = readToOf(s);
     for (const i of liveItems(s, map)) {
@@ -195,8 +203,27 @@ export async function reviewable(): Promise<(i: Item) => boolean> {
   }
   const over = new Set<string>();
   for (const id of new Set(items.map((i) => i.moduleId))) if (daysToExam(await examDate(id)) < 0) over.add(id);
-  return (i) => !over.has(i.moduleId) && ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !((movedLinkBack(i) || held.has(i.id)) && (reached.has(pointOf(i)) || heldEnd.has(i.id))));
+  const may = (i: Item) => !over.has(i.moduleId) && ok(i) && unlocked(i, started) && !(i.sectionId && i.seenCount === 0 && !((movedLinkBack(i) || held.has(i.id)) && (reached.has(pointOf(i)) || heldEnd.has(i.id) || done.has(i.lectureId ?? ''))));
+  return { ok: may, fresh: newWritten(items.filter((i) => done.has(i.lectureId ?? '') && may(i)), items, sections) };
 }
+
+/**
+ * Written and calculation questions not answered yet, in the order review brings them in: sections whose closing question
+ * didn't fit the lesson, then topics with no quick question that haven't been asked at all, then by exam value.
+ */
+export function newWritten(can: Item[], items: Item[], sections: LearnSection[]): Item[] {
+  const left = new Set([...closingQuestions(sections, new Map(items.map((i) => [i.id, i]))).values()].filter((c) => !c.asked).map((c) => c.item.id));
+  const met = new Set(items.filter((i) => i.seenCount > 0 || (i.status === 'active' && isQuick(i))).map(pointOf));
+  const place = new Map(sections.flatMap((s) => (s.repeats?.ask ?? []).map((id, n) => [id, n] as const)));
+  const tier = (i: Item) => (left.has(i.id) ? 0 : groupOf(i) && !met.has(pointOf(i)) ? 1 : 2);
+  return can.filter((i) => i.status === 'active' && i.seenCount === 0 && !isQuick(i))
+    .sort((a, b) => tier(a) - tier(b) || (place.get(a.id) ?? 999) - (place.get(b.id) ?? 999) || b.level - a.level || (a.id < b.id ? -1 : 1));
+}
+
+/** The questions a topic's reviews take turns with: its quick ones, and a long end-of-section one once you've answered it. */
+export const takesTurns = (i: Item) => isQuick(i) || (i.type === 'short' && !!i.sectionId && (i.pointIndex ?? -1) < 0 && i.seenCount > 0);
+/** Which question on a topic review asks: one of those where it has one, then the least answered. */
+export const reviewOrder = (a: Item, b: Item) => Number(takesTurns(b)) - Number(takesTurns(a)) || a.seenCount - b.seenCount;
 
 const SCHEMA = {
   type: 'object',

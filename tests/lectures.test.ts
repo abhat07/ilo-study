@@ -114,13 +114,13 @@ describe('step-by-step lessons', () => {
   const step = (readTo: number, attempts: Attempt[], asked: string[] = []) =>
     nextLessonStep({ section: s(readTo), items, latest: latestScores(attempts), askedThisSitting: asked, reviewPool: [] });
 
-  it('reads a step, asks its question, links it back, then moves on', () => {
+  it('reads a step, asks its question, then moves on; written ones wait for the end', () => {
     expect(step(0, [])).toEqual({ kind: 'read', index: 0 });
     expect((step(1, []) as any).item.id).toBe('d');
     expect(step(1, [at('d', 1, 1)])).toEqual({ kind: 'read', index: 1 });
     expect((step(2, [at('d', 1, 1)]) as any).item.id).toBe('a');
-    expect((step(2, [at('d', 1, 1), at('a', 1, 2)]) as any).item.id).toBe('a-link');
-    expect(step(2, [at('d', 1, 1), at('a', 1, 2), at('a-link', 1, 3)])).toEqual({ kind: 'read', index: 2 });
+    expect(step(2, [at('d', 1, 1), at('a', 1, 2)])).toEqual({ kind: 'read', index: 2 });
+    expect((step(3, [at('d', 1, 1), at('a', 1, 2)]) as any).item.id).toBe('e');
   });
   it('retries a wrong answer before the next step, then finishes with end-of-section links', () => {
     const wrongD = [at('d', 0, 1), at('a', 1, 2), at('a-link', 1, 3)];

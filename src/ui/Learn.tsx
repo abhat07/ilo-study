@@ -15,7 +15,7 @@ import { ensureSections, handedOver, isGeneratingLecture, isTranscript } from '.
 import { TranscriptButton } from './Transcript';
 import { HelpChat } from './HelpChat';
 import { fastPass, moduleAims } from '../plan/store';
-import { CORRECT, fmtMin, latestScores, lessonSections, markRead, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState, stepForQuestion } from '../learn/progress';
+import { CORRECT, closesWithWritten, fmtMin, isQuick, latestScores, lessonSections, markRead, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState, stepForQuestion } from '../learn/progress';
 import { renderStoredPdfPage } from '../ingest/extract';
 import { fmtTime, locatorLabel } from '../ingest/text';
 import { ensureBlob, syncNow } from '../sync/sync';
@@ -85,7 +85,7 @@ function stepFor(fresh: Data, sec: LearnSection, asked: string[]) {
   const reviewPool = [
     ...fresh.sections.filter((x) => x.order < sec.order),
     ...(prevLecture ? sectionsOf(prevLecture, fresh.allSections) : []),
-  ].flatMap((x) => liveItems(x, fresh.items)).filter((i) => i.seenCount > 0);
+  ].flatMap((x) => liveItems(x, fresh.items)).filter((i) => i.seenCount > 0 && (isQuick(i) || !closesWithWritten(sec)));
   return nextLessonStep({ section: sec, items: fresh.items, latest: fresh.latest, askedThisSitting: asked, reviewPool });
 }
 
@@ -320,7 +320,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
           <div class="card center">
             <Spinner />
             <p>{data.sections.length ? 'Writing the next section from your slides…' : 'Writing your lesson from the slides…'}</p>
-            <p class="muted small">Each section teaches one ILO in small steps, with a question on every step.</p>
+            <p class="muted small">Each section teaches one ILO in small steps, with quick questions as you go.</p>
           </div>
         )}
         {mode === 'predict' && data.prediction && <PredictCard lectureId={lectureId} questions={data.prediction.questions} />}
@@ -363,7 +363,7 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
             index={step.index}
             items={data.items}
             ilo={data.ilos.get(stepSec.iloId)}
-            questions={liveItems(stepSec, data.items).filter((i) => i.pointIndex === step.index).length}
+            questions={liveItems(stepSec, data.items).filter((i) => i.pointIndex === step.index && (isQuick(i) || !closesWithWritten(stepSec))).length}
             onNext={() => readStep(stepSec, step.index)}
             onBack={canBack ? back : undefined}
           />

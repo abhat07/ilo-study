@@ -12,8 +12,8 @@ import type { Attempt, Confidence, Item, LearnSection, Lecture } from '../src/ty
 
 const DAY = 86_400_000;
 const T = Date.UTC(2026, 11, 20, 12);
-const item = (o: Partial<Item>): Item => ({ id: 'a', moduleId: 'M', lectureId: 'M-L1', sectionId: 'S', iloIds: ['O1'], type: 'short', level: 2, prompt: 'p', answer: 'x', cacheKey: 'k' + o.id, status: 'active', seenCount: 0, createdAt: T, card: newCard(new Date(T)), source: { chunkId: 'c', quote: '', fileName: 'f', locator: { kind: 'page', page: 1 }, chunkHash: '' }, rubric: [], pointIndex: 0, ...o }) as Item;
-const section = (itemIds: string[], o: Partial<LearnSection> = {}): LearnSection => ({ id: 'S', moduleId: 'M', lectureId: 'M-L1', iloId: 'O1', order: 0, title: 't', intro: '', points: Array.from({ length: 6 }, (_, k) => ({ text: `step ${k}`, quote: '', chunkId: 'c' })), itemIds, chunkIds: [], updatedAt: 1, ...o }) as any;
+const item = (o: Partial<Item>): Item => ({ id: 'a', moduleId: 'M', lectureId: 'LIFE50011-L1', sectionId: 'S', iloIds: ['O1'], type: 'short', level: 2, prompt: 'p', answer: 'x', cacheKey: 'k' + o.id, status: 'active', seenCount: 0, createdAt: T, card: newCard(new Date(T)), source: { chunkId: 'c', quote: '', fileName: 'f', locator: { kind: 'page', page: 1 }, chunkHash: '' }, rubric: [], pointIndex: 0, ...o }) as Item;
+const section = (itemIds: string[], o: Partial<LearnSection> = {}): LearnSection => ({ id: 'S', moduleId: 'M', lectureId: 'LIFE50011-L1', iloId: 'O1', order: 0, title: 't', intro: '', points: Array.from({ length: 6 }, (_, k) => ({ text: `step ${k}`, quote: '', chunkId: 'c' })), itemIds, chunkIds: [], updatedAt: 1, ...o }) as any;
 const map = (items: Item[]) => new Map(items.map((i) => [i.id, i]));
 const att = (itemId: string, score: number, o: Partial<Attempt> = {}): Attempt => ({ id: `${itemId}-${o.at ?? T}`, itemId, moduleId: 'M', iloIds: ['O1'], sessionId: 's', at: T, confidence: 3, response: 'r', score, durationMs: 1, mark: {}, ...o }) as any;
 const lesson = () => [
@@ -23,7 +23,7 @@ const lesson = () => [
 const asks = (items: Item[]) => lessonSections([section(items.map((i) => i.id))], map(items))[0].itemIds;
 const days = (c: Item['card'], from = Date.now()) => (new Date(c.due).getTime() - from) / DAY;
 
-describe('one written question per subtopic', () => {
+describe('one written question per subtopic, in lectures begun under that rule', () => {
   it('keeps quick questions and calculations, and the most demanding written one that is not a link-back', () => {
     expect(asks(lesson())).toEqual(['quick', 'apply', 'sum', 'onlyLink']);
     expect(asks([...lesson(), item({ id: 'loose', pointIndex: -1 })])).toContain('loose'); // in no subtopic: nothing would bring it back in review
@@ -52,9 +52,11 @@ describe('one written question per subtopic', () => {
 describe('review time', () => {
   it('uses your own speed for the question each due subtopic asks next', () => {
     const now = T + 10 * DAY, card = { ...newCard(new Date(T)), state: 2, reps: 1, stability: 2, last_review: new Date(T), due: new Date(T + DAY) } as Item['card'];
-    const items = [item({ id: 'c', type: 'cloze', seenCount: 5, card }), item({ id: 'w', pointIndex: 1, card }), item({ id: 'c2', type: 'cloze', pointIndex: 3, seenCount: 1, card })];
-    const slow = Array.from({ length: 5 }, (_, k) => att('c', 1, { id: 'c' + k, at: T + k, durationMs: 48_000 })); // 48 s + 12 s of feedback
-    expect(reviewCounts(items, slow, now)).toMatchObject({ dueNow: 2, dueMinutes: (100 + 60) / 60 }); // no written speed yet: the usual 100 s
+    const items = [item({ id: 'w', pointIndex: 1, seenCount: 1, card }), item({ id: 'c2', type: 'cloze', pointIndex: 3, seenCount: 1, card })];
+    const slow = Array.from({ length: 5 }, (_, k) => att('c2', 1, { id: 'c' + k, at: T + k, durationMs: 48_000 })); // 48 s + 12 s of feedback
+    expect(reviewCounts(items, slow, now)).toMatchObject({ dueNow: 2, dueMinutes: (100 * 1.7 + 60) / 60 }); // no written speed yet: the usual 100 s, plus the wait for its mark
+    // a topic with both is reviewed with its quick one
+    expect(reviewCounts([...items, item({ id: 'q', type: 'cloze', pointIndex: 1, seenCount: 9, card })], slow, now).dueMinutes).toBe(2);
   });
 });
 
@@ -62,7 +64,7 @@ describe('same-day repeats', () => {
   const items = map([item({ id: 'q' })]), sec = section(['q'], { readTo: 6, seenAt: 1 });
   const state = (score: number) => {
     const latest = latestScores([att('q', score)]);
-    return { next: nextLessonStep({ section: sec, items, latest, askedThisSitting: [], reviewPool: [] }), done: lectureState({ id: 'M-L1', moduleId: 'M', iloIds: ['O1'] } as Lecture, [sec], items, latest).done };
+    return { next: nextLessonStep({ section: sec, items, latest, askedThisSitting: [], reviewPool: [] }), done: lectureState({ id: 'LIFE50011-L1', moduleId: 'M', iloIds: ['O1'] } as Lecture, [sec], items, latest).done };
   };
   it('a half-right answer is done with for the lesson; a miss is asked once more', () => {
     expect(state(0.5)).toEqual({ next: null, done: true });
@@ -111,7 +113,7 @@ describe('written answers set the review date', () => {
     const d = await db();
     for (const i of lesson()) await d.put('items', i);
     await d.put('sections', section(lesson().map((i) => i.id), { readTo: 1 }));
-    await d.put('lectures', { id: 'M-L1', moduleId: 'M', number: 1, title: 'One', fileIds: [], iloIds: ['O1'], updatedAt: 1 });
+    await d.put('lectures', { id: 'LIFE50011-L1', moduleId: 'M', number: 1, title: 'One', fileIds: [], iloIds: ['O1'], updatedAt: 1 });
     const ok = async (id: string) => (await reviewable())((await d.get('items', id))!);
     await markRead('S', 1);
     expect(await ok('explain')).toBe(false);

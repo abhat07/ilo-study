@@ -133,7 +133,7 @@ describe('questions after merging', () => {
 describe('the most examinable questions', () => {
   const repeats = { at: T0, sig: 's', folded: true as const };
   it('decide which written question a subtopic asks, over a more demanding one, unless one is answered', () => {
-    const s = sec('B', ['0', '1'], ['hard', 'best'], { repeats: { ...repeats, ask: ['best', 'hard'] } });
+    const s = sec('B', ['0', '1'], ['hard', 'best'], { repeats: { ...repeats, ask: ['best', 'hard'] }, lectureId: 'LIFE50011-L1' });
     const w = (id: string, p: Partial<Item> = {}) => q(id, 'B', 0, { type: 'short', ...p });
     const ids = (x: LearnSection, items: Item[]) => lessonSections([x], map(items))[0].itemIds;
     expect(ids(s, [w('hard', { level: 3 }), w('best', { level: 1 })])).toEqual(['best']);

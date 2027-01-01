@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db } from '../db';
-import { reviewable } from '../learn/points';
+import { reviewScope } from '../learn/points';
 import type { Attempt, Ilo, Item, LearnSection, MarkDetail } from '../types';
 import { stepForQuestion } from '../learn/progress';
 import { loadAll, StepCard } from './Learn';
@@ -29,7 +29,7 @@ import { VALLEY_SHOWN } from '../valley/shown';
 type Phase = 'loading' | 'question' | 'empty' | 'summary';
 
 /**
- * review = everything due today in the module, with no time or question limit. Otherwise (and not a lecture's recap): mixed practice, new questions included.
+ * review = everything due today in the module, up to today's target, or without a limit once its lectures are finished. Otherwise (and not a lecture's recap): mixed practice, new questions included.
  */
 export function Session({ moduleId, lectureId, review }: { moduleId: string; lectureId?: string; review?: boolean }) {
   const [phase, setPhase] = useState<Phase>('loading');
@@ -104,11 +104,16 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
       if (VALLEY_SHOWN) void startMilestones();
       startXp.current = gameRef.current.xp;
       // recap: only this lecture's questions you have already met
-      const inCovered = await reviewable();
+      const { ok: inCovered, fresh } = await reviewScope();
       const ctx = await startSession(moduleId, lectureId ? (i) => i.lectureId === lectureId && (i.seenCount > 0 || (!!i.sectionId && inCovered(i))) /* a lesson's held-back written questions are first asked in review, recap included */ : inCovered, review);
       ctxRef.current = ctx;
       const today = review ? (await loadTarget())?.modules.find((m) => m.id === moduleId) : undefined;
-      if (today?.toDo && today.toDo < (today.dueNow ?? 0)) ctx.limit = today.toDo; // its part of the day, while another exam comes first
+      if (today) {
+        // stops when today's target is met; opened again after that, it carries on. With the lectures finished there is no limit
+        Object.assign(ctx, { open: today.open, fresh: fresh.filter((i) => i.moduleId === moduleId), freshLeft: today.freshLeft });
+        if (today.open) goalRef.current = today.toDo;
+        else if (today.toDo) ctx.limit = today.toDo;
+      }
       let it = await nextItem(ctx);
       if (!it && !lectureId && !review) {
         const st = await aiStatus();
@@ -152,10 +157,11 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   };
 
   const leftAtEnd = useRef(0);
+  const goalRef = useRef<number | null>(null); // an open review: how many today's target asks for
   const finish = async () => {
     const ctx = ctxRef.current!;
     // stopped early: what is still due (the question on screen only if you hadn't answered it)
-    leftAtEnd.current = review ? await reviewLeft(ctx) : 0;
+    leftAtEnd.current = review ? goalRef.current === null ? await reviewLeft(ctx) : Math.max(0, goalRef.current - Object.keys(ctx.tries ?? {}).length) : 0;
     setSummary(await endSession(ctx));
     void syncNow('session finished');
     await celebrate();
@@ -204,7 +210,8 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
 
   const elapsed = ctxRef.current ? now - ctxRef.current.record.startedAt : 0;
   const answered = ctxRef.current?.record.attemptIds.length ?? 0;
-  const left = review ? ctxRef.current?.left ?? 0 : undefined;
+  const goal = goalRef.current, met = goal !== null && Object.keys(ctxRef.current?.tries ?? {}).length >= goal;
+  const left = !review ? undefined : goal === null ? ctxRef.current?.left ?? 0 : Math.max(0, goal - Object.keys(ctxRef.current?.tries ?? {}).length);
 
   if (phase === 'summary' && summary) return <Summary summary={summary} moduleId={moduleId} xp={sessionXp} game={gameRef.current} review={review} left={leftAtEnd.current} />;
 
@@ -216,7 +223,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
       <div class="wrap">
         <div class="session-top small muted">
           <Bar value={left === undefined ? elapsed / SESSION_TARGET_MS : answered / Math.max(1, answered + left)} thin />
-          <span>{answered}{left !== undefined && phase === 'question' ? ` of ${answered + left}` : ' done'}</span>
+          <span>{answered}{left !== undefined && phase === 'question' ? met ? ' done · today’s goal reached, carry on as long as you like' : ` of ${answered + left}` : ' done'}</span>
           {phase === 'question' && prev && !looking && <button class="btn sm ghost" onClick={() => setLooking(prev)}>Back to last mark</button>}
           <button class="btn sm" onClick={stop}>End</button>
         </div>

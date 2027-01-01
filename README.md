@@ -261,7 +261,7 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    * **Older lessons** (written before 5 Dec 2026) get about 4 context questions per section from the write-ahead
      computer (`src/learn/context.ts`, 12 sections per run, subscription not API): inside the lesson if you haven't
      started the section, otherwise held back for review. So every outcome is tested in context, not only newer ones.
-3. **Link it back.** About every third step, where several steps come together, a question ties them up ("Explain
+3. **Link it back.** About every third step, where several steps come together, a quick question may tie them up; written ones wait for review ("Explain
    how denaturation, annealing and extension together double the target each cycle", or put the steps so far in
    order). Lessons written before 7 Dec 2026 had one after every step: every 3rd stays, and the rest are held back.
 4. **Arrow on.** The button names the next step ("Next: Annealing →"). **◀ Back** walks back through the steps
@@ -278,10 +278,12 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
 6. At **100%** the lecture is complete. Its end-of-lecture essay remains available and skippable. When reviews are in Anki,
    its cards can be sent there; otherwise reviews stay in ILO.
 
-**One written question per sub-topic** (`lessonSections` in `src/learn/progress.ts`). A lesson asks every quick question and
-calculation, but only one written question for each sub-topic (about 3 neighbouring steps): one you've already answered,
-else the most demanding that isn't a link-back. Once the one you answered has been replaced by a version with fresh data,
-the lesson asks no other, so a finished lecture stays finished. The others are held back from the lesson and can appear in review.
+**Quick questions between steps, a written one to close a section** (`lessonSections` and `closingQuestions` in
+`src/learn/progress.ts`). A lesson asks its quick questions as you go. Once a section is read it ends with one longer written question
+that links the section (or, if it has none, one on a topic with no quick question), in at most 4 sections of a lecture: those with the
+longest questions. Spaced questions from earlier lectures in the middle of a lesson are quick ones too. The other written questions and all calculations wait for
+review. Genetics and AMB lectures 1–4 were begun under the old rule and keep it, so finished ones stay finished: every quick question and calculation, and one
+written question for each sub-topic (about 3 neighbouring steps).
 
 **Written answers set the stored FSRS dates** (`scheduleHistory` in `src/learn/points.ts`). In a sub-topic with a written
 question, a right quick answer counts as "Fairly sure" at most, and is set aside once the first written answer comes in,
@@ -489,13 +491,20 @@ finishing every lecture of both modules by **5 Jan** (editable on the plan page;
 the days after it are free for review and essay practice. Lectures still left after that date spread over the days up to the exam's review days, and a module
 leaves the target on its exam day.
 
-* **Reviews are in ILO.** Spaced reviews use the stored FSRS schedules, and `/review`, `/study` and lecture recap links open ILO review sessions. Reviews count towards the daily target, streak and XP. Set `REVIEWS_IN_ANKI` in `src/anki.ts` to `true` to restore Anki reviews.
+* **Reviews are in ILO.** Spaced reviews use the stored FSRS schedules, and `/review`, `/study` and lecture recap links open ILO review sessions. Reviews count towards the daily target, streak and XP.
+* **Reviews have a time, not a backlog** (`reviewGoals`). While lectures are left, reviews take about 40 minutes a day between the modules, 70% of it for the
+  first exam's (what one doesn't need, the other gets). When that is done the day's reviews are done; opening the review again carries on with what's due.
+  Once every lecture of a module is finished (or its exam is tomorrow) its review has no limit: 2 hours count as the day's goal (3 the day before the exam), then it carries on.
+* **What a review asks** (`selectNext`, `openNext`). What you got wrong first, then topics not reviewed yet, then your weakest ILOs. A topic is asked through its
+  quick questions, taking turns with a long end-of-section one you've answered. Up to 5 new written or calculation questions a day come in from finished lectures (`newWritten`), for the
+  first exam's module: sections whose long question didn't fit the lesson, then topics with no quick question, then by exam value.
+  With nothing due, an unlimited review goes on to topics never asked, topics not reviewed yet, those under 90% predicted recall, then
+  every question you haven't seen, one in four of them written. A miss on a question first met in review doesn't reopen its lecture.
+* Set `REVIEWS_IN_ANKI` in `src/anki.ts` to `true` to restore Anki reviews.
 * **The first exam first** (`deadline.ts`). While lessons are left, the module with the earlier exam leads each day and
   takes 60% of the day's lectures (more if it has more left), so it finishes some days before the other; the other then
-  gets the whole day. The day itself is no longer than an even split. After the learn-by date the first exam's module does
-  all its reviews and takes 60% of the revision, climbing evenly to 90% on the day before its exam. The other module is held to
-  the rest ("5 to do · 12 can wait"); once the first exam is over, what waited is shared over the days left (60 a day, more
-  only if it wouldn't fit).
+  gets the whole day. The day itself is no longer than an even split. After the learn-by date the plan gives the first
+  exam's module 60% of the revision, climbing evenly to 90% on the day before its exam.
 * **Both modules every day**, each as its own block, starting with a different one each day when no exam comes first. Spacing research
   favours short gaps (each module every day); new material sticks better studied in one block before switching.
 * **Time:** Home and Plan use the same estimate as the exam plan: what is left of
@@ -558,7 +567,7 @@ their text on wide screens and stack on phones. Question tools appear only when 
 * A module with no exam date and no learn-by date still ahead is spread over 30 days. Set its exam date on the plan page.
 
 The exam plan's fast pass switch covers both modules and changes which questions lessons ask; held written and
-calculation questions come back in review. The setting syncs as `plan:fast:<time>`.
+calculation questions wait for review. The setting syncs as `plan:fast:<time>`.
 
 Exam dates (AMB 12 Jan 2027, Genetics 14 Jan 2027 to start with; change them on the plan page, synced as
 `plan:exam:<module>:<time>`) drive a **rolling plan** worked out afresh from what's left each time, so a missed day
@@ -722,7 +731,7 @@ half evidence and the point comes back the next day.
 term in the gap (the answer to another fill-the-gap in the module; `engine/spot.ts`, free). Click the wrong term, then type the right
 one. It is marked as the same question; needing the mistake shown to you counts as a hint.
 
-A module review runs until everything due today is done. Mixed sessions aim for **15 minutes or 24 questions**. Both then show a summary: answered, % correct, mastery changes per
+A module review runs until today’s goal is met, or as long as you like once its lectures are finished (see Daily target). Mixed sessions aim for **15 minutes or 24 questions**. Both then show a summary: answered, % correct, mastery changes per
 ILO, and the next review due.
 XP and levels are worked out from marked answers. The milestone bar and end-of-session nudges are hidden with the valley.
 

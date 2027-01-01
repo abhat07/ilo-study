@@ -29,7 +29,7 @@ export function latestScores(attempts: Attempt[]): Latest {
     if (a.elaboration) continue;
     const cur = m.get(a.itemId);
     const mine = { score: a.disputed ? 1 : a.score, at: a.at, retry: a.retry };
-    const once = !!cur?.once || settled(mine);
+    const once = !!cur?.once || settled(mine) || !!a.extra; // (first met in review: a miss there doesn't reopen its lesson)
     m.set(a.itemId, { ...(!cur || a.at > cur.at ? mine : cur), once });
   }
   return m;
@@ -40,6 +40,38 @@ export function liveItems(section: LearnSection, items: Map<string, Item>): Item
 }
 
 const QUICK: Item['type'][] = ['cloze', 'mcq', 'multi', 'order'];
+/** Answered in seconds and marked on the device: what lessons ask between steps, and review asks where a topic has one. */
+export const isQuick = (i: Pick<Item, 'type'>) => QUICK.includes(i.type);
+
+/** Written questions in a lesson: one closes a section, in at most this many of a lecture's sections. */
+export const LESSON_WRITTEN = 4;
+/** Lectures begun before 1 Jan 2027 keep a written question per subtopic, or a finished one could reopen. */
+const OLD_RULE = new Set([1, 2, 3, 4].flatMap((n) => [`LIFE50011-L${n}`, `LIFE50016-L${n}`]));
+export const closesWithWritten = (s: Pick<LearnSection, 'lectureId'>) => !OLD_RULE.has(s.lectureId);
+
+/**
+ * The written question that closes each section: one linking the whole section, else one on a subtopic with no quick question,
+ * then the most examinable and the longest. `asked`: in the lesson; the other sections' are the first new ones in review.
+ * Never by what's been answered (one answered and since retired still counts), so a finished lecture stays finished.
+ */
+export function closingQuestions(sections: LearnSection[], items: Map<string, Item>): Map<string, { item: Item; asked: boolean }> {
+  const marks = (i: Item) => (i.rubric ?? []).reduce((n, r) => n + r.marks, 0);
+  const out = new Map<string, { item: Item; asked: boolean }>(), byLecture = new Map<string, { item: Item; s: LearnSection }[]>();
+  for (const s of sections) {
+    if (!closesWithWritten(s)) continue;
+    const mine = s.itemIds.map((id) => items.get(id)).filter((i): i is Item => !!i && !movedLinkBack(i));
+    const quick = new Set(mine.filter((i) => isQuick(i) && i.status === 'active').map(groupOf)), place = askOrder(s);
+    const rank = (i: Item) => ((i.pointIndex ?? -1) < 0 ? 0 : (quick.has(groupOf(i)) ? 3 : 1) + Number(i.kind === 'link'));
+    const item = mine.filter((i) => i.type === 'short' && (i.status === 'active' || (i.status === 'retired' && i.seenCount > 0)))
+      .sort((a, b) => rank(a) - rank(b) || (place.get(a.id) ?? place.size) - (place.get(b.id) ?? place.size) || marks(b) - marks(a) || b.level - a.level || (a.id < b.id ? -1 : 1))[0];
+    if (item) byLecture.set(s.lectureId, [...(byLecture.get(s.lectureId) ?? []), { item, s }]);
+  }
+  for (const list of byLecture.values()) {
+    list.sort((a, b) => Number(!!b.s.repeats?.ask) - Number(!!a.s.repeats?.ask) /* (not a leftover section whose ILO has moved to another lecture) */ || marks(b.item) - marks(a.item) || shownSteps(b.s).length - shownSteps(a.s).length || (a.s.id < b.s.id ? -1 : 1));
+    list.forEach(({ item, s }, n) => out.set(s.id, { item, asked: n < LESSON_WRITTEN }));
+  }
+  return out;
+}
 /** Subtopics whose answered written question was replaced by a new version (learn/variants.ts), which only review asks. */
 const replacedGroups = (items: Map<string, Item>) =>
   new Set([...items.values()].filter((i) => i.type === 'short' && i.seenCount > 0 && i.cacheKey.startsWith('variant|')).map(groupOf));
@@ -71,7 +103,9 @@ export function fastSections(sections: LearnSection[], items: Map<string, Item>)
 }
 
 /**
- * What a lesson asks: everything but the extra written questions. Each subtopic keeps one: one you've already answered (so a
+ * What a lesson asks: its quick questions, and a written one to close a section (closingQuestions). Pass all of a lecture's
+ * sections, as only some get one. The written and calculation questions left out are asked in review.
+ * In a lecture begun under the old rule, everything but the extra written questions. Each subtopic keeps one: one you've already answered (so a
  * finished lecture stays finished if its question is retired), else the most examinable once a merged lecture's have been
  * ordered (`repeats.ask`), else the most demanding that isn't a link-back; none once the
  * answered one has been replaced by a new version (learn/variants.ts), which is asked in review only. The others
@@ -80,8 +114,13 @@ export function fastSections(sections: LearnSection[], items: Map<string, Item>)
  */
 export function lessonSections(sections: LearnSection[], items: Map<string, Item>, fast = false): LearnSection[] {
   if (fast) return fastSections(sections, items).map((s) => trimMerged(s, items));
-  const replaced = replacedGroups(items);
+  const replaced = replacedGroups(items), closing = closingQuestions(sections, items);
   return sections.map((s) => {
+    if (closesWithWritten(s)) {
+      const quick = new Set(liveItems(s, items).filter(isQuick).map((i) => i.id)), last = closing.get(s.id);
+      const trimmed = trimMerged({ ...s, itemIds: s.itemIds.filter((id) => quick.has(id)) }, items);
+      return last?.asked && last.item.status === 'active' ? { ...trimmed, itemIds: [...trimmed.itemIds, last.item.id] } : trimmed;
+    }
     const place = askOrder(s), unplaced = place.size + 1;
     const rank = (i: Item) => (i.seenCount > 0 ? 1e6 : 0) + (unplaced - (place.get(i.id) ?? unplaced)) * 100 + (i.kind === 'link' ? 0 : 10) + i.level;
     const best = new Map<string, Item>(), written = liveItems(s, items).filter((i) => i.type === 'short' && groupOf(i));
@@ -244,7 +283,7 @@ export type LessonStep = { kind: 'read'; index: number } | { kind: 'item'; item:
 /**
  * The next step inside a section, taught one point at a time:
  *   read step k → its own questions → its link-back question → (a wrong answer from earlier, retried) → read step k+1 …
- * then end-of-section link questions, then anything still wrong, once more (a question missed twice is left to the FSRS reviews from tomorrow). Every 5th question in a
+ * then end-of-section questions (the written one last), then anything still wrong, once more (a question missed twice is left to the FSRS reviews from tomorrow). Every 5th question in a
  * row from this section is a spaced review from an earlier section or the previous lecture.
  */
 export function nextLessonStep(opts: {
@@ -284,7 +323,7 @@ export function nextLessonStep(opts: {
 
   // questions on the steps read so far: the step's own questions first, then its link-back
   const atSteps = unanswered
-    .filter((i) => (i.pointIndex ?? -1) >= 0 && (i.pointIndex ?? 0) < readTo)
+    .filter((i) => (i.pointIndex ?? -1) >= 0 && (i.pointIndex ?? 0) < readTo && !(i.type === 'short' && closesWithWritten(section)))
     .sort((a, b) => (a.pointIndex ?? 0) - (b.pointIndex ?? 0) || Number(a.kind === 'link') - Number(b.kind === 'link'));
   if (atSteps.length) return review() ?? { kind: 'item', item: atSteps[0], review: false };
   if (readTo < n) {
@@ -296,7 +335,7 @@ export function nextLessonStep(opts: {
     return { kind: 'read', index: readTo };
   }
   const ordered = [
-    ...unanswered.sort((a, b) => (a.pointIndex ?? 99) - (b.pointIndex ?? 99)),
+    ...unanswered.sort((a, b) => (closesWithWritten(section) ? Number(a.type === 'short') - Number(b.type === 'short') : 0) || (a.pointIndex ?? 99) - (b.pointIndex ?? 99)),
     ...wrong.sort((a, b) => latest.get(a.id)!.at - latest.get(b.id)!.at),
   ];
   if (!ordered.length) return null;

@@ -112,16 +112,23 @@ import { newCard } from '../src/engine/scheduler';
 import type { Attempt, Item } from '../src/types';
 
 describe('due reviews first', () => {
-  it('asks for every due review, or a share of 30 when there are more', () => {
+  it('asks for every due review while they fit in 40 minutes', () => {
     expect(reviewGoals([{ ...mods[0], dueNow: 8, reviewsToday: 2 }, { ...mods[1], dueNow: 5 }])).toEqual({ A: 10, G: 5 });
-    // today's newly due: a share of 30
-    expect(reviewGoals([{ ...mods[0], dueNow: 60 }, { ...mods[1], dueNow: 12 }])).toEqual({ A: 25, G: 5 });
   });
-  it('the whole backlog first, then up to 30 of today\'s', () => {
-    // 48 overdue from before today and 40 newly due today
-    expect(reviewGoals([{ ...mods[0], dueNow: 88, backlog: 48 }, { ...mods[1], dueNow: 0 }]).A).toBe(78);
-    // the backlog alone, when nothing new is due
-    expect(reviewGoals([{ ...mods[0], dueNow: 48, backlog: 48 }, { ...mods[1], dueNow: 0 }]).A).toBe(48);
+  it('held to 40 minutes a day between the modules, mostly the first exam\'s, its new written questions included', () => {
+    const now = +new Date(2027, 0, 3, 10), due = { dueNow: 300, dueMinutes: 150 }; // half a minute each
+    const A = { ...mods[0], exam: '2027-01-12', ...due }, G = { ...mods[1], exam: '2027-01-14', ...due };
+    expect(reviewGoals([A, G], now)).toEqual({ A: 56, G: 24 }); // 28 and 12 minutes
+    expect(reviewGoals([{ ...A, freshLeft: 5 }, G], now)).toEqual({ A: 5 + 34, G: 24 }); // 11 of the 28 minutes are 5 new written ones
+    expect(reviewGoals([A, { ...G, dueNow: 4, dueMinutes: 2 }], now)).toEqual({ A: 76, G: 4 }); // what one doesn't need, the other gets
+    expect(reviewGoals([{ ...A, dueNow: 4, dueMinutes: 2 }, G], now)).toEqual({ A: 4, G: 76 });
+    // doing some doesn't move the goal
+    expect(reviewGoals([{ ...A, dueNow: 290, dueMinutes: 145, reviewsToday: 12, freshToday: 2, freshLeft: 3 }, G], now).A).toBe(39);
+  });
+  it('a module with its lectures finished gets 2 hours, 3 the day before its exam, and the other keeps its part', () => {
+    const due = { dueNow: 900, dueMinutes: 450 }, A = { ...mods[0], exam: '2027-01-12', open: true, ...due }, G = { ...mods[1], exam: '2027-01-14', ...due };
+    expect(reviewGoals([A, G], +new Date(2027, 0, 8, 10))).toEqual({ A: 240, G: 24 });
+    expect(reviewGoals([A, G], +new Date(2027, 0, 11, 10)).A).toBe(360);
   });
   it('the target needs the reviews as well as the lectures', () => {
     const withDue = [{ ...mods[0], dueNow: 4 }, { ...mods[1], dueNow: 0 }];

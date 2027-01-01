@@ -61,9 +61,9 @@ export function ModulePage({ moduleId }: { moduleId: string }) {
   const { mod, files, items, disputes, events, rows } = data;
   const flagged = items.filter((i) => i.status === 'flagged');
   const active = files.filter((f) => f.status === 'active');
-  const due = target?.modules.find((m) => m.id === moduleId)?.toDo ?? 0;
+  const today = target?.modules.find((m) => m.id === moduleId), due = today?.toDo ?? 0;
   const lecture = nextLecture(lectures ?? []);
-  const primary = due > 0 ? <button class="btn primary" onClick={() => go(`/m/${moduleId}/review`)}>Review {due}</button> : lecture ? <button class="btn primary" onClick={() => go(`/m/${moduleId}/l/${lecture.lecture.id}`)}>Continue lecture {lecture.lecture.number}</button> : null;
+  const primary = due > 0 ? <button class="btn primary" onClick={() => go(`/m/${moduleId}/review`)}>Review {due}</button> : lecture ? <button class="btn primary" onClick={() => go(`/m/${moduleId}/l/${lecture.lecture.id}`)}>Continue lecture {lecture.lecture.number}</button> : today?.open ? <button class="btn primary" onClick={() => go(`/m/${moduleId}/review`)}>Keep reviewing</button> : null;
   return (
     <div>
       <div class="wrap">
