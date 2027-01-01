@@ -286,8 +286,8 @@ review. Genetics and AMB lectures 1–4 were begun under the old rule and keep i
 written question for each sub-topic (about 3 neighbouring steps).
 
 **Written answers set the stored FSRS dates** (`scheduleHistory` in `src/learn/points.ts`). In a sub-topic with a written
-question, a right quick answer counts as "Fairly sure" at most, and is set aside once the first written answer comes in,
-or if a written answer was given the same day. A missed quick question always brings the sub-topic back sooner.
+question, a right quick answer counts like "I guessed" (so the topic comes back sooner) until the first written answer comes in, which
+sets it aside. After that it counts as "Fairly sure" at most, and not at all on the same day as a written answer. A missed quick question always brings the sub-topic back sooner.
 
 **Fast pass** is an optional switch on the exam plan, shared by both modules and synced. Lessons keep fill-the-gap,
 multiple choice, select-all and put-in-order questions, while written and calculation questions are held back.
@@ -493,12 +493,13 @@ leaves the target on its exam day.
 
 * **Reviews are in ILO.** Spaced reviews use the stored FSRS schedules, and `/review`, `/study` and lecture recap links open ILO review sessions. Reviews count towards the daily target, streak and XP.
 * **Reviews have a time, not a backlog** (`reviewGoals`). While lectures are left, reviews take about 40 minutes a day between the modules, 70% of it for the
-  first exam's (what one doesn't need, the other gets). When that is done the day's reviews are done; opening the review again carries on with what's due.
+  first exam's (what one doesn't need, the other gets), plus 10 for the later exam's, so that none of its topics goes unreviewed. When that is done the day's reviews are done; opening the review again carries on with what's due.
   Once every lecture of a module is finished (or its exam is tomorrow) its review has no limit: 2 hours count as the day's goal (3 the day before the exam), then it carries on.
-* **What a review asks** (`selectNext`, `openNext`). What you got wrong first, then topics not reviewed yet, then your weakest ILOs. A topic is asked through its
+  A module still being learnt then has the 40 minutes to itself, 28 of them taken off that goal.
+* **What a review asks** (`selectNext`, `openNext`). Topics you've never reviewed since their lesson first (`unreviewed`; an unlimited review doesn't wait for their date), then what you got wrong, then your weakest ILOs. A topic is asked through its
   quick questions, taking turns with a long end-of-section one you've answered. Up to 5 new written or calculation questions a day come in from finished lectures (`newWritten`), for the
   first exam's module: sections whose long question didn't fit the lesson, then topics with no quick question, then by exam value.
-  With nothing due, an unlimited review goes on to topics never asked, topics not reviewed yet, those under 90% predicted recall, then
+  With nothing due, an unlimited review goes on to topics never asked, those under 90% predicted recall, then
   every question you haven't seen, one in four of them written. A miss on a question first met in review doesn't reopen its lecture.
 * Set `REVIEWS_IN_ANKI` in `src/anki.ts` to `true` to restore Anki reviews.
 * **The first exam first** (`deadline.ts`). While lessons are left, the module with the earlier exam leads each day and

@@ -132,7 +132,7 @@ describe('the exam is a hard deadline', () => {
     const at11 = +new Date(2027, 0, 11, 10);
     const pile = due.map((m) => ({ ...m, dueNow: 100, dueMinutes: 50 }));
     const t = computeTarget(pile, dayGoals(pile, LB, at11), new Set(), LB, at11);
-    expect(t.modules.map((m) => [m.id, m.toDo, m.dueNow])).toEqual([['A', 56, 100], ['G', 24, 100]]);
+    expect(t.modules.map((m) => [m.id, m.toDo, m.dueNow])).toEqual([['A', 56, 100], ['G', 44, 100]]);
     // AMB's exam is over: Genetics gets all the time
     expect(reviewGoals([pile[0]], +new Date(2027, 0, 12, 10))).toEqual({ G: 80 });
     const plan = computePlan(both.map((m) => ({ id: m.id, short: m.short, exam: m.exam!, lectures: [], due: 0, weak: [] })), at11, LB);

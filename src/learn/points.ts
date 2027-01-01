@@ -57,7 +57,8 @@ export const movedLinkBack = (i: Pick<Item, 'kind' | 'pointIndex' | 'createdAt' 
 
 /** The answers that set a group's schedule, oldest first. With a written question in the group, its written answers set the
  *  dates: a right quick answer doesn't count before the first written one or on the same day as one, and otherwise counts as
- *  "Fairly sure" at most (recognising an answer says little about writing it). A missed quick one always counts. */
+ *  "Fairly sure" at most. Until there is a written answer it counts as a guess, so the topic comes back sooner (recognising an answer says
+ *  little about writing it). A missed quick one always counts. */
 export function scheduleHistory(members: Item[], byItem: Map<string, Attempt[]>): Attempt[] {
   const rows = members.flatMap((m) => historyOf(m, byItem).map((a) => ({ a: standing(a), written: m.type === 'short' }))).sort((x, y) => x.a.at - y.a.at);
   if (!hasWritten(members)) return rows.map((r) => r.a);
@@ -65,9 +66,16 @@ export function scheduleHistory(members: Item[], byItem: Map<string, Attempt[]>)
   const days = new Set(writtenAt.map(midnight));
   return rows
     .filter(({ a, written }) => written || a.score < 0.5 || !(a.at < writtenAt[0] || days.has(midnight(a.at))))
-    .map(({ a, written }) => (written || a.confidence < 4 ? a : { ...a, confidence: 3 }));
+    .map(({ a, written }) => { const most = writtenAt.length ? 3 : 2; return written || a.confidence <= most ? a : { ...a, confidence: most }; });
 }
 export const hasWritten = (members: Item[]) => members.some((m) => m.type === 'short' && m.status === 'active');
+
+/** Topics learnt on an earlier day and not answered on any day since: never reviewed. (A card's `reps` can't tell: a lesson can ask several questions on a topic.) */
+export function unreviewed(items: Item[], attempts: Attempt[], now = Date.now()): Set<string> {
+  const point = new Map(items.map((i) => [i.id, pointOf(i)])), days = new Map<string, Set<number>>();
+  for (const a of attempts) { const k = point.get(a.itemId); if (k && !a.elaboration && !a.retry) days.set(k, (days.get(k) ?? new Set()).add(midnight(a.at))); }
+  return new Set([...days].filter(([, d]) => d.size === 1 && !d.has(midnight(now))).map(([k]) => k));
+}
 
 /** The group's card after a new answer (already in `byItem`) to `it`: `base` is the card it had. */
 export function cardAfter(it: Item, members: Item[], byItem: Map<string, Attempt[]>, attempt: Attempt, base: Item['card'], exam: string): Item['card'] {

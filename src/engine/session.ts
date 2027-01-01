@@ -19,7 +19,7 @@ import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
 import { historyOf } from '../sync/reset';
-import { cardAfter, gradeOf, groupCard, hasWritten } from '../learn/points';
+import { cardAfter, gradeOf, groupCard, hasWritten, unreviewed } from '../learn/points';
 
 export const SESSION_TARGET_MS = 15 * 60_000;
 export const SESSION_MAX_ITEMS = 24;
@@ -72,7 +72,7 @@ const FRESH_EVERY = 5;
 export const OPEN_RECALL = 0.9;
 
 /**
- * An open review with nothing due: topics never asked, then ones not reviewed yet, then those you're likeliest to have
+ * An open review with nothing due: topics never asked, then those you're likeliest to have
  * forgotten on your weakest ILOs, then questions you haven't seen (every 4th a written one). Null when there's nothing left.
  */
 export function openNext(items: Item[], ctx: Pick<SessionCtx, 'served' | 'fresh'>, mastery: Record<string, number>, answeredToday: Set<string>, now = new Date()): Item | null {
@@ -86,7 +86,7 @@ export function openNext(items: Item[], ctx: Pick<SessionCtx, 'served' | 'fresh'
   const never = first(rest.filter((i) => groupOf(i) && !met.has(pointOf(i))));
   if (never) return never;
   const seen = rest.filter((i) => met.has(pointOf(i))), card = (i: Item) => cards.get(pointOf(i)) ?? i.card;
-  const again = first(seen.filter((i) => card(i).reps <= 1)) ?? first(seen.filter((i) => retrievability(card(i), now) < OPEN_RECALL));
+  const again = first(seen.filter((i) => retrievability(card(i), now) < OPEN_RECALL));
   if (again) return again;
   // by question, not topic: a topic asked already still has others you haven't seen
   const asked = new Set(ctx.served), last = new Set(ctx.served.slice(-2).map((id) => pointOf(byId.get(id) ?? { id })));
@@ -163,13 +163,14 @@ export function missedIdeas(items: Item[], attempts: Attempt[]): Map<string, { a
 /** Pure selection so it can be unit-tested. */
 export function selectNext(
   items: Item[],
-  ctx: Pick<SessionCtx, 'served' | 'retry' | 'review'>,
+  ctx: Pick<SessionCtx, 'served' | 'retry' | 'review' | 'open'>,
   mastery: Record<string, number>,
   fileOf: (it: Item) => string,
   now = new Date(),
   confusable: Map<string, Set<string>> = new Map(),
   stuck: Map<string, Map<string, number>> = new Map(),
   missed: Map<string, { at: number; itemId: string }> = new Map(),
+  waiting: Set<string> = new Set(), // topics never reviewed
 ): Item | null {
   const byId = new Map(items.map((i) => [i.id, i]));
   const n = ctx.served.length;
@@ -224,15 +225,16 @@ export function selectNext(
     if (it.status !== 'active' || served.has(pointOf(it))) continue;
     const g = groupOf(it);
     if (g && answered.has(g) && turn.get(g) !== it) continue;
-    if (ctx.review && !(answered.has(pointOf(it)) && isDue(cards.get(pointOf(it)) ?? it.card, dueBy))) continue;
+    const never = waiting.has(pointOf(it)), early = !!ctx.open && never; // an unlimited review doesn't wait for its date, which can fall after the exam
+    if (ctx.review && !(answered.has(pointOf(it)) && (early || isDue(cards.get(pointOf(it)) ?? it.card, dueBy)))) continue;
     // (a question matched to no ILO, e.g. some past-paper ones, counts as middling, not as never-pick)
     const m = it.iloIds.length ? Math.min(...it.iloIds.map((x) => mastery[x] ?? 0)) : 0.5;
     let s: number;
     if (answered.has(pointOf(it))) {
       const card = cards.get(pointOf(it)) ?? it.card; // the point's schedule
-      if (!isDue(card, dueBy)) s = 0.1; // filler only
-      // a module review's day is limited: what you got wrong, then topics not reviewed yet, then your weakest ILOs
-      else if (ctx.review) s = 3 + (focus.has(pointOf(it)) ? 6 : 0) + (card.reps <= 1 ? 3 : 0) + (1 - m) * 2 + (1 - retrievability(card, now)) + (isDue(card, dayStart) ? 1 : 0);
+      if (!early && !isDue(card, dueBy)) s = 0.1; // filler only
+      // a module review's day is limited: topics never reviewed, then what you got wrong, then your weakest ILOs
+      else if (ctx.review) s = 3 + (never ? 11 : 0) + (focus.has(pointOf(it)) ? 6 : 0) + (1 - m) * 2 + (1 - retrievability(card, now)) + (isDue(card, dayStart) ? 1 : 0);
       else s = 3 + (1 - retrievability(card, now)) * 2 + (isDue(card, dayStart) ? 3 : 0); // the backlog (due before today) first
     } else {
       s = 2 + (1 - m) * 1.5;
@@ -275,7 +277,7 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   const confusable = confusablePairs(attempts, all);
   const stuck = stuckPoints(all, attempts);
   const missed = missedIdeas(all, attempts);
-  let it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck, missed);
+  let it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck, missed, ctx.review ? unreviewed(all, attempts) : undefined);
   if (ctx.review && room > 0) {
     const asked = new Set(ctx.served.map((id) => pointOf(all.find((x) => x.id === id) ?? { id }))), today = new Date().setHours(0, 0, 0, 0);
     const answeredToday = new Set(attempts.filter((a) => a.at >= today).map((a) => pointOf(all.find((x) => x.id === a.itemId) ?? { id: a.itemId })));

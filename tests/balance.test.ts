@@ -3,8 +3,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { newCard } from '../src/engine/scheduler';
-import { nextItem, openNext, recordAttempt, startSession, type SessionCtx } from '../src/engine/session';
-import { newWritten, reviewOrder, reviewScope } from '../src/learn/points';
+import { nextItem, openNext, recordAttempt, selectNext, startSession, type SessionCtx } from '../src/engine/session';
+import { ideaOf, newWritten, pointOf, reviewOrder, reviewScope, scheduleHistory, unreviewed } from '../src/learn/points';
 import { latestScores, lectureState, lessonSections, nextLessonStep } from '../src/learn/progress';
 import type { Attempt, Item, LearnSection, Lecture } from '../src/types';
 
@@ -101,4 +101,28 @@ describe('a topic with a quick and a long question', () => {
     const on = (seen: number, long: number) => [item('q', 0, { seenCount: seen }), item('w', 0, { type: 'short', pointIndex: 1 }), item('end', 0, { type: 'short', pointIndex: -1, point: 'st_S0_1', seenCount: long })].sort(reviewOrder)[0].id;
     expect([on(1, 0), on(2, 1), on(1, 2)]).toEqual(['q', 'end', 'q']);
   });
+});
+
+describe('topics never reviewed', () => {
+  const now = Date.now(), card = (due: number) => ({ ...newCard(new Date(T)), state: 2, reps: 3, stability: 5, difficulty: 5, last_review: new Date(now - 2 * DAY), due: new Date(due) }) as Item['card'];
+  const xs = [item('old', 0, { seenCount: 4, card: card(now - DAY) }), item('wrong', 1, { seenCount: 2, card: card(now - DAY) }), item('later', 2, { seenCount: 1, card: card(now + 9 * DAY) }), item('lesson', 3, { seenCount: 1, card: card(now - DAY) })];
+  const missed = new Map([[ideaOf(xs[1]), { at: now - DAY, itemId: 'wrong' }]]);
+  const never = unreviewed(xs, [att('old'), att('old', { at: now - 2 * DAY }), att('wrong'), att('wrong', { at: now - DAY }), att('later', { at: now - 2 * DAY }), att('lesson', { at: now - 2 * DAY }), att('lesson', { at: now - 2 * DAY }), att('lesson', { at: now - DAY, retry: true })]); // a re-ask isn't a review
+  const order = (open: boolean) => { const served: string[] = []; for (let it; (it = selectNext(xs, { served, retry: [], review: true, open }, {}, () => '', new Date(now), undefined, undefined, missed, never)); ) served.push(it.id); return served; };
+  it('are those answered on one day only, however many questions the lesson asked', () => {
+    expect([...never].sort()).toEqual([pointOf(xs[2]), pointOf(xs[3])].sort());
+    expect(unreviewed(xs, [att('lesson', { at: now })]).size).toBe(0); // learnt today: not yet
+  });
+  it('come before what you got wrong, and an unlimited review takes them before their date', () => {
+    expect(order(false)).toEqual(['lesson', 'wrong', 'old']);
+    expect(new Set(order(true).slice(0, 2))).toEqual(new Set(['lesson', 'later']));
+    expect(order(true).slice(2)).toEqual(['wrong', 'old']);
+  });
+});
+
+it('a right quick answer is a weak pass until the topic has a written one', () => {
+  const pair = [item('q', 0), item('w', 0, { type: 'short', pointIndex: 1 })], h = (...as: Attempt[]) => scheduleHistory(pair, new Map(pair.map((i) => [i.id, as.filter((a) => a.itemId === i.id)]))).map((a) => [a.itemId, a.confidence]);
+  expect(h(att('q'))).toEqual([['q', 2]]);
+  expect(h(att('q'), att('w', { at: T + DAY }), att('q', { id: 'later', at: T + 3 * DAY }))).toEqual([['w', 3], ['q', 3]]);
+  expect(scheduleHistory([pair[0]], new Map([['q', [att('q')]]]))[0].confidence).toBe(3); // nothing written to ask
 });

@@ -76,6 +76,8 @@ export const DAILY_XP_GOAL = 1000;
 /** Minutes of reviews a day while lectures are left, both modules together, and the first exam's part of them. */
 export const REVIEW_MINUTES = 40;
 export const FIRST_REVIEWS = 0.7;
+/** Extra minutes for the later exam's reviews while both modules are being learnt: without them about a third of its topics were never reviewed. */
+export const LATER_EXTRA = 10;
 /** Minutes a day that count as done once a module's lectures are finished, and the day before its exam. */
 export const OPEN_MINUTES = 120;
 export const LAST_MINUTES = 180;
@@ -179,14 +181,16 @@ export function reviewGoals(mods: TargetModuleIn[], now = Date.now()): Record<st
     const each = m.dueNow && m.dueMinutes ? m.dueMinutes / m.dueNow : QUICK_MINUTES;
     return { m, fresh, due, each, need: due * each + fresh * WRITTEN_MINUTES };
   });
-  const learning = rows.filter((r) => !r.m.open), total = learning.reduce((n, r) => n + r.need, 0);
+  const learning = rows.filter((r) => !r.m.open), total = learning.reduce((n, r) => n + r.need, 0), kept = REVIEW_MINUTES * (1 - FIRST_REVIEWS);
+  const lead = learning.find((r) => r.m.id === first);
   const minutes = (r: (typeof rows)[number]) => {
-    if (r.m.open) return daysToExam(r.m.exam ?? '', now) === 1 ? LAST_MINUTES : OPEN_MINUTES;
-    if (!first) return total ? Math.max(REVIEW_MINUTES * r.need / total, 0) : 0;
-    const others = total - (learning.find((x) => x.m.id === first)?.need ?? 0), kept = REVIEW_MINUTES * (1 - FIRST_REVIEWS);
-    if (r.m.id === first) return Math.max(REVIEW_MINUTES - kept, REVIEW_MINUTES - others);
-    const lead = learning.find((x) => x.m.id === first), spare = lead ? Math.max(0, REVIEW_MINUTES - kept - lead.need) : 0;
-    return others ? ((kept + spare) * r.need) / others : 0;
+    // with the first exam's lectures finished, the other module has all REVIEW_MINUTES, out of the unlimited one's
+    if (r.m.open) return (daysToExam(r.m.exam ?? '', now) === 1 ? LAST_MINUTES : OPEN_MINUTES) - (total && !lead ? REVIEW_MINUTES - kept : 0);
+    if (!lead) return total ? Math.max(REVIEW_MINUTES * r.need / total, 0) : 0;
+    const others = total - lead.need;
+    if (r === lead) return Math.max(REVIEW_MINUTES - kept, REVIEW_MINUTES - others);
+    const spare = Math.max(0, REVIEW_MINUTES - kept - lead.need);
+    return others ? ((kept + LATER_EXTRA + spare) * r.need) / others : 0;
   };
   return Object.fromEntries(rows.map((r) => {
     const fresh = Math.min(r.fresh, Math.floor(minutes(r) / WRITTEN_MINUTES));
