@@ -503,15 +503,7 @@ leaves the target on its exam day.
 
 ### The Anki helper (`scripts/anki/`)
 
-`npm run anki:install` makes `~/Applications/ILO Anki.app`, which ILO can open through an `ilo-anki://` link when Anki reviews are enabled. It runs
-`scripts/anki/run.mjs` once and stops. The write-ahead job never runs Anki, and an Anki click never starts write-ahead. Each card tests one fact, with an answer of a
-few words (16 at most, but with the detail that makes it exact) and no marking points. A finished lecture's 30–60 cards go
-into **Year 2 exams** in Anki, starting at ILO's current memory of the questions they came from. Links between lectures arrive the day
-after both are finished. Once a day it rewrites up to 5 cards you keep missing; flag a card red to ask for a fix, orange to undo one.
-At each run, a card due on or after its module's exam day and not seen in the 5 days before it moves into those days (weakest first,
-spread evenly; `beforeExam.ts`), so every card gets a last look. Only its date changes. Exam dates come from the plan page.
-Records are in `~/Library/Application Support/ILO Anki` (`ledger.json`, `log`). It never deletes a card, and never brings back one you
-deleted. `npm run anki -- undo` brings the old Year 2 cards back.
+Not used: reviews are in ILO. The code is kept, switched off by `REVIEWS_IN_ANKI` in `src/anki.ts`.
 
 ## Home and navigation (`src/ui/Home.tsx`)
 
