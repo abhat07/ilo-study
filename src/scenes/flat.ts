@@ -115,11 +115,12 @@ const dna: Draw = (v, names, scene) => {
 // ---- a polymerase copying and proofreading ----
 const TEMPLATE = 'TGACGTACGTAC', BAD = 6, PX = (i: number) => 50 + 47 * i, NY = 226, TY = 334;
 const UP: Record<number, [number, number, number]> = { 4: [-92, -28, -38], 5: [-62, -72, -58], 6: [-26, -112, -62] };
-const polymerase: Draw = (v, names) => {
+const polymerase: Draw = (v, names, scene) => {
+  const checks = most(scene, 'wrong') + most(scene, 'back') > 0; // copying alone needs no proofreading site
   const has = (i: number) => (i < 4 ? 1 : clamp(v.added - (i - 4))), bad = clamp(v.wrong), up = ease(v.back), off = clamp(v.cut), e = 4 + Math.min(5, v.added), ex = PX(Math.min(e, 8.6));
   const at = (i: number, tilt = 0): [number, number, number] => { const u = UP[i]; return u && up > 0 ? [mix(PX(i), PX(BAD) + u[0], up), mix(NY, NY + u[1], up), mix(tilt, u[2], up)] : [PX(i), NY, tilt]; };
   const label = (id: string) => names[id] ?? CATALOGUE.polymerase.labels[id];
-  let s = `<g transform="translate(${f1(ex)} -6)"><path class="enz" d="M-118 262C-136 214-124 176-96 150C-104 104-66 44 0 32C66 22 128 52 140 104C150 142 126 166 124 196C142 236 142 306 108 344C62 380-62 380-98 344C-120 322-112 288-118 262Z"/><rect class="site${up > 0.9 ? ' busy' : ''}" x="-26" y="86" width="64" height="62" rx="16"/><rect class="site" x="-21" y="222" width="42" height="66" rx="9"/>${words(6, 58, 'DNA polymerase', 'en')}${lines(label('exo'), 13).map((l, i) => words(90, 110 + 17 * i, l, 'en')).join('')}${words(76, 246, 'copying', 'en')}${words(76, 263, 'site', 'en')}</g>`;
+  let s = `<g transform="translate(${f1(ex)} -6)"><path class="enz" d="M-118 262C-136 214-124 176-96 150C-104 104-66 44 0 32C66 22 128 52 140 104C150 142 126 166 124 196C142 236 142 306 108 344C62 380-62 380-98 344C-120 322-112 288-118 262Z"/>${checks ? `<rect class="site${up > 0.9 ? ' busy' : ''}" x="-26" y="86" width="64" height="62" rx="16"/>` : ''}<rect class="site" x="-21" y="222" width="42" height="66" rx="9"/>${words(6, 58, 'DNA polymerase', 'en')}${(checks ? lines(label('exo'), 13) : []).map((l, i) => words(90, 110 + 17 * i, l, 'en')).join('')}${words(76, 246, 'copying', 'en')}${words(76, 263, 'site', 'en')}</g>`;
   s += path([[PX(0) - 20, TY], [PX(11) + 20, TY]], 'bb two') + [...TEMPLATE].map((c, i) => nt(PX(i), TY, -1, c, 'two', 1, 0, 0, 1.5)).join('');
   const line: [number, number][] = [[PX(0) - 14, NY]]; let fresh = '';
   const coming = (i: number, p: [number, number, number], k: number, c: string, red = 0) => { const q = 1 - ease(k); return nt(p[0] + 110 * q, p[1] - 92 * q, 1, c, 'new', clamp(k * 4), red, p[2] + 20 * q, 1.5); };

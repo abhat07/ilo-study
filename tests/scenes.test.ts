@@ -65,6 +65,10 @@ describe('lesson scenes', () => {
   it('every state has a label list and a starting value the checks accept', () => {
     for (const f of Object.values(CATALOGUE)) for (const k of Object.values(f.keys)) if (Array.isArray(k.is) && k.from !== undefined) expect(k.is).toContain(k.from);
   });
+  it('shows the proofreading site only in a step about proofreading', () => {
+    const at = (set: Record<string, number>) => picture({ f: 'polymerase', stages: [{ set }] }, 0, 0);
+    expect(at({ added: 2 })).not.toContain('proofreading'); expect(at({ wrong: 1 })).toContain('proofreading');
+  });
   it('lets a new scene replace an older correction, but not a removal or a hand-made one', () => {
     expect([{ x: good }, { x: null }, { x: { ...good, r: 3 } }, {}].map((r) => final(r as Record<string, Scene | null>, 'x'))).toEqual([false, true, true, false]);
   });
