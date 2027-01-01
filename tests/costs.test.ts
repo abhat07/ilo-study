@@ -107,6 +107,13 @@ describe('marking a written answer', () => {
     expect((await markShortAI(q, 'Taq is heat stable')).score).toBe(0.5);
     expect(calls).toEqual(['BULK']);
   });
+  it('a question worth 3 or more marks goes straight to the stronger marker, once', async () => {
+    const calls: string[] = [];
+    setBackend(async (c) => { calls.push(c.tier); return out('low', 1); });
+    const r = await markShortFast({ ...q, rubric: [{ point: 'a', marks: 2 }, { point: 'b', marks: 1 }] }, 'Taq is heat stable');
+    expect(r.check).toBeUndefined();
+    expect(calls).toEqual(['MARK']);
+  });
   it('an unsure cheap mark is checked by the stronger marker, whose mark counts', async () => {
     const calls: string[] = [];
     setBackend(async (c) => { calls.push(c.tier); return c.tier === 'BULK' ? out('low', 0) : out('high', 2); });
@@ -206,8 +213,8 @@ describe('a marker reply that goes wrong partway', () => {
   });
   it('gets a second look when most of the mark scheme was left out as not asked for', async () => {
     const tiers: string[] = [];
-    setBackend(async (c) => { tiers.push(c.tier); return c.tier === 'BULK' ? out([point('full'), point('none', false), point('none', false)]) : three; });
-    expect((await markShortAI({ ...item, id: 'whole8' }, 'a, b and c')).marks).toEqual({ got: 3, of: 3 });
+    setBackend(async (c) => { tiers.push(c.tier); return c.tier === 'BULK' ? out([point('none', false), point('none', false)]) : out([point('full'), point('full')]); });
+    expect((await markShortAI({ ...item, id: 'whole8', rubric: rubric.slice(0, 2) }, 'a and b')).marks).toEqual({ got: 2, of: 2 });
     expect(tiers).toEqual(['BULK', 'MARK']);
   });
   it('fails rather than giving a mark if it happens twice', async () => {

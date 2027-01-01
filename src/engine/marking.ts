@@ -2,8 +2,8 @@
  * Model-backed marking and feedback.
  *  - Written answers are marked point by point on the science: wording and brevity never matter, an implied point
  *    counts, and a point the question doesn't ask for can't cost anything. The app adds up the marks and grade itself.
- *    Haiku marks first (about 0.1p); Sonnet looks again when Haiku says it's unsure (in the background), or when you
- *    dispute a mark, and then only at the points you contest (about 1p).
+ *    Sonnet marks questions worth 3 or more marks (about 1.5p). Haiku marks shorter ones first (about 0.1p), and Sonnet looks again
+ *    when Haiku says it's unsure (in the background). Sonnet also takes disputes, and then only at the points you contest (about 1p).
  *  - Anything else not answered fully right can get a detailed explanation (BULK tier, Haiku), saved per
  *    question and answer so it is only paid for once: automatic for fill-the-gap (the same call accepts a
  *    correct synonym), on "Explain more" for multiple choice, select-all and ordering.
@@ -50,6 +50,9 @@ export function addOnBase(attempts: Attempt[], item: Item, now: number): Attempt
   return last;
 }
 
+/** Questions worth 3 or more marks go straight to the stronger marker. */
+const big = (it: Item) => it.rubric.reduce((n, r) => n + (r.marks || 1), 0) >= 3;
+
 /** Marks a written answer like a tutor, waiting for any second check. Throws AiUnavailableError when AI can't be used. */
 export async function markShortAI(it: Item, response: string, addOn?: AddOn, prev?: PrevMark): Promise<MarkDetail> {
   const r = await markShortFast(it, response, addOn, prev);
@@ -58,8 +61,8 @@ export async function markShortAI(it: Item, response: string, addOn?: AddOn, pre
 
 /**
  * Marks a written answer without making you wait for the extras. `onEarly` gets the marks and feedback as soon as
- * they are written (the first-class advice and model answer still to come); the result is the cheap marker's full mark.
- * If it was unsure, `check` is the stronger marker's mark (null if that failed), arriving a few seconds later.
+ * they are written (the first-class advice and model answer still to come); the result is the first marker's full mark.
+ * If that was the cheap marker and it was unsure, `check` is the stronger marker's mark (null if that failed), arriving a few seconds later.
  */
 export async function markShortFast(it: Item, response: string, addOn?: AddOn, prev?: PrevMark, onEarly?: (m: MarkDetail) => void): Promise<{ mark: MarkDetail; check?: Promise<MarkDetail | null> }> {
   // the same answer to the same question, e.g. retyped on a repeat, is marked once; an add-on never shares an entry with a plain mark
@@ -74,7 +77,7 @@ export async function markShortFast(it: Item, response: string, addOn?: AddOn, p
   });
   const out = await markCall(it, response, addOn, prev, onText);
   // leaving out most of the mark scheme as "not asked for" is rarely right, so that gets a second look too
-  if (out.confidence !== 'low' && out.points.filter((p) => p.asked).length >= it.rubric.length / 2) {
+  if (big(it) || out.confidence !== 'low' && out.points.filter((p) => p.asked).length >= it.rubric.length / 2) {
     await kvSet(key, out);
     return { mark: markFrom(out) };
   }
@@ -122,7 +125,7 @@ export async function askWhole<T>(ask: () => Promise<T>, whole: (out: T) => bool
 async function markCall(it: Item, response: string, addOn?: AddOn, prev?: PrevMark, onText?: (soFar: string) => void, earlier?: MarkOut): Promise<MarkOut> {
   const call: JsonCall = {
     purpose: earlier ? 'mark again (unsure)' : 'mark short answer',
-    tier: earlier ? 'MARK' : 'BULK',
+    tier: earlier || big(it) ? 'MARK' : 'BULK',
     system: MARK_SYSTEM,
     user: await base(it, response) +
       (prev ? `\n\nEARLIER MARK: the student is rewriting an earlier answer.${checklist(prev)}` : '') +

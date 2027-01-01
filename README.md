@@ -133,8 +133,8 @@ The repository's commit history doubles as a versioned backup. Two-device scenar
 | Work | Model | Rough cost |
 |---|---|---|
 | Finding ILOs (fallback only), matching passages to ILOs, writing questions | `claude-haiku-5-5` | ~£0.001 per generation call (2–4 questions) |
-| First mark on short written answers, explanations, the helper | `claude-haiku-5-5` | ~£0.001 per marked answer |
-| Essay marking, disputes and second marks; on the Mac, exam questions, essays, step merges, 3D scenes and answer checks | `claude-sonnet-5-6` (if it declines, the API or the Mac asks `claude-sonnet-5-5`) | ~£0.03–0.04 per essay, ~£0.01–0.02 per dispute; the Mac's work is on your subscription |
+| First mark on written answers worth 1–2 marks, explanations, the helper | `claude-haiku-5-5` | ~£0.001 per marked answer |
+| Written answers worth 3 or more marks, essay marking, disputes and second marks; on the Mac, exam questions, essays, step merges, 3D scenes and answer checks | `claude-sonnet-5-6` (if it declines, the API or the Mac asks `claude-sonnet-5-5`) | ~£0.015 per written answer, ~£0.03–0.04 per essay, ~£0.01–0.02 per dispute; the Mac's work is on your subscription |
 
 Essays and disputes are the main cost, and £5 a month is a comfortable cap.
 
@@ -594,7 +594,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   Missing, blank or whitespace-only explanations go first, even if the question was checked before. The scheduled
   check fills every option's explanation before recording it as checked. An empty or invalid repair is retried
   on a later run, with the options and answer key left unchanged.
-* **Marking like a tutor** (Haiku first, about 0.1p; `src/engine/marking.ts`): the science is judged, never the style, so note form, brevity and grammar cost nothing. Each point gets full, half or no credit; an implied point counts fully in a short answer and half in an essay. The app works out the grade from the share of points, using the department's bands: a third = 42%, half = 52%, two thirds = 62%, all = 68%. A first needs quality on top. Feedback is one line per point: green for what you got right, amber for a half mark (rewritten, with the missing part underlined, and a note in brackets saying what you needed for the other half), violet for a miss. A full mark gets a bracketed note only when a small extra would help in the exam; an empty one ("Ok.") is hidden, on old marks too. If Haiku says its confidence is low, or leaves out more than half the mark scheme as not asked for, Sonnet marks it again in the background and its mark counts. A reply that misses a point or contains stray tags is asked for again, never shown; a stray scrap of code on the end of a sentence is cut off, in old marks too.
+* **Marking like a tutor** (Sonnet 5.6 for 3 or more marks, about 1.5p; Haiku first for shorter ones, about 0.15p; `src/engine/marking.ts`): the science is judged, never the style, so note form, brevity and grammar cost nothing. Each point gets full, half or no credit; an implied point counts fully in a short answer and half in an essay. The app works out the grade from the share of points, using the department's bands: a third = 42%, half = 52%, two thirds = 62%, all = 68%. A first needs quality on top. Feedback is one line per point: green for what you got right, amber for a half mark (rewritten, with the missing part underlined, and a note in brackets saying what you needed for the other half), violet for a miss. A full mark gets a bracketed note only when a small extra would help in the exam; an empty one ("Ok.") is hidden, on old marks too. If Haiku marked it and says its confidence is low, or leaves out more than half the mark scheme as not asked for, Sonnet marks it again in the background and its mark counts. A reply that misses a point or contains stray tags is asked for again, never shown; a stray scrap of code on the end of a sentence is cut off, in old marks too.
 * **Tip**: any AI-marked written answer under 100% ends its marking points with a tip of one or two sentences, just above the model answer. It clears up the mix-up your own words show, or links what you left out to what you did write. It comes in the same reply as the mark, so there is no extra call; a dispute that raises the mark replaces or removes it. Marks made before 31 December 2026 have none.
 * **Dispute this mark** (about 1p): Sonnet looks again only at the points you contest, reading your reason. Every other point stays as it was, and a dispute never lowers a mark.
 * **A changed mark moves the review date.** If a second look or a dispute changes an answer's FSRS grade, its point is scheduled again as if that had been the mark all along. A miss you dispute that can't be marked again (e.g. fill-the-gap) counts as half right for the date. Dates set before 31 December 2026 from a mark that later changed are put right when the app opens.
@@ -658,8 +658,8 @@ stop after its exam. The first day (26 December 2026) had one mixed paper.
 
 ## Costs
 
-* Short written answers use Haiku 5.5 (about 0.02p each, 25 times cheaper than Sonnet).
-  Sonnet only re-marks when Haiku is unsure or you dispute a mark. Select-all and calculation answers are marked on
+* Written answers worth 3 or more marks are marked by Sonnet 5.6 (about 1.5p each). Shorter ones use Haiku 5.5 (about 0.15p each);
+  there Sonnet only re-marks when Haiku is unsure. Sonnet also takes any mark you dispute. Select-all and calculation answers are marked on
   the device, free.
 * The write-ahead computer's jobs (lessons, predictions, past-paper style guides, context questions for
   older lessons and lecture-essay writing) use your Claude subscription at no API cost. Essay marking uses Sonnet 5.6 at an estimated 3–4p per essay: the price per token is the same as 5.5, but it thinks for longer.
@@ -1035,7 +1035,7 @@ questions still served), backup export → restore round-trip, and on-device OCR
 
 ## Assumptions
 
-1. **Model provider: Anthropic Claude**, with Haiku 5.5 for bulk work and first marks and Sonnet 5.6 for essays, disputes and the stronger checks
+1. **Model provider: Anthropic Claude**, with Haiku 5.5 for bulk work and 1–2 mark answers and Sonnet 5.6 for longer answers, essays, disputes and the stronger checks
    (chosen at setup).
 2. **Spend is an estimate**: list prices × token counts, fixed 0.80 GBP/USD. The cap counts calls made from this
    browser only. Spend on another device, or with the same key elsewhere, is not seen.
