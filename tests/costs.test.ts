@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { saveConfirmedIlos } from '../src/ingest/pipeline';
 import { monthKey, reserveSpend, setBackend } from '../src/ai/client';
-import { applyDispute, earlyMark, isFiller, markFrom, markShortAI, markShortFast, remarkShortAI } from '../src/engine/marking';
+import { applyDispute, earlyMark, isFiller, noCode, markFrom, markShortAI, markShortFast, remarkShortAI } from '../src/engine/marking';
 import { coveragePct } from '../src/engine/essay';
 import { markLineParts } from '../src/ui/MarkPoints';
 import { newCard } from '../src/engine/scheduler';
@@ -174,6 +174,11 @@ describe('mark point line parsing', () => {
 });
 
 describe('markFrom', () => {
+  it('cuts empty quotes, brackets and doubled stops left after a sentence, and keeps real endings', () => {
+    for (const end of ["; ''", '; ""', " ''", '](', ", '", '.', '</note>']) expect(noCode(`No functional protein is made.${end}`), end).toBe('No functional protein is made.');
+    expect(noCode("','")).toBe('');
+    for (const ok of ["Say 'sticky ends'.", "Name the 5' end", 'It **stops here.**', "Write 'it is cut.'", '(Both copies.)', 'And so on...', 'α']) expect(noCode(ok)).toBe(ok);
+  });
   it("cuts a stray code call off the marker's text and leaves ordinary writing alone", () => {
     const [bad, ok] = [{ ...point('full'), note: "Say no product forms without liver extract.'.replace('','')" }, { ...point('full'), note: "The strain's His- (e.g. TA98) reverts; join(s) at 5' ends." }];
     expect(markFrom(out([bad, ok])).points!.map((p) => p.note)).toEqual(['Say no product forms without liver extract.', ok.note]);
@@ -252,7 +257,7 @@ describe('applyDispute', () => {
 
 describe('filler notes on full-mark points', () => {
   it('spots a note that says nothing and keeps one that helps', () => {
-    for (const note of ['Ok.', 'OK', 'Good.', 'Correct!', 'Well explained.', 'Nothing to add.', 'None', 'N/A']) expect(isFiller(note), note).toBe(true);
+    for (const note of ['Ok.', 'OK', 'Good.', 'Correct!', 'Well explained.', 'Nothing to add.', 'None', 'N/A', 'Empty.']) expect(isFiller(note), note).toBe(true);
     for (const note of ['Say why: the repeat is copied twice.', 'Correct term: slipped mispairing.', 'Add "microsatellite".', 'Right strand, not left.', '3 bp', '']) expect(isFiller(note), note).toBe(false);
   });
 });

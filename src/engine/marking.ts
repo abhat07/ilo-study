@@ -109,10 +109,18 @@ export const wholeReply = (points: MarkOut['points'], expected: number) =>
   points.length >= Math.max(1, expected) && clean(points);
 /** No stray tags in anything the student reads (the reasoning isn't shown, and may quote the prompt). */
 export const clean = (out: unknown) => !/<\/?[a-z_]+>/i.test(JSON.stringify(out, (k, v) => (k === 'reasoning' ? undefined : v)));
-/** Cuts a stray code call the marker sometimes tacks on to a sentence ("…liver extract.'.replace('','')"); the words around it are fine. */
-export const noCode = (s: string) => s.replace(/['"`]?\.(?:replace(?:All)?|trim|strip|join|split|format|concat|slice|substring|toString|to(?:Lower|Upper)Case)\([^()]*\)/g, '');
+/**
+ * Cuts the scraps the marker sometimes leaves after a sentence: a code call ("…extract.'.replace('','')"), empty quotes or
+ * brackets ("…is made.; ''", "…plate.]("), a closing tag, a doubled full stop. Text that is only punctuation becomes ''.
+ */
+export const noCode = (s: string) => {
+  const t = s.replace(/['"`]?\.(?:replace(?:All)?|trim|strip|join|split|format|concat|slice|substring|toString|to(?:Lower|Upper)Case)\([^()]*\)/g, '')
+    .replace(/([.!?])\s*(?:\]?[;,([{\\]|''|""|``|<\/\w+>)[\s'"`;,.()[\]{}\\]*$/, '$1')
+    .replace(/([^.])\.\.$/, '$1.');
+  return /[\p{L}\p{N}]/u.test(t) ? t : '';
+};
 /** A note that says nothing ("Ok.", "Good point.", "None"): the marker sometimes writes one instead of leaving it blank. */
-export const isFiller = (note: string) => /^(?:(?:ok|okay|yes|good|great|nice|fine|excellent|perfect|correct|right|very|well|clearly|fully|done|stated|explained|put|point|answer|job|work|this|that|is|all|none|nothing|to|add|needed|n\/a)(?:[\s.,!:;-]+|$))+$/i.test(note.trim());
+export const isFiller = (note: string) => /^(?:(?:ok|okay|yes|good|great|nice|fine|excellent|perfect|correct|right|very|well|clearly|fully|done|stated|explained|put|point|answer|job|work|this|that|is|all|none|nothing|to|add|needed|empty|blank|n\/a)(?:[\s.,!:;-]+|$))+$/i.test(note.trim());
 const tidy = <T>(out: T): T => JSON.parse(JSON.stringify(out), (_, v) => (typeof v === 'string' ? noCode(v) : v));
 export async function askWhole<T>(ask: () => Promise<T>, whole: (out: T) => boolean): Promise<T> {
   for (let i = 0; i < 2; i++) {

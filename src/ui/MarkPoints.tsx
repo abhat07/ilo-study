@@ -19,7 +19,7 @@ export function markLineParts(value: string): ({ text: string } | { fix: string 
 export function MarkPoints({ points }: { points: MarkPoint[] }) {
   return <ul class="mark-points">{points.map((p, i) => {
     const credit = creditOf(p), label = credit === 'full' ? 'Right' : credit === 'half' ? 'Half right' : 'Missed';
-    const line = noCode(p.line ?? p.point), note = noCode(p.note ?? ''); // marks saved before the marker's text was cleaned
+    const line = noCode(p.line ?? '') || p.point, note = noCode(p.note ?? ''); // marks saved before the marker's text was cleaned
     return <li class={credit === 'full' ? 'ok' : credit === 'half' ? 'half' : 'miss'} key={i}>
       <span class="mark-point-main"><span class="mark-point-icon" role="img" aria-label={label}><Icon name={credit === 'full' ? 'check' : credit === 'half' ? 'half' : 'close'} size={15} /></span>
         <span class="mark-point-line">{markLineParts(line).map((part, j) => 'fix' in part ? <span class="fix" key={j}>{part.fix}</span> : <span key={j}>{part.text}</span>)}</span>

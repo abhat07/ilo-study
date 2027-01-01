@@ -264,8 +264,8 @@ ${essay ? '  - Half is only for a point whose main claim has two parts and one i
   - no credit: the sentence that would have earned the mark, with no asterisks. If they wrote something wrong, make the sentence correct it.
 - note: finished advice to the student, never your own thinking, and never something they already wrote.
   - half credit: always. Say exactly what was missing or wrong and what they needed to write for the other half, at most 20 words. Be specific to their answer: name the missing step, term or link, never "more detail".
-  - full credit: only when something is really useful for the exam: a more exact term, a number, a slip to fix or a small extra that makes this point a better answer to THIS question. At most 14 words. If you are in any doubt, "".
-  - no credit: "".`;
+  - full credit: only when something is really useful for the exam: a more exact term, a number, a slip to fix or a small extra that makes this point a better answer to THIS question. At most 14 words. If you are in any doubt, leave the note empty.
+  - no credit: leave the note empty.`;
 
 /** The tip under the marking points: the same for a first mark and a dispute. */
 const TIP_RULE = `one or two short sentences to the student in plain UK English, 40 words at most, with no label and no asterisks: the single most useful thing to take away from THIS answer. If their words show a mix-up, name it and put it right ("You treated X as Y, but..."). If they only left things out, never claim they misunderstood: give the link or reason that ties the missing idea to what they did write, so it is easy to remember. If every point has full credit, the loosest or least exact thing they wrote, made exact. Explain the idea behind the marks; do not repeat a line or note, list what was missing, or comment on style, length or exam technique. Use only the passage and correct science. "" only when there is nothing worth improving`;
