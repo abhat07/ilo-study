@@ -17,6 +17,12 @@ const text = 'UvrB recruits UvrC, which cuts the damaged strand on either side o
 const good: Scene = { f: 'dna', names: { p1: 'UvrC' }, start: { lesion: 'bulky' }, stages: [{ set: { p1: 'left' }, show: ['p1'] }, { set: { gap: 12 } }] };
 
 describe('lesson scenes', () => {
+  it('wraps names sooner on a phone, where the words are drawn bigger', () => {
+    const s: Scene = { f: 'chart', names: { a: 'control cells', b: 'treated cells', c: 'mutant cells', d: 'rescued cells' }, stages: [{ set: {} }] };
+    expect(picture(s, 0, 0)).toContain('>control cells<');
+    expect(picture(s, 0, 0, 1.5)).toContain('>control<');
+  });
+
   it('never changes the words of a step', () => {
     for (const t of [text, ...Object.keys(l4)]) expect(sentences(t).join('')).toBe(t);
   });

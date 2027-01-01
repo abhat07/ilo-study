@@ -26,7 +26,7 @@ export function SpotMistake({ prompt, filler, value, onChange, onRevealed }: { p
         {found ? <del>{filler}</del> : <button type="button" class="spot-word" onClick={() => { setFound(true); setNote('Found it. Now put it right.'); }}>{filler}</button>}
         {glueR}{words(right.slice(glueR.length), 'r')}
       </div>
-      <p class="small muted" aria-live="polite">{note || 'One term here is wrong. Click it, then put it right.'}</p>
+      <p class="small muted" aria-live="polite">{note || 'One term here is wrong. Choose it, then put it right.'}</p>
       {found && <ClozeInput value={value} onChange={onChange} onEnter={() => {}} />}
     </div>
   );

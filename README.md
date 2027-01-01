@@ -535,7 +535,7 @@ Home shows the lecture estimate, one Start button, today’s tasks, module maste
 
 Each open shows a short, skippable Cortex title. On the first open each local day, Continue opens after the welcome with the date, exam countdown and a short streak, and yesterday’s score. The daily welcome date is stored on this device only. Reduced motion skips the title.
 
-On phones (up to 768px), navigation moves to a safe-area bottom bar. Plan remains available from Home. Home reports offline status and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
+On phones (up to 768px), navigation moves to a safe-area bottom bar. Keyboard tips are hidden, lecture titles wrap, words in flat lesson diagrams are drawn bigger, and a finger can scroll the page from a 3D diagram (drag sideways to turn it). Plan remains available from Home. Home reports offline status and offers a reload when an update is ready. Install from Safari with **Share > Add to Home Screen**.
 
 Each module opens on Lectures, with separate **What I know** and **Materials** tabs. The tabs are in the hash, so browser Back returns to the previous tab or page.
 

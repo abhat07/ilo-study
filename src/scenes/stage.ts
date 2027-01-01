@@ -65,12 +65,12 @@ export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn
   Object.assign(key.shadow.camera, { left: -85, right: 85, top: 85, bottom: -85, near: 20, far: 330 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.5; key.shadow.radius = 5;
   fill.position.set(90, -20, 60); S.add(key, fill); tint(dark);
   const cam = new T.PerspectiveCamera(22, 1, 10, 1200), el = R.domElement; el.style.cssText = 'display:block;width:100%;height:100%;touch-action:pan-y'; box.prepend(el);
-  const ctl = new OrbitControls(cam, el); ctl.enablePan = ctl.enableZoom = false; ctl.enabled = !!CATALOGUE[scene.f].turn; if (!ctl.enabled) el.style.touchAction = 'auto'; ctl.rotateSpeed = 0.8;
+  const ctl = new OrbitControls(cam, el); ctl.enablePan = ctl.enableZoom = false; ctl.enabled = !!CATALOGUE[scene.f].turn; el.style.touchAction = ctl.enabled ? 'pan-y' : 'auto'; /* OrbitControls sets 'none', which would stop a finger scrolling the page */ ctl.rotateSpeed = 0.8;
   let turned = false; ctl.addEventListener('start', () => { turned = true; onTurn(true); });
   // DNA is rolled by moving the camera and lights round its length, so the labels still find their parts
   const X = V(1, 0, 0), round = new T.Quaternion(), lamps = [key, fill].map((l) => [l, l.position.clone()] as const); let roll = 0, held: [number, number] | null = null;
   if (fam.roll && ctl.enabled) {
-    ctl.enabled = false; el.style.touchAction = 'none';
+    ctl.enabled = false;
     el.onpointerdown = (e) => { held = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); turned = true; onTurn(true); };
     el.onpointermove = (e) => { if (!held) return; roll += (e.clientY - held[1] - (e.clientX - held[0])) * 0.012; held = [e.clientX, e.clientY]; }; // the turns follow the pointer, up and down or along
     el.onpointerup = el.onpointercancel = () => { held = null; };
@@ -96,11 +96,12 @@ export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn
     const put = show.map((id) => ({ id, p: fam.anchor(id) })).filter((x): x is { id: string; p: T.Vector3 } => !!x.p).map(({ id, p }) => { const q = p.clone().project(cam); return { id, x: (q.x + 1) / 2 * w, y: (1 - q.y) / 2 * h, g: tag(id) }; });
     for (const [id, g] of tags) { const on = put.some((x) => x.id === id); g.div.style.opacity = on ? '1' : '0'; g.line.style.opacity = g.dot.style.opacity = on ? '1' : '0'; }
     for (const row of [put.filter((x) => x.y <= h * 0.52), put.filter((x) => x.y > h * 0.52)]) {
-      row.sort((a, b) => a.x - b.x); const up = row[0]?.y <= h * 0.52; let from = 6;
+      row.sort((a, b) => a.x - b.x); const up = row[0]?.y <= h * 0.52; const from = [6, 6];
       const wide = row.map((x) => x.g.div.offsetWidth), total = wide.reduce((a, b) => a + b + 14, 0);
       row.forEach((x, i) => {
-        const rest = wide.slice(i).reduce((a, b) => a + b + 14, 0), left = Math.max(from, Math.min(x.x - wide[i] / 2, w - rest)); from = left + wide[i] + 14;
-        const lift = total > w ? (i % 2) * 22 : 0, top = up ? 6 + lift : h - 26 - lift, mid = Math.max(left + 6, Math.min(left + wide[i] - 6, x.x));
+        // too many for one line: every other label goes on a second line, and each line is spread on its own
+        const two = total > w, tier = two ? i % 2 : 0, rest = wide.reduce((a, b, j) => (j >= i && (!two || j % 2 === tier) ? a + b + 14 : a), 0), left = Math.max(from[tier], Math.min(x.x - wide[i] / 2, w - rest + 8)); from[tier] = left + wide[i] + 14;
+        const lift = tier * 22, top = up ? 6 + lift : h - 26 - lift, mid = Math.max(left + 6, Math.min(left + wide[i] - 6, x.x));
         x.g.div.style.transform = `translate(${left.toFixed(1)}px,${top}px)`;
         const y1 = up ? top + 20 : top - 2, set = (e: Element, o: Record<string, number>) => { for (const [k, v] of Object.entries(o)) e.setAttribute(k, v.toFixed(1)); };
         set(x.g.line, { x1: mid, y1, x2: x.x, y2: x.y }); set(x.g.dot, { cx: x.x, cy: x.y });

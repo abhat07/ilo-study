@@ -128,7 +128,7 @@ export function ShortInput({ value, onChange, placeholder = 'Answer in your own 
       {Speech && (
         <button type="button" class={'btn ghost sm dictate-btn' + (listening ? ' on' : '')} onClick={toggle}
           aria-pressed={listening} title={listening ? 'Stop dictation' : 'Dictate your answer'}>
-          <Icon name="mic" size={14} />{listening ? ' Listening… click to stop' : ''}
+          <Icon name="mic" size={14} />{listening ? ' Listening… press to stop' : ''}
         </button>
       )}
     </div>

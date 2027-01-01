@@ -309,7 +309,7 @@ export function QuestionCard(props: {
               <button class="btn primary big" disabled={responseString() === null} onClick={() => press(3)}>{armed ? 'Press again to submit' : 'Submit'}</button>
               {item.type !== 'short' && <button class="btn big" disabled={responseString() === null} title="Submits your answer. If it's right, it comes back sooner." onClick={() => send(2)}>I guessed</button>}
             </div>
-            <div class="small muted answer-keys"><kbd>Enter</kbd> {item.type === 'short' ? 'twice ' : ''}to submit · <kbd>Shift</kbd>+<kbd>Enter</kbd> {item.type === 'short' ? 'for a new line' : 'if you guessed'}{item.type === 'multi' ? ' · wrong ticks cost a mark, like the exam' : ''}</div>
+            <div class="small muted answer-keys"><span class="key-tips"><kbd>Enter</kbd> {item.type === 'short' ? 'twice ' : ''}to submit · <kbd>Shift</kbd>+<kbd>Enter</kbd> {item.type === 'short' ? 'for a new line' : 'if you guessed'}{item.type === 'multi' && ' · '}</span>{item.type === 'multi' && <span class="multi-tip">wrong ticks cost a mark, like the exam</span>}</div>
             <div class="row" style={{ marginTop: '6px' }}>
               {!addOn && <button class="btn ghost sm" onClick={() => send(1, true)}>I don't know — show me</button>}
               {!!item.hint && !hintOpen && <button class="btn ghost sm" title="Counts as half evidence, and the question comes back a little sooner." onClick={() => { setHintOpen(true); hintedRef.current = true; }}>Hint</button>}

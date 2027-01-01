@@ -8,7 +8,8 @@ import { type Scene, stateAt } from './spec';
 
 type Vals = Record<string, number>;
 interface Label { id: string; x: number; y: number; up: boolean; bad?: boolean }
-type Draw = (v: Vals, names: Record<string, string>, scene: Scene) => { svg: string; labels: Label[]; rows: [number, number] };
+/** `k` enlarges the words on a narrow screen, where the whole drawing is shrunk to fit. */
+type Draw = (v: Vals, names: Record<string, string>, scene: Scene, k: number) => { svg: string; labels: Label[]; rows: [number, number] };
 
 const W = 640, H = 380;
 const clamp = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); }, mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -26,10 +27,10 @@ const nt = (x: number, y: number, dir: number, c: string, cls: string, o = 1, re
 };
 const bond = (x: number, y: number, o: number, h = 9) => (o > 0.05 ? `<path class="bond" d="M${f1(x - 4)} ${f1(y - h / 2)}v${h}M${f1(x + 4)} ${f1(y - h / 2)}v${h}" opacity="${o.toFixed(2)}"/>` : '');
 /** A protein: a pale shape with its name on it, behind the DNA. */
-const protein = (x: number, y: number, rx: number, ry: number, name: string, o: number, k: number) => {
+const protein = (x: number, y: number, rx: number, ry: number, name: string, o: number, k: number, z: number) => {
   if (o < 0.02) return ['', ''];
-  const ls = lines(name, 17), ty = ry < 50 ? y + 4 - (ls.length - 1) * 7 : y + ry - 12 - (ls.length - 1) * 14;
-  return [`<ellipse class="enz e${k}" cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" opacity="${o.toFixed(2)}"/>`, ls.map((l, i) => words(x, ty + i * 14, l, `en e${k}`, o)).join('')];
+  const ls = lines(name, 17 / z), ty = ry < 50 ? y + 4 - (ls.length - 1) * 7 * z : y + ry - 12 - (ls.length - 1) * 14 * z;
+  return [`<ellipse class="enz e${k}" cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" opacity="${o.toFixed(2)}"/>`, ls.map((l, i) => words(x, ty + i * 14 * z, l, `en e${k}`, o)).join('')];
 };
 
 // ---- DNA ----
@@ -37,7 +38,7 @@ const N = 11, SEQ = 'AGATCAGTACGTTCAGCAGATCT', IDS = [...SEQ].map((_, k) => k - 
 const PLACES: Record<string, [number, number, number, number]> = { middle: [320, 0, 80, 94], left: [148, 0, 76, 94], right: [492, 0, 76, 94], 'left end': [88, 0, 74, 94], 'right end': [552, 0, 74, 94], above: [320, -148, 92, 24] };
 const most = (s: Scene, k: string) => Math.max(0, ...[s.start, ...s.stages.map((g) => g.set)].map((x) => Number(x?.[k] ?? 0))), ever = (s: Scene, k: string, is: string) => [s.start, ...s.stages.map((g) => g.set)].some((x) => x?.[k] === is);
 
-const dna: Draw = (v, names, scene) => {
+const dna: Draw = (v, names, scene, z) => {
   const isNew = (k: string) => /\bnew\b/i.test(names[k] ?? ''), cls = { top: isNew('top') ? 'new' : 'one', bottom: isNew('bottom') ? 'new' : 'two' };
   const ap = ease(v.apart), split = v.apart > 0.001, sis = ease(v.sister), inv = ease(v.invade), Y = mix(198, 104, sis), SY = 292, sp = SP - 2.4 * ap;
   const top = (i: number) => (i === 0 && ever(scene, 'lesion', 'alkyl') ? 'G' : SEQ[i + N]), low = (i: number) => PAIR[top(i)];
@@ -105,7 +106,7 @@ const dna: Draw = (v, names, scene) => {
     const n = names[`p${k}`]; if (!n) return;
     const on = 1 - v[`p${k}.off`]; if (on < 0.02) return; const q = [0, 0, 0, 0]; for (const [pl, at] of Object.entries(PLACES)) at.forEach((z, j) => { q[j] += z * v[`p${k}.${pl}`] / on; });
     if (split) q[0] += (v[`p${k}.left end`] * (320 - 62 - 30 * ap - 88) + v[`p${k}.right end`] * (320 + 62 + 30 * ap - 552)) / on;
-    const [a, b] = protein(q[0], Y + q[1], q[2], q[3], n, clamp(on), k); back += a; front += b;
+    const [a, b] = protein(q[0], Y + q[1], q[2], q[3], n, clamp(on), k, z); back += a; front += b;
   });
   const end = (x: number, y: number, t: string) => words(x, y + 5, t, 'prime');
   const x0 = X(-N, hT(-N)) - 17, x1 = X(N, hT(N)) + 17; s += end(x0, tY(-N), '5′') + end(x1, tY(N), '3′') + (made(-N) > 0.5 ? end(x0, bY(-N), '3′') : '') + (v.copied > 0.05 ? end(x1, bY(N), '5′') : '');
@@ -138,12 +139,12 @@ const polymerase: Draw = (v, names, scene) => {
 };
 
 // ---- bars: always there from the start, heights to scale ----
-const chart: Draw = (v, names) => {
-  const on = ['a', 'b', 'c', 'd'].filter((k) => names[k]), gap = 540 / on.length, w = Math.min(104, gap * 0.56), base = 312, tall = 214;
+const chart: Draw = (v, names, _scene, z) => {
+  const on = ['a', 'b', 'c', 'd'].filter((k) => names[k]), gap = 540 / on.length, w = Math.min(104, gap * 0.56), base = z > 1 ? 296 : 312, tall = z > 1 ? 190 : 214;
   let s = `${words(40, 26, names.y ?? '', 'axis')}<path class="base" d="M40 ${base}H610"/>`;
   on.forEach((k, i) => {
-    const x = 55 + gap * (i + 0.5), h = Math.max(2.5, v[k] * tall), ls = lines(names[k], Math.floor(gap / 8.2));
-    s += `<rect class="fbar b${i}" x="${f1(x - w / 2)}" y="${f1(base - h)}" width="${f1(w)}" height="${f1(h)}" rx="${Math.min(3, h / 2)}"/>${ls.map((l, j) => words(x, base + 22 + 17 * j, l, 'name')).join('')}${names[`${k}2`] ? words(x, base - h - 12, names[`${k}2`], 'num') : ''}`;
+    const x = 55 + gap * (i + 0.5), h = Math.max(2.5, v[k] * tall), ls = lines(names[k], Math.floor(gap / (8.2 * z)));
+    s += `<rect class="fbar b${i}" x="${f1(x - w / 2)}" y="${f1(base - h)}" width="${f1(w)}" height="${f1(h)}" rx="${Math.min(3, h / 2)}"/>${ls.map((l, j) => words(x, base + (22 + 17 * j) * z, l, 'name')).join('')}${names[`${k}2`] ? words(x, base - h - 12, names[`${k}2`], 'num') : ''}`;
   });
   return { svg: s, labels: [], rows: [0, 0] };
 };
@@ -154,14 +155,14 @@ export const isFlat = (s: Scene) => !!FLAT[s.f] && (s.f !== 'chart' || !most2(s)
 const most2 = (s: Scene) => [s.start, ...s.stages.map((g) => g.set)].some((x) => x?.kind && x.kind !== 'bars');
 
 /** The whole drawing for a moment, as SVG: labels sit in a row above and a row below, spread so none overlap. */
-export function picture(scene: Scene, n: number, t: number): string {
-  const names = scene.names ?? {}, show = scene.stages[n].show ?? [], { svg, labels, rows } = FLAT[scene.f]!(stateAt(scene, n, t), names, scene);
+export function picture(scene: Scene, n: number, t: number, k = 1): string {
+  const names = scene.names ?? {}, show = scene.stages[n].show ?? [], { svg, labels, rows } = FLAT[scene.f]!(stateAt(scene, n, t), names, scene, k);
   let out = '';
   for (const up of [true, false]) {
-    const row = labels.filter((l) => l.up === up && show.includes(l.id)).sort((a, b) => a.x - b.x).map((l) => { const text = names[l.id] ?? CATALOGUE[scene.f].labels[l.id]; return { ...l, text, w: text.length * 7.1 + 6 }; });
+    const row = labels.filter((l) => l.up === up && show.includes(l.id)).sort((a, b) => a.x - b.x).map((l) => { const text = names[l.id] ?? CATALOGUE[scene.f].labels[l.id]; return { ...l, text, w: text.length * 7.1 * k + 6 }; });
     let from = 4;
     row.forEach((l, i) => {
-      const rest = row.slice(i).reduce((a, b) => a + b.w + 10, 0), x = Math.max(from, Math.min(l.x - l.w / 2, W - rest)), y = rows[up ? 0 : 1], mid = Math.max(x + 6, Math.min(x + l.w - 6, l.x)); from = x + l.w + 10;
+      const rest = row.slice(i).reduce((a, b) => a + b.w + 10, 0), x = Math.max(from, Math.min(l.x - l.w / 2, W - rest)), y = up ? Math.max(16, rows[0] - (k - 1) * 16) : Math.min(374, rows[1] + (k - 1) * 10), mid = Math.max(x + 6, Math.min(x + l.w - 6, l.x)); from = x + l.w + 10;
       out += `<path class="lead${l.bad ? ' bad' : ''}" d="M${f1(mid)} ${f1(up ? y + 5 : y - 13)}L${f1(l.x)} ${f1(l.y)}"/>${words(x + l.w / 2, y, l.text, l.bad ? 'tag bad' : 'tag')}`;
     });
   }
@@ -170,5 +171,5 @@ export function picture(scene: Scene, n: number, t: number): string {
 
 export function play(box: HTMLElement, scene: Scene): Player {
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('viewBox', `0 0 ${W} ${H}`); el.setAttribute('class', 'scene-flat'); box.prepend(el);
-  return { draw(n, t) { el.innerHTML = picture(scene, n, t); }, home() {}, close() { el.remove(); } };
+  return { draw(n, t) { const k = box.clientWidth < 480 ? 1.5 : 1; el.style.setProperty('--k', String(k)); el.innerHTML = picture(scene, n, t, k); }, home() {}, close() { el.remove(); } };
 }
