@@ -660,5 +660,68 @@
     ]
    }
   ]
- }
+ },
+ "Quantitative traits that are also affected by the environment are called multifactorial or complex traits. Quantitative, multifactorial and complex are terms used interchangeably for traits determined by a number of genes.": {
+  "f": "chart",
+  "start": {
+   "kind": "bell"
+  },
+  "names": {
+   "x": "trait"
+  },
+  "stages": [
+   {
+    "to": 0,
+    "set": {
+     "grow": 1,
+     "spread": 0.4
+    },
+    "show": [
+     "top"
+    ]
+   },
+   {
+    "to": 1,
+    "set": {
+     "spread": 0.7
+    },
+    "show": [
+     "top",
+     "x"
+    ]
+   }
+  ]
+ },
+ "Egg-polarity genes activate or repress gap genes, which divide the embryo into broad regions. Gap genes then regulate pair-rule and segment-polarity genes, which define smaller regions.": {
+  "f": "embryo",
+  "start": {},
+  "names": {
+   "fate1": "broad region"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "gradient": 1,
+     "fates": 1
+    },
+    "show": [
+     "fate1"
+    ]
+   },
+   {
+    "to": 3,
+    "set": {
+     "gradient": 0,
+     "fates": 0,
+     "segments": 1
+    },
+    "show": [
+     "segment"
+    ]
+   }
+  ]
+ },
+ "Microinjection is technically difficult and time-consuming, and often yields very few transgenic animals, so its efficiency varies widely. More generally, transformation and genome editing efficiency can be very low, so many attempts are needed to recover a successful transgenic line.": null,
+ "Electroporation transforms single-celled organisms, such as bacteria like E. coli or Agrobacterium. This is how transgenic bacteria are commonly made.": null
 }

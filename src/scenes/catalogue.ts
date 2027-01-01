@@ -248,7 +248,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     use: 'A row or sheet of cells in a developing embryo or tissue: a morphogen gradient, thresholds giving different cell fates, segments, cells dying, cells pointing the same way, or a reporter gene switched on in some cells.',
     keys: {
       gradient: { is: 1, what: 'a signal spreads from the left end, strongest there' },
-      fates: { is: 1, what: 'cells turn into three types according to how much signal they get' },
+      fates: { is: 1, what: 'cells turn into three types according to how much signal they get; needs gradient, or every cell comes out the same' },
       segments: { is: 1, what: 'cells form repeating stripes (segments)' },
       switched: { is: ['none', 'one segment', 'wrong segment', 'middle'], what: 'a gene is on in some cells (glowing): in one segment, in a wrong segment as well (homeotic change), or in the middle' },
       point: { is: ['none', 'same way', 'muddled'], what: 'each cell has a hair: all pointing one way (planar polarity) or muddled' },
@@ -258,7 +258,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     labels: { source: 'signal source', low: 'low signal', high: 'high signal', fate1: 'cell type 1', fate2: 'cell type 2', fate3: 'cell type 3', segment: 'segment', on: 'gene on', wrong: 'gene on in the wrong place', hair: 'cell hair', death: 'cells dying' },
   },
   delivery: {
-    use: 'Getting nucleic acid or protein into a cell: a virus, lipid nanoparticle, Agrobacterium, gold particle or bare DNA reaching the cell, releasing its cargo, and the cargo staying in the cytoplasm or entering the nucleus; protein being made.',
+    use: 'Getting nucleic acid or protein into a cell: a virus, lipid nanoparticle, Agrobacterium, gold particle or bare DNA reaching the cell, releasing its cargo, and the cargo staying in the cytoplasm or entering the nucleus; protein being made. The cell has a nucleus, so never use it for a bacterium as the target.',
     keys: {
       carrier: { is: ['none', 'virus', 'lipid particle', 'bacterium', 'gold particle'], what: 'what carries the cargo' },
       cargo: { is: ['DNA', 'mRNA', 'protein'], what: 'what is carried (protein includes Cas9 with its guide RNA)' },
