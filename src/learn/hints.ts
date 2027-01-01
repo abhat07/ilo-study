@@ -2,6 +2,7 @@
 import { REVIEWS_IN_ANKI } from '../anki';
 import { byModule, db, notifyChange } from '../db';
 import { callJSON, RefusedError } from '../ai/client';
+import { clearGaps, noteGap, questionGap, waiting } from './gaps';
 import type { Item } from '../types';
 import { dataText } from '../engine/itemText';
 
@@ -48,7 +49,7 @@ function block(it: Item, n: number): string {
 }
 
 /** Hints by question id. A declined batch is halved until only the question that caused it goes without; any left out of a reply are asked for again. */
-async function ask(items: Item[]): Promise<Map<string, string>> {
+async function ask(items: Item[], declined: Set<string>): Promise<Map<string, string>> {
   let out: { questions: { n: number; hint: string }[] };
   try {
     out = await callJSON<{ questions: { n: number; hint: string }[] }>({
@@ -57,26 +58,28 @@ async function ask(items: Item[]): Promise<Map<string, string>> {
     });
   } catch (e) {
     if (!(e instanceof RefusedError)) throw e;
-    if (items.length === 1) return new Map();
+    if (items.length === 1) { declined.add(items[0].id); return new Map(); }
     const half = Math.ceil(items.length / 2);
-    return new Map([...(await ask(items.slice(0, half))), ...(await ask(items.slice(half)))]);
+    return new Map([...(await ask(items.slice(0, half), declined)), ...(await ask(items.slice(half), declined))]);
   }
   const got = new Map((out.questions ?? []).filter((q) => items[q.n - 1]).map((q) => [items[q.n - 1].id, q.hint]));
   const missing = items.filter((it) => !got.has(it.id));
-  return got.size && missing.length ? new Map([...got, ...(await ask(missing))]) : got;
+  return got.size && missing.length ? new Map([...got, ...(await ask(missing, declined))]) : got;
 }
 
 /** Write one batch of hints for a module. Evidence and link questions are only material for Anki cards now, so they get none. Null means there are none left to write. */
 export async function writeHints(moduleId: string): Promise<number | null> {
-  const todo = (await byModule('items', moduleId)).filter((it) => it.status === 'active' && it.hint === undefined && !(REVIEWS_IN_ANKI && (it.evidence || it.crossLink?.length)))
+  const wait = await waiting('hint');
+  const todo = (await byModule('items', moduleId)).filter((it) => it.status === 'active' && it.hint === undefined && !wait.has(it.id) && !(REVIEWS_IN_ANKI && (it.evidence || it.crossLink?.length)))
     .sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0)
       || (a.lectureId ? b.lectureId ? a.lectureId.localeCompare(b.lectureId, undefined, { numeric: true }) : -1 : b.lectureId ? 1 : 0))
     .slice(0, HINT_BATCH);
   if (!todo.length) return null;
-  const replies = await ask(todo);
+  const declined = new Set<string>(), replies = await ask(todo, declined);
   const d = await db();
   let written = 0;
   for (let i = 0; i < todo.length; i++) {
+    if (declined.has(todo[i].id)) { await noteGap('hint', todo[i].id, questionGap('No hint', todo[i])); continue; }
     const tx = d.transaction('items', 'readwrite');
     const current = await tx.store.get(todo[i].id);
     if (current) {
@@ -87,6 +90,7 @@ export async function writeHints(moduleId: string): Promise<number | null> {
     }
     await tx.done;
   }
+  await clearGaps('hint', todo.filter((i) => !declined.has(i.id)).map((i) => i.id));
   notifyChange();
   return written;
 }

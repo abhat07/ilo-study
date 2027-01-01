@@ -6,7 +6,9 @@ import { setBackend } from '../src/ai/client';
 import { newCard } from '../src/engine/scheduler';
 import { syncOnce } from '../src/sync/sync';
 import { MemoryRemote } from '../src/sync/remote';
-import { examProblem, writeExamStock, type ExamOut } from '../src/learn/examStock';
+import { RefusedError } from '../src/ai/client';
+import { listGaps } from '../src/learn/gaps';
+import { DRY_PREFIX, examProblem, writeExamStock, type ExamOut } from '../src/learn/examStock';
 
 const PASSAGE = 'Taq polymerase adds a single adenine to the 3 prime end of each strand, which is why TA cloning works with its products.';
 const q = (over: Partial<ExamOut> = {}): ExamOut => ({
@@ -78,6 +80,13 @@ describe('exam questions for MCQ practice', () => {
     setBackend(ask);
     expect(await writeExamStock('M')).toBe(0);
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('a declined check is listed, never recorded as a used-up lecture', async () => {
+    setBackend(async (c: any) => { if (c.purpose === 'exam check') throw new RefusedError('declined'); return { questions: [q()] }; });
+    expect(await writeExamStock('M')).toBe(0);
+    expect(Object.keys(await listGaps())).toEqual(['exam|L']);
+    expect((await (await db()).getAllKeys('kv')).filter((k) => String(k).startsWith(DRY_PREFIX))).toEqual([]);
   });
 
   it('rejects a broken question', () => {

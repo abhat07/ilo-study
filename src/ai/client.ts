@@ -4,22 +4,12 @@ import { settings } from '../settings';
 import { MODELS, costGBP, estimateGBP, type Tier } from './pricing';
 import { mockRespond } from './mock';
 
-/** The model declined a request (e.g. a safety filter on legitimate biology). Skip it; nothing else is wrong. */
+/** The model declined a request (e.g. a safety filter on legitimate biology) or couldn't answer in the format asked. Skip it; nothing else is wrong. */
 export class RefusedError extends Error {}
 
 /** A write-ahead request that got no reply in time. Not a refusal: what it was checking hasn't been checked, so it must be asked again. */
 export class StuckError extends Error {}
-export const REFUSAL = /can.t help with (this|that)|usage polic|legal\/aup/i;
-
-/** A batch the model declines gets `empty` (so it's marked as looked at and the run carries on). */
-export async function orSkip<T>(p: Promise<T>, empty: T, stuckToo = false): Promise<T> {
-  try {
-    return await p;
-  } catch (e) {
-    if (e instanceof RefusedError || (stuckToo && e instanceof StuckError)) return empty;
-    throw e;
-  }
-}
+export const REFUSAL = /can.t help with (this|that)|safeguards flagged|usage polic|legal\/aup/i;
 
 export class AiUnavailableError extends Error {
   constructor(
@@ -223,7 +213,7 @@ export function requestParams(call: JsonCall) {
 type Reply = Awaited<ReturnType<AnthropicClient['beta']['messages']['create']>> & { content: unknown[] };
 
 /** Record what a reply cost and parse its JSON. */
-async function readReply<T>(call: JsonCall, response: Pick<Extract<Reply, { usage: unknown }>, 'model' | 'usage' | 'stop_reason' | 'content'>): Promise<T> {
+export async function readReply<T>(call: JsonCall, response: Pick<Extract<Reply, { usage: unknown }>, 'model' | 'usage' | 'stop_reason' | 'content'>): Promise<T> {
   const model = MODELS[call.tier];
   // Bill at the more expensive of the requested and serving models (a fallback may have run).
   const served = response.model;
@@ -231,6 +221,8 @@ async function readReply<T>(call: JsonCall, response: Pick<Extract<Reply, { usag
   await recordSpend(billModel, call.purpose, response.usage);
 
   if (response.stop_reason === 'refusal') throw new AiUnavailableError('api', 'The model declined this request.', true);
+  // newer than the SDK's list of reasons
+  if ((response.stop_reason as string) === 'schema_enforcement_failed') throw new AiUnavailableError('api', 'The model’s reply came back in the wrong format. Try again.', true);
   if (response.stop_reason === 'max_tokens') throw new AiUnavailableError('api', 'The model response was cut off.', true);
   const text = (response.content as { type: string; text?: string }[])
     .filter((b) => b.type === 'text')

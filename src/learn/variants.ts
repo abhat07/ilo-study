@@ -10,7 +10,8 @@
  * And a written question for every subtopic that has none (writeMissing), as written answers set its review dates.
  */
 import { byModule, db, notifyChange, uid } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON, RefusedError, StuckError } from '../ai/client';
+import { clearGaps, noteGap, questionGap, waiting, type GapJob } from './gaps';
 import { EXAM_STYLE, GEN_SCHEMA, QUESTION_QUALITY, type GenItemOut } from '../ai/prompts';
 import { MODELS } from '../ai/pricing';
 import { itemFields, validateItem } from '../engine/generate';
@@ -59,7 +60,7 @@ const CHECK_SCHEMA = {
 
 /** A second, stronger model solves the new version itself; a key it disagrees with is never used. */
 async function keyHolds(g: GenItemOut, passage: string): Promise<boolean> {
-  const out = await orSkip(callJSON<{ correct: boolean }>({
+  const out = await callJSON<{ correct: boolean }>({
     purpose: 'variant check',
     tier: 'MARK',
     system: CHECK_SYSTEM,
@@ -68,15 +69,29 @@ async function keyHolds(g: GenItemOut, passage: string): Promise<boolean> {
     maxTokens: 8000,
     expectedOutputTokens: 800,
     effort: 'medium',
-  }), null);
-  return out?.correct === true;
+  });
+  return out.correct === true;
+}
+
+/** `rewrite`, or null when it was declined: listed as a gap and asked for again, not counted as tried. */
+async function rewriteOrGap(job: GapJob, label: string, ...args: Parameters<typeof rewrite>): Promise<GenItemOut | undefined | null> {
+  const [it] = args;
+  try {
+    const g = await rewrite(...args);
+    await clearGaps(job, [it.id]);
+    return g;
+  } catch (e) {
+    if (!(e instanceof RefusedError)) throw e;
+    await noteGap(job, it.id, questionGap(label, it));
+    return null;
+  }
 }
 
 /** Write a question from an existing one, of the same type. Undefined if it can't be, or if its answer key doesn't hold. */
 async function rewrite(it: Item, system: string, purpose: string, ask: string): Promise<GenItemOut | undefined> {
   const chunk = await (await db()).get('chunks', it.source.chunkId);
   if (!chunk) return undefined;
-  const g = (await orSkip(callJSON<{ question: GenItemOut }>({
+  const g = (await callJSON<{ question: GenItemOut }>({
     purpose,
     tier: 'BULK',
     system,
@@ -85,7 +100,7 @@ async function rewrite(it: Item, system: string, purpose: string, ask: string): 
     maxTokens: 10_000,
     expectedOutputTokens: 1200,
     effort: 'medium',
-  }), null))?.question;
+  })).question;
   return g && g.type === it.type && !validateItem(g, chunk.text) && (await keyHolds(g, chunk.text)) ? g : undefined;
 }
 
@@ -94,16 +109,18 @@ export async function writeVariants(moduleId: string, max = 10): Promise<number>
   const [items, attempts] = await Promise.all([byModule('items', moduleId), byModule('attempts', moduleId)]);
   const latest = new Map<string, Attempt>();
   for (const a of attempts) if (!a.elaboration && (latest.get(a.itemId)?.at ?? 0) < a.at) latest.set(a.itemId, a);
+  const wait = await waiting('variant');
   const todo = items.filter((i) => {
     const a = latest.get(i.id);
     // right last time, and not already tried since that answer
-    return i.status === 'active' && isContextual(i) && !!a && a.score >= CORRECT && (i.variantAt ?? 0) < a.at;
+    return i.status === 'active' && !wait.has(i.id) && isContextual(i) && !!a && a.score >= CORRECT && (i.variantAt ?? 0) < a.at;
   }).slice(0, max);
   const d = await db();
   let n = 0;
   for (const it of todo) {
     const now = Date.now();
-    const g = await rewrite(it, VARIANT_SYSTEM, 'question variant', 'Write the new version.');
+    const g = await rewriteOrGap('variant', 'No new version', it, VARIANT_SYSTEM, 'question variant', 'Write the new version.');
+    if (g === null) continue;
     if (!g) {
       await d.put('items', { ...it, variantAt: now }); // try again only after your next right answer
       continue;
@@ -138,15 +155,17 @@ export async function writeSiblings(moduleId: string, max = 10): Promise<number>
   const missed = missedIdeas(items, attempts);
   const onIdea = new Map<string, Item[]>();
   for (const i of items) if (i.status === 'active') onIdea.set(ideaOf(i), [...(onIdea.get(ideaOf(i)) ?? []), i]);
+  const wait = await waiting('sibling');
   const todo = [...missed].flatMap(([k, m]) => {
     const [it, other] = onIdea.get(k) ?? [];
     // not one already tried since that miss
-    return k.startsWith('st_') && it && !other && !it.paper && !it.evidence && !it.crossLink?.length && (it.variantAt ?? 0) < m.at ? [{ it, point: k }] : [];
+    return k.startsWith('st_') && it && !other && !wait.has(it.id) && !it.paper && !it.evidence && !it.crossLink?.length && (it.variantAt ?? 0) < m.at ? [{ it, point: k }] : [];
   }).sort((a, b) => +new Date(a.it.card.due) - +new Date(b.it.card.due)).slice(0, max);
   const d = await db();
   let n = 0;
   for (const { it, point } of todo) {
-    const g = await rewrite(it, SIBLING_SYSTEM, 'question sibling', 'Write the second question.');
+    const g = await rewriteOrGap('sibling', 'No second question', it, SIBLING_SYSTEM, 'question sibling', 'Write the second question.');
+    if (g === null) continue;
     const now = Date.now();
     if (!g) {
       await d.put('items', { ...it, variantAt: now, editedAt: now }); // try again only after another miss
@@ -204,11 +223,20 @@ export async function writeMissing(moduleId: string, max = 40): Promise<number> 
   const current = lectures.sort((a, b) => a.number - b.number).flatMap((l) => sectionsOf(l, sections));
   const d = await db();
   let n = 0;
-  for (const { s, steps, existing, card } of missingWritten(current, items).slice(0, max)) {
+  const wait = await waiting('written');
+  const gapId = (x: { s: LearnSection; steps: { k: number }[] }) => stepKey(x.s.id, x.steps[0].k);
+  for (const part of missingWritten(current, items).filter((x) => !wait.has(gapId(x))).slice(0, max)) {
+    const { s, steps, existing, card } = part;
     const chunks = new Map((await Promise.all([...new Set(steps.map((x) => x.p.chunkId))].map((id) => d.get('chunks', id)))).flatMap((c) => (c ? [[c.id, c] as const] : [])));
     if (!chunks.size) continue;
     const passages = [...chunks.values()].map((c) => c.text).join('\n\n');
-    const out = await orSkip(callJSON<{ question: GenItemOut; step: number }>({
+    // declined: listed and asked for again. No reply in time: the next run asks anyway
+    const missed = async (e: unknown) => {
+      if (e instanceof RefusedError) await noteGap('written', gapId(part), `No written question on "${steps[0].p.label ?? s.title}" (${s.title})`);
+      else if (!(e instanceof StuckError)) throw e;
+      return null;
+    };
+    const out = await callJSON<{ question: GenItemOut; step: number }>({
       purpose: 'written question',
       tier: 'BULK',
       system: WRITTEN_SYSTEM,
@@ -217,9 +245,10 @@ export async function writeMissing(moduleId: string, max = 40): Promise<number> 
       maxTokens: 10_000,
       expectedOutputTokens: 1200,
       effort: 'medium',
-    }), null, true);
+    }).catch(missed);
     const g = out?.question, chunk = chunks.get(steps.find((x) => x.k === out?.step)?.p.chunkId ?? '');
-    if (!g || !chunk || g.type !== 'short' || validateItem(g, chunk.text) || !(await orSkip(keyHolds(g, passages), false, true))) continue;
+    if (!g || !chunk || g.type !== 'short' || validateItem(g, chunk.text) || !(await keyHolds(g, passages).catch(missed))) continue;
+    await clearGaps('written', [gapId(part)]);
     const now = Date.now();
     await d.put('items', {
       id: uid('it_'), moduleId, iloIds: [s.iloId], type: g.type, level: g.transfer ? 3 : 2, transfer: !!g.transfer, prompt: g.prompt.trim(), ...itemFields(g),

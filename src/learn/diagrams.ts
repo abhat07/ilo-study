@@ -1,6 +1,8 @@
 import { byModule, db, notifyChange } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON } from '../ai/client';
+import { eachHalf, waiting } from './gaps';
 import { DRAWING_WORDS } from '../engine/generate';
+import type { Item } from '../types';
 
 export const DIAGRAM_BATCH = 20;
 
@@ -44,11 +46,15 @@ export const REWORD_DRAWINGS_SYSTEM = `You rewrite exam-practice questions for a
 
 /** Rewrite legacy questions whose wording still relies on drawing. Null means none remain to check. */
 export async function rewordDrawingQuestions(moduleId: string): Promise<number | null> {
+  const wait = await waiting('drawing');
   const todo = (await byModule('items', moduleId))
-    .filter((item) => item.status === 'active' && !item.paper && !item.drawingFree && [item.prompt, item.answer, item.guide ?? '', ...item.rubric.map((point) => point.point)].some((text) => DRAWING_WORDS.test(text)))
+    .filter((item) => item.status === 'active' && !item.paper && !item.drawingFree && !wait.has(item.id) && [item.prompt, item.answer, item.guide ?? '', ...item.rubric.map((point) => point.point)].some((text) => DRAWING_WORDS.test(text)))
     .slice(0, DIAGRAM_BATCH);
-  if (!todo.length) return null;
-  const out = await orSkip(callJSON<{ questions: { n: number; action: 'rewrite' | 'retire'; prompt: string; answer: string; guide: string; rubric: { point: string; marks: number }[] }[] }>({
+  return todo.length ? eachHalf('drawing', 'Still asks for a drawing', todo, rewordBatch) : null;
+}
+
+async function rewordBatch(todo: Item[]): Promise<number> {
+  const out = await callJSON<{ questions: { n: number; action: 'rewrite' | 'retire'; prompt: string; answer: string; guide: string; rubric: { point: string; marks: number }[] }[] }>({
     purpose: 'reword drawing questions',
     tier: 'BULK',
     system: REWORD_DRAWINGS_SYSTEM,
@@ -57,8 +63,7 @@ export async function rewordDrawingQuestions(moduleId: string): Promise<number |
     maxTokens: 16_000,
     expectedOutputTokens: 1800,
     effort: 'low',
-  }), null);
-  if (!out) return 0;
+  });
   const results = new Map((out.questions ?? []).map((question) => [question.n, question]));
   const store = await db();
   let changed = 0;

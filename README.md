@@ -133,9 +133,10 @@ The repository's commit history doubles as a versioned backup. Two-device scenar
 | Work | Model | Rough cost |
 |---|---|---|
 | Finding ILOs (fallback only), matching passages to ILOs, writing questions | `claude-haiku-5-5` | ~£0.001 per generation call (2–4 questions) |
-| Marking written answers, "Explain this more" | `claude-opus-5-5` (with server-side refusal fallback on) | ~£0.02 per marked answer, ~£0.01 per explanation |
+| First mark on short written answers, explanations, the helper | `claude-haiku-5-5` | ~£0.001 per marked answer |
+| Essay marking, disputes and second marks; on the Mac, exam questions, essays, step merges, 3D scenes and answer checks | `claude-sonnet-5-6` (if it declines, the API or the Mac asks `claude-sonnet-5-5`) | ~£0.03–0.04 per essay, ~£0.01–0.02 per dispute; the Mac's work is on your subscription |
 
-Written answers are the main cost. A session with 5 of them costs about 10p, and £5 a month is a comfortable cap.
+Essays and disputes are the main cost, and £5 a month is a comfortable cap.
 
 ---
 
@@ -371,15 +372,17 @@ writes what is needed next, and syncs as it goes (`scripts/writer.ts`). Each run
 
 Lessons, past-paper guides, predictions, simple explanations, context questions, evidence cards, core-concept flags and links between
 modules are finished for both modules, so they are off (`setupJobs` in `scripts/writer.ts`). Turn them on for a new module. Only the AI call changes (`setBackend` in
-`src/ai/client.ts`): each one is a `claude -p` run with the same model (Haiku 5.5), effort, instructions and
-reply schema as the API call, with Claude Code's tools, plugins, hooks, MCP servers and settings switched off
+`src/ai/client.ts`): each one is a `claude -p` run with the same model, effort, instructions and
+reply schema as the API call (Sonnet 5.6 for the stronger work, which needs Claude Code 2.1.354 or later), with Claude Code's tools, plugins, hooks, MCP servers and settings switched off
 (`scripts/claudeCode.ts`). The same checks then apply to what comes back. A request with no reply after 15 minutes is skipped with
 its job, whose questions wait for the next run, and the rest carries on; after three of those the run stops. Its last report ("wrote 2 lectures,
 stopped early: usage limit") is the synced kv record `writer:last` (newest wins), shown on the exam plan,
 in Settings and on a lecture that's waiting. Every run also adds what it did, line by
-line, to `writer:today` (one record, holding one day's runs), shown as **Today's runs** on the exam plan and in Settings. If the model's safety filter
-refuses a lesson section, the writer tries it once more, then once on Sonnet, then carries on with the lecture's other sections; the log
-names every section that wasn't written, and the next run tries those again.
+line, to `writer:today` (one record, holding one day's runs), shown as **Today's runs** on the exam plan and in Settings. If a model's safety filter
+refuses a request, or it can't answer in the right format, other models are asked (`askAround` in `scripts/claudeCode.ts`): Haiku once more, then Sonnet 5.6, then Sonnet 5.5.
+If they all refuse, a batch of questions is halved until only the one that caused it is left. That work is never marked as done. It is listed
+in the synced kv record `writer:gaps` (`src/learn/gaps.ts`), shown as "not done yet" under the last-run line, and the Mac shows a notification the first time. It is left out of the queue
+so it can't hold up the rest, and tried again the next day, then after 2 days, 3 days and so on, at least once a week. It leaves the list once it's done or no longer needed.
 
 While the switch is on (per device; always off in demo mode), a lecture that isn't written yet shows
 "🖥️ waiting for your computer" with **Write it now with the API (≈ £x)**, the Write-ahead card offers the API
@@ -659,7 +662,7 @@ stop after its exam. The first day (26 December 2026) had one mixed paper.
   Sonnet only re-marks when Haiku is unsure or you dispute a mark. Select-all and calculation answers are marked on
   the device, free.
 * The write-ahead computer's jobs (lessons, predictions, past-paper style guides, context questions for
-  older lessons and lecture-essay writing) use your Claude subscription at no API cost. Essay marking uses Sonnet at an estimated 1.5–2p per essay.
+  older lessons and lecture-essay writing) use your Claude subscription at no API cost. Essay marking uses Sonnet 5.6 at an estimated 3–4p per essay: the price per token is the same as 5.5, but it thinks for longer.
 * ILO review questions are written ahead by the Mac; no review questions are generated on the spot.
 * Prompt caching (above). Matching passages to ILOs sends the ILO list as a
   cached prefix too.
@@ -1032,7 +1035,7 @@ questions still served), backup export → restore round-trip, and on-device OCR
 
 ## Assumptions
 
-1. **Model provider: Anthropic Claude**, with Haiku 5.5 for bulk work and Opus 5.5 for marking and explanations
+1. **Model provider: Anthropic Claude**, with Haiku 5.5 for bulk work and first marks and Sonnet 5.6 for essays, disputes and the stronger checks
    (chosen at setup).
 2. **Spend is an estimate**: list prices × token counts, fixed 0.80 GBP/USD. The cap counts calls made from this
    browser only. Spend on another device, or with the same key elsewhere, is not seen.

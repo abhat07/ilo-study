@@ -199,7 +199,7 @@ export async function markEssay(q: EssayQ, answers: string[]): Promise<EssayMark
     system: ESSAY_MARK_SYSTEM,
     user: essayText(q, answers),
     schema: ESSAY_MARK_SCHEMA,
-    maxTokens: 8000,
+    maxTokens: 16_000,
     expectedOutputTokens: 1500,
     effort: 'medium',
   }), (o) => clean(o) && o.parts.length === q.parts.length && o.parts.every((p, i) => wholeReply(p.points, q.parts[i].points.length)));
@@ -215,7 +215,7 @@ async function remarkEssay(q: EssayQ, answers: string[], mark: EssayMark, reason
     system: disputeSystem(true),
     user: `${essayText(q, answers)}\n\nFIRST MARK (points the question doesn't ask for are already left out):\n${mark.parts.map((p, i) => `PART (${'abc'[i]})\n${decided(p.points, starts[i])}${p.error ? `\nMAJOR ERROR (costs the part 5% and caps it at 58%): ${p.error}` : ''}`).join('\n')}\n\nTHE STUDENT'S REASON:\n<reason>\n${reason.slice(0, 500)}\n</reason>`,
     schema: DISPUTE_SCHEMA,
-    maxTokens: 4000,
+    maxTokens: 8000,
     expectedOutputTokens: 700,
     effort: 'medium',
   }), clean);

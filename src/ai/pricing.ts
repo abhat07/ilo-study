@@ -9,8 +9,10 @@
  */
 export const MODELS = {
   BULK: 'claude-haiku-5-5',
-  MARK: 'claude-sonnet-5-5',
+  MARK: 'claude-sonnet-5-6',
 } as const;
+/** Asked when MARK declines: its biology filter is narrower. The API does this by itself (`fallbacks` in client.ts); the Mac's runs do it in scripts/claudeCode.ts. */
+export const SPARE = 'claude-sonnet-5-5';
 
 export type Tier = keyof typeof MODELS;
 
@@ -27,6 +29,7 @@ const PRICES: Record<string, Price> = {
   // possible server-side fallback targets
   'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  'claude-sonnet-5-6': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   'claude-sonnet-5': { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
 };

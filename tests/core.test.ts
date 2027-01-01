@@ -304,6 +304,7 @@ describe('pricing', () => {
     const haiku = (input: number, cached: number) => costGBP('claude-haiku-5-5', { input_tokens: input, output_tokens: 1000, cache_read_input_tokens: cached });
     expect(haiku(20_000, 80_000)).toBeCloseTo((0.002 + 0.0005 + 0.0008) * 0.8, 8);
     expect(haiku(20_000, 80_001) / haiku(20_000, 80_000)).toBeCloseTo(5, 3);
+    expect(costGBP('claude-sonnet-5-6', { input_tokens: 1e6, output_tokens: 1e6 })).toBe(costGBP('claude-sonnet-5-5', { input_tokens: 1e6, output_tokens: 1e6 })); // not the dearest row, which unknown models get
     expect(costGBP('mystery', { input_tokens: 1e6, output_tokens: 0 })).toBeGreaterThanOrEqual(8);
   });
 });

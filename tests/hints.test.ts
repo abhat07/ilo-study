@@ -3,6 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { RefusedError, setBackend } from '../src/ai/client';
+import { listGaps } from '../src/learn/gaps';
 import { writeHints } from '../src/learn/hints';
 import { newCard } from '../src/engine/scheduler';
 import type { Item } from '../src/types';
@@ -44,6 +45,7 @@ describe('question hints', () => {
       return { questions: [{ n: 1, hint: 'Think about the mechanism.' }] }; // only ever answers the first
     });
     expect(await writeHints('M')).toBe(5);
-    expect((await d.get('items', 'q3'))!.hint).toBe('');
+    expect((await d.get('items', 'q3'))!.hint).toBeUndefined(); // not done: asked for again
+    expect(Object.keys(await listGaps())).toEqual(['hint|q3']);
   });
 });

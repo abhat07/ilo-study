@@ -37,6 +37,8 @@ export interface WriterReport {
   exam?: number;
   /** why it stopped early, e.g. the Claude usage limit */
   error?: string;
+  /** work every model declined for the first time in this run (see gaps.ts) */
+  newGaps?: number;
   /** every unread step has been merged and given its scene, or needs none: the lessons-only run can stop */
   lessonsDone?: boolean;
 }

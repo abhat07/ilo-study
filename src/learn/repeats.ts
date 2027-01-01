@@ -9,7 +9,8 @@
  * questions, and a point the lecturer stressed unless the step that stays is stressed too.
  */
 import { byModule, db, notifyChange, sha256 } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON, RefusedError } from '../ai/client';
+import { clearGaps, noteGap, waiting } from './gaps';
 import { sectionsOf } from './lectures';
 import { stepKey } from './points';
 import { liveItems, readToOf } from './progress';
@@ -45,12 +46,12 @@ export async function findRepeats(purpose: string, find: string, verify: string,
   const out = new Map<number, number[]>();
   if (rows.filter((r) => !r.fixed).length === 0 || rows.length < 2) return out;
   const list = (tag: (i: number) => string) => rows.map((r, i) => `${heading(i)}${i + 1}. ${tag(i)}${r.text}`).join('\n');
-  const ask = <T,>(system: string, user: string, schema: Record<string, unknown>, none: T) => orSkip(
-    callJSON<T>({ purpose, tier: 'MARK', system, user, schema, maxTokens: 32_000, expectedOutputTokens: 1500, effort: 'medium' }), none);
-  const first = await ask<{ repeats: { n: number }[] }>(find, list(() => ''), FIND, { repeats: [] });
+  const ask = <T,>(system: string, user: string, schema: Record<string, unknown>) =>
+    callJSON<T>({ purpose, tier: 'MARK', system, user, schema, maxTokens: 32_000, expectedOutputTokens: 1500, effort: 'medium' });
+  const first = await ask<{ repeats: { n: number }[] }>(find, list(() => ''), FIND);
   const maybe = new Set((first.repeats ?? []).map((r) => r.n - 1).filter((i) => rows[i] && !rows[i].fixed));
   if (!maybe.size) return out;
-  const second = await ask<{ checks: { n: number; missing: string; covered_by: number[] }[] }>(verify, list((i) => (maybe.has(i) ? 'CHECK ' : 'KEEP ')), VERIFY, { checks: [] });
+  const second = await ask<{ checks: { n: number; missing: string; covered_by: number[] }[] }>(verify, list((i) => (maybe.has(i) ? 'CHECK ' : 'KEEP ')), VERIFY);
   for (const c of second.checks ?? []) {
     const i = c.n - 1;
     const by = [...new Set(c.covered_by ?? [])].map((n) => n - 1);
@@ -135,12 +136,15 @@ export async function hideRepeats(moduleId: string): Promise<{ lecture: Lecture;
   const [lectures, sections, itemList, ilos] = await Promise.all([byModule('lectures', moduleId), byModule('sections', moduleId), byModule('items', moduleId), byModule('ilos', moduleId)]);
   const items = new Map(itemList.map((i) => [i.id, i]));
   const texts = new Map(ilos.map((i) => [i.id, i.text]));
-  for (const lecture of lectures.filter((l) => l.number > 0 && l.iloIds.length).sort((a, b) => a.number - b.number)) {
+  const wait = await waiting('lecture repeats');
+  for (const lecture of lectures.filter((l) => l.number > 0 && l.iloIds.length && !wait.has(l.id)).sort((a, b) => a.number - b.number)) {
     const secs = sectionsOf(lecture, sections);
     if (secs.length < lecture.iloIds.length || !secs.some((s) => s.points.length)) continue; // still being written
     const sig = await signature(secs);
     if (secs.every((s) => s.repeats?.sig === sig)) continue;
-    const r = await lectureRepeats(secs, items, (id) => texts.get(id) ?? '');
+    const r = await lectureRepeats(secs, items, (id) => texts.get(id) ?? '').catch((e) => { if (!(e instanceof RefusedError)) throw e; return null; });
+    if (!r) { await noteGap('lecture repeats', lecture.id, `${lecture.id} not checked for repeated steps`); continue; }
+    await clearGaps('lecture repeats', [lecture.id]);
     const at = Date.now();
     const tx = d.transaction(['sections', 'items'], 'readwrite');
     // updatedAt is left alone: sync carries the check across by its own date (mergeSection)

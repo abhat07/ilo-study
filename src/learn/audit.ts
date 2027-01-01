@@ -9,7 +9,8 @@
  * points are first split into one sentence each, so the marker has no bundle of facts to split up itself.
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON } from '../ai/client';
+import { eachHalf, waiting } from './gaps';
 import { QUESTION_QUALITY } from '../ai/prompts';
 import type { Item } from '../types';
 import { dataText } from '../engine/itemText';
@@ -81,26 +82,29 @@ export const splitEvidence = (rubric: Item['rubric']): Item['rubric'] => rubric.
 
 /** Drop marking points a written question never asks for. Returns how many questions changed (null: none left to check). */
 export async function auditRubrics(moduleId: string): Promise<number | null> {
-  const items = await byModule('items', moduleId);
-  const todo = items.filter((i) => i.status === 'active' && i.type === 'short' && !i.paper && i.rubric.length > 0 && !i.rubricChecked)
+  const [items, wait] = await Promise.all([byModule('items', moduleId), waiting('rubric')]);
+  const todo = items.filter((i) => !wait.has(i.id) && i.status === 'active' && i.type === 'short' && !i.paper && i.rubric.length > 0 && !i.rubricChecked)
     .sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0) || Number(!!a.sectionId) - Number(!!b.sectionId)).slice(0, AUDIT_BATCH)
     .map((i) => (i.evidence ? { ...i, rubric: splitEvidence(i.rubric) } : i));
-  if (!todo.length) return null;
-  const out = await orSkip(callJSON<{ questions: { n: number; drop: number[] }[] }>({
+  return todo.length ? eachHalf('rubric', 'Marking points not checked', todo, rubricBatch) : null;
+}
+
+async function rubricBatch(todo: Item[]): Promise<number> {
+  const out = await callJSON<{ questions: { n: number; drop: number[] }[] }>({
     purpose: 'marking point check', tier: 'BULK', system: RUBRIC_AUDIT_SYSTEM,
     user: todo.map((it, k) => rubricBlock(it, k + 1)).join('\n\n'),
     schema: RUBRIC_SCHEMA, maxTokens: 16_000, expectedOutputTokens: 1500, effort: 'medium',
-  }), { questions: [] });
+  });
   // losing over half the points means the mark scheme doesn't fit the question: thinning it out would leave a worse one
   const suggested = new Map((out.questions ?? []).map((q): [number, number[]] => {
     const size = todo[q.n - 1]?.rubric.length ?? 0;
     return [q.n, [...new Set(q.drop)].filter((p) => Number.isInteger(p) && p >= 1 && p <= size)];
   }).filter(([n, drop]) => drop.length && drop.length * 2 <= todo[n - 1].rubric.length));
-  const confirmed = suggested.size ? await orSkip(callJSON<{ questions: { n: number; point: number; asked_by: string; remove: boolean }[] }>({
+  const confirmed = suggested.size ? await callJSON<{ questions: { n: number; point: number; asked_by: string; remove: boolean }[] }>({
     purpose: 'marking point second check', tier: 'MARK', system: RUBRIC_CONFIRM_SYSTEM,
     user: [...suggested].map(([n, drop]) => `${rubricBlock(todo[n - 1], n)}\nSUGGESTED: ${drop.join(', ')}`).join('\n\n'),
     schema: CONFIRM_SCHEMA, maxTokens: 8000, expectedOutputTokens: 600, effort: 'medium',
-  }), { questions: [] }) : { questions: [] };
+  }) : { questions: [] };
   const d = await db();
   let changed = 0;
   for (const [k, it] of todo.entries()) {
@@ -121,9 +125,13 @@ export async function auditRubrics(moduleId: string): Promise<number | null> {
 
 /** One batch for a module. Returns how many questions were fixed or retired (null: none left to check). */
 export async function auditQuestions(moduleId: string): Promise<number | null> {
-  const todo = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && !i.paper && !i.qualityChecked).slice(0, AUDIT_BATCH);
-  if (!todo.length) return null;
-  const out = await orSkip(callJSON<{ questions: { n: number; action: 'fix' | 'retire'; prompt: string; answer: string; accepted_answers: string[] }[] }>({
+  const wait = await waiting('audit');
+  const todo = (await byModule('items', moduleId)).filter((i) => i.status === 'active' && !i.paper && !i.qualityChecked && !wait.has(i.id)).slice(0, AUDIT_BATCH);
+  return todo.length ? eachHalf('audit', 'Question not checked', todo, auditBatch) : null;
+}
+
+async function auditBatch(todo: Item[]): Promise<number> {
+  const out = await callJSON<{ questions: { n: number; action: 'fix' | 'retire'; prompt: string; answer: string; accepted_answers: string[] }[] }>({
     purpose: 'question audit',
     tier: 'BULK',
     system: AUDIT_SYSTEM,
@@ -132,7 +140,7 @@ export async function auditQuestions(moduleId: string): Promise<number | null> {
     maxTokens: 16_000,
     expectedOutputTokens: 1500,
     effort: 'low',
-  }), { questions: [] });
+  });
   const verdict = new Map((out.questions ?? []).map((q) => [q.n, q]));
   const d = await db();
   let n = 0;

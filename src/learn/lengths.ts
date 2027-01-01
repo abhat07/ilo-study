@@ -5,7 +5,8 @@
  * and the next run tries again. Answers already given still count.
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON } from '../ai/client';
+import { eachHalf, waiting } from './gaps';
 import { QUESTION_QUALITY } from '../ai/prompts';
 import { SPOKEN, uneven } from '../engine/generate';
 import type { Item } from '../types';
@@ -81,11 +82,16 @@ export async function evenOptions(moduleId: string): Promise<number | null> {
     if (!uneven(it.options)) continue;
     await d.put('items', { ...it, status: 'retired', flagReason: LENGTH_REASON, editedAt: Date.now() });
   }
+  const wait = await waiting('length');
   const todo = (await byModule('items', moduleId))
-    .filter((i) => i.status === 'retired' && i.type === 'mcq' && !i.paper && !orphan(i) && !SPOKEN.test(i.prompt) && uneven(i.options) && (i.flagReason === LENGTH_REASON || i.flagReason === OLD_REASON))
+    .filter((i) => !wait.has(i.id) && i.status === 'retired' && i.type === 'mcq' && !i.paper && !orphan(i) && !SPOKEN.test(i.prompt) && uneven(i.options) && (i.flagReason === LENGTH_REASON || i.flagReason === OLD_REASON))
     .slice(0, LENGTH_BATCH);
-  if (!todo.length) return null;
-  const out = await orSkip(callJSON<{ questions: { n: number; options: NewOption[] }[] }>({
+  return todo.length ? eachHalf('length', 'Out of use until its options are evened', todo, evenBatch) : null;
+}
+
+async function evenBatch(todo: Item[]): Promise<number> {
+  const d = await db();
+  const out = await callJSON<{ questions: { n: number; options: NewOption[] }[] }>({
     purpose: 'multiple choice option lengths',
     tier: 'BULK',
     system: LENGTH_SYSTEM,
@@ -94,7 +100,7 @@ export async function evenOptions(moduleId: string): Promise<number | null> {
     maxTokens: 8_000,
     expectedOutputTokens: 1000,
     effort: 'low',
-  }), { questions: [] });
+  });
   const given = new Map((out.questions ?? []).map((q) => [q.n, q.options]));
   let n = 0;
   for (const [k, it] of todo.entries()) {

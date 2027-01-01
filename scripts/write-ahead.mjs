@@ -113,8 +113,8 @@ function runClaude(bin, args, input, { cwd, env, timeoutMs }, { parseResult, Sto
 
 /** Each of the app's AI calls, in an empty folder so no project files or memories are picked up. */
 const cwd = mkdtempSync(join(tmpdir(), 'ilo-writer-'));
-const callClaude = (bin, lib) => (call) =>
-  runClaude(bin, lib.claudeArgs(call), (call.prefix ? call.prefix + '\n\n' : '') + call.user, {
+const callClaude = (bin, lib) => (call, model) =>
+  runClaude(bin, lib.claudeArgs(call, model), (call.prefix ? call.prefix + '\n\n' : '') + call.user, {
     cwd,
     timeoutMs: 15 * 60_000,
     // the same reply limit as the API call: Haiku's thinking counts towards it, so long lectures need the room
@@ -139,7 +139,7 @@ try {
   const modules = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const remote = new GitHubRemote(repo, token());
   let stopped = false; // the usage limit, or Claude Code signed out
-  const backend = (call) => callClaude(bin, lib)(call).catch((e) => { stopped ||= e instanceof lib.StopRun; throw e; });
+  const backend = (call, model) => callClaude(bin, lib)(call, model).catch((e) => { stopped ||= e instanceof lib.StopRun; throw e; });
   const device = `${hostname().replace(/\.local$/, '')} (Claude Code)`;
   log(`Using ${bin} · sync repo ${repo}`);
   // right after login the network may not be up yet: try a few times
@@ -148,6 +148,7 @@ try {
       const r = await run({ remote, backend, device, modules, log, lessonsOnly });
       lessonsDone = r.lessonsDone;
       if (r.error) code = 2;
+      if (r.newGaps && process.platform === 'darwin') spawnSync('osascript', ['-e', 'on run a', '-e', 'display notification (item 1 of a) with title "ILO Study"', '-e', 'end run', `${r.newGaps} piece${r.newGaps === 1 ? '' : 's'} of work declined by every model. They are listed on the Plan page and will be tried again.`]);
       break;
     } catch (e) {
       // only a network failure is worth waiting for (a bad token or repo name won't fix itself)

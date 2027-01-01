@@ -7,8 +7,9 @@ import { MemoryRemote } from '../src/sync/remote';
 import { mockRespond } from '../src/ai/mock';
 import { setBackend, type JsonCall } from '../src/ai/client';
 import { WRITER_KEY, addRun, describeRun, runsToday, type WriterReport } from '../src/learn/writer';
-import { claudeArgs, parseResult, StopRun } from '../scripts/claudeCode';
+import { askAround, claudeArgs, parseResult, StopRun } from '../scripts/claudeCode';
 import { RefusedError, StuckError } from '../src/ai/client';
+import { listGaps } from '../src/learn/gaps';
 import { newCard } from '../src/engine/scheduler';
 import { run, setupJobs } from '../scripts/writer';
 import type { Chunk, Ilo, Module, SourceFile } from '../src/types';
@@ -213,9 +214,10 @@ describe('write-ahead on a computer', () => {
       },
     });
     expect(r.error).toBeUndefined();
-    expect(tries).toEqual({ 'AMB-01': ['BULK', 'BULK', 'MARK'], 'AMB-02': ['BULK', 'BULK'], 'AMB-03': ['BULK'], 'AMB-04': ['BULK', 'BULK', 'MARK'] });
+    expect(tries).toEqual({ 'AMB-01': ['BULK', 'BULK', 'MARK', 'MARK'], 'AMB-02': ['BULK', 'BULK'], 'AMB-03': ['BULK'], 'AMB-04': ['BULK', 'BULK', 'MARK'] });
     expect((await (await db()).getAll('sections')).map((s) => s.iloId).sort()).toEqual(['AMB-02', 'AMB-03', 'AMB-04']);
-    expect(lines.filter((l) => l.includes('not written'))).toEqual([expect.stringContaining('AMB-01')]);
+    expect(lines.filter((l) => l.includes(' not written: '))).toEqual([expect.stringContaining('AMB-01')]);
+    expect(Object.keys(await listGaps())).toEqual(['lesson|AMB-01']);
     setBackend(null);
   });
 });
@@ -229,12 +231,30 @@ describe('Claude Code calls', () => {
     expect(a[a.indexOf('--tools') + 1]).toBe('');
     expect(a[a.indexOf('--system-prompt') + 1]).toBe('SYS');
   });
+  it('hands a declined request to the next model, and any other failure straight back', async () => {
+    const asked: string[] = [];
+    const declinedBy = (...models: string[]) => askAround(async (c, model) => {
+      const a = claudeArgs(c, model), m = a[a.indexOf('--model') + 1];
+      asked.push(m);
+      if (models.includes(m)) throw new RefusedError('declined');
+      return m;
+    });
+    expect(await declinedBy('claude-sonnet-5-6')({ ...call, tier: 'MARK' })).toBe('claude-sonnet-5-5');
+    expect(await declinedBy('claude-haiku-5-5', 'claude-sonnet-5-6')(call)).toBe('claude-sonnet-5-5');
+    expect(asked).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5']);
+    let n = 0;
+    await expect(askAround(async () => { n++; throw new StopRun('limit'); })(call)).rejects.toThrow(StopRun);
+    expect(n).toBe(1);
+  });
   it('reads the structured reply, and turns the usage limit into a stop', () => {
     expect(parseResult(JSON.stringify({ type: 'result', is_error: false, result: '', structured_output: { a: 1 } }))).toEqual({ a: 1 });
     // a safety refusal is its own error, so the run can skip that request and carry on
     expect(() => parseResult(JSON.stringify({ is_error: true, result: "API Error: Haiku 5.5 can't help with this. Start a new session to continue.\n\nLearn more: https://www.anthropic.com/legal/aup" }))).toThrow(RefusedError);
     expect(parseResult(JSON.stringify({ type: 'result', is_error: false, result: '{"b":2}' }))).toEqual({ b: 2 });
     expect(() => parseResult(JSON.stringify({ is_error: true, result: "You've hit your usage limit" }))).toThrow(StopRun);
+    expect(() => parseResult(JSON.stringify({ is_error: true, result: "API Error: Claude's safeguards flagged this message and stopped the reply" }))).toThrow(RefusedError);
+    expect(() => parseResult(JSON.stringify({ result: 'Here is the JSON: {' }))).toThrow(RefusedError);
+    expect(() => parseResult(JSON.stringify({ is_error: true, subtype: 'error_max_structured_output_retries' }))).toThrow(RefusedError);
     expect(() => parseResult('garbage')).toThrow(/unreadable/);
   });
 

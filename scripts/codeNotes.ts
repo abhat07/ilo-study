@@ -71,7 +71,7 @@ async function attempt(d: NoteDeps, n: Note, work: Work): Promise<Partial<Note>>
   const bad = rejectReason(raw);
   if (bad) throw new Error(bad);
   await d.check(work);
-  await d.commit(work, `Note: ${n.text.split('\n')[0].slice(0, 60)}\n\n${n.text}\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`);
+  await d.commit(work, `Note: ${n.text.split('\n')[0].slice(0, 60)}\n\n${n.text}\n\nCo-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>`);
   return { status: 'ready', branch, reply };
 }
 

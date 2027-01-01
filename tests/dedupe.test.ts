@@ -3,11 +3,12 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { setBackend } from '../src/ai/client';
+import { listGaps } from '../src/learn/gaps';
 import { fold, foldRepeats } from '../src/learn/dedupe';
 import { newCard } from '../src/engine/scheduler';
 import { mergeSnapshots } from '../src/sync/merge';
 import { applySnapshot } from '../src/sync/sync';
-import { orSkip, RefusedError } from '../src/ai/client';
+import { RefusedError } from '../src/ai/client';
 import type { Attempt, Item } from '../src/types';
 
 const T0 = 1_800_000_000_000;
@@ -82,15 +83,15 @@ describe('repeat questions', () => {
     expect(a.card.reps).toBe(3);
   });
 
-  it('a batch the model declines counts as looked at, and anything else still fails', async () => {
-    expect(await orSkip(Promise.reject(new RefusedError('declined')), { groups: [] })).toEqual({ groups: [] });
-    await expect(orSkip(Promise.reject(new Error('network')), { groups: [] })).rejects.toThrow('network');
+  it('a declined check is listed and left out for now, never counted as done', async () => {
     const d = await db();
     await d.put('items', item({ id: 'a' }));
     await d.put('items', item({ id: 'b', prompt: 'Explain why K-12 is safe.' }));
     setBackend(async () => { throw new RefusedError('declined'); });
     expect(await foldRepeats('M')).toBe(0);
-    expect((await d.get('items', 'a'))!.dupChecked).toBe(true);
+    expect((await d.get('items', 'a'))!.dupChecked).toBeFalsy();
+    expect(Object.keys(await listGaps())).toHaveLength(1);
+    expect(await foldRepeats('M')).toBeNull(); // it can't block the queue
   });
 
   it("a rewritten lesson's questions are never retired as duplicates, and ones retired that way come back", () => {

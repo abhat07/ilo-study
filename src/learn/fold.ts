@@ -7,7 +7,8 @@
  * Steps keep their positions (progress and questions are stored by position) and their original wording (`merged.was`).
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON, RefusedError, StuckError } from '../ai/client';
+import { clearGaps, noteGap } from './gaps';
 import { tokens } from '../ingest/lexical';
 import { normalise } from '../ingest/text';
 import { sectionsOf } from './lectures';
@@ -177,10 +178,17 @@ export async function foldNext(moduleId: string, tried = new Set<string>()): Pro
     await tx.done;
     notifyChange();
     // merged steps need their "Simpler" line again (it is matched by the step's text)
-    for (const [i, s] of r.sections.entries()) if (s.points.some((p, k) => p.text !== secs[i].points[k].text)) await orSkip(writeSimple(s), false, true);
+    for (const [i, s] of r.sections.entries()) if (s.points.some((p, k) => p.text !== secs[i].points[k].text)) await simplerLine(s);
     return { lecture, steps: r.steps, merges: r.merges };
   }
   return null;
+}
+
+/** Write a section's "Simpler" lines. Nothing else would notice they are missing, so a failure is listed and the writer asks again. */
+export async function simplerLine(s: LearnSection): Promise<boolean> {
+  const ok = await writeSimple(s).catch((e) => { if (!(e instanceof RefusedError || e instanceof StuckError)) throw e; return false; });
+  await (ok ? clearGaps('simple', [s.id]) : noteGap('simple', s.id, `No "Simpler" lines for "${s.title}"`));
+  return ok;
 }
 
 /** Put one merged lecture's questions in order of exam value. Returns the sections to save (null: no usable order); nothing is written here. */

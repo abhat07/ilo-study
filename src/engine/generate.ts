@@ -5,7 +5,8 @@
  */
 import { byModule, db, notifyChange, uid } from '../db';
 import type { Chunk, Ilo, Item, ItemType, Lecture, QData } from '../types';
-import { AiUnavailableError, callJSON } from '../ai/client';
+import { AiUnavailableError, callJSON, RefusedError } from '../ai/client';
+import { clearGaps, noteGap, waiting } from '../learn/gaps';
 import { MODELS } from '../ai/pricing';
 import { daysToExam } from '../plan/deadline';
 import { examDate } from '../plan/store';
@@ -234,13 +235,14 @@ interface Target {
 export const NOT_POOL = /^(learn|context|evidence|links|paper|sibling|written)\|/;
 
 export async function pickTargets(moduleId: string, max: number, only?: string[]): Promise<Target[]> {
-  const [ilos, chunks, items, attempts, logs, sections] = await Promise.all([
+  const [ilos, chunks, items, attempts, logs, sections, wait] = await Promise.all([
     byModule('ilos', moduleId),
     byModule('chunks', moduleId),
     byModule('items', moduleId),
     byModule('attempts', moduleId),
     byModule('genlog', moduleId),
     byModule('sections', moduleId),
+    waiting('review'),
   ]);
   // fair share: extras per ILO up to one per idea its lesson teaches (at least 3), double for a core concept,
   // so lectures you did first don't keep collecting questions while later ones get none
@@ -263,7 +265,7 @@ export async function pickTargets(moduleId: string, max: number, only?: string[]
     if (unseen >= 3) continue;
     const cands = chunks
       .filter((c) => c.status === 'active' && c.iloIds.includes(ilo.id) && c.text.length >= 80)
-      .filter((c) => !done.has(cacheKey(c, ilo.id, level)))
+      .filter((c) => !done.has(cacheKey(c, ilo.id, level)) && !wait.has(cacheKey(c, ilo.id, level)))
       .sort((x, y) => y.text.length - x.text.length);
     if (!cands.length) continue;
     // need: low mastery and few unseen items => generate first
@@ -300,9 +302,11 @@ export function topUpPool(moduleId: string, maxCalls = 4, only?: string[]): Prom
       // run two at a time to keep it quick without bursting the rate limit
       for (let i = 0; i < targets.length; i += 2) {
         const res = await Promise.allSettled(targets.slice(i, i + 2).map((t) => generateFor(moduleId, t.ilo, t.chunk, t.level)));
-        for (const r of res) {
-          if (r.status === 'fulfilled') made += r.value.length;
+        for (const [k, r] of res.entries()) {
+          const t = targets[i + k], key = cacheKey(t.chunk, t.ilo.id, t.level);
+          if (r.status === 'fulfilled') { made += r.value.length; await clearGaps('review', [key]); }
           else if (r.reason instanceof AiUnavailableError) return made;
+          else if (r.reason instanceof RefusedError) await noteGap('review', key, `No review questions on ${t.ilo.id} from "${t.chunk.fileName}"`);
           else console.warn(r.reason);
         }
       }

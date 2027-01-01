@@ -4,7 +4,7 @@
  * MCP servers and project files are all switched off, so it behaves like the plain API call.
  * (Starting the process is in write-ahead.mjs; this part has no Node imports so the tests type-check it.)
  */
-import { MODELS } from '../src/ai/pricing';
+import { MODELS, SPARE } from '../src/ai/pricing';
 import { AiUnavailableError, REFUSAL, RefusedError, StuckError, type JsonCall } from '../src/ai/client';
 
 export { StuckError };
@@ -16,10 +16,29 @@ export class StopRun extends AiUnavailableError {
   }
 }
 
-export function claudeArgs(call: JsonCall): string[] {
+/** One request to Claude Code; `model` overrides the tier's. */
+export type Send = (call: JsonCall, model?: string) => Promise<unknown>;
+
+/**
+ * The safety filters are hit and miss on ordinary biology, and differ between models: a declined request goes to the next one.
+ * (The app's own API calls get this from the API.) Only when every model declines is the request given up.
+ */
+export const askAround = (send: Send) => async (call: JsonCall): Promise<unknown> => {
+  const strong: JsonCall = { ...call, tier: 'MARK' };
+  const tries: [JsonCall, string?][] = call.tier === 'BULK' ? [[call], [call], [strong], [strong, SPARE]] : [[call], [call, SPARE]];
+  for (const [i, [c, model]] of tries.entries()) {
+    try {
+      return await send(c, model);
+    } catch (e) {
+      if (!(e instanceof RefusedError) || i === tries.length - 1) throw e;
+    }
+  }
+};
+
+export function claudeArgs(call: JsonCall, model: string = MODELS[call.tier]): string[] {
   return [
     '-p',
-    '--model', MODELS[call.tier],
+    '--model', model,
     '--effort', call.effort ?? 'medium',
     '--system-prompt', call.system,
     '--json-schema', JSON.stringify(call.schema),
@@ -65,6 +84,8 @@ export function parseResult(stdout: string): unknown {
   }
   if (r.is_error) {
     const msg = r.result || r.subtype || 'unknown error';
+    // it kept missing the reply format: another model may manage, and one bad reply mustn't end the run
+    if (r.subtype === 'error_max_structured_output_retries') throw new RefusedError('Claude Code: no reply in the right format');
     if (REFUSAL.test(msg)) throw new RefusedError(`Claude Code: ${msg.split('\n')[0]}`);
     if (/limit|log ?in|sign ?in|auth|credit|subscription|overloaded/i.test(msg)) throw new StopRun(`Claude Code: ${msg}`);
     throw new Error(`Claude Code: ${msg}`);
@@ -73,6 +94,6 @@ export function parseResult(stdout: string): unknown {
   try {
     return JSON.parse(r.result ?? '');
   } catch {
-    throw new Error('Claude Code returned malformed output.');
+    throw new RefusedError('Claude Code returned malformed output.'); // as above: ask another model
   }
 }

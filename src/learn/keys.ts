@@ -6,7 +6,8 @@
  *  - Checked questions store a fingerprint of what was checked, so any later rewrite is checked again.
  */
 import { byModule, db, notifyChange, sha256 } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON } from '../ai/client';
+import { eachHalf, waiting } from './gaps';
 import { rightOf } from '../engine/daily';
 import { dataText } from '../engine/itemText';
 import type { Item } from '../types';
@@ -47,11 +48,11 @@ const shown = (i: Item, n: number, option: (o: string, k: number) => string) =>
 /** Each question's answer from someone who hasn't seen the key; undefined when the reply missed it. */
 async function blind(items: Item[], extract: (i: Item) => string | undefined, tier: 'BULK' | 'MARK'): Promise<(string | undefined)[]> {
   if (!items.length) return [];
-  const out = await orSkip(callJSON<{ questions: { n: number; right: number[] }[] }>({
+  const out = await callJSON<{ questions: { n: number; right: number[] }[] }>({
     purpose: 'answer key check', tier, system: BLIND_SYSTEM, schema: BLIND_SCHEMA, maxTokens: 32_000, expectedOutputTokens: 2500, effort: 'medium',
     user: items.map((i, k) => `${shown(i, k + 1, (o) => o)}\nLECTURE EXTRACT: ${extract(i) ?? '(none)'}`).join('\n\n'),
-  }), null);
-  const got = new Map((out?.questions ?? []).map((q) => [q.n, String(q.right.map((r) => r - 1).sort())]));
+  });
+  const got = new Map((out.questions ?? []).map((q) => [q.n, String(q.right.map((r) => r - 1).sort())]));
   return items.map((_, k) => got.get(k + 1) || undefined);
 }
 
@@ -59,13 +60,22 @@ export interface KeyCheck { checked: number; reasons: number; retired: Item[]; a
 
 /** One batch, questions you've answered first. Null when there's nothing left to check. */
 export async function checkKeys(moduleId: string, attempted = new Set<string>()): Promise<KeyCheck | null> {
-  const all = (await byModule('items', moduleId)).filter((i) => !attempted.has(i.id) && (i.type === 'mcq' || i.type === 'multi') && !i.paper && (i.status === 'active' || i.status === 'exam'));
+  const wait = await waiting('key');
+  const all = (await byModule('items', moduleId)).filter((i) => !wait.has(i.id) && !attempted.has(i.id) && (i.type === 'mcq' || i.type === 'multi') && !i.paper && (i.status === 'active' || i.status === 'exam'));
   const prints = await Promise.all(all.map(keyPrint));
   const priority = (i: Item) => missingReasons(i) ? (i.status === 'exam' ? 2 : 1) : 0;
   const todo = all.filter((i, k) => missingReasons(i) || i.keyChecked !== prints[k])
     .sort((a, b) => priority(b) - priority(a) || Number(b.seenCount > 0) - Number(a.seenCount > 0)).slice(0, KEY_BATCH);
   if (!todo.length) return null;
-  const d = await db(), done: KeyCheck = { checked: 0, reasons: 0, retired: [], attempted: todo.map((i) => i.id) };
+  const done: KeyCheck = { checked: 0, reasons: 0, retired: [], attempted: todo.map((i) => i.id) };
+  await eachHalf('key', 'Answer not checked', todo, (batch) => keyBatch(moduleId, batch, done));
+  if (done.checked) notifyChange();
+  return done;
+}
+
+/** Adds what it did to `done`. Returns how many were checked. */
+async function keyBatch(moduleId: string, todo: Item[], done: KeyCheck): Promise<number> {
+  const d = await db(), before = done.checked;
   const key = (i: Item) => String([...rightOf(i)].sort());
   const first = await blind(todo, (i) => i.source.quote, 'BULK');
   const doubted = todo.filter((i, k) => first[k] && first[k] !== key(i));
@@ -78,10 +88,10 @@ export async function checkKeys(moduleId: string, attempted = new Set<string>())
     if (doubted.includes(i) && again !== key(i) && again === first[k]) wrong.add(i); else keep.push(i);
   }
   const reference = (i: Item) => (i.source.quote?.trim() || text.get(i.source.chunkId)?.trim() || '').slice(0, 2000) || '(none)';
-  const why = keep.length ? await orSkip(callJSON<{ questions: { n: number; options: NewOption[] }[] }>({
+  const why = keep.length ? await callJSON<{ questions: { n: number; options: NewOption[] }[] }>({
     purpose: 'answer reasons check', tier: 'MARK', system: WHY_SYSTEM, schema: WHY_SCHEMA, maxTokens: 32_000, expectedOutputTokens: 2000, effort: 'medium',
     user: keep.map((i, n) => `${shown(i, n + 1, (o, k) => `[${rightOf(i).includes(k) ? 'RIGHT' : 'WRONG'}] ${o}\n   REASON: ${i.distractorWhy?.[k] || '(none)'}`)}\nLECTURE EXTRACT: ${reference(i)}`).join('\n\n'),
-  }), null) : null;
+  }) : null;
   const given = new Map((why?.questions ?? []).map((q) => [q.n, q.options]));
   for (const i of wrong) {
     await d.put('items', { ...i, status: 'retired', flagReason: KEY_REASON, editedAt: Date.now() });
@@ -97,6 +107,5 @@ export async function checkKeys(moduleId: string, attempted = new Set<string>())
     if (reasons) done.reasons++;
   }
   done.checked += wrong.size;
-  if (done.checked) notifyChange();
-  return done;
+  return done.checked - before;
 }

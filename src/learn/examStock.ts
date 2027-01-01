@@ -9,7 +9,8 @@
  *    question without seeing the key, and one it disagrees with, or finds too easy, debatable, a repeat or a giveaway, is dropped.
  */
 import { byModule, db, notifyChange, uid } from '../db';
-import { callJSON, orSkip, type JsonCall } from '../ai/client';
+import { callJSON, RefusedError, type JsonCall } from '../ai/client';
+import { clearGaps, noteGap, waiting } from './gaps';
 import { MODELS } from '../ai/pricing';
 import { GEN_SCHEMA, styleBlock, type GenDataOut } from '../ai/prompts';
 import { dataProblem, SPOKEN, toData } from '../engine/generate';
@@ -32,7 +33,7 @@ const EXAM_OPTIONS = 5;
 /** One day's paper. With fewer unused than this, used-up lectures are tried again. */
 const PAPER = 20;
 /** Synced: a lecture little new could be written on, and how many learned steps it had then. */
-const DRY_PREFIX = 'writer:dry:';
+export const DRY_PREFIX = 'writer:dry:';
 
 export interface ExamOut { prompt: string; options: string[]; right: number[]; why: string[]; data?: GenDataOut; step: number; passage_id: string; source_quote: string; explanation: string; transfer: boolean }
 
@@ -139,12 +140,12 @@ async function writeBatch(L: Lecture, steps: Step[], had: Item[]): Promise<Item[
     return !why;
   });
   if (!ok.length) return [];
-  const check = await orSkip(callJSON<{ questions: { n: number; right: number[]; clear: boolean; giveaway: boolean; easy: boolean; repeat: boolean }[] }>({
+  const check = await callJSON<{ questions: { n: number; right: number[]; clear: boolean; giveaway: boolean; easy: boolean; repeat: boolean }[] }>({
     ...ask, purpose: 'exam check', system: EXAM_CHECK_SYSTEM, schema: CHECK_SCHEMA, user: `${written}\n\nQUESTIONS TO CHECK\n${ok.map((q, i) => letters(q, i + 1)).join('\n\n')}`,
-  }), null);
+  });
   const now = Date.now(), made: Item[] = [];
   for (const [k, q] of ok.entries()) {
-    const v = check?.questions?.find((x) => x.n === k + 1), right = [...q.right].sort();
+    const v = check.questions?.find((x) => x.n === k + 1), right = [...q.right].sort();
     if (!v || !v.clear || v.giveaway || v.easy || v.repeat || String([...v.right].sort()) !== String(right)) { console.warn(`exam question dropped: ${!v ? 'not checked' : v.giveaway ? 'gives itself away' : v.easy ? 'too easy' : v.repeat ? 'repeats another' : v.clear ? 'answer key disagreed' : 'debatable'}`); continue; }
     const c = passage.get(q.passage_id)!, { s, k: point } = steps[q.step], data = toData(q.data);
     const it: Item = {
@@ -169,11 +170,14 @@ export async function writeExamStock(moduleId: string): Promise<number> {
   const unused = () => had.filter((i) => !used.has(i.id) && steps.has(i.lectureId!) && opened.has(homeOf(i)!)).length;
   const d = await db();
   if (unused() >= PAPER) for (const l of lectures) if (steps.has(l.id) && ((await d.get('kv', DRY_PREFIX + l.id)) as { steps: number } | undefined)?.steps === steps.get(l.id)!.length) dry.add(l.id);
+  for (const id of await waiting('exam')) dry.add(id);
   const share = (l: Lecture) => had.filter((i) => i.lectureId === l.id).length / steps.get(l.id)!.length;
   for (let b = 0; b < BATCHES && unused() < EXAM_STOCK; b++) {
     const L = lectures.filter((l) => steps.has(l.id) && !dry.has(l.id)).sort((x, y) => share(x) - share(y) || x.number - y.number)[0];
     if (!L) break;
-    const made = await writeBatch(L, steps.get(L.id)!, had.filter((i) => i.lectureId === L.id));
+    const made = await writeBatch(L, steps.get(L.id)!, had.filter((i) => i.lectureId === L.id)).catch((e) => { if (!(e instanceof RefusedError)) throw e; return null; });
+    if (!made) { dry.add(L.id); await noteGap('exam', L.id, `No new MCQ practice questions for ${L.id}`); continue; } // declined, not finished: only this run leaves it out
+    await clearGaps('exam', [L.id]);
     had.push(...made);
     if (made.length < 2) { // little new is left in it: not again until more of it is learned
       dry.add(L.id);

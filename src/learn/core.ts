@@ -6,7 +6,7 @@
  * It asks again only when the module's ILOs or lessons change; every run flags new questions on core concepts.
  */
 import { byModule, db, kvGet, kvSet, notifyChange } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON } from '../ai/client';
 import { styleGuide } from '../papers/store';
 
 const KEY = 'core:';
@@ -34,7 +34,7 @@ export async function markCore(moduleId: string): Promise<number | null> {
   let rec = await kvGet<{ sig: string; ids: string[] } | undefined>(KEY + moduleId, undefined);
   if (rec?.sig !== sig) {
     const style = await styleGuide(moduleId);
-    const out = await orSkip(callJSON<{ core: string[] }>({
+    const out = await callJSON<{ core: string[] }>({
       purpose: 'core concepts',
       tier: 'MARK', // on the writer's subscription: Haiku's whole-module picks were too narrow
       system: CORE_SYSTEM,
@@ -46,7 +46,7 @@ export async function markCore(moduleId: string): Promise<number | null> {
       maxTokens: 4000,
       expectedOutputTokens: 200,
       effort: 'medium',
-    }), { core: [] });
+    });
     const known = new Set(ilos.map((i) => i.id));
     rec = { sig, ids: (out.core ?? []).filter((id) => known.has(id)) };
     await kvSet(KEY + moduleId, { ...rec, upd: Date.now() }); // synced (newest wins): the computer starts each run from the synced copy

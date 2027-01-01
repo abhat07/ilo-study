@@ -66,7 +66,7 @@ describe('the Mac picking up a note', () => {
     code: async (_, prompt) => { did.push(/"text":"(\w+)/.exec(prompt)![1]); return { reply: 'Reply' }; },
     changes: async () => EDIT,
     check: async () => { did.push('check'); },
-    commit: async (_, m) => { did.push('commit'); expect(m).toMatch(/\n\nCo-Authored-By: Claude Sonnet 5\.5 <noreply@anthropic\.com>$/); },
+    commit: async (_, m) => { did.push('commit'); expect(m).toMatch(/\n\nCo-Authored-By: Claude Sonnet 5\.6 <noreply@anthropic\.com>$/); },
     discard: async () => { did.push('discard'); },
     ...o,
   });

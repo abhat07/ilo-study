@@ -5,7 +5,8 @@
  * lesson join one of the lesson's subtopics (joinSubtopics). A question in no group is its own point, as are past-paper ones.
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON, RefusedError } from '../ai/client';
+import { clearGaps, noteGap, waiting } from './gaps';
 import { capToExam, gradeFor, isDue, newCard, replayCard, review, standing } from '../engine/scheduler';
 import { daysToExam, midnight } from '../plan/deadline';
 import { examDate, fastPass } from '../plan/store';
@@ -215,13 +216,14 @@ const eligible = (i: Item) => i.status === 'active' && !i.paper && !i.evidence &
 /** Group the next ILO with ungrouped questions. Returns how many questions are now in a group (null: nothing left). */
 export async function groupPoints(moduleId: string): Promise<number | null> {
   const items = (await byModule('items', moduleId)).filter(eligible);
-  const next = items.find((i) => !i.pointChecked);
+  const wait = await waiting('group');
+  const next = items.find((i) => !i.pointChecked && !wait.has(i.iloIds[0] ?? ''));
   if (!next) return null;
   const ilo = next.iloIds[0] ?? '';
   const qs = items.filter((i) => (i.iloIds[0] ?? '') === ilo);
   const key = new Map<Item, string>();
   if (qs.length > 1) {
-    const out = await orSkip(callJSON<{ groups: number[][] }>({
+    const out = await callJSON<{ groups: number[][] }>({
       purpose: 'point groups',
       tier: 'BULK',
       system: POINTS_SYSTEM,
@@ -230,7 +232,9 @@ export async function groupPoints(moduleId: string): Promise<number | null> {
       maxTokens: 16_000,
       expectedOutputTokens: 400,
       effort: 'low',
-    }), { groups: [] });
+    }).catch((e) => { if (!(e instanceof RefusedError)) throw e; return null; });
+    if (!out) { await noteGap('group', ilo, `Questions on ${ilo} not grouped by point`); return 0; }
+    await clearGaps('group', [ilo]);
     for (const g of out.groups ?? []) {
       const members = [...new Set(g)].map((n) => qs[n - 1]).filter((m) => m && !key.has(m));
       // at most MAX_GROUP to a schedule: if the grouping was too broad, the cost is a few extra reviews, not a forgotten idea

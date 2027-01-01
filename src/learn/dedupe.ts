@@ -6,7 +6,8 @@
  * Past-paper questions, evidence cards and module-link questions are never touched.
  */
 import { byModule, db, notifyChange } from '../db';
-import { callJSON, orSkip } from '../ai/client';
+import { callJSON, RefusedError } from '../ai/client';
+import { clearGaps, noteGap, waiting } from './gaps';
 import { replayCard } from '../engine/scheduler';
 import { historyOf } from '../sync/reset';
 import type { Attempt, Item } from '../types';
@@ -40,14 +41,15 @@ export async function foldRepeats(moduleId: string): Promise<number | null> {
   const lectures = new Map((await byModule('lectures', moduleId)).map((l) => [l.id, l]));
   const hidden = (i: Item) => !!i.sectionId && i.seenCount === 0 && lectures.get(i.lectureId ?? '')?.iloIds.includes(i.iloIds[0]) === false;
   const items = (await byModule('items', moduleId)).filter((i) => eligible(i) && !hidden(i));
-  const next = items.find((i) => !i.dupChecked);
+  const wait = await waiting('repeat');
+  const next = items.find((i) => !i.dupChecked && !wait.has(i.iloIds[0] ?? ''));
   if (!next) return null;
   const ilo = next.iloIds[0] ?? '';
   const qs = items.filter((i) => (i.iloIds[0] ?? '') === ilo);
   let gone = 0;
   const save: Item[] = [];
   if (qs.length > 1) {
-    const out = await orSkip(callJSON<{ groups: number[][] }>({
+    const out = await callJSON<{ groups: number[][] }>({
       purpose: 'repeat check',
       tier: 'BULK',
       system: DEDUPE_SYSTEM,
@@ -56,7 +58,9 @@ export async function foldRepeats(moduleId: string): Promise<number | null> {
       maxTokens: 16_000,
       expectedOutputTokens: 300,
       effort: 'low',
-    }), { groups: [] });
+    }).catch((e) => { if (!(e instanceof RefusedError)) throw e; return null; });
+    if (!out) { await noteGap('repeat', ilo, `Questions on ${ilo} not checked for repeats`); return 0; }
+    await clearGaps('repeat', [ilo]);
     const byItem = new Map<string, Attempt[]>();
     for (const a of await byModule('attempts', moduleId)) if (!a.elaboration) byItem.set(a.itemId, [...(byItem.get(a.itemId) ?? []), a]);
     const used = new Set<Item>();

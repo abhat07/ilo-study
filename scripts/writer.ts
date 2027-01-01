@@ -5,7 +5,7 @@
  */
 import { REVIEWS_IN_ANKI } from '../src/anki';
 import { byModule, db, kvSet } from '../src/db';
-import { AiUnavailableError, RefusedError, StuckError, setBackend, type JsonCall } from '../src/ai/client';
+import { AiUnavailableError, RefusedError, StuckError, setBackend } from '../src/ai/client';
 import { syncOnce } from '../src/sync/sync';
 import type { Remote } from '../src/sync/remote';
 import { buildLectures } from '../src/learn/lectures';
@@ -23,7 +23,9 @@ import { writeEvidence } from '../src/learn/evidence';
 import { writeLinks } from '../src/learn/crosslinks';
 import { dropDrawings, rewordDrawingQuestions } from '../src/learn/diagrams';
 import { foldRepeats } from '../src/learn/dedupe';
-import { foldNext, pickNext } from '../src/learn/fold';
+import { foldNext, pickNext, simplerLine } from '../src/learn/fold';
+import { clearGaps, due, listGaps, noteGap, tidyGaps, waiting, type GapJob } from '../src/learn/gaps';
+import { askAround, type Send } from './claudeCode';
 import { scenesLeft, scenesNext } from '../src/scenes/write';
 import { hideRepeats } from '../src/learn/repeats';
 import { groupPoints, joinSubtopics } from '../src/learn/points';
@@ -63,7 +65,7 @@ const MAX_STUCK = 3;
 
 export interface RunOptions {
   remote: Remote;
-  backend: (call: JsonCall) => Promise<unknown>;
+  backend: Send;
   device: string;
   /** only these modules (id or name, any case); all when empty */
   modules?: string[];
@@ -77,16 +79,10 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   const did: string[] = [];
   const log = (m: string) => { print(m); if (!m.endsWith('…')) did.push(m); };
   let stuck = 0;
-  // the safety filter is hit and miss on ordinary biology: a refused lesson section gets one more try,
-  // then the same request goes to Sonnet
   const gaveUp = () => new Error(`${stuck} requests got no reply in time.`);
   setBackend((call) => {
     if (stuck >= MAX_STUCK) return Promise.reject(gaveUp()); // whichever job is running, even one that carries on after an error
-    const ifRefused = (next: JsonCall) => (e: unknown) => {
-      if (!(e instanceof RefusedError) || call.purpose !== 'lesson section') throw e;
-      return backend(next);
-    };
-    return backend(call).catch(ifRefused(call)).catch(ifRefused({ ...call, tier: 'MARK' })).catch((e) => {
+    return askAround(backend)(call).catch((e) => {
       if (e instanceof StuckError) {
         print(`No reply in time: ${call.purpose}.`);
         if (++stuck >= MAX_STUCK) throw gaveUp();
@@ -94,18 +90,27 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       throw e;
     });
   });
-  /** A step the model declines (a safety filter on legitimate biology) or never answers is skipped; the rest of the run carries on. */
-  const unlessDeclined = async <T>(what: string, f: () => Promise<T>, skipped: T): Promise<T> => {
+  /**
+   * A step every model declines (a safety filter on legitimate biology) or never answers is skipped; the rest of the run carries on.
+   * A declined one is listed until it is done: under `gap`'s job and lecture, else under its own name (every run asks for those again).
+   */
+  const unlessDeclined = async <T>(what: string, f: () => Promise<T>, skipped: T, gap?: { job: GapJob; id: () => string; what: string }): Promise<T> => {
     try {
-      return await f();
+      const r = await f();
+      if (!gap) await clearGaps('step', [what]);
+      else if (r) await clearGaps(gap.job, [gap.id()]);
+      return r;
     } catch (e) {
       if (!(e instanceof RefusedError || e instanceof StuckError)) throw e;
+      if (e instanceof RefusedError) await (gap ? noteGap(gap.job, gap.id(), `${gap.what} for ${gap.id()}`) : noteGap('step', what, `Not done: ${what}`));
       log(`Skipped ${what}: ${e instanceof StuckError ? 'no reply in time' : 'the model declined it'}.`);
       return skipped;
     }
   };
   log('Fetching your synced data…');
   await syncOnce(remote, device);
+  await tidyGaps();
+  const gapsBefore = await listGaps();
   await repairOptions(); // before the checks below, which would retire them
   const d = await db();
   const want = modules.map((m) => m.toLowerCase());
@@ -123,9 +128,10 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   let simpleLeft = SIMPLE_PER_RUN;
   try {
     // first, so a run cut short has still readied the next lessons: steps on one idea become one step, the next lecture you'll study first
-    const merging = new Set(mods), tried = new Set<string>();
+    const merging = new Set(mods), tried = await waiting('merge');
+    const last = (s: Set<string>) => () => [...s].at(-1)!; // the lecture a job was on
     for (let i = 0; i < FOLDS_PER_RUN; i++) for (const mod of merging) {
-      const f = await unlessDeclined<Awaited<ReturnType<typeof foldNext>> | 'skipped'>(`merging repeated steps for ${mod.name}`, () => foldNext(mod.id, tried), 'skipped').catch((e) => {
+      const f = await unlessDeclined<Awaited<ReturnType<typeof foldNext>> | 'skipped'>(`merging repeated steps for ${mod.name}`, () => foldNext(mod.id, tried), 'skipped', { job: 'merge', id: last(tried), what: 'Repeated steps not merged' }).catch((e) => {
         if (e instanceof AiUnavailableError) throw e; // the usage limit
         log(`${mod.name}: repeated steps not merged: ${(e as Error).message}`); // the other jobs still run
         return 'skipped' as const;
@@ -135,10 +141,16 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       log(`${mod.name} · Lecture ${f.lecture.number}: ${f.merges ? `${f.steps + f.merges} steps on the same ideas merged into ${f.merges}` : 'no steps to merge'}`);
       await syncOnce(remote, device);
     }
+    // merged steps whose "Simpler" lines failed last time
+    for (const id of await due('simple')) {
+      const s = await d.get('sections', id);
+      if (!s || !needsSimple(s, await simpleFor(s))) await clearGaps('simple', [id]);
+      else if (await simplerLine(s)) log(`"Simpler" lines written for "${s.title}"`);
+    }
     // the lesson then asks fewer questions: choose the most examinable ones
-    const picked = new Set<string>();
+    const picked = await waiting('pick');
     for (const mod of mods) for (let more = true; more;) {
-      const l = await unlessDeclined<Lecture | null | 'skipped'>(`choosing questions for ${mod.name}`, () => pickNext(mod.id, picked), 'skipped').catch((e) => {
+      const l = await unlessDeclined<Lecture | null | 'skipped'>(`choosing questions for ${mod.name}`, () => pickNext(mod.id, picked), 'skipped', { job: 'pick', id: last(picked), what: 'Most examinable questions not chosen' }).catch((e) => {
         if (e instanceof AiUnavailableError) throw e; // the usage limit
         log(`${mod.name}: questions not chosen: ${(e as Error).message}`);
         return 'skipped' as const;
@@ -147,9 +159,9 @@ export async function run({ remote, backend, device, modules = [], log: print = 
       more = !!l;
     }
     // then a 3D scene for each step that suits one, in its final wording
-    const drawing = new Set(mods), seen = new Set<string>();
+    const drawing = new Set(mods), seen = await waiting('scenes');
     for (let i = 0; i < SCENES_PER_RUN; i++) for (const mod of drawing) {
-      const s = await unlessDeclined<Awaited<ReturnType<typeof scenesNext>> | 'skipped'>(`3D scenes for ${mod.name}`, () => scenesNext(mod.id, seen), 'skipped').catch((e) => {
+      const s = await unlessDeclined<Awaited<ReturnType<typeof scenesNext>> | 'skipped'>(`3D scenes for ${mod.name}`, () => scenesNext(mod.id, seen), 'skipped', { job: 'scenes', id: last(seen), what: 'No 3D scenes' }).catch((e) => {
         if (e instanceof AiUnavailableError) throw e; // the usage limit
         log(`${mod.name}: 3D scenes not made: ${(e as Error).message}`);
         return 'skipped' as const;
@@ -176,8 +188,11 @@ export async function run({ remote, backend, device, modules = [], log: print = 
           const todo = (await sectionsToWrite(L)).length;
           if (!todo) continue;
           log(`${mod.name} · Lecture ${L.number}: writing ${todo} lesson section${todo === 1 ? '' : 's'}…`);
-          const error = await writeLecture(L, (id, why) => log(`${mod.name} · Lecture ${L.number}: ${id} not written: ${why}`));
-          const written = todo - (await sectionsToWrite(L)).length;
+          const failed: string[] = [];
+          const error = await writeLecture(L, (id, why) => { failed.push(id); log(`${mod.name} · Lecture ${L.number}: ${id} not written: ${why}`); });
+          const still = await sectionsToWrite(L), written = todo - still.length;
+          await clearGaps('lesson', L.iloIds.filter((id) => !still.includes(id)));
+          if (!error) for (const id of failed) await noteGap('lesson', id, `Lesson section not written for ${id}`);
           report.sections += written;
           if (written) report.lectures++;
           if (error) throw new Error(error);
@@ -185,11 +200,12 @@ export async function run({ remote, backend, device, modules = [], log: print = 
         }
       }
       // from every module, so that one module's new essays can't keep a missed one elsewhere waiting
-      for (const { lecture, n } of essayBatch(await essaysToWrite(mods.map((m) => m.id)), essaysLeft)) {
+      const wait = await waiting('essay');
+      for (const { lecture, n } of essayBatch((await essaysToWrite(mods.map((m) => m.id))).filter((x) => !wait.has(x.lecture.id)), essaysLeft)) {
         const name = mods.find((m) => m.id === lecture.moduleId)!.name;
         essaysLeft--;
         log(`${name} · Lecture ${lecture.number}: writing lecture essay…`);
-        const wrote = await unlessDeclined(`lecture essay for ${name} · Lecture ${lecture.number}`, () => writeEssay(lecture, n), false);
+        const wrote = await unlessDeclined(`lecture essay for ${name} · Lecture ${lecture.number}`, () => writeEssay(lecture, n), false, { job: 'essay', id: () => lecture.id, what: 'No lecture essay' });
         if (wrote) { report.essays!++; log(`${name} · Lecture ${lecture.number}: lecture essay written`); }
         else log(`${name} · Lecture ${lecture.number}: lecture essay not written`);
         await syncOnce(remote, device);
@@ -399,6 +415,9 @@ export async function run({ remote, backend, device, modules = [], log: print = 
   } catch (e) {
     report.error = (e as Error).message;
   }
+  const fresh = Object.entries(await listGaps()).filter(([k]) => !gapsBefore[k]).map(([, g]) => g.what);
+  report.newGaps = fresh.length;
+  for (const g of fresh) log(`Declined by every model, will be tried again: ${g}`);
   const wrote = describeRun(report);
   await addRun({ at: Date.now(), lines: [...(wrote === 'nothing new' ? [] : [`Wrote ${wrote}`]), ...did], ...(report.error ? { error: report.error } : {}) });
   // the last run that wrote something
