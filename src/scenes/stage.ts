@@ -3,9 +3,17 @@ import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CATALOGUE } from './catalogue';
+import { blood } from './blood';
+import { capture } from './capture';
+import { cas9 } from './cas9';
+import { crop } from './crop';
+import { develop } from './develop';
+import { membrane } from './membrane';
+import { ribosome } from './ribosome';
 import { cell } from './cell';
 import { chart } from './chart';
 import { alleles, chromatin } from './chromatin';
+import { construct } from './construct';
 import { dna } from './dna';
 import { delivery } from './delivery';
 import { embryo } from './embryo';
@@ -17,13 +25,15 @@ import { mrna } from './mrna';
 import { pcr } from './pcr';
 import { plasmid } from './plasmid';
 import { population } from './population';
+import { splice } from './splice';
+import { tissue } from './tissue';
 import { tree } from './tree';
 import { type Family, tint, V } from './kit';
 import { polymerase } from './polymerase';
 import { photolyase } from './photolyase';
 import { type Scene, stateAt } from './spec';
 
-const FAMILIES: Record<Scene['f'], (names: Record<string, string>) => Family | Promise<Family>> = { dna, polymerase, photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family, mrna, population, tree, genome, embryo, delivery };
+const FAMILIES: Record<Scene['f'], (names: Record<string, string>) => Family | Promise<Family>> = { dna, polymerase, photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family, mrna, population, tree, genome, embryo, delivery, tissue, construct, splice, blood, capture, cas9, crop, develop, membrane, ribosome };
 
 let shared: { R: T.WebGLRenderer; env: T.Texture } | null = null;
 /** One WebGL context for the whole app: a lesson has 70 steps and browsers allow about 16. Throws if there is no WebGL. */

@@ -11,7 +11,7 @@ import { sectionsOf } from '../learn/lectures';
 import type { Item, LearnSection, Lecture } from '../types';
 import { CATALOGUE, type FamilyId } from './catalogue';
 import { clauses, type Scene, sceneProblem, type Value } from './spec';
-import { readyScenes, saveScenes, scenesFor } from './store';
+import { readyScenes, saveScenes, settledFor } from './store';
 
 const str = { type: 'string' }, int = { type: 'integer' }, strs = { type: 'array', items: str };
 const pairs = { type: 'array', items: obj({ key: str, value: str }) };
@@ -120,7 +120,7 @@ export async function chooseScenes(lecture: string, steps: StepIn[]) {
 async function unseen(lecture: Lecture, secs: LearnSection[], items: Map<string, Item>) {
   const ready = await readyScenes(lecture.id), todo: (StepIn & { s: LearnSection })[] = [];
   for (const s of secs) {
-    const have = await scenesFor(s);
+    const have = await settledFor(s);
     s.points.forEach((p, k) => { if (!p.repeatOf && !started(s, k, items) && !(p.text in ready) && !(p.text in have)) todo.push({ s, section: s.title, text: p.text }); });
   }
   return todo;

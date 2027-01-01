@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setBackend } from '../src/ai/client';
 import { __resetDbForTests, db, kvGet } from '../src/db';
-import { chooseScenes, scenesNext, toScene } from '../src/scenes/write';
+import { chooseScenes, scenesLeft, scenesNext, toScene } from '../src/scenes/write';
 import { sceneFor, sceneKey } from '../src/scenes/store';
 import { mergeSnapshots } from '../src/sync/merge';
 import type { LearnSection } from '../src/types';
@@ -65,6 +65,21 @@ describe('choosing scenes on the Mac', () => {
     expect(await sceneFor(s, 'Merged step text.')).toMatchObject({ f: 'dna' });
     expect(await sceneFor(s, 'Reworded step text.')).toBeNull();
     expect(await kvGet(sceneKey('L6|O'), undefined)).toMatchObject({ steps: { 'Merged, further on two.': null } });
+  });
+
+  it('looks again at steps nothing suited once there are new families, and keeps good scenes', async () => {
+    const d = await db(), good = toScene(draft(1), 'Has a scene.');
+    await d.put('lectures', { id: 'L1', moduleId: 'M', number: 1, title: 'T', iloIds: ['O'] } as any);
+    await d.put('sections', sec('L1', ['Has a scene.', 'Had none.', 'Had none either.'], { repeats: { at: 1, sig: 's', folded: true } }));
+    await d.put('kv', { upd: 1, steps: { 'Has a scene.': good, 'Had none.': null, 'Had none either.': null } }, sceneKey('L1|O'));
+    expect(await scenesLeft('M')).toBe(2);
+    reply([[draft(1)]]); // the reply forgets the second step
+    expect(await scenesNext('M')).toMatchObject({ steps: 2, scenes: 1 });
+    expect(await kvGet(sceneKey('L1|O'), undefined)).toMatchObject({ steps: { 'Has a scene.': good, 'Had none.': { f: 'dna' } } });
+    expect(await scenesLeft('M')).toBe(1); // so it is still waiting, not settled by its old answer
+    reply([[none(1)]]);
+    await scenesNext('M');
+    expect(await scenesLeft('M')).toBe(0);
   });
 
   it('survives a sync, newest first', () => {

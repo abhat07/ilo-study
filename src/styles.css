@@ -1229,7 +1229,7 @@ button, a { touch-action: manipulation; }
 .scene-lines line { stroke:currentColor; stroke-width:1; opacity:.8; }
 .scene-lines circle { fill:currentColor; }
 .scene-lines .bad { stroke:#b4532a; fill:#b4532a; }
-.scene-tag { position:absolute; left:0; top:0; font:600 12px/18px system-ui, -apple-system, sans-serif; white-space:nowrap; pointer-events:none; transition:opacity .2s; }
+.scene-tag { text-shadow:0 0 2px var(--card), 0 0 4px var(--card), 0 0 6px var(--card); position:absolute; left:0; top:0; font:600 12px/18px system-ui, -apple-system, sans-serif; white-space:nowrap; pointer-events:none; transition:opacity .2s; }
 .scene-tag.bad { color:#b4532a; }
 [data-scheme='dark'] .scene-tag.bad { color:#e58a5e; }
 [data-scheme='dark'] .scene-lines .bad { stroke:#e58a5e; fill:#e58a5e; }

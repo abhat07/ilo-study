@@ -6,7 +6,9 @@ export interface Key {
   what: string;
 }
 export interface FamilyInfo { use: string; keys: Record<string, Key>; labels: Record<string, string> }
-export type FamilyId = 'dna' | 'polymerase' | 'photolyase' | 'gene' | 'chart' | 'cell' | 'chromatin' | 'alleles' | 'plasmid' | 'pcr' | 'lab' | 'family' | 'mrna' | 'population' | 'tree' | 'genome' | 'embryo' | 'delivery';
+export type FamilyId = 'dna' | 'polymerase' | 'photolyase' | 'gene' | 'chart' | 'cell' | 'chromatin' | 'alleles' | 'plasmid' | 'pcr' | 'lab' | 'family' | 'mrna' | 'population' | 'tree' | 'genome' | 'embryo' | 'delivery' | 'tissue' | 'construct' | 'splice' | 'cas9' | 'ribosome' | 'capture' | 'develop' | 'crop' | 'blood' | 'membrane';
+/** Raise this when a family or state is added: steps that nothing suited before are then looked at again. */
+export const CATALOGUE_V = 2;
 
 const PLACE = ['off', 'middle', 'left', 'right', 'left end', 'right end', 'above'];
 const slot = (i: number): Key => ({ is: PLACE, what: `protein ${i} (give its name in names.p${i}): where it sits on the DNA; "off" is away from it; "above" is waiting beside it` });
@@ -74,14 +76,14 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
   chart: {
     use: 'A simple graph. Numbers may only be shown in names, and only if they are in the step. Bar heights are relative (0 to 1).',
     keys: {
-      kind: { is: ['bars', 'bell', 'lines', 'curve', 'peak', 'trace'], what: 'bars (up to 4, for comparing amounts, costs, speeds or shares), a bell-shaped distribution, two straight lines, one curve that rises faster and faster, a peak along a chromosome above a threshold, or a sequencing trace of coloured peaks' },
-      a: { is: 1, what: 'bar 1 height; or line 1 at the left' }, b: { is: 1, what: 'bar 2 height; or line 1 at the right' }, c: { is: 1, what: 'bar 3 height; or line 2 at the left' }, d: { is: 1, what: 'bar 4 height; or line 2 at the right' },
+      kind: { is: ['bars', 'bell', 'lines', 'curve', 'peak', 'trace', 'amplification', 'melt', 'decay', 'rhythm', 'polysome'], what: 'bars (up to 4, for comparing amounts, costs, speeds or shares), a bell-shaped distribution, two straight lines, one curve that rises faster and faster, a peak along a chromosome above a threshold, a sequencing trace of coloured peaks, qPCR amplification curves crossing a threshold, a qPCR melt curve, amounts falling over time (decay), a daily rhythm, or a polysome profile (absorbance down a gradient)' },
+      a: { is: 1, what: 'bar 1 height; or line 1 at the left; amplification: how early sample 1 rises (more template is earlier: 0.9 early, 0.2 late); melt: height of the one sharp peak; decay: how fast sample 1 falls; rhythm: how strongly line 1 swings; polysome: how many ribosomes sit in polysomes' }, b: { is: 1, what: 'bar 2 height; or line 1 at the right; or the same for sample 2 (0: not shown); melt: height of an extra low-temperature peak' }, c: { is: 1, what: 'bar 3 height; or line 2 at the left; amplification: 1 adds a flat line, a control with no template' }, d: { is: 1, what: 'bar 4 height; or line 2 at the right' },
       grow: { is: 1, what: 'the graph has been drawn in' },
       reading: { is: ['clear', 'messy start', 'overlapping', 'small second peak'], what: 'trace: how good the read is. Use the one the step describes' },
       spread: { is: 1, what: 'how wide the bell is' }, shift: { is: 1, what: 'how far the bell has moved to the right' },
       steps: { is: 1, what: 'the bell is made of separate classes (1) or smooth (0)' }, twogenes: { is: 1, what: 'bell: exactly the five classes two additive genes give, in proportions 1:4:6:4:1; shift 0.8 then makes the allele frequency 0.9' }, tail: { is: 1, what: 'the far right of the bell is marked (above a threshold)' },
     },
-    labels: { a: 'first', b: 'second', c: 'third', d: 'fourth', x: 'across', y: 'up', top: 'most common', tail: 'above the threshold', line1: 'line 1', line2: 'line 2', peak: 'peak', threshold: 'threshold', mess: 'messy start' },
+    labels: { a: 'first', b: 'second', c: 'third', d: 'fourth', x: 'across', y: 'up', top: 'most common', tail: 'above the threshold', line1: 'line 1', line2: 'line 2', peak: 'peak', threshold: 'threshold', mess: 'messy start', ct: 'Ct', ct2: 'Ct', rising: 'exponential phase', plateau: 'plateau', flat: 'no-template control', extra: 'extra peak', half: 'half-life', free: 'free mRNA', subunits: 'ribosome subunits', mono: 'one ribosome', poly: 'polysomes' },
   },
   cell: {
     use: 'What happens to cells and tissue: a cell with its nucleus and chromosomes, sunlight damage, mutations building up, division, a tumour, or cells dying and tissue thinning.',
@@ -135,7 +137,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     labels: { ring: 'plasmid', ori: 'origin of replication', resist: 'resistance gene', site: 'cloning site', ends: 'cut ends', insert: 'insert', phosphate: 'phosphate', ligase: 'DNA ligase', cell: 'bacterium', chromosome: 'bacterial chromosome', copies: 'many copies' },
   },
   pcr: {
-    use: 'Copying DNA by PCR: strands separating, primers binding, extension from the primer 3′ ends, and doubling each cycle.',
+    use: 'Copying DNA by PCR, including how qPCR detects the product: strands separating, primers binding, extension from the primer 3′ ends, and doubling each cycle.',
     keys: {
       melt: { is: 1, what: 'the two strands are apart' },
       primers: { is: ['away', 'bound', 'inner', 'mispaired', 'each other', 'folded'], what: 'primers: not there, bound at both ends of the target, bound further in (nested PCR), bound with a wrong 3′ end, stuck to each other (primer dimer), or folded back on themselves (hairpin)' },
@@ -145,13 +147,15 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       cycles: { is: 5, what: 'show the pile of copies after this many cycles instead of one molecule (doubles each time; 0 shows the molecule)' },
       errors: { is: 1, what: 'some of the copies carry copying errors; needs cycles' },
       circle: { is: 1, what: 'inverse PCR: the digested DNA joined into a circle, with the primers facing outwards round it (hides the linear molecule)' },
+      dye: { is: 1, what: 'SYBR green glows on every stretch of double-stranded DNA on screen, including a primer dimer (qPCR)' },
+      probe: { is: ['none', 'bound', 'cut'], what: "a TaqMan-type probe on the template ahead of the forward primer, with a fluorophore and a quencher: bound and dark, or cut by the polymerase so the fluorophore glows. Use melt 1 and primers bound first; with extend 1 the polymerase waits at the probe until it is cut" },
     },
-    labels: { template: 'template', forward: 'forward primer', reverse: 'reverse primer', end: "3' end", new: 'new DNA', enzyme: 'DNA polymerase', copies: 'copies', dimer: 'primer dimer', hairpin: 'primer folded on itself', tail: "extra 5' sequence", error: 'copying error', circle: 'joined into a circle', known: 'known sequence', unknown: 'unknown flank' },
+    labels: { template: 'template', forward: 'forward primer', reverse: 'reverse primer', end: "3' end", new: 'new DNA', enzyme: 'DNA polymerase', copies: 'copies', dimer: 'primer dimer', hairpin: 'primer folded on itself', tail: "extra 5' sequence", error: 'copying error', circle: 'joined into a circle', known: 'known sequence', unknown: 'unknown flank', dye: 'SYBR green glowing', probe: 'probe', fluorophore: 'fluorophore', quencher: 'quencher' },
   },
   lab: {
-    use: 'Bench methods: a gel, a blot onto a membrane, an agar plate of colonies or plaques, or a tube.',
+    use: 'Bench methods: a gel, a blot onto a membrane, an agar plate of colonies or plaques, a tube, or a microarray slide.',
     keys: {
-      kind: { is: ['gel', 'plate', 'tube'], what: 'which piece of lab ware' },
+      kind: { is: ['gel', 'plate', 'tube', 'microarray'], what: 'which piece of lab ware' },
       run: { is: 1, what: 'gel: the DNA has run down the gel, small pieces furthest' },
       sizes: { is: ['ladder and samples', 'one band', 'many bands', 'no band', 'smear', 'two bands', 'two bands over a smear'], what: 'gel: what the lanes show (the left lane is always size markers). Two bands is total RNA: large is 28S, small is 18S' },
       transfer: { is: 1, what: 'gel or plate: a membrane has lifted a copy off' },
@@ -160,8 +164,9 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       spots: { is: ['colonies', 'blue and white', 'plaques'], what: 'plate: what grows' },
       few: { is: 1, what: 'plate: only a few survive (selection)' },
       hot: { is: 1, what: 'tube: heated' }, layers: { is: 1, what: 'tube: separated into two layers' }, dots: { is: 1, what: 'tube: molecules inside' },
+      bound: { is: 1, what: 'microarray: labelled cDNA has stuck to the matching spots, which shine; brighter means more' },
     },
-    labels: { wells: 'wells', small: 'small pieces', large: 'large pieces', smear: 'smear', ladder: 'size markers', membrane: 'membrane', probe: 'probe signal', plate: 'agar plate', white: 'white colony', blue: 'blue colony', spot: 'colony', plaque: 'plaque', tube: 'tube', top: 'top layer', bottom: 'bottom layer', dots: 'molecules' },
+    labels: { wells: 'wells', small: 'small pieces', large: 'large pieces', smear: 'smear', ladder: 'size markers', membrane: 'membrane', probe: 'probe signal', plate: 'agar plate', white: 'white colony', blue: 'blue colony', spot: 'colony', plaque: 'plaque', tube: 'tube', top: 'top layer', bottom: 'bottom layer', dots: 'molecules', spots: 'known sequences', bright: 'bright spot', dim: 'faint spot' },
   },
   family: {
     use: 'Generations: two parents, their offspring and the next generation, for crosses, inheritance of a mark, additive alleles, mapping populations and selection.',
@@ -259,12 +264,156 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       cargo: { is: ['DNA', 'mRNA', 'protein'], what: 'what is carried (protein includes Cas9 with its guide RNA)' },
       reach: { is: ['outside', 'at the membrane', 'inside'], what: 'where the carrier (or bare cargo) is' },
       release: { is: 1, what: 'the cargo is free inside the cell; needs reach inside' },
+      endosome: { is: 1, what: 'the carrier sits in an endosome (a bubble of membrane); release then lets the cargo out of it; needs reach inside' },
       nucleus: { is: 1, what: 'the cargo has entered the nucleus; needs release' },
       joined: { is: 1, what: "the cargo DNA is part of the cell's own chromosome; needs nucleus" },
       product: { is: 1, what: 'the cell makes protein from it' },
       alarm: { is: 1, what: 'immune sensors in the cell react to the foreign RNA or carrier' },
       plant: { is: 1, what: 'the cell is a plant cell with a wall' },
     },
-    labels: { carrier: 'carrier', cargo: 'cargo', cell: 'cell', nucleus: 'nucleus', chromosome: 'chromosome', joined: 'joined into chromosome', product: 'protein made', alarm: 'immune sensor', wall: 'cell wall' },
+    labels: { carrier: 'carrier', cargo: 'cargo', cell: 'cell', nucleus: 'nucleus', chromosome: 'chromosome', joined: 'joined into chromosome', product: 'protein made', alarm: 'immune sensor', wall: 'cell wall', endosome: 'endosome' },
+  },
+  tissue: {
+    use: 'Seeing where a gene is on in real tissue: in situ hybridisation (probe, wash, stain), GUS staining, GFP or luciferase. A slice across a root (inner cells, a layer round them, cortex, skin), a whole fish embryo, or a whole seedling.',
+    keys: {
+      sample: { is: ['root slice', 'fish embryo', 'seedling'], what: 'what is looked at. A whole organism giving off light (luciferase) is the seedling, never single cells' },
+      wax: { is: 1, what: 'root slice: the tissue is set in a block of wax' },
+      slide: { is: 1, what: 'root slice: cut very thin and lying on a glass slide' },
+      where: { is: ['inner cells', 'inner cells and nuclei of the next layer', 'a few cells', 'outer layer', 'everywhere'], what: 'which cells hold the mRNA or signal. The second is a protein that moves out of the cells that make it (as a translational fusion shows)' },
+      mrna: { is: 1, what: 'root slice: the mRNA is drawn inside those cells' },
+      probe: { is: 1, what: 'root slice: labelled probes come in and pair with the mRNA (set mrna first); some are left loose' },
+      wash: { is: 1, what: 'loose probe is washed away' },
+      signal: { is: ['none', 'glow', 'blue'], what: 'a fluorescent or luminescent glow, or a blue stain (GUS or in situ hybridisation)' },
+      level: { is: 1, from: 1, what: 'how strong the signal is' },
+      rhythm: { is: 1, what: 'seedling: the glow rises and falls in a daily rhythm' },
+      clear: { is: 1, what: 'seedling: the green pigment is removed, so a blue stain shows' },
+    },
+    labels: { signal: 'signal', inner: 'inner cells', next: 'next layer', nuclei: 'signal in nuclei', cortex: 'cortex', outer: 'outer layer', mrna: 'mRNA', probe: 'probe bound', loose: 'unbound probe', slide: 'glass slide', wax: 'wax block', embryo: 'whole embryo', yolk: 'yolk', plant: 'whole plant', pigment: 'chlorophyll' },
+  },
+  construct: {
+    use: 'Engineered DNA drawn as blocks: a promoter joined to a gene, to a reporter, or to both (transcriptional and translational fusions, transgene and gene-therapy constructs), then the RNA and protein made from it.',
+    keys: {
+      build: { is: ['promoter and reporter', 'promoter and gene', 'promoter, gene and reporter'], what: 'which blocks there are. With gene and reporter together, the protein made is one fused protein' },
+      joined: { is: 1, from: 1, what: 'the blocks are joined; start at 0 to show them coming together' },
+      switch: { is: 1, what: 'a transcription factor sits on the promoter (name it in names.switch)' },
+      on: { is: 1, what: 'RNA polymerase reads the construct and RNA is made' },
+      made: { is: 1, what: 'protein is made; needs on' },
+      signal: { is: 1, what: 'the reporter glows; needs made and a build with the reporter' },
+      broken: { is: 1, what: 'the protein is broken down, so the signal is lost; needs made' },
+    },
+    labels: { promoter: 'promoter', gene: 'gene of interest', reporter: 'reporter gene', switch: 'transcription factor', polymerase: 'RNA polymerase', rna: 'mRNA', protein: 'protein', product: 'reporter protein', broken: 'reporter broken down' },
+  },
+  splice: {
+    use: 'A gene with four exons and its introns, with up to two mature RNAs spliced from it in different ways, a circular RNA, or RNA-seq reads placed on it.',
+    keys: {
+      first: { is: ['none', 'all exons', 'skips exon 2', 'skips exon 3', 'shorter exon 2'], what: 'the first mature RNA. Use "skips exon 2" and "skips exon 3" together for mutually exclusive exons' },
+      second: { is: ['none', 'all exons', 'skips exon 2', 'skips exon 3', 'shorter exon 2'], what: 'a second mature RNA from the same gene' },
+      circle: { is: 1, what: 'exons 2 and 3 are joined end to start into a circular RNA (back-splicing); leave first and second at none' },
+      reads: { is: 1, what: 'short sequencing reads line up under the exons; leave first and second at none' },
+      junction: { is: 1, what: 'reads that span two exons are placed in two halves across the intron; needs reads' },
+    },
+    labels: { exon: 'exon', exon2: 'exon 2', exon3: 'exon 3', intron: 'intron', rna1: 'mature mRNA', rna2: 'another mRNA', circle: 'circular RNA', join: 'back-splice join', reads: 'reads', junction: 'read across an intron' },
+  },
+  cas9: {
+    use: 'CRISPR: Cas9 (or another DNA-cutting Cas protein of that kind) with its guide RNA on a DNA target, the cut and its repair, dead Cas9 or a nickase carrying another enzyme, base and prime editing; or the CRISPR array in a bacterium taking in phage DNA. Not for Cas12a\'s staggered cut or for RNA targets.',
+    keys: {
+      cas: { is: 1, what: 'Cas9 with its guide RNA is at the DNA' },
+      pair: { is: 1, what: 'the DNA strands part and the guide pairs with one of them; needs cas' },
+      cut: { is: ['none', 'both strands', 'PAM strand', 'guide-paired strand'], what: 'cuts, 3 bases before the PAM: both strands, or a nick in one (prime editing nicks the PAM strand; base editors nick the guide-paired strand)' },
+      apart: { is: 1, what: 'the cut ends move apart; needs cut both strands. Set cas to 0 afterwards, and apart back to 0 before a repair' },
+      donor: { is: 1, what: 'a donor template with new sequence is nearby' },
+      repair: { is: ['none', 'small deletion', 'from donor'], what: 'the break is joined with a few bases lost (end joining), or repaired with new sequence copied from the donor; set cas 0 and apart 0 first' },
+      effector: { is: 1, what: 'another enzyme or domain is fused to Cas9 (name it in names.effector); needs cas' },
+      edit: { is: 1, what: 'one C on the displaced strand has been changed (base editing), new base in orange; needs pair' },
+      write: { is: 1, what: 'new sequence is copied onto the nicked strand from the guide (prime editing); needs cut "PAM strand". Then set cas to 0 to show it clearly' },
+      array: { is: 1, what: 'show the CRISPR array instead: repeats with spacers between. Use only the next four states with it' },
+      phage: { is: 1, what: 'array: a phage and its DNA, with a fragment picked out' },
+      insert: { is: 1, what: 'array: the fragment has become the newest spacer' },
+      transcribe: { is: 1, what: 'array: one long RNA has been made from it' },
+      process: { is: 1, what: 'array: that RNA is cut into short guide RNAs (crRNAs); needs transcribe' },
+    },
+    labels: { cas: 'Cas9', guide: 'guide RNA', scaffold: 'guide scaffold', pam: 'PAM', target: 'target sequence', dna: 'DNA', cut: 'cut', donor: 'donor template', joined: 'bases lost', repaired: 'new sequence', effector: 'fused enzyme', edit: 'base changed', write: 'newly written DNA', repeat: 'repeat', spacer: 'spacer', phage: 'phage', fragment: 'phage DNA fragment', newspacer: 'new spacer', long: 'long precursor RNA', crrna: 'crRNA' },
+  },
+  ribosome: {
+    use: 'A close-up inside one ribosome: codons, tRNAs in the P and A sites, the peptide bond, moving along one codon, stopping and release, and protein factors helping. Names of the mRNA\'s sequence are not shown.',
+    keys: {
+      units: { is: ['together', 'small only', 'apart'], what: 'both subunits, only the small one (as in initiation), or the two separating' },
+      p: { is: 1, what: 'a tRNA is in the P site, holding the growing chain' },
+      chain: { is: 8, what: 'amino acids in the chain on that tRNA (whole numbers; 1 is only the first, methionine, at the start codon)' },
+      a: { is: ['empty', 'arriving', 'here', 'wrong one'], what: 'the A site: empty, a matching tRNA arriving or settled, or one that does not match and is turned away' },
+      bond: { is: 1, what: 'the chain has been joined to the amino acid on the A site tRNA; needs p, chain and a "here"' },
+      shift: { is: 1, what: 'the mRNA and tRNAs have moved along by one codon, so a new codon is in the A site; needs bond' },
+      stop: { is: 1, what: 'the codon in the A site is a stop codon; leave a empty' },
+      factor: { is: ['off', 'A site', 'small subunit', 'on the P tRNA'], what: 'a protein factor and where it sits (name it in names.factor)' },
+      free: { is: 1, what: 'the finished chain has come off' },
+    },
+    labels: { large: 'large subunit', small: 'small subunit', mrna: 'mRNA', psite: 'P site', asite: 'A site', esite: 'E site', codon: 'codon', stop: 'stop codon', trna: 'tRNA', trna2: 'incoming tRNA', wrong: 'tRNA that does not match', chain: 'growing protein', bond: 'new peptide bond', factor: 'factor' },
+  },
+  capture: {
+    use: 'Catching or detecting a protein or RNA with antibodies or a matching probe: ELISA, western blot detection, immunofluorescence, immunoprecipitation, RIP, CLIP, RNA pull-down.',
+    keys: {
+      on: { is: ['plate', 'membrane', 'bead', 'cell'], what: 'the surface: a plate well, a blot membrane, a bead, or a cell' },
+      fixed: { is: ['target', 'antibody', 'complementary probe'], what: 'what is held on the surface from the start: the target itself (direct ELISA, blot, cell), the antibody (immunoprecipitation, RIP, CLIP), or a probe matching an RNA (RNA pull-down; set rna 1)' },
+      target: { is: 1, what: 'the target protein is there (name it in names.target)' },
+      rna: { is: 1, what: 'an RNA is bound to the target protein' },
+      crosslink: { is: 1, what: 'protein and RNA are joined by a covalent cross-link; needs target and rna' },
+      phosphate: { is: 1, what: 'a phosphate on the target' },
+      others: { is: 1, what: 'other, unwanted molecules are around' }, wash: { is: 1, what: 'they are washed away' },
+      block: { is: 1, what: 'the bare surface is coated with blocking protein' },
+      antibody: { is: 1, what: 'the first antibody has bound the target (when the target is what is fixed); needs target' },
+      second: { is: 1, what: 'a second antibody carrying a label or enzyme has bound; needs antibody' },
+      signal: { is: 1, what: 'the label or enzyme gives light or colour; needs second' },
+      release: { is: 1, what: 'the target is let go from the surface (elution)' },
+    },
+    labels: { surface: 'surface', target: 'target protein', rna: 'RNA', crosslink: 'cross-link', phosphate: 'phosphate', others: 'other molecules', block: 'blocking protein', antibody: 'antibody', second: 'labelled antibody', signal: 'signal', bait: 'matching probe' },
+  },
+  develop: {
+    use: 'How cells become different in development: one cell dividing with its contents shared equally or not, an outside signal reaching one daughter, two neighbours inhibiting each other (lateral inhibition), or an egg with maternal mRNA at its ends and protein gradients from it.',
+    keys: {
+      kind: { is: ['dividing cell', 'two neighbours', 'egg'], what: 'which picture' },
+      contents: { is: ['none', 'evenly spread', 'to one side'], what: 'dividing cell: determinants in it, and whether both daughters will get them' },
+      divide: { is: 1, what: 'dividing cell: it has divided in two' },
+      outside: { is: 1, what: 'dividing cell: a neighbouring cell signals to the left daughter; needs divide' },
+      differ: { is: 1, what: 'the two cells have become different types' },
+      inhibit: { is: 1, what: 'two neighbours: each holds back the factor in the other' },
+      bias: { is: 1, what: 'two neighbours: the left one gets ahead and the right one loses the factor' },
+      mrna: { is: ['none', 'left end', 'right end', 'both ends'], what: 'egg: where maternal mRNA sits' },
+      protein: { is: 1, what: 'egg: protein made from it spreads out in a gradient; needs mrna' },
+    },
+    labels: { cell: 'cell', cell1: 'cell 1', cell2: 'cell 2', contents: 'determinants', factor: 'factor X', inhibit: 'inhibits', helper: 'neighbouring cell', signal: 'signal', egg: 'egg', left: 'maternal mRNA', right: 'maternal mRNA', gradientL: 'protein gradient', gradientR: 'protein gradient' },
+  },
+  crop: {
+    use: 'Crop plants and disease: a leaf with powdery mildew or resistant to it, leaf necrosis, or two groups of wheat compared for height, grain and disease.',
+    keys: {
+      view: { is: ['leaf', 'plants'], what: 'a leaf close up, or two groups of three wheat plants' },
+      spores: { is: 1, what: 'leaf: spores land on it. With mildew left at 0 they do not grow: the leaf is resistant' },
+      mildew: { is: 1, what: 'leaf: powdery colonies have grown' },
+      necrosis: { is: 1, what: 'leaf: brown patches of dead tissue' },
+      height2: { is: 1, from: 1, what: 'plants: height of the second group; 0.7 is a little smaller' },
+      yield1: { is: 1, from: 1, what: 'plants: grain on the first group' }, yield2: { is: 1, from: 1, what: 'plants: grain on the second group' },
+      mildew1: { is: 1, what: 'plants: mildew on the first group' }, mildew2: { is: 1, what: 'plants: mildew on the second group' },
+    },
+    labels: { leaf: 'leaf', spores: 'spores', mildew: 'powdery mildew', necrosis: 'dead patches', group1: 'group 1', group2: 'group 2', grain1: 'grain', grain2: 'grain', sick: 'mildew' },
+  },
+  blood: {
+    use: 'Red blood cells in a small vessel: normal round cells flowing, or sickle cells, haemoglobin fibres inside them and a blocked capillary.',
+    keys: {
+      sickle: { is: 1, what: 'the cells are bent into sickle shapes' },
+      fibres: { is: 1, what: 'haemoglobin has joined into fibres inside a cell; needs sickle' },
+      blocked: { is: 1, what: 'the cells jam and block the vessel' },
+    },
+    labels: { vessel: 'capillary', round: 'red blood cell', sickle: 'sickled cell', fibres: 'HbS fibres', block: 'blocked' },
+  },
+  membrane: {
+    use: 'One protein crossing a membrane seven times: a light-sensitive channel or receptor (channelrhodopsin, rhodopsin), a receptor with its signal molecule, or any seven-helix membrane protein. Outside is above, inside the cell below.',
+    keys: {
+      pigment: { is: 1, what: 'the light-absorbing part (chromophore) inside the protein' },
+      light: { is: ['none', 'blue', 'red'], what: 'light falls on it' },
+      open: { is: 1, what: 'the protein has changed shape and opened' },
+      ions: { is: 1, what: 'ions are outside; they flow in once open is 1' },
+      ligand: { is: 1, what: 'a signal molecule has bound on the outside' },
+      message: { is: 1, what: 'a protein inside the cell has been switched on by it' },
+    },
+    labels: { protein: 'membrane protein', membrane: 'membrane', outside: 'outside', inside: 'inside the cell', pigment: 'chromophore', light: 'light', ions: 'ions', ligand: 'signal molecule', messenger: 'inside protein' },
   },
 };

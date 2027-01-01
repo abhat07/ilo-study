@@ -1,7 +1,7 @@
 /** Gel, plate and tube, seen a little from above. */
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ease, type Family, matte, random, shadow, V, type V3 } from './kit';
+import { clamp, ease, type Family, matte, random, shadow, V, type V3 } from './kit';
 
 const LANES: [number, number][][] = [[[0.15, 1], [0.3, 1], [0.45, 1], [0.62, 1], [0.8, 1]], [[0.36, 1.3], [0.2, 0.8], [0.58, 0.9], [0.75, 0.7]], [[0.22, 1], [0.7, 0.9], [0.42, 0.8], [0.55, 0.7]], [[0.55, 1.2], [0.3, 0.8], [0.68, 0.8]]]; // how far down, how bright
 export function lab(): Family {
@@ -22,10 +22,13 @@ export function lab(): Family {
   const prof = [[0, -30], [2, -29.5], [4, -26], [9.5, -8], [10.5, -4], [10.5, 24], [12.5, 25], [12.5, 27]].map(([x, y]) => new T.Vector2(x, y)), shell = new T.Mesh(new T.LatheGeometry(prof, 64), glass('#a9bccb', 0.35)); (shell.material as T.Material).side = T.DoubleSide; tube.add(shell);
   const liq = [[0, -29], [1.6, -28.5], [3.6, -25.6], [9, -8], [9.9, -4], [9.9, 0], [0, 0]].map(([x, y]) => new T.Vector2(x, y)), lowM = matte('#8fb8d8', { transparent: true, opacity: 0.75 }), topM = matte('#e8d9a8', { transparent: true, opacity: 0.8 }), low = new T.Mesh(new T.LatheGeometry(liq, 64), lowM), upper = new T.Mesh(new T.CylinderGeometry(9.9, 9.9, 13, 64), topM); upper.position.y = 6.5; tube.add(low, upper);
   const dots = [...Array(26).keys()].map((k) => { const m = shadow(new T.Mesh(ball, matte(k % 3 ? '#cf8248' : '#8b77cf'))); tube.add(m); m.userData = { a: r() * 6.28, h: r(), d: r() }; return m; }), hotC = new T.Color('#e88a5e'), coolC = new T.Color('#8fb8d8'); tube.rotation.x = 0.3;
+  // microarray: a glass slide with a grid of known sequences; the brighter the spot, the more labelled cDNA has stuck
+  const chip = new T.Group(); G.add(chip); box(chip, 92, 50, 2.5, matte('#2f3b52')).position.z = -1.3; const CX = 12, CY = 6, pads = [...Array(CX * CY).keys()].map((k) => { const m = new T.Mesh(ball, matte('#55627c', { emissive: '#ffb14a', emissiveIntensity: 0 })); chip.add(m); m.position.set((k % CX - (CX - 1) / 2) * 7, (Math.floor(k / CX) - (CY - 1) / 2) * 7.2, 0.2); m.scale.set(2.3, 2.3, 0.7); return { m, b: k === 19 ? 1 : k === 33 ? 0.12 : r() ** 2 }; }), OFF = new T.Color('#55627c'), LIT = new T.Color('#ffb14a');
+  const float = [...Array(18).keys()].map((k) => { const m = new T.Mesh(ball, matte('#ffb14a', { emissive: '#ff9a2a', emissiveIntensity: 0.6 })); chip.add(m); m.scale.setScalar(1); return { m, to: pads[(k * 11 + 5) % pads.length], x: (r() - 0.5) * 80, y: 14 + r() * 20 }; });
   return {
     G, fit: [56, 45], bad: () => false, anchor: (id) => where.get(id) ?? null,
     draw(v, t) {
-      where.clear(); const K = (k: string) => v[`kind.${k}`] > 0.5, lift = ease(v.transfer); gel.visible = K('gel'); plate.visible = K('plate'); tube.visible = K('tube'); sheet.visible = lift > 0.02 && !K('tube'); const sc = 1 - 0.36 * lift; gel.scale.setScalar(sc); plate.scale.setScalar(sc); gel.position.x = plate.position.x = -25 * lift;
+      where.clear(); const K = (k: string) => v[`kind.${k}`] > 0.5, lift = ease(v.transfer); gel.visible = K('gel'); plate.visible = K('plate'); tube.visible = K('tube'); chip.visible = K('microarray'); sheet.visible = lift > 0.02 && !K('tube') && !K('microarray'); const sc = 1 - 0.36 * lift; gel.scale.setScalar(sc); plate.scale.setScalar(sc); gel.position.x = plate.position.x = -25 * lift;
       const put = (id: string, p: V3, g: T.Object3D) => where.set(id, g.localToWorld(p.clone())); G.updateMatrixWorld(true);
       if (K('gel')) {
         const one = v['sizes.one band'], many = v['sizes.many bands'] > 0.5, no = v['sizes.no band'] > 0.5, rna = v['sizes.two bands'] + v['sizes.two bands over a smear'] > 0.5, faint = v['sizes.two bands over a smear'], sm = v['sizes.smear'], run = ease(v.run);
@@ -37,6 +40,7 @@ export function lab(): Family {
         spots.forEach((s) => { const k = g * (v.few > 0.5 && !s.keep ? 1 - v.few : 1); s.m.visible = k > 0.02; s.m.material = pl ? hole : bw && s.b ? blue : white; s.m.position.set(s.x, s.y, 0.2); s.m.scale.set(s.s * k + 0.001, s.s * k + 0.001, pl ? 0.12 : s.s * 0.5 * k + 0.001); if (s.m.visible) { if (bw && s.b) bl ??= s.m.position; else w ??= s.m.position; } });
         put('plate', V(-22, -19, 2), plate); if (g > 0.5) { if (w) put(pl ? 'plaque' : bw ? 'white' : 'spot', w, plate); if (bl) put('blue', bl, plate); }
       }
+      if (K('microarray')) { const h = ease(v.bound); pads.forEach((q) => { const m = q.m.material as T.MeshPhysicalMaterial, x = h * q.b; m.color.copy(OFF).lerp(LIT, x); m.emissiveIntensity = 0.9 * x; }); float.forEach((q, k) => { const f = clamp(h * 1.6 - k * 0.035), sc = h > 0.01 ? 1 - ease((f - 0.75) * 4) : 0; q.m.visible = sc > 0.02; q.m.scale.setScalar(Math.max(0.001, sc)); q.m.position.set(q.x, q.y, 26).lerp(q.to.m.position, ease(f)); }); put('spots', pads[56].m.position, chip); if (h > 0.6) { put('bright', pads[19].m.position, chip); put('dim', pads[33].m.position, chip); } }
       if (sheet.visible) { sq.visible = K('gel'); rd.visible = !sq.visible; sheet.position.set(25 * lift, 10 * Math.sin(Math.PI * lift), 4 + 8 * Math.sin(Math.PI * lift)); sheet.scale.setScalar(0.64); const at = K('gel') ? [V(-7.5, 24 - 46 * 0.36 - 1), V(-22.5, 60), V(-22.5, 60)] : [spots[0], spots[6], spots[12]].map((s) => V(s.x, s.y)); sig.forEach((m, k) => { m.visible = v.probe > 0.03 && (!K('gel') || !k); m.position.copy(at[k]).setZ(0.5); m.scale.set(K('gel') ? 5 : 2, K('gel') ? 1.3 : 2, 0.3).multiplyScalar(Math.max(0.001, v.probe)); }); G.updateMatrixWorld(true); if (lift > 0.6) put('membrane', V(16, -17, 1), sheet); if (v.probe > 0.5) put('probe', sig[0].position, sheet); }
       if (K('tube')) {
         lowM.color.copy(coolC).lerp(hotC, v.hot); upper.visible = v.layers > 0.02; upper.scale.y = Math.max(0.01, v.layers); upper.position.y = 6.5 * v.layers;
