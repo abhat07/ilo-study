@@ -73,7 +73,11 @@ describe('lesson scenes', () => {
   it('gives every step something to look at: the thing it is about, and a sound picture of it', () => {
     const kind = (t: string, section = '') => { const s = about(t, section); expect(sceneProblem(s, t)).toBeNull(); return s.start?.kind ?? s.f; };
     expect(kind('DNA polymerase I has three activities.')).toBe('polymerase');
-    expect(kind('RNA polymerase binds the promoter.')).toBe('construct');
+    expect(kind('RNA polymerase binds the promoter.')).toBe('rnapol');
+    expect(kind('T4 DNA ligase joins the insert to the vector.')).toBe('ligase');
+    expect(kind('The two viruses split about 30 years ago.')).not.toBe('argonaute');
+    expect(kind('A cellular phosphatase removes the phosphate from eIF2.')).not.toBe('phosphatase');
+    expect(kind('Exonucleases chew mRNA from one end.')).not.toBe('exonuclease'); // the model is an enzyme that works on DNA
     expect(kind('Each plaque comes from one phage.')).toBe('phage');
     expect(kind('Learn the order of the steps.', 'Histone marks')).toBe('nucleosome');
     expect(kind('Learn the order of the steps.')).toBe('dna');

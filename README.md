@@ -228,8 +228,8 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    player until then. Raise `CATALOGUE_V` by one when adding a family, so steps nothing suited are looked at again; raise
    `RULES` when the rules change, so every chosen scene is. Photolyase is a measured structure (PDB 1TEZ). A step
    with no diagram shows a plain picture of what it is about, chosen free on the device from its words (`about.ts`): a
-   slowly turning model (`model.ts`; DNA polymerase I, Taq and photolyase are measured structures, made by
-   `art/scenes/molecules.py`; it stays still if the Mac is set to reduce motion) or a still. "Whole section" has the table. Review every stage on one page with `npm run dev` and `/art/scenes/sheet.html`.
+   slowly turning model (`model.ts`; its 27 proteins and RNAs are measured structures from the Protein Data Bank, made by
+   `art/scenes/molecules.py`, which lists their ids; it stays still if the Mac is set to reduce motion) or a still. "Whole section" has the table. Review every stage on one page with `npm run dev` and `/art/scenes/sheet.html`.
    Where a model diagram from one of the section's questions fits a step (matched on the device by shared words,
    `stepDrawings` in `src/learn/buildUp.ts`), it takes that place and **Whole section** opens the growing one. Simpler
    wording, source material, step chat and earlier steps are behind short disclosures. Text and diagram sit side by

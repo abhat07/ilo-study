@@ -7,10 +7,10 @@ const TAU = 2 * Math.PI, ball = (r: number, m: T.Material, p = V(0)) => { const 
 const tube = (pts: V3[], r: number, m: T.Material, closed = false) => shadow(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, closed, 'centripetal'), pts.length * 6, r, 14, closed), m));
 const ring = (n: number, f: (a: number, i: number) => V3) => [...Array(n).keys()].map((i) => f(i / n * TAU, i));
 
-/** A surface from the Protein Data Bank (art/scenes/molecules.py). Any DNA bound in it is orange. */
+/** A surface from the Protein Data Bank (art/scenes/molecules.py). What it holds (DNA, RNA, haem) is orange. */
 async function protein(load: () => Promise<{ default: unknown }>, color: string, tall = 0.95): Promise<Part> {
-  const d = (await load()).default as MeshData & { r: number }, G = new T.Group(); G.add(measured(d, color, NEW));
-  return { G, fit: [d.r * 1.02, d.r * tall] };
+  const d = (await load()).default as MeshData & { r: number; tall?: number }, G = new T.Group(); G.add(measured(d, color, NEW));
+  return { G, fit: [d.r * 1.02, d.r * Math.min(1, (d.tall ?? tall) * 1.15)] };
 }
 function dna(): Part {
   const G = new T.Group(), a = new Strand(matte(NEW)), b = new Strand(matte(OLD)), top: V3[] = [], low: V3[] = []; G.add(a, b);
@@ -68,6 +68,30 @@ const MAKE: Record<string, () => Part | Promise<Part>> = {
   dna, phage, bacterium, plasmid, nucleosome, chromosome,
   polymerase: () => protein(() => import('./assets/pol1.json'), '#6c94c8'),
   taq: () => protein(() => import('./assets/taq.json'), '#5aa287', 0.6),
+  ligase: () => protein(() => import('./assets/ligase.json'), '#b58a4e'),
+  bamhi: () => protein(() => import('./assets/bamhi.json'), '#5aa287'),
+  rnapol: () => protein(() => import('./assets/rnapol.json'), '#6c94c8'),
+  rt: () => protein(() => import('./assets/rt.json'), '#8a78c2'),
+  antibody: () => protein(() => import('./assets/antibody.json'), '#7f9fc4'),
+  transposase: () => protein(() => import('./assets/transposase.json'), '#a86f8f'),
+  homeodomain: () => protein(() => import('./assets/homeodomain.json'), '#5aa287'),
+  trna: () => protein(() => import('./assets/trna.json'), '#c4577f'),
+  haemoglobin: () => protein(() => import('./assets/haemoglobin.json'), '#b9544a'),
+  phosphatase: () => protein(() => import('./assets/phosphatase.json'), '#7d9a5b'),
+  pnk: () => protein(() => import('./assets/pnk.json'), '#5f93a3'),
+  eif4e: () => protein(() => import('./assets/eif4e.json'), '#8a78c2'),
+  gfp: () => protein(() => import('./assets/gfp.json'), '#4fa84f'),
+  helicase: () => protein(() => import('./assets/helicase.json'), '#6c94c8'),
+  argonaute: () => protein(() => import('./assets/argonaute.json'), '#5f93a3'),
+  gus: () => protein(() => import('./assets/gus.json'), '#4f7fc4'),
+  lacz: () => protein(() => import('./assets/lacz.json'), '#5b86c9'),
+  luciferase: () => protein(() => import('./assets/luciferase.json'), '#b9a23f'),
+  pabp: () => protein(() => import('./assets/pabp.json'), '#7d9a5b'),
+  dicer: () => protein(() => import('./assets/dicer.json'), '#a86f8f'),
+  dnase: () => protein(() => import('./assets/dnase.json'), '#b58a4e'),
+  rnase: () => protein(() => import('./assets/rnase.json'), '#b9744a'),
+  exonuclease: () => protein(() => import('./assets/exonuclease.json'), '#5f93a3'),
+  aav: () => protein(() => import('./assets/aav.json'), '#8fa9c9'),
   photolyase: async () => { const d = (await import('./assets/lyase.json')).default as unknown as { mesh: MeshData; com: number[] }, G = new T.Group(), m = measured(d.mesh, '#5aa287', '#5aa287'); m.position.set(-d.com[0], -d.com[1], -d.com[2]); G.add(m); return { G, fit: [44, 42] }; },
 };
 

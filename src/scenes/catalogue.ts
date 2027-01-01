@@ -23,7 +23,7 @@ const slot = (i: number): Key => ({ is: PLACE, what: `protein ${i} (give its nam
 export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
   model: {
     turn: true, still: true, own: true, use: 'One thing on its own, turning slowly.',
-    keys: { kind: { is: ['dna', 'polymerase', 'taq', 'photolyase', 'phage', 'bacterium', 'plasmid', 'nucleosome', 'chromosome'], what: 'what it is' } },
+    keys: { kind: { is: ['dna', 'polymerase', 'taq', 'photolyase', 'phage', 'bacterium', 'plasmid', 'nucleosome', 'chromosome', 'ligase', 'bamhi', 'rnapol', 'rt', 'antibody', 'transposase', 'homeodomain', 'trna', 'haemoglobin', 'phosphatase', 'pnk', 'eif4e', 'gfp', 'helicase', 'argonaute', 'gus', 'lacz', 'luciferase', 'pabp', 'dicer', 'dnase', 'rnase', 'exonuclease', 'aav'], what: 'what it is' } },
     labels: {},
   },
   dna: {
