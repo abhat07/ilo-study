@@ -11,7 +11,7 @@ import { db, notifyChange } from '../db';
 import type { Attempt, Item, LearnPoint, LearnSection, Lecture } from '../types';
 import { isDue, retrievability } from '../engine/scheduler';
 import { sectionsOf } from './lectures';
-import { dueKeys, groupOf, movedLinkBack } from './points';
+import { dueKeys, groupOf, movedLinkBack, stepKey } from './points';
 import { REVIEWS_IN_ANKI } from '../anki';
 
 export const CORRECT = 0.7;
@@ -145,6 +145,34 @@ export const isFolded = (p: LearnPoint) => !!p.repeatOf?.startsWith(FOLD);
 
 /** The steps a lesson shows, with their stored positions: all but those an earlier step already teaches (learn/repeats.ts). */
 export const shownSteps = (section: LearnSection) => section.points.map((p, k) => ({ p, k })).filter(({ p }) => !p.repeatOf);
+
+const STOP_WORDS = new Set(['that', 'this', 'with', 'from', 'what', 'which', 'when', 'where', 'their', 'there', 'they', 'have', 'been', 'were', 'will', 'would', 'into', 'about', 'than', 'then', 'also', 'only', 'some', 'each', 'does', 'just', 'most', 'more', 'your']);
+const wordsOf = (t: string) => new Set((t.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !STOP_WORDS.has(w)));
+
+/**
+ * The lesson step a question is about: its own step (or the step a merged or folded one repeats), else the step in its
+ * section that shares the most words with the question (topic questions have no step). Null when nothing fits.
+ */
+export function stepForQuestion(sections: LearnSection[], it: Item): { secId: string; k: number } | null {
+  const sec = sections.find((s) => s.id === it.sectionId);
+  if (!sec) return null;
+  const k = it.pointIndex ?? -1;
+  const repeat = k >= 0 ? sec.points[k]?.repeatOf : undefined;
+  if (k >= 0 && sec.points[k] && !repeat) return { secId: sec.id, k };
+  if (repeat) {
+    // a merged step is not shown: go to the step it repeats (folded steps name the step they were moved into)
+    const key = repeat.replace(/^fold:/, '');
+    for (const s of sections) for (let j = 0; j < s.points.length; j++) if (stepKey(s.id, j) === key) return { secId: s.id, k: j };
+    return { secId: sec.id, k };
+  }
+  const q = wordsOf(it.prompt);
+  let best: { secId: string; k: number } | null = null, bestN = 0;
+  for (const { k: j, p } of shownSteps(sec)) {
+    const n = [...wordsOf(p.text)].filter((w) => q.has(w)).length;
+    if (n > bestN) { bestN = n; best = { secId: sec.id, k: j }; } // strictly more: ties keep the earlier step
+  }
+  return best;
+}
 
 /**
  * How many steps of a section have been read (older sections only recorded "read it all"). Once you've started,

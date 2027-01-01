@@ -15,7 +15,7 @@ import { ensureSections, handedOver, isGeneratingLecture, isTranscript } from '.
 import { TranscriptButton } from './Transcript';
 import { HelpChat } from './HelpChat';
 import { fastPass, moduleAims } from '../plan/store';
-import { CORRECT, fmtMin, latestScores, lessonSections, markRead, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState } from '../learn/progress';
+import { CORRECT, fmtMin, latestScores, lessonSections, markRead, lectureMinutes, lectureState, liveItems, nextLessonStep, paceFrom, readToOf, shownSteps, sectionState, stepForQuestion } from '../learn/progress';
 import { renderStoredPdfPage } from '../ingest/extract';
 import { fmtTime, locatorLabel } from '../ingest/text';
 import { ensureBlob, syncNow } from '../sync/sync';
@@ -47,7 +47,7 @@ import { ModelDiagram } from './QuestionCard';
 
 type Mode = 'loading' | 'step' | 'quiz' | 'sectionDone' | 'done' | 'reread' | 'waiting' | 'computer' | 'predict' | 'error';
 
-async function loadAll(moduleId: string, lectureId: string) {
+export async function loadAll(moduleId: string, lectureId: string) {
   const d = await db();
   let lecture = await d.get('lectures', lectureId);
   if (!lecture) {
@@ -281,9 +281,9 @@ export function Learn({ moduleId, lectureId }: { moduleId: string; lectureId: st
     if (mode === 'step' && step) {
       const order = data.sections.findIndex((s) => s.id === step.secId);
       i = trail.map((t, j) => ({ t, j })).filter(({ t }) => data.sections.indexOf(t.sec) < order || (t.sec.id === step.secId && t.k < step.index)).pop()?.j ?? -1;
-    } else if (item?.it.sectionId && (item.it.pointIndex ?? -1) >= 0) {
-      const j = at(item.it.sectionId, item.it.pointIndex!);
-      if (j >= 0) i = j;
+    } else if (item) {
+      const target = stepForQuestion(data.sections, item.it);
+      i = target ? at(target.secId, target.k) : i; // the step the question is about; -1 if it is not read yet
     }
     if (i < 0) return;
     if (mode === 'quiz') setLooked(true);
@@ -480,7 +480,7 @@ function LessonRail({ data, lecture, st, currentId, onOpen }: { data: Data; lect
 }
 
 /** One step of the lesson: a single idea, its place in the diagram, and its slide. */
-function StepCard({ section, index, ilo, questions, onNext, onBack, review, items }: {
+export function StepCard({ section, index, ilo, questions, onNext, onBack, review, items }: {
   section: LearnSection; index: number; ilo?: Ilo; questions: number; onNext: () => void; items: Map<string, Item>;
   /** "◀ Back" to the step read before this one */
   onBack?: () => void;

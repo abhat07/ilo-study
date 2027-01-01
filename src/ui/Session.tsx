@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { byModule, db } from '../db';
 import { reviewable } from '../learn/points';
-import type { Attempt, Ilo, Item, MarkDetail } from '../types';
+import type { Attempt, Ilo, Item, LearnSection, MarkDetail } from '../types';
+import { stepForQuestion } from '../learn/progress';
+import { loadAll, StepCard } from './Learn';
 
 /** An answered question, kept so you can look back at its mark after moving on. */
 type Done = { item: Item; attempt: Attempt; mark: MarkDetail };
@@ -46,6 +48,20 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   const lastRef = useRef<Done | null>(null);
   const [prev, setPrev] = useState<Done | null>(null);
   const [looking, setLooking] = useState<Done | null>(null);
+  // "Back to the steps" on a review question: the lesson step it is about, opened by id so it never shows on the next question
+  const [lesson, setLesson] = useState<{ itemId: string; sections: LearnSection[]; items: Map<string, Item>; at: { secId: string; k: number } } | null>(null);
+  const [peeking, setPeeking] = useState<string | null>(null);
+  const [lookedAt, setLookedAt] = useState<string | null>(null);
+  const questionKey = item && ctxRef.current ? `${item.id}:${ctxRef.current.served.length}` : null;
+  useEffect(() => {
+    if (!review || !item?.lectureId || !item.sectionId) { setLesson(null); return; }
+    let gone = false;
+    loadAll(moduleId, item.lectureId).then((d) => {
+      const at = gone ? null : stepForQuestion(d.sections, item);
+      if (!gone) setLesson(at ? { itemId: item.id, sections: d.sections, items: d.items, at } : null);
+    }).catch(() => { if (!gone) setLesson(null); }); // the review still works without the button
+    return () => { gone = true; };
+  }, [review, item?.id]);
   const [nudge, setNudge] = useState<Milestone>();
   const nudgeAsked = useRef(false);
   const stopping = useRef(false);
@@ -220,10 +236,24 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
         {item && phase === 'question' && fixing && !looking && (
           <FixIt key={item.id} item={item} onDone={() => setFixedFor(ctxRef.current!.served.length)} />
         )}
+        {review && item && phase === 'question' && ctxRef.current && !looking && !fixing && lesson?.itemId === item.id && peeking !== item.id && (
+          <button class="btn sm ghost back-steps" onClick={() => { setLookedAt(questionKey); setPeeking(item.id); }} title="Look back at the steps you've read. Before you answer, this counts like a hint."><Icon name="chevron-left" size={14} /> Back to the steps</button>
+        )}
+        {review && item && phase === 'question' && peeking === item.id && lesson?.itemId === item.id && (() => {
+          const sec = lesson.sections.find((s) => s.id === lesson.at.secId);
+          return sec && (
+            <div class="lesson-peek">
+              <StepCard section={sec} index={lesson.at.k} items={lesson.items} ilo={ilos.get(sec.iloId)} questions={0}
+                review={{ close: () => setPeeking(null), to: 'Return to the question' }} onNext={() => setPeeking(null)} />
+            </div>
+          );
+        })()}
         {item && phase === 'question' && ctxRef.current && (!fixing || looking) && (
+          <div hidden={peeking === item.id}>
           <QuestionCard key={looking ? 'mark-' + looking.item.id : `${item.id}:${ctxRef.current.served.length}`} ctx={ctxRef.current} item={looking ? looking.item : item} ilos={ilos} onAnswered={onAnswered} onNext={looking ? () => setLooking(null) : next} onXp={celebrate} milestone={!looking}
-            review={looking ? { attempt: looking.attempt, mark: looking.mark } : undefined}
+            review={looking ? { attempt: looking.attempt, mark: looking.mark } : undefined} looked={!looking && lookedAt === questionKey}
             tags={ctxRef.current?.paired?.[item.id] ? [{ icon: 'shuffle', text: `often mixed up with ${ctxRef.current.paired[item.id]}`, cls: 'warn' }] : undefined} />
+          </div>
         )}
       </div>
     </div>

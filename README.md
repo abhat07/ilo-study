@@ -266,8 +266,10 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    order). Lessons written before 7 Dec 2026 had one after every step: every 3rd stays, and the rest are held back.
 4. **Arrow on.** The button names the next step ("Next: Annealing →"). **◀ Back** walks back through the steps
    you've already read (into earlier sections too), with their slides; **Forward ▶** and **Return** bring you back.
-   From a question, **◀ Back to the steps** opens the step it's about and keeps your half-typed answer; looking back
-   before answering counts like using the helper (half evidence, comes back a little sooner). Before moving on, anything you got wrong
+   From a question, **◀ Back to the steps** opens the step it's about (the one it links back to, or the step it most
+   matches for topic questions) and keeps your half-typed answer; looking back
+   before answering counts like using the helper (half evidence, comes back a little sooner). Review questions have
+   the same button, with the same effect. Before moving on, anything you got wrong
    a little earlier (under 50%) comes back for one more try.
 5. **End of section.** Link questions to earlier sections and the previous lecture (essay building blocks), then
    anything under 50% is asked once more. A section is complete when every step is read **and** every question it asks
