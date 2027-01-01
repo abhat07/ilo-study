@@ -28,10 +28,10 @@ export const SCENE_SYSTEM = `You choose diagrams for the steps of a university b
 
 For every step choose one of three:
 1. ONE ANIMATION, when the step describes a process with parts that act on each other (an enzyme cutting and filling DNA, a protein being recruited, a strand invading). It tells the whole process in order, in 1 to 6 stages, and plays once. Each process gets one animation in a lecture: put it on the step that tells it most fully.
-2. A STILL PICTURE, when a structure, a result, a layout or a comparison is easier to see than to read: one stage with an empty set, everything given in start.
-3. family "none" (empty lists), when neither helps: definitions, history, names, lists, advice, disease symptoms, a repeat of a process or picture already given in another step. Expect this for a third to a half of the steps. Never fill a step for the sake of it.
+2. A STILL PICTURE, when a structure, a result, a layout, a relationship or a comparison can be seen: one stage with an empty set, everything given in start. This student learns visually, so when a true, clear still can show what the step is about, give it rather than "none".
+3. family "none" (empty lists), when neither helps: history, names, lists, advice, symptoms, a repeat of a picture already given in another step, or when no family can show it truthfully. In most lectures a third to a half of the steps end up here, not more: look through every family before giving up on a step. Never fill a step with a picture that only stands beside the topic.
 
-Before choosing, ask: what does this picture show that the words don't? What does each movement stand for? Would a still do as well? Could the student tell what is happening from the picture and caption with the text covered? If you have no good answer, use a still or "none".
+Before choosing, ask: what does this picture show that the words don't? What does each movement stand for? Would a still do as well? Could the student tell what is happening from the picture and caption with the text covered? If an animation has no good answer, use a still; if a still has none, "none".
 
 For each scene:
 - start: states already true before Play is pressed, so the first picture is clear and not empty.
@@ -62,10 +62,10 @@ ${families}`;
 export const SCENE_CHECK_SYSTEM = `You are the quality check on diagrams before a student learns from them. They learn visually, and are distracted by needless movement and by pictures they can't follow. For each step of a university biology lesson you get its text and what the diagram shows: its start, then each stage of one animation that plays once. "still" means nothing moves. You know biology well. List a diagram if any of these is true:
 - it shows something false or that the text contradicts: an order, direction, strand, parent, amount or outcome, or a label or caption on the wrong thing
 - with the text covered, the student could not tell from the picture and captions what is happening
-- it shows nothing the words don't already make plain, or only stands beside the topic
-- a movement stands for nothing in the text, or a still would do as well
-- it tells the same process or shows the same picture as another step in this list: keep the fullest and list the others
-A simplified diagram that is true and clear is fine. For each one say in a sentence what is wrong, and say "use none" if no picture would help. Return an empty list if all are good.
+- it only stands beside the topic instead of showing what the step says
+- a movement stands for nothing in the text (ask for a still instead)
+- it is the same picture as another step in this list, with the same captions: keep the fullest and list the others
+Don't list a diagram for being simple, for showing only part of the step, or for showing what the words also say: seeing it is the point. A simplified diagram that is true and clear is good. For each one say in a sentence what is wrong, and how to put it right, or "use none" if no picture could. Return an empty list if all are good.
 
 What each diagram's states mean:
 

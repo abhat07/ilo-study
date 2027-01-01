@@ -12,8 +12,8 @@ export interface FamilyInfo {
   still?: true;
   use: string; keys: Record<string, Key>; labels: Record<string, string> }
 export type FamilyId = 'dna' | 'polymerase' | 'photolyase' | 'gene' | 'chart' | 'cell' | 'chromatin' | 'alleles' | 'plasmid' | 'pcr' | 'lab' | 'family' | 'mrna' | 'population' | 'tree' | 'genome' | 'embryo' | 'delivery' | 'tissue' | 'construct' | 'splice' | 'cas9' | 'ribosome' | 'capture' | 'develop' | 'crop' | 'blood' | 'membrane';
-/** Raise this when a family or state is added: steps that nothing suited before are then looked at again. */
-export const CATALOGUE_V = 3;
+/** Raise this when a family or state is added, or the rules for giving up on a step ease: steps that nothing suited before are then looked at again. */
+export const CATALOGUE_V = 4;
 
 const PLACE = ['off', 'middle', 'left', 'right', 'left end', 'right end', 'above'];
 const slot = (i: number): Key => ({ is: PLACE, what: `protein ${i} (give its name in names.p${i}): where it sits on the DNA (once the DNA is broken, the left and right ends are the broken ends); "off" is away from it; "above" is waiting beside it` });
