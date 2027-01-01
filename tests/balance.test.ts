@@ -172,3 +172,28 @@ it('the number falls by one an answer and reaches nothing, with new written ques
   expect(seen).toEqual(Array.from({ length: start.toDo + 1 }, (_, k) => start.toDo - k));
   expect(await nextItem(ctx)).not.toBeNull(); // and there is still more to do after it
 });
+
+describe('new written questions past the daily five', () => {
+  // ten topics with a quick question and an unseen written one, all waiting; the first `n` never reviewed since their lesson
+  const run = async (n: number, o: Partial<SessionCtx>) => {
+    (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests();
+    const d = await db(), now = Date.now(), card = { ...newCard(new Date(T)), state: 2, reps: 2, stability: 2, difficulty: 5, last_review: new Date(now - 3 * DAY), due: new Date(now - DAY) } as Item['card'];
+    const xs = Array.from({ length: 10 }, (_, k) => [item(`q${k}`, 0, { pointIndex: k * 3, seenCount: 2, card }), item(`w${k}`, 0, { type: 'short', pointIndex: k * 3, card })]).flat();
+    for (const i of xs) await d.put('items', i);
+    for (let k = 0; k < 10; k++) for (const at of k < n ? [T] : [T, now - 3 * DAY]) await d.put('attempts', att(`q${k}`, { id: `${k}-${at}`, at }));
+    const ctx = await startSession('M', () => true, true), out: string[] = [];
+    Object.assign(ctx, { fresh: xs.filter((i) => i.type === 'short'), freshLeft: 0, ...o });
+    for (let k = 0; k < 10; k++) { const it = (await nextItem(ctx))!; out.push(it.id); await recordAttempt(ctx, it, 'r', 3, { by: 'auto', score: 1 }, 1); }
+    return out;
+  };
+  const places = (out: string[]) => out.flatMap((id, k) => (id.startsWith('w') ? [k + 1] : []));
+  it('keep coming once the lectures are finished, each in place of a waiting topic', async () => {
+    const out = await run(0, { open: true });
+    expect(places(out)).toEqual([5, 10]);
+    expect(new Set(out.map((id) => id.slice(1))).size).toBe(10); // ten answers, ten topics
+  });
+  it('but only after every topic has been reviewed, and never while lectures are left', async () => {
+    expect(places(await run(7, { open: true }))).toEqual([10]);
+    expect(places(await run(0, {}))).toEqual([]);
+  });
+});

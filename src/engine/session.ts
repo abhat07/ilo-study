@@ -277,15 +277,22 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   const confusable = confusablePairs(attempts, all);
   const stuck = stuckPoints(all, attempts);
   const missed = missedIdeas(all, attempts);
-  let it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck, missed, ctx.review ? unreviewed(all, attempts) : undefined);
+  const never = ctx.review ? unreviewed(all, attempts) : undefined;
+  let it = selectNext(items, ctx, mastery, (i) => i.source.fileName, new Date(), confusable, stuck, missed, never);
   if (ctx.review && room > 0) {
     const asked = new Set(ctx.served.map((id) => pointOf(all.find((x) => x.id === id) ?? { id }))), today = new Date().setHours(0, 0, 0, 0);
     const answeredToday = new Set(attempts.filter((a) => a.at >= today).map((a) => pointOf(all.find((x) => x.id === a.itemId) ?? { id: a.itemId })));
     const unseen = new Map(all.filter((x) => x.status === 'active' && x.seenCount === 0).map((x) => [x.id, x]));
-    const picks = freshPicks((ctx.fresh ?? []).flatMap((f) => unseen.get(f.id) ?? []), new Set([...asked, ...answeredToday]), ctx.freshLeft ?? 0), now = it;
+    const pool = freshPicks((ctx.fresh ?? []).flatMap((f) => unseen.get(f.id) ?? []), new Set([...asked, ...answeredToday]), Infinity), picks = pool.slice(0, ctx.freshLeft ?? 0), now = it;
+    const slot = (ctx.served.length + 1) % FRESH_EVERY === 0;
     // a waiting topic with a new written question planned today is asked through it, so each topic is one of the day's number
-    const fresh = (now && picks.find((f) => pointOf(f) === pointOf(now))) ?? (!it || (ctx.served.length + 1) % FRESH_EVERY === 0 ? picks[0] : undefined);
+    const fresh = (now && picks.find((f) => pointOf(f) === pointOf(now))) ?? (!it || slot ? picks[0] : undefined);
     if (fresh) { it = all.find((x) => x.id === fresh.id)!; ctx.freshLeft!--; }
+    // lectures finished and every topic reviewed once: new written questions have no daily limit, each in place of a waiting topic's usual question
+    else if (it && ctx.open && slot && !items.some((i) => i.status === 'active' && never!.has(pointOf(i)) && !asked.has(pointOf(i)))) {
+      const due = dueKeys(items, endOfToday());
+      it = pool.find((f) => due.has(pointOf(f))) ?? it;
+    }
     else if (!it && ctx.open) it = openNext(items, ctx, mastery, answeredToday);
   }
   if (it) {
