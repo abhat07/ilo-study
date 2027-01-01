@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db } from '../src/db';
 import { newCard } from '../src/engine/scheduler';
 import { nextItem, openNext, recordAttempt, selectNext, startSession, type SessionCtx } from '../src/engine/session';
-import { ideaOf, newWritten, pointOf, reviewOrder, reviewScope, scheduleHistory, unreviewed } from '../src/learn/points';
+import { ideaOf, joinSubtopics, newWritten, pointOf, reviewOrder, reviewScope, scheduleHistory, unreviewed } from '../src/learn/points';
 import { latestScores, lectureState, lessonSections, nextLessonStep } from '../src/learn/progress';
+import { setExamDate, setUploadsComplete } from '../src/plan/store';
+import { computeTarget, loadTarget, reviewCounts } from '../src/plan/target';
 import type { Attempt, Item, LearnSection, Lecture } from '../src/types';
 
 const DAY = 86_400_000, T = Date.now() - 20 * DAY;
@@ -74,7 +76,7 @@ describe('reviews after the lesson', () => {
   it('asks a topic\'s quick or long question, never its unseen written one, plus the day\'s new ones, then ends', async () => {
     const { out } = await run({ freshLeft: 2 });
     expect(out.filter((id) => !lesson.has(id))).toEqual(['end2', 'gap0']);
-    expect(out.length).toBeGreaterThan(6);
+    expect(out).toHaveLength(6); // five topics, one of them through its new written question, and one never asked before
   });
   it('carries on through every question you haven\'t seen once the lectures are finished', async () => {
     const { out } = await run({ freshLeft: 2, open: true });
@@ -125,4 +127,48 @@ it('a right quick answer is a weak pass until the topic has a written one', () =
   expect(h(att('q'))).toEqual([['q', 2]]);
   expect(h(att('q'), att('w', { at: T + DAY }), att('q', { id: 'later', at: T + 3 * DAY }))).toEqual([['w', 3], ['q', 3]]);
   expect(scheduleHistory([pair[0]], new Map([['q', [att('q')]]]))[0].confidence).toBe(3); // nothing written to ask
+});
+
+describe('the number to do once the lectures are finished', () => {
+  const now = Date.now(), card = (due: number) => ({ ...newCard(new Date(T)), state: 2, reps: 1, stability: 5, difficulty: 5, last_review: new Date(now - 2 * DAY), due: new Date(due) }) as Item['card'];
+  it('counts topics never reviewed before their date too, as the review asks them', () => {
+    const xs = [item('due', 0, { seenCount: 1, card: card(now - DAY) }), item('later', 1, { seenCount: 1, card: card(now + 9 * DAY) }), item('unseen', 2)], done = [att('due'), att('later')];
+    expect(reviewCounts(xs, done, now, 'M').dueNow).toBe(1);
+    expect(reviewCounts(xs, done, now, 'M', true).dueNow).toBe(2);
+    // reviewed through a question since replaced: not waiting
+    expect(reviewCounts([...xs, item('gone', 1, { status: 'retired', seenCount: 1 })], [...done, att('gone', { at: now - 2 * DAY })], now, 'M', true).dueNow).toBe(1);
+  });
+  it('is everything waiting, while the day still counts as done at its minutes', () => {
+    const m = { id: 'M', short: 'M', lectures: 1, uploaded: 1, complete: true, progress: 1, dueNow: 400, dueMinutes: 200, freshLeft: 5 }, learnBy = now + 5 * DAY;
+    const at = (o: object) => { const mods = [{ ...m, ...o }]; return computeTarget(mods, { at: now, base: { M: 1 }, goal: { M: 0 }, lead: 'M', reviews: { M: 240 } }, new Set(), learnBy, now).modules[0]; };
+    expect(at({ open: true }).toDo).toBe(405);
+    expect(at({ open: false }).toDo).toBe(240);
+    expect(at({ open: true, reviewsToday: 240, dueNow: 165, freshLeft: 0 })).toMatchObject({ toDo: 165, reviewsHit: true });
+    expect(at({ open: true, reviewsToday: 405, dueNow: 0, freshLeft: 0 }).toDo).toBe(0);
+  });
+});
+
+it('the number falls by one an answer and reaches nothing, with new written questions on waiting topics too', async () => {
+  (globalThis as any).indexedDB = new IDBFactory(); __resetDbForTests();
+  const d = await db(), now = Date.now(), lesson = new Set(LESSON.flat());
+  await d.put('modules', { id: 'M', short: 'M', name: 'M', createdAt: 1, iloStatus: 'confirmed' });
+  await d.put('lectures', { ...L, userEdited: true });
+  for (const o of L.iloIds) await d.put('ilos', { id: o, moduleId: 'M', text: 'x', lecture: 'Lecture 9', order: 0 });
+  for (const s of sections()) await d.put('sections', s);
+  const due = { ...newCard(new Date(T)), state: 2, reps: 1, stability: 2, difficulty: 5, last_review: new Date(T), due: new Date(now - DAY) } as Item['card'];
+  for (const i of items()) await d.put('items', lesson.has(i.id) ? { ...i, seenCount: 1, card: due } : i);
+  for (const id of lesson) await d.put('attempts', att(id));
+  await setUploadsComplete('M', true);
+  await setExamDate('M', '2099-01-12');
+  await joinSubtopics('M'); // as on opening the app
+  const number = async () => (await loadTarget())!.modules[0], start = await number();
+  expect(start).toMatchObject({ open: true, queue: [] });
+  const { ok, fresh } = await reviewScope(), ctx = await startSession('M', ok, true), seen = [start.toDo];
+  Object.assign(ctx, { open: true, fresh, freshLeft: start.freshLeft });
+  while (seen[seen.length - 1] > 0 && seen.length < 40) {
+    await recordAttempt(ctx, (await nextItem(ctx))!, 'r', 3, { by: 'auto', score: 1 }, 1);
+    seen.push((await number()).toDo);
+  }
+  expect(seen).toEqual(Array.from({ length: start.toDo + 1 }, (_, k) => start.toDo - k));
+  expect(await nextItem(ctx)).not.toBeNull(); // and there is still more to do after it
 });

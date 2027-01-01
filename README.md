@@ -495,6 +495,7 @@ leaves the target on its exam day.
 * **Reviews have a time, not a backlog** (`reviewGoals`). While lectures are left, reviews take about 40 minutes a day between the modules, 70% of it for the
   first exam's (what one doesn't need, the other gets), plus 10 for the later exam's, so that none of its topics goes unreviewed. When that is done the day's reviews are done; opening the review again carries on with what's due.
   Once every lecture of a module is finished (or its exam is tomorrow) its review has no limit: 2 hours count as the day's goal (3 the day before the exam), then it carries on.
+  The number shown is everything waiting that day (due, never reviewed, and the day's new written questions), so there is a count to clear; only after that does it offer more.
   A module still being learnt then has the 40 minutes to itself, 28 of them taken off that goal.
 * **What a review asks** (`selectNext`, `openNext`). Topics you've never reviewed since their lesson first (`unreviewed`; an unlimited review doesn't wait for their date), then what you got wrong, then your weakest ILOs. A topic is asked through its
   quick questions, taking turns with a long end-of-section one you've answered. Up to 5 new written or calculation questions a day come in from finished lectures (`newWritten`), for the

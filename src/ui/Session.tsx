@@ -157,7 +157,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
   };
 
   const leftAtEnd = useRef(0);
-  const goalRef = useRef<number | null>(null); // an open review: how many today's target asks for
+  const goalRef = useRef<number | null>(null); // a review with its lectures finished: how many are waiting today (after those it carries on)
   const finish = async () => {
     const ctx = ctxRef.current!;
     // stopped early: what is still due (the question on screen only if you hadn't answered it)
@@ -223,7 +223,7 @@ export function Session({ moduleId, lectureId, review }: { moduleId: string; lec
       <div class="wrap">
         <div class="session-top small muted">
           <Bar value={left === undefined ? elapsed / SESSION_TARGET_MS : answered / Math.max(1, answered + left)} thin />
-          <span>{answered}{left !== undefined && phase === 'question' ? met ? ' done · today’s goal reached, carry on as long as you like' : ` of ${answered + left}` : ' done'}</span>
+          <span>{answered}{left !== undefined && phase === 'question' ? met ? ' done · nothing left waiting today, keep going if you like' : ` of ${answered + left}` : ' done'}</span>
           {phase === 'question' && prev && !looking && <button class="btn sm ghost" onClick={() => setLooking(prev)}>Back to last mark</button>}
           <button class="btn sm" onClick={stop}>End</button>
         </div>

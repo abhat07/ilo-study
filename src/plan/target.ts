@@ -23,16 +23,23 @@ import { byModule, db, notifyChange } from '../db';
 import { endOfToday } from '../engine/scheduler';
 import { dayKey } from '../engine/streak';
 import { daysBetween, daysToExam, firstExam, learnUntil, midnight, splitLessons } from './deadline';
-import { dueKeys, pointOf, reviewOrder, reviewScope } from '../learn/points';
+import { dueKeys, freshPicks, pointOf, reviewOrder, reviewScope, unreviewed } from '../learn/points';
 import { paceFrom } from '../learn/progress';
 import type { Attempt, Item } from '../types';
 import { REVIEWS_IN_ANKI, ankiDayKey, ankiStatus } from '../anki';
+
+/** Topics a review has waiting today. `open`: an unlimited review also asks topics never reviewed before their date. */
+function waitingTopics(items: Item[], attempts: Attempt[], now: number, open: boolean): Set<string> {
+  const due = dueKeys(items, endOfToday(new Date(now)));
+  if (open) { const never = unreviewed(items, attempts, now); for (const i of items) if (i.status === 'active' && never.has(pointOf(i))) due.add(pointOf(i)); }
+  return due;
+}
 
 /**
  * Reviews for the target: questions due today, and answers today to questions you'd already answered on an
  * earlier day (so retrying one you just missed doesn't count, but recap questions inside lessons do).
  */
-export function reviewCounts(items: Item[], attempts: Attempt[], now: number, moduleId = items[0]?.moduleId): { dueNow: number; dueMinutes: number; reviewsToday: number; backlog: number } {
+export function reviewCounts(items: Item[], attempts: Attempt[], now: number, moduleId = items[0]?.moduleId, open = false): { dueNow: number; dueMinutes: number; reviewsToday: number; backlog: number } {
   if (REVIEWS_IN_ANKI) {
     const anki = ankiStatus();
     const dueNow = moduleId ? (anki?.due[moduleId] ?? 0) : 0;
@@ -45,7 +52,7 @@ export function reviewCounts(items: Item[], attempts: Attempt[], now: number, mo
   const k = (id: string) => key.get(id) ?? id;
   const before = new Set(attempts.filter((a) => a.at < start).map((a) => k(a.itemId)));
   // time at your own speed for the question each due point asks next (reviewOrder)
-  const due = dueKeys(items, endOfToday(new Date(now))), next = new Map<string, Item>();
+  const due = waitingTopics(items, attempts, now, open), next = new Map<string, Item>();
   for (const i of items) if (i.status === 'active' && due.has(pointOf(i)) && (!next.has(pointOf(i)) || reviewOrder(i, next.get(pointOf(i))!) < 0)) next.set(pointOf(i), i);
   const pace = paceFrom(attempts, new Map(items.map((i) => [i.id, i])));
   return {
@@ -134,7 +141,7 @@ export interface TargetModule extends TargetModuleIn {
   reviewGoal: number; // due reviews to do today
   reviewsDone: number; // answered today (capped at nothing: extra reviews are fine)
   reviewsHit: boolean;
-  /** reviews still to do today, new written questions included: what's left of the goal */
+  /** reviews still to do today, new written questions included: what's left of the goal, or everything waiting once the lectures are finished */
   toDo: number;
   hit: boolean;
 }
@@ -243,7 +250,7 @@ export function computeTarget(mods: TargetModuleIn[], rec: DayRec, doneDays: Set
     const reviewsDone = m.reviewsToday ?? 0;
     const there = (m.dueNow ?? 0) + (m.freshLeft ?? 0);
     const reviewsHit = reviewsDone >= reviewGoal || (m.dueNow !== undefined && !there);
-    const toDo = Math.min(there, Math.max(0, reviewGoal - reviewsDone));
+    const toDo = m.open ? there : Math.min(there, Math.max(0, reviewGoal - reviewsDone)); // lectures finished: everything waiting, to work through
     return { ...m, goal, doneToday, left: Math.max(0, m.lectures - m.progress), reviewGoal, reviewsDone, reviewsHit, toDo, hit: reviewsHit && doneToday >= goal - 1e-6 };
   });
   modules.sort((a, b) => Number(b.id === rec.lead) - Number(a.id === rec.lead));
@@ -300,6 +307,7 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
   const [{ sortedModules }, { plannedLectures }, { lectureOverview }, { examDate, fastPass, learnByDate }] = await Promise.all([
     import('../db'), import('./load'), import('../learn/overview'), import('./store'),
   ]);
+  const topics = new Map<string, { waiting: Set<string>; answered: Set<string> }>();
   const mods: TargetModuleIn[] = [], written = new Set<string>(['short', 'number']);
   const { ok, fresh: unmet } = await reviewScope();
   const fast = await fastPass(); // read once: progress and the day's record must be counted the same way
@@ -314,15 +322,17 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
       left: l.left, frac: l.frac ?? 0,
     }));
     const [items, attempts] = await Promise.all([byModule('items', m.id), byModule('attempts', m.id)]);
-    const live = items.filter(ok);
+    const live = items.filter(ok), open = (lectures.length > 0 && !queue.length) || daysToExam(exam, now) === 1;
+    const point = new Map(items.map((i) => [i.id, pointOf(i)]));
+    topics.set(m.id, { waiting: waitingTopics(live, attempts, now, open), answered: new Set(attempts.filter((a) => a.at >= midnight(now)).map((a) => point.get(a.itemId) ?? a.itemId)) });
     mods.push({
-      ...reviewCounts(live, attempts, now, m.id),
+      ...reviewCounts(live, attempts, now, m.id, open),
       forecast: reviewForecast(live, now),
       id: m.id, short: m.short, name: m.name, exam, lectures: lectures.length, uploaded: lectures.filter((l) => !l.placeholder).length, complete,
       progress: lectures.reduce((s, l) => s + (l.frac ?? 0), 0),
       queue,
       next: queue[0],
-      open: (lectures.length > 0 && !queue.length) || daysToExam(exam, now) === 1,
+      open,
       freshToday: attempts.filter((a) => a.extra && !a.retry && a.at >= midnight(now) && written.has(items.find((i) => i.id === a.itemId)?.type ?? '')).length,
     });
   }
@@ -330,8 +340,11 @@ export async function loadTarget(now = Date.now()): Promise<Target | null> {
   // the day's new written questions go to the first exam's module, and to the next one only when that has none
   let room = NEW_WRITTEN - mods.reduce((n, m) => n + m.freshToday!, 0);
   for (const m of [...mods].sort((a, b) => daysToExam(a.exam ?? '', now) - daysToExam(b.exam ?? '', now) || 0)) {
-    m.freshLeft = Math.max(0, Math.min(room, unmet.filter((i) => i.moduleId === m.id).length));
+    const { waiting, answered } = topics.get(m.id)!, picks = freshPicks(unmet.filter((i) => i.moduleId === m.id), answered, room);
+    m.freshLeft = picks.length;
     room -= m.freshLeft;
+    const both = picks.filter((i) => waiting.has(pointOf(i))).length; // asked once, through the written question: not counted as due as well
+    if (both) { m.dueMinutes! *= 1 - both / m.dueNow!; m.dueNow! -= both; }
   }
   const learnBy = await learnByDate();
   const d = await db();

@@ -77,6 +77,12 @@ export function unreviewed(items: Item[], attempts: Attempt[], now = Date.now())
   return new Set([...days].filter(([, d]) => d.size === 1 && !d.has(midnight(now))).map(([k]) => k));
 }
 
+/** The day's new written questions: the best `n` of `fresh`, one a topic, none on a topic in `answered`. */
+export function freshPicks(fresh: Item[], answered: Set<string>, n: number): Item[] {
+  const taken = new Set(answered);
+  return fresh.filter((i) => !taken.has(pointOf(i)) && taken.add(pointOf(i))).slice(0, Math.max(0, n));
+}
+
 /** The group's card after a new answer (already in `byItem`) to `it`: `base` is the card it had. */
 export function cardAfter(it: Item, members: Item[], byItem: Map<string, Attempt[]>, attempt: Attempt, base: Item['card'], exam: string): Item['card'] {
   const counts = scheduleHistory(members, byItem);

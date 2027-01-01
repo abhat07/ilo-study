@@ -19,7 +19,7 @@ import { examDate } from '../plan/store';
 import { normalise } from '../ingest/text';
 import { confusablePairs } from './confusion';
 import { historyOf } from '../sync/reset';
-import { cardAfter, gradeOf, groupCard, hasWritten, unreviewed } from '../learn/points';
+import { cardAfter, freshPicks, gradeOf, groupCard, hasWritten, unreviewed } from '../learn/points';
 
 export const SESSION_TARGET_MS = 15 * 60_000;
 export const SESSION_MAX_ITEMS = 24;
@@ -281,8 +281,10 @@ export async function nextItem(ctx: SessionCtx): Promise<Item | null> {
   if (ctx.review && room > 0) {
     const asked = new Set(ctx.served.map((id) => pointOf(all.find((x) => x.id === id) ?? { id }))), today = new Date().setHours(0, 0, 0, 0);
     const answeredToday = new Set(attempts.filter((a) => a.at >= today).map((a) => pointOf(all.find((x) => x.id === a.itemId) ?? { id: a.itemId })));
-    const fresh = (ctx.freshLeft ?? 0) > 0 && (!it || (ctx.served.length + 1) % FRESH_EVERY === 0)
-      ? ctx.fresh?.find((f) => !asked.has(pointOf(f)) && !answeredToday.has(pointOf(f)) && all.some((x) => x.id === f.id && x.status === 'active' && x.seenCount === 0)) : undefined;
+    const unseen = new Map(all.filter((x) => x.status === 'active' && x.seenCount === 0).map((x) => [x.id, x]));
+    const picks = freshPicks((ctx.fresh ?? []).flatMap((f) => unseen.get(f.id) ?? []), new Set([...asked, ...answeredToday]), ctx.freshLeft ?? 0), now = it;
+    // a waiting topic with a new written question planned today is asked through it, so each topic is one of the day's number
+    const fresh = (now && picks.find((f) => pointOf(f) === pointOf(now))) ?? (!it || (ctx.served.length + 1) % FRESH_EVERY === 0 ? picks[0] : undefined);
     if (fresh) { it = all.find((x) => x.id === fresh.id)!; ctx.freshLeft!--; }
     else if (!it && ctx.open) it = openNext(items, ctx, mastery, answeredToday);
   }
