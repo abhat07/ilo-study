@@ -182,7 +182,7 @@ export function Practice({ at }: { at: string }) {
       <nav class="practice-jump" aria-label="Jump to a question">{items.map((i, n) => <button key={i.id} class={(answered(ans[i.id]) ? 'answered' : '') + (n === index ? ' current' : '')} aria-label={`Question ${n + 1}${checked.has(i.id) ? ', checked' : answered(ans[i.id]) ? ', answered' : ''}`} aria-current={n === index ? 'step' : undefined} onClick={() => jump(n)}>{n + 1}</button>)}</nav>
       <div class="card q-card paper mod-edge" style={modules.get(item.moduleId) ? themeStyle(themeFor(modules.get(item.moduleId)!)) : undefined}>
         <div class="row spread"><span class="small muted">{isTick(item) ? <TickRule item={item} /> : TYPE_LABEL[item.type]}</span>{modules.get(item.moduleId) && <ModTag short={modules.get(item.moduleId)!.short} />}</div>
-        <div class="prompt" id="practice-prompt">{item.prompt}</div>{item.guide && <div class="q-guide">{item.guide}</div>}
+        <div class="prompt" id="practice-prompt">{item.prompt}</div>
         {item.data && <DataView d={item.data} />}{needsCalc(item) && <Calc key={item.id} />}{item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}
         {isChecked ? <QuestionFeedback item={item} ans={ans[item.id]} day={id.current} /> : <>
           {isTick(item) && <div role="group" aria-labelledby="practice-prompt"><MultiInput item={item} value={tickValue} onChange={(x) => change(x)} order={seededOrder(item.options.length, item.id + id.current)} /></div>}

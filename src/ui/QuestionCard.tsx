@@ -285,7 +285,6 @@ export function QuestionCard(props: {
         <div class="ilo-line">
           {item.iloIds.map((id) => <span key={id}><Icon name="target" size={12} /> <b>{id}</b> {ilos.get(id)?.text}</span>)}
         </div>
-        {item.guide && <div class="q-guide">{item.guide}</div>}
         {item.data && <DataView d={item.data} />}
         {needsCalc(item) && <Calc key={item.id} />}
         {item.paper?.figs.map((f) => <PaperFigure key={f} paperId={item.paper!.id} ref_={f} />)}

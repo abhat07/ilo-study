@@ -617,7 +617,7 @@ page), it assumes 20 lectures, using the average length of your uploaded ones fo
   per question and answer so it's never paid for twice); multiple choice, select-all and ordering show the stored
   explanation, with an "Explain more" button for a fuller one.
 * **Study helper on every lesson step**, not just questions.
-* **Question hints** are written ahead by the Mac run, answered questions first and then lecture by lecture, up to 60 per module a run. Using one counts as half evidence like the helper; one that contains the answer is thrown away. A question without a hint still has the helper.
+* **Question hints** are written ahead by the Mac run, answered questions first and then lecture by lecture, up to 60 per module a run. Using one counts as half evidence like the helper; one that contains the answer is thrown away. Longer written questions used to show a "Consider…" line under the question; it gave the marking points away, so it is no longer shown. A question without a hint still has the helper.
 * **Submitting.** Written answers have one **Submit** button. Every other type also has **I guessed**, which submits just the
   same but brings a right answer back sooner (the interval "Unsure" used to give; Submit counts as "Fairly sure"). A wrong
   answer comes back soon either way, and guessing never costs XP. Until 30 December 2026 four confidence buttons did this;
