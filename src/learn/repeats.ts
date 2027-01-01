@@ -13,7 +13,7 @@ import { callJSON, RefusedError } from '../ai/client';
 import { clearGaps, noteGap, waiting } from './gaps';
 import { sectionsOf } from './lectures';
 import { stepKey } from './points';
-import { liveItems, readToOf } from './progress';
+import { covered, liveItems, readToOf } from './progress';
 import type { Item, LearnPoint, LearnSection, Lecture } from '../types';
 
 export const REPEAT_REASON = 'Repeats another question in this lecture';
@@ -140,6 +140,7 @@ export async function hideRepeats(moduleId: string): Promise<{ lecture: Lecture;
   for (const lecture of lectures.filter((l) => l.number > 0 && l.iloIds.length && !wait.has(l.id)).sort((a, b) => a.number - b.number)) {
     const secs = sectionsOf(lecture, sections);
     if (secs.length < lecture.iloIds.length || !secs.some((s) => s.points.length)) continue; // still being written
+    if (covered(secs)) continue;
     const sig = await signature(secs);
     if (secs.every((s) => s.repeats?.sig === sig)) continue;
     const r = await lectureRepeats(secs, items, (id) => texts.get(id) ?? '').catch((e) => { if (!(e instanceof RefusedError)) throw e; return null; });

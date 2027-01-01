@@ -13,7 +13,7 @@ import { tokens } from '../ingest/lexical';
 import { normalise } from '../ingest/text';
 import { sectionsOf } from './lectures';
 import { stepKey } from './points';
-import { FOLD, isFolded, liveItems, readToOf } from './progress';
+import { covered, FOLD, isFolded, liveItems, readToOf } from './progress';
 import { obj, signature, specifics, started } from './repeats';
 import { writeSimple } from './simple';
 import type { Item, LearnPoint, LearnSection, Lecture } from '../types';
@@ -211,7 +211,7 @@ export async function pickNext(moduleId: string, tried = new Set<string>()): Pro
   const texts = new Map(ilos.map((i) => [i.id, i.text]));
   for (const lecture of [...lectures].sort((a, b) => a.number - b.number)) {
     const secs = sectionsOf(lecture, stored);
-    if (tried.has(lecture.id) || !secs.every((s) => s.repeats?.folded) || !secs.some((s) => !s.repeats!.ask && s.points.some(isFolded))) continue;
+    if (tried.has(lecture.id) || covered(secs) || !secs.every((s) => s.repeats?.folded) || !secs.some((s) => !s.repeats!.ask && s.points.some(isFolded))) continue;
     tried.add(lecture.id);
     const ranked = await rankQuestions(secs, new Map(itemList.map((i) => [i.id, i])), (id) => texts.get(id) ?? '');
     if (!ranked) continue;

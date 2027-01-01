@@ -224,6 +224,9 @@ export function readToOf(section: LearnSection): number {
   return r;
 }
 
+/** Every step read: the write-ahead computer's lesson jobs leave these sections as you learned them (its question and review jobs don't). */
+export const covered = (secs: LearnSection[]) => secs.length > 0 && secs.every((s) => readToOf(s) >= s.points.length);
+
 /** Mark a section read up to step `k` (one with no steps: seen). Always edits the stored section: the lesson's own copy may be trimmed (lessonSections). */
 export async function markRead(sectionId: string, k: number): Promise<void> {
   const d = await db();

@@ -315,6 +315,8 @@ device meanwhile, the steps merged into it come back. Questions shrink in propor
 subtopic). The computer then puts the lecture's questions in order of exam value
 (`pickNext`: key mechanisms and comparisons first, near-duplicates last), and the lesson keeps the best, then one per step shown
 while there is room; the rest are first asked in review. It does up to 3 lectures per module per run, first thing, starting from the last one you've started.
+The run's lesson jobs (merging, hiding repeats, "Simpler" lines, choosing the lesson's questions, diagrams) skip what you've
+already read (`covered` in `progress.ts`). Its question and review jobs still cover every lecture.
 Repeats between lectures are left alone: they are useful review.
 
 **Time estimates.** Each lecture shows roughly how long it takes and how much is left (lecture list, home button,

@@ -189,6 +189,21 @@ describe('choosing the next lecture', () => {
     for (const m of [mergeSection(x, y), mergeSection(y, x)]) expect(m.repeats!.ask).toEqual(['i2', 'i1']);
   });
 
+  it('leaves a lecture you have read to the end alone, whatever it still lacks', async () => {
+    const d = await seed({});
+    answer((c) => (c.schema.properties.questions ? { questions: [1, 2] } : undefined));
+    for (const id of ['i1', 'i2']) await d.put('items', q(id, '1A', 0));
+    await d.put('sections', { ...(await d.get('sections', '1A'))!, itemIds: ['i1', 'i2'] });
+    expect((await foldNext('M'))?.lecture.id).toBe('L1');
+    const read = async (on: boolean) => { for (const id of ['1A', '1B']) { const s = (await d.get('sections', id))!; await d.put('sections', { ...s, readTo: on ? s.points.length : 0, repeats: { ...s.repeats!, sig: 'old' } }); } };
+    await read(true);
+    expect(await pickNext('M')).toBeNull();
+    const first = (await hideRepeats('M'))?.lecture.id;
+    expect(first).not.toBe('L1');
+    await read(false);
+    expect((await pickNext('M'))?.id).toBe('L1');
+  });
+
   it('starts from the last one you have started, then goes on, then back, once each, and the repeat check leaves the result alone', async () => {
     const d = await seed({ 2: 1 });
     answer((c) => (c.user.includes('READ ') ? { merges: [], facts: [], checks: [] } : undefined));

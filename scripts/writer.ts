@@ -15,6 +15,7 @@ import { addRun, describeRun, essayBatch, ESSAYS_PER_RUN, WRITER_KEY, type Write
 import { predictionFor, writePrediction } from '../src/learn/predict';
 import { needsSimple, simpleFor, writeSimple } from '../src/learn/simple';
 import { sectionsOf } from '../src/learn/lectures';
+import { covered } from '../src/learn/progress';
 import type { Lecture } from '../src/types';
 import { papersFor } from '../src/papers/store';
 import { writeGuide } from '../src/papers/guide';
@@ -144,7 +145,7 @@ export async function run({ remote, backend, device, modules = [], log: print = 
     // merged steps whose "Simpler" lines failed last time
     for (const id of await due('simple')) {
       const s = await d.get('sections', id);
-      if (!s || !needsSimple(s, await simpleFor(s))) await clearGaps('simple', [id]);
+      if (!s || covered([s]) || !needsSimple(s, await simpleFor(s))) await clearGaps('simple', [id]);
       else if (await simplerLine(s)) log(`"Simpler" lines written for "${s.title}"`);
     }
     // the lesson then asks fewer questions: choose the most examinable ones
