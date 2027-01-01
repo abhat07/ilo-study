@@ -40,6 +40,7 @@ import { guessFor, predictionFor, saveGuess, type Prediction } from '../learn/pr
 import { simpleFor, simpleStep, splitTerms } from '../learn/simple';
 import { builtTo, stepDrawings } from '../learn/buildUp';
 import { sentences } from '../scenes/spec';
+import { about } from '../scenes/about';
 import { sceneFor } from '../scenes/store';
 import { StepScene } from './StepScene';
 import { ModelDiagram } from './QuestionCard';
@@ -493,6 +494,7 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
   const found = useLive(() => { const t = section.points[index]?.text; return t ? sceneFor(section, t) : Promise.resolve(null); }, [section.id, index]);
   const [noScene, setNoScene] = useState(false);
   const scene = useMemo(() => (noScene ? null : found ?? null), [noScene, JSON.stringify(found)]); // the same scene read again must not restart it
+  const subject = useMemo(() => { const t = section.points[index]?.text; return t ? about(t, section.title) : null; }, [section.id, index]);
   const next = useRef(onNext);
   next.current = onNext;
   useEffect(() => {
@@ -554,14 +556,14 @@ function StepCard({ section, index, ilo, questions, onNext, onBack, review, item
           <div class="step-text">{sentences(p.text).map((x, i) => <p key={i}>{withTerms(x.trim())}</p>)}</div>
           {openTerm && <div class="small term-meaning" role="status"><b>{openTerm}:</b> {simple?.terms.find((t) => t.term.toLowerCase() === openTerm.toLowerCase())?.meaning}</div>}
         </div>
-        <div class="lesson-step-art">{found === undefined ? null : scene ? <StepScene key={p.text} scene={scene} onFail={() => setNoScene(true)} /> : drawing ? <ModelDiagram key={drawing.id} svg={drawing.diagram!.svg!} alt={drawing.diagram!.ask} /> : <Visual v={builtTo(section, index)} active={p.visualItem} />}</div>
+        <div class="lesson-step-art">{found === undefined ? null : scene ? <StepScene key={p.text} scene={scene} onFail={() => setNoScene(true)} /> : drawing ? <ModelDiagram key={drawing.id} svg={drawing.diagram!.svg!} alt={drawing.diagram!.ask} /> : noScene ? <Visual v={builtTo(section, index)} active={p.visualItem} /> : <StepScene key={p.text} scene={subject!} onFail={() => setNoScene(true)} />}</div>
       </div>
       <div class="lesson-step-tools">
         {simple?.line && toolButton('simple', 'Simpler')}
         {toolButton('source', 'Source')}
         <HelpChat step={{ chunkId: p.chunkId, label, text: p.text, quote: p.quote }} ilo={ilo} answered studentAnswer="" correctAnswer="" onUsedBeforeAnswer={() => {}} compact />
         {pos > 0 && toolButton('sofar', 'Steps so far')}
-        {(scene || drawing) && section.visual.kind !== 'none' && section.visual.items.length >= 2 && toolButton('overview', 'Whole section')}
+        {!noScene && section.visual.kind !== 'none' && section.visual.items.length >= 2 && toolButton('overview', 'Whole section')}
       </div>
       {tool === 'simple' && simple?.line && <div class="simple-line">{simple.line}</div>}
       {tool === 'source' && <div class="step-source"><SourceQuote chunkId={p.chunkId} quote={p.quote} />{p.merged?.sources.map((x, i) => <SourceQuote key={i} chunkId={x.chunkId} quote={x.quote} />)}<ChunkSlide chunkId={p.chunkId} /></div>}

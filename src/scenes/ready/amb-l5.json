@@ -5,324 +5,62 @@
 "Cosmids are packaged into phage particles and infect bacteria efficiently, but they replicate as plasmids. They therefore form bacterial colonies, not plaques.": null,
 "Bacterial artificial chromosomes are plasmids that can carry inserts of up to about 300 kb. They were used in sequencing the human genome.": null,
 "BACs have a very low copy number origin of replication. Replicating a 300 kb insert at high copy number would overload the host so that the bacteria would not grow.": null,
-"Packaged phage infect bacteria at near-complete efficiency. Plasmid transformation is far lower, at about 1 in 10,000 competent cells.": {
-"r": 3,
-"f": "chart",
-"start": {
-"a": 1,
-"b": 0.0001,
-"grow": 1
-},
-"names": {
-"a": "packaged phage",
-"b": "plasmid transformation",
-"a2": "near-complete",
-"b2": "about 1 in 10,000",
-"y": "Bacteria that take up the DNA"
-},
-"stages": [
-{
-"set": {},
-"show": [
-"a",
-"b",
-"y"
-],
-"say": "phage are far more efficient"
-}
-]
-},
-"A bacteriophage vector forms plaques, each arising from one infection that spreads through the lawn. Plasmid, cosmid and BAC vectors form colonies. Do not confuse the two.": {
-"r": 3,
-"f": "lab",
-"start": {
-"kind": "plate",
-"spots": "plaques",
-"grown": 1
-},
-"names": {},
-"stages": [
-{
-"set": {},
-"show": [
-"plaque"
-],
-"say": "each plaque grew from one infection"
-}
-]
-},
+"Packaged phage infect bacteria at near-complete efficiency. Plasmid transformation is far lower, at about 1 in 10,000 competent cells.": {"r": 3, "f": "chart", "start": {"a": 1, "b": 0.0001, "grow": 1}, "names": {"a": "packaged phage", "b": "plasmid transformation", "a2": "near-complete", "b2": "about 1 in 10,000", "y": "Bacteria that take up the DNA"}, "stages": [{"set": {}, "show": ["a", "b", "y"], "say": "phage are far more efficient"}]},
+"A bacteriophage vector forms plaques, each arising from one infection that spreads through the lawn. Plasmid, cosmid and BAC vectors form colonies. Do not confuse the two.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {}, "show": ["plaque"], "say": "each plaque grew from one infection"}]},
 "Plaque lifts give clean hybridisation results, with little background signal from plaques that lack the insert of interest.": null,
 "Colony lifts are hard to screen because the background signal from false positives is high. Colony screening is the less desirable option and is used only when no alternative exists.": null,
-"Around 50,000 plaques per plate are too many to pick one clone directly. Primary screening locates the positive area, and secondary screening at lower density isolates an individual plaque.": null,
+"Around 50,000 plaques per plate are too many to pick one clone directly. Primary screening locates the positive area, and secondary screening at lower density isolates an individual plaque.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {"transfer": 1}, "show": ["plaque", "membrane"], "say": "the membrane lifts a copy of the plaques"}]},
 "A shuttle vector replicates in two different host types. SuperCos 1 has bacterial origin and antibiotic resistance for cloning, and mammalian origin and neomycin resistance for expression.": null,
-"A genomic library is a set of clones, each combining a vector with a random insert from the genome. The insert carries the genetic information; the vector is its carrier.": {
-"r": 3,
-"f": "plasmid",
-"start": {
-"cut": 1,
-"insert": "near"
-},
-"names": {
-"ring": "vector",
-"insert": "genome insert"
-},
-"stages": [
-{
-"set": {
-"insert": "joined"
-},
-"show": [
-"ring",
-"insert"
-],
-"say": "a genome insert joins the vector"
-}
-]
-},
+"A genomic library is a set of clones, each combining a vector with a random insert from the genome. The insert carries the genetic information; the vector is its carrier.": {"r": 3, "f": "plasmid", "start": {"cut": 1, "insert": "near"}, "names": {"ring": "vector", "insert": "genome insert"}, "stages": [{"set": {"insert": "joined"}, "show": ["ring", "insert"], "say": "a genome insert joins the vector"}]},
 "Plasmids are introduced into bacteria by heat shock, but only about 1 in 10,000 competent cells takes one up. A plasmid library therefore recovers few clones.": null,
 "Packaged phage are fully functional and infect bacteria at near-complete efficiency, so far more clones are recovered. This is why phage vectors are used for libraries.": null,
 "Phage packaging works efficiently only with long concatemers of vector and insert. The loading enzyme packages one unit between successive cos sites, and single units load poorly.": null,
-"The packaged library is plated at about 50,000 plaque-forming units (pfu) per plate on a bacterial lawn. Each pfu is one phage that forms one plaque.": null,
-"A plaque starts from one infecting phage that spreads across the lawn, so all phage in it carry the same insert. Plasmid, cosmid and BAC vectors form colonies instead.": null,
-"The transferred phage DNA is denatured and fixed to the membrane so it cannot wash off. The exposed single-stranded bases can then pair with a probe.": null,
-"Clones are identified with a labelled probe of a specific DNA sequence. The probe hybridises to the complementary DNA fixed on the membrane.": {
-"r": 3,
-"f": "lab",
-"start": {
-"kind": "plate",
-"spots": "plaques",
-"grown": 1,
-"transfer": 1
-},
-"names": {
-"probe": "probe signal"
-},
-"stages": [
-{
-"set": {
-"probe": 1
-},
-"show": [
-"membrane",
-"probe"
-],
-"say": "the probe binds only the matching DNA"
-}
-]
-},
-"After non-specific binding is washed away, the membrane is exposed to X-ray film. A dark spot marks a clone whose insert matched the probe.": null,
-"Primary screening locates the positive area on the plate. Secondary screening at much lower density isolates one individual plaque.": null,
+"The packaged library is plated at about 50,000 plaque-forming units (pfu) per plate on a bacterial lawn. Each pfu is one phage that forms one plaque.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {}, "show": ["plaque"], "say": "each plaque grew from one infection"}]},
+"A plaque starts from one infecting phage that spreads across the lawn, so all phage in it carry the same insert. Plasmid, cosmid and BAC vectors form colonies instead.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {}, "show": ["plaque"], "say": "each plaque grew from one infection"}]},
+"The transferred phage DNA is denatured and fixed to the membrane so it cannot wash off. The exposed single-stranded bases can then pair with a probe.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1, "transfer": 1}, "names": {"probe": "probe signal"}, "stages": [{"set": {"probe": 1}, "show": ["membrane", "probe"], "say": "the probe binds only the matching DNA"}]},
+"Clones are identified with a labelled probe of a specific DNA sequence. The probe hybridises to the complementary DNA fixed on the membrane.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1, "transfer": 1}, "names": {"probe": "probe signal"}, "stages": [{"set": {"probe": 1}, "show": ["membrane", "probe"], "say": "the probe binds only the matching DNA"}]},
+"After non-specific binding is washed away, the membrane is exposed to X-ray film. A dark spot marks a clone whose insert matched the probe.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1, "transfer": 1, "probe": 1}, "names": {"probe": "dark spot"}, "stages": [{"set": {}, "show": ["plaque", "probe"], "say": "dark spots match the positive plaques"}]},
+"Primary screening locates the positive area on the plate. Secondary screening at much lower density isolates one individual plaque.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {"transfer": 1}, "show": ["plaque", "membrane"], "say": "the membrane lifts a copy of the plaques"}]},
 "Plaque screening gives clean results with little background signal. Colony screening is hard because false positives are common.": null,
-"Coverage is the average insert size times the number of primary clones, divided by genome size. It is an average, so some sequences are present many times and others not at all.": null,
+"Coverage is the average insert size times the number of primary clones, divided by genome size. It is an average, so some sequences are present many times and others not at all.": {"r": 3, "f": "genome", "start": {"target": 0, "reads": "short", "gap": 1}, "names": {"strip": "genome", "reads": "inserts", "gap": "not covered"}, "stages": [{"set": {}, "show": ["reads", "gap"], "say": "some parts are covered many times, others not at all"}]},
 "If no positive clone is found, the screen must be repeated with more clones. The library quality and the probe should also be checked.": null,
 "Practical work combines several linked steps, so you must learn to join them and troubleshoot them. The genomic library is a worked example of this approach.": null,
 "Building the library is a good way to see how earlier techniques combine into one pipeline. Many of its steps are ones you have already met.": null,
 "Each step must be understood through its concept, not just remembered by name. This stops you mixing one pipeline up with another.": null,
 "Students who memorise step names without the concepts confuse the genomic and cDNA library pipelines. The confusion is obvious in an exam answer.": null,
-"A genomic library starts from the same principle as plasmid cloning: an insert is placed into a vector. The difference lies in the scale of the cloning and the type of vector.": null,
+"A genomic library starts from the same principle as plasmid cloning: an insert is placed into a vector. The difference lies in the scale of the cloning and the type of vector.": {"r": 3, "f": "plasmid", "start": {"cut": 1, "insert": "near"}, "names": {"ring": "vector", "insert": "genome insert"}, "stages": [{"set": {"insert": "joined"}, "show": ["ring", "insert"], "say": "a genome insert joins the vector"}]},
 "A genomic library uses thousands or millions of different inserts rather than one. Each insert sits in its own vector clone.": null,
-"Ligation is a step you have already met. It joins the vector arms and the insert together using T4 DNA ligase.": null,
+"Ligation is a step you have already met. It joins the vector arms and the insert together using T4 DNA ligase.": {"r": 3, "f": "plasmid", "start": {"cut": 1, "insert": "near"}, "names": {"ring": "BamHI-cut vector", "insert": "Sau3A-cut insert"}, "stages": [{"set": {"insert": "joined"}, "show": ["ring", "insert"], "say": "the matching sticky ends pair"}, {"set": {"ligase": 1}, "show": ["ligase", "insert"], "say": "ligase joins them"}]},
 "In your practical, plasmids enter bacteria by heat-shock transformation. Only about 1 in 10,000 competent cells takes up a plasmid.": null,
 "Packaged phage infect bacteria at almost 1 in 1 efficiency. This is why libraries use phage rather than plasmids.": null,
-"Phage vectors form plaques, whereas plasmid vectors form colonies. Keep these two apart when you describe screening.": null,
+"Phage vectors form plaques, whereas plasmid vectors form colonies. Keep these two apart when you describe screening.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {}, "show": ["plaque"], "say": "each plaque grew from one infection"}]},
 "In a genomic library the insert is the whole genome cut into pieces, not a single 1 kb fragment. The human genome is about 3 billion base pairs.": null,
 "A genomic library is a collection of clones, each carrying one fragment of the genome in a vector, so that together the inserts represent the whole genome. It has two components: a vector, which carries the DNA, and an insert made of genome fragments. Human DNA of about 3 billion base pairs cannot fit into one vector, so it must be divided across very many vector molecules, giving thousands or millions of different inserts, unlike single-insert cloning. The vector chosen determines how the library is made, stored and used.": null,
-"Inserts are made by partial digestion, which is stopped early so that only some sites are cut; many internal enzyme sites are left uncut. Sau3A, a four-cutter, cuts about once every 256 bp, so diluted enzyme and short times give fragments that are nearly random across the genome.": null,
-"Each plaque comes from one infecting phage that spreads across the lawn, so all phages within it share one insert sequence. Different plaques therefore hold different inserts.": null,
+"Inserts are made by partial digestion, which is stopped early so that only some sites are cut; many internal enzyme sites are left uncut. Sau3A, a four-cutter, cuts about once every 256 bp, so diluted enzyme and short times give fragments that are nearly random across the genome.": {"r": 3, "f": "lab", "start": {"kind": "gel", "sizes": "smear", "run": 1}, "names": {"ladder": "molecular weight markers"}, "stages": [{"set": {}, "show": ["ladder"], "say": "a partial digest runs as a smear of sizes"}]},
+"Each plaque comes from one infecting phage that spreads across the lawn, so all phages within it share one insert sequence. Different plaques therefore hold different inserts.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {}, "show": ["plaque"], "say": "each plaque grew from one infection"}]},
 "A representative library contains all the genetic information of the organism, several times over. In practice this is rarely achieved.": null,
 "A library's quality is judged by two parameters: the insert size (average or range) and the number of inserts in the primary library, counted before any amplification. A good primary library contains more than 10^6 individual phage. This count is the second quality parameter and sets how much of the genome is sampled.": null,
 "The primary library is amplified by regrowing the whole library in bacteria. It is not amplified by PCR.": null,
-"Typical insert sizes are about 10–20 kb for bacteriophage, 30–50 kb for cosmids and 100–200 kb for BACs. The vector must be chosen to match the insert size.": {
-"r": 3,
-"f": "chart",
-"start": {
-"a": 0.1,
-"b": 0.27,
-"c": 1,
-"grow": 1
-},
-"names": {
-"a": "bacteriophage",
-"b": "cosmid",
-"c": "BAC",
-"a2": "10–20 kb",
-"b2": "30–50 kb",
-"c2": "100–200 kb",
-"y": "Typical insert size"
-},
-"stages": [
-{
-"set": {},
-"show": [
-"a",
-"b",
-"c",
-"y"
-],
-"say": "BACs carry by far the largest inserts"
-}
-]
-},
+"Typical insert sizes are about 10–20 kb for bacteriophage, 30–50 kb for cosmids and 100–200 kb for BACs. The vector must be chosen to match the insert size.": {"r": 3, "f": "chart", "start": {"a": 0.1, "b": 0.27, "c": 1, "grow": 1}, "names": {"a": "bacteriophage", "b": "cosmid", "c": "BAC", "a2": "10–20 kb", "b2": "30–50 kb", "c2": "100–200 kb", "y": "Typical insert size"}, "stages": [{"set": {}, "show": ["a", "b", "c", "y"], "say": "BACs carry by far the largest inserts"}]},
 "Plasmids cannot take large inserts, transform at very low efficiency and give high background when screened. Phage or cosmid vectors are therefore preferred.": null,
 "The vector determines what forms on the plate, so the screen must match it. Phage vectors give plaques, which screen cleanly. Plasmid, cosmid and BAC vectors give colonies, which produce more background. Colony lifts give high background from false positives, making positives hard to identify, so they are used only when no other option exists.": null,
-"Coverage is the average insert size multiplied by the number of primary clones, divided by the genome size. It gives the average number of times each sequence is in the library. It does not mean every sequence is present that many times: because inserts are random, some sequences appear many times and others not at all.": {
-"r": 3,
-"f": "genome",
-"start": {
-"target": 0,
-"reads": "short",
-"gap": 1
-},
-"names": {
-"strip": "genome",
-"reads": "inserts",
-"gap": "not covered"
-},
-"stages": [
-{
-"set": {},
-"show": [
-"reads",
-"gap"
-],
-"say": "some parts are covered many times, others not at all"
-}
-]
-},
-"Insert size is a key quality parameter, and the vector must be chosen to match it. Bacteriophage carry roughly 10-20 kb, cosmids 30-50 kb and BACs 100-200 kb.": null,
+"Coverage is the average insert size multiplied by the number of primary clones, divided by the genome size. It gives the average number of times each sequence is in the library. It does not mean every sequence is present that many times: because inserts are random, some sequences appear many times and others not at all.": {"r": 3, "f": "genome", "start": {"target": 0, "reads": "short", "gap": 1}, "names": {"strip": "genome", "reads": "inserts", "gap": "not covered"}, "stages": [{"set": {}, "show": ["reads", "gap"], "say": "some parts are covered many times, others not at all"}]},
+"Insert size is a key quality parameter, and the vector must be chosen to match it. Bacteriophage carry roughly 10-20 kb, cosmids 30-50 kb and BACs 100-200 kb.": {"r": 3, "f": "chart", "start": {"a": 0.1, "b": 0.27, "c": 1, "grow": 1}, "names": {"a": "bacteriophage", "b": "cosmid", "c": "BAC", "a2": "10–20 kb", "b2": "30–50 kb", "c2": "100–200 kb", "y": "Typical insert size"}, "stages": [{"set": {}, "show": ["a", "b", "c", "y"], "say": "BACs carry by far the largest inserts"}]},
 "Genomic DNA must be extracted gently because long DNA shears easily, including during mixing and pipetting. Insert size is capped by how intact the starting DNA is. Detergent disrupts the cell membrane, and the mixture is inverted gently rather than vortexed.": null,
-"Phenol/chloroform denatures proteins, which collect at the interface, leaving DNA in the aqueous layer. The DNA is then precipitated with ethanol in the presence of Na+.": {
-"r": 3,
-"f": "lab",
-"start": {
-"kind": "tube",
-"layers": 1
-},
-"names": {
-"top": "aqueous layer: DNA",
-"bottom": "phenol/chloroform"
-},
-"stages": [
-{
-"set": {},
-"show": [
-"top",
-"bottom"
-],
-"say": "DNA stays in the aqueous layer"
-}
-]
-},
-"Sau3A and BamHI leave compatible sticky ends, so Sau3A-cut insert can be ligated to BamHI-cut vector. Sau3A cuts about 16 times more often than BamHI.": {
-"r": 3,
-"f": "plasmid",
-"start": {
-"cut": 1,
-"insert": "near"
-},
-"names": {
-"ring": "BamHI-cut vector",
-"insert": "Sau3A-cut insert"
-},
-"stages": [
-{
-"set": {
-"insert": "joined"
-},
-"show": [
-"ring",
-"insert"
-],
-"say": "the matching sticky ends pair"
-},
-{
-"set": {
-"ligase": 1
-},
-"show": [
-"ligase",
-"insert"
-],
-"say": "ligase joins them"
-}
-]
-},
-"The partial digest is run on a gel alongside molecular weight markers. The slice containing DNA of about 20 kb is excised, and a time series helps identify the best slice.": {
-"r": 3,
-"f": "lab",
-"start": {
-"kind": "gel",
-"sizes": "smear",
-"run": 1
-},
-"names": {
-"ladder": "molecular weight markers"
-},
-"stages": [
-{
-"set": {},
-"show": [
-"ladder"
-],
-"say": "a partial digest runs as a smear of sizes"
-}
-]
-},
+"Phenol/chloroform denatures proteins, which collect at the interface, leaving DNA in the aqueous layer. The DNA is then precipitated with ethanol in the presence of Na+.": {"r": 3, "f": "lab", "start": {"kind": "tube", "layers": 1}, "names": {"top": "aqueous layer: DNA", "bottom": "phenol/chloroform"}, "stages": [{"set": {}, "show": ["top", "bottom"], "say": "DNA stays in the aqueous layer"}]},
+"Sau3A and BamHI leave compatible sticky ends, so Sau3A-cut insert can be ligated to BamHI-cut vector. Sau3A cuts about 16 times more often than BamHI.": {"r": 3, "f": "plasmid", "start": {"cut": 1, "insert": "near"}, "names": {"ring": "BamHI-cut vector", "insert": "Sau3A-cut insert"}, "stages": [{"set": {"insert": "joined"}, "show": ["ring", "insert"], "say": "the matching sticky ends pair"}, {"set": {"ligase": 1}, "show": ["ligase", "insert"], "say": "ligase joins them"}]},
+"The partial digest is run on a gel alongside molecular weight markers. The slice containing DNA of about 20 kb is excised, and a time series helps identify the best slice.": {"r": 3, "f": "lab", "start": {"kind": "gel", "sizes": "smear", "run": 1}, "names": {"ladder": "molecular weight markers"}, "stages": [{"set": {}, "show": ["ladder"], "say": "a partial digest runs as a smear of sizes"}]},
 "Lambda is a lysogenic phage, but library work needs only the lytic cycle. The lysogeny genes in the central region can be deleted and replaced, while the lytic genes stay in the arms.": null,
 "The vector is digested with BamHI and the two arms are gel purified, which removes the internal fragment. The internal fragment is not essential to phage replication.": null,
 "Insert and arms are ligated with T4 DNA ligase into long concatemers joined at cos sites. Lambda packages a single unit length of DNA poorly, so concatemers are needed for efficiency. The loading enzyme in the packaging mix cuts concatemers at cos sites and packs one unit into each phage head. Each packaged phage therefore carries a different insert, so the number of phage approximates the number of distinct inserts. This depends on efficient packaging of long concatemers.": null,
 "A cosmid is a plasmid with cos sites and no phage genes, so it packages inserts up to about 45 kb. A BAC is a plasmid with a very low copy number origin and carries inserts up to about 300 kb.": null,
 "Insert size is the parameter the lecturer returns to most often, and it must always be judged together with the vector that carries the insert.": null,
-"Each vector has a typical insert range: bacteriophage about 10-20 kb, cosmids 30-50 kb and BACs 100-200 kb. A gene larger than the vector range will not be recovered intact in one clone.": null,
+"Each vector has a typical insert range: bacteriophage about 10-20 kb, cosmids 30-50 kb and BACs 100-200 kb. A gene larger than the vector range will not be recovered intact in one clone.": {"r": 3, "f": "chart", "start": {"a": 0.1, "b": 0.27, "c": 1, "grow": 1}, "names": {"a": "bacteriophage", "b": "cosmid", "c": "BAC", "a2": "10–20 kb", "b2": "30–50 kb", "c2": "100–200 kb", "y": "Typical insert size"}, "stages": [{"set": {}, "show": ["a", "b", "c", "y"], "say": "BACs carry by far the largest inserts"}]},
 "Inserts excised from a library can be sized by pulsed-field gel electrophoresis, which resolves very large fragments. Bands within the expected range confirm the insert size.": null,
 "For a human library, 1 million phage with 20 kb inserts carry 20 billion bp. Dividing by the 3 billion bp genome gives about 7-fold coverage. Higher coverage captures more sequences, but with diminishing returns: 30-fold coverage represents over 95% of sequences, at far more screening effort than 7-fold coverage.": null,
-"The packaged library is spread on a bacterial lawn at about 50,000 pfu per plate; the bacteria are dense, so infections show as separate plaques. This is too dense to resolve single plaques, so the primary screen only identifies the general area giving a positive signal, which is cut out. It is replated at much lower density, separating plaques, and probing again identifies a single plaque carrying the insert. A positive plaque is still not a pure clone; several rounds of plating are needed.": null,
-"A membrane is laid on the plate, and the phage DNA from each plaque is absorbed onto it. This transfers the pattern of plaques to a filter that can be probed.": {
-"r": 3,
-"f": "lab",
-"start": {
-"kind": "plate",
-"spots": "plaques",
-"grown": 1
-},
-"names": {},
-"stages": [
-{
-"set": {
-"transfer": 1
-},
-"show": [
-"plaque",
-"membrane"
-],
-"say": "the membrane lifts a copy of the plaques"
-}
-]
-},
-"Cells on the membrane are lysed with alkali and protease, and the DNA is then fixed by UV irradiation or baking at about 80°C. Denaturation separates the two strands, so single-stranded DNA is exposed and a complementary probe can base-pair with the target sequence.": null,
-"A labelled DNA probe complementary to the gene of interest is added to the membrane. It binds the matching single-stranded target, and unbound and non-specifically bound probe is washed off.": null,
-"A radioactive probe that has bound to the target is detected on X-ray film. A dark spot on the film marks a positive plaque at that position.": {
-"r": 3,
-"f": "lab",
-"start": {
-"kind": "plate",
-"spots": "plaques",
-"grown": 1,
-"transfer": 1,
-"probe": 1
-},
-"names": {
-"probe": "dark spot"
-},
-"stages": [
-{
-"set": {},
-"show": [
-"plaque",
-"probe"
-],
-"say": "dark spots match the positive plaques"
-}
-]
-}
+"The packaged library is spread on a bacterial lawn at about 50,000 pfu per plate; the bacteria are dense, so infections show as separate plaques. This is too dense to resolve single plaques, so the primary screen only identifies the general area giving a positive signal, which is cut out. It is replated at much lower density, separating plaques, and probing again identifies a single plaque carrying the insert. A positive plaque is still not a pure clone; several rounds of plating are needed.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {}, "show": ["plaque"], "say": "each plaque grew from one infection"}]},
+"A membrane is laid on the plate, and the phage DNA from each plaque is absorbed onto it. This transfers the pattern of plaques to a filter that can be probed.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {"transfer": 1}, "show": ["plaque", "membrane"], "say": "the membrane lifts a copy of the plaques"}]},
+"Cells on the membrane are lysed with alkali and protease, and the DNA is then fixed by UV irradiation or baking at about 80°C. Denaturation separates the two strands, so single-stranded DNA is exposed and a complementary probe can base-pair with the target sequence.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1}, "names": {}, "stages": [{"set": {"transfer": 1}, "show": ["plaque", "membrane"], "say": "the membrane lifts a copy of the plaques"}]},
+"A labelled DNA probe complementary to the gene of interest is added to the membrane. It binds the matching single-stranded target, and unbound and non-specifically bound probe is washed off.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1, "transfer": 1}, "names": {"probe": "probe signal"}, "stages": [{"set": {"probe": 1}, "show": ["membrane", "probe"], "say": "the probe binds only the matching DNA"}]},
+"A radioactive probe that has bound to the target is detected on X-ray film. A dark spot on the film marks a positive plaque at that position.": {"r": 3, "f": "lab", "start": {"kind": "plate", "spots": "plaques", "grown": 1, "transfer": 1, "probe": 1}, "names": {"probe": "dark spot"}, "stages": [{"set": {}, "show": ["plaque", "probe"], "say": "dark spots match the positive plaques"}]}
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { moves, type Scene, sceneProblem, sentences, stageLengths, stateAt, tidy } from '../src/scenes/spec';
 import { CATALOGUE } from '../src/scenes/catalogue';
+import { about } from '../src/scenes/about';
 import { final, readyScenes, sceneKey } from '../src/scenes/store';
 import { isSyncedGameKey } from '../src/sync/reset';
 import fixes from '../src/scenes/ready/fixes.json';
@@ -68,6 +69,14 @@ describe('lesson scenes', () => {
   it('shows the proofreading site only in a step about proofreading', () => {
     const at = (set: Record<string, number>) => picture({ f: 'polymerase', stages: [{ set }] }, 0, 0);
     expect(at({ added: 2 })).not.toContain('proofreading'); expect(at({ wrong: 1 })).toContain('proofreading');
+  });
+  it('gives every step something to look at: the thing it is about, and a sound picture of it', () => {
+    const kind = (t: string, section = '') => { const s = about(t, section); expect(sceneProblem(s, t)).toBeNull(); return s.start?.kind ?? s.f; };
+    expect(kind('DNA polymerase I has three activities.')).toBe('polymerase');
+    expect(kind('RNA polymerase binds the promoter.')).toBe('construct');
+    expect(kind('Each plaque comes from one phage.')).toBe('phage');
+    expect(kind('Learn the order of the steps.', 'Histone marks')).toBe('nucleosome');
+    expect(kind('Learn the order of the steps.')).toBe('dna');
   });
   it('lets a new scene replace an older correction, but not a removal or a hand-made one', () => {
     expect([{ x: good }, { x: null }, { x: { ...good, r: 3 } }, {}].map((r) => final(r as Record<string, Scene | null>, 'x'))).toEqual([false, true, true, false]);

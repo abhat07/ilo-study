@@ -20,6 +20,7 @@ import { family } from './family';
 import { gene } from './gene';
 import { genome } from './genome';
 import { lab } from './lab';
+import { model } from './model';
 import { mrna } from './mrna';
 import { pcr } from './pcr';
 import { plasmid } from './plasmid';
@@ -31,7 +32,10 @@ import { type Family, tint, V } from './kit';
 import { photolyase } from './photolyase';
 import { type Scene, stateAt } from './spec';
 
-const FAMILIES: Record<Exclude<Scene['f'], 'dna' | 'polymerase'>, (names: Record<string, string>) => Family | Promise<Family>> = { photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family, mrna, population, tree, genome, embryo, delivery, tissue, construct, splice, blood, capture, cas9, crop, develop, membrane, ribosome };
+const FAMILIES: Record<Exclude<Scene['f'], 'dna' | 'polymerase'>, (names: Record<string, string>, kind: string) => Family | Promise<Family>> = { model, photolyase, gene, chart, cell, chromatin, alleles, plasmid, pcr, lab, family, mrna, population, tree, genome, embryo, delivery, tissue, construct, splice, blood, capture, cas9, crop, develop, membrane, ribosome };
+
+/** seconds for a model to turn once: slow enough to ignore while reading */
+const TURN = 30;
 
 let shared: { R: T.WebGLRenderer; env: T.Texture } | null = null;
 /** One WebGL context for the whole app: a lesson has 70 steps and browsers allow about 16. Throws if there is no WebGL. */
@@ -53,7 +57,8 @@ export interface Player {
 /** Put a scene in `box`. `onTurn` is told when the view has been turned by hand. */
 export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn: (turned: boolean) => void): Promise<Player> {
   const { R, env } = renderer();
-  const fam = await FAMILIES[scene.f as keyof typeof FAMILIES](scene.names ?? {});
+  const fam = await FAMILIES[scene.f as keyof typeof FAMILIES](scene.names ?? {}, String(scene.start?.kind));
+  const spin = scene.spin && !matchMedia('(prefers-reduced-motion: reduce)').matches, began = performance.now();
   const S = new T.Scene(); S.environment = env; S.environmentIntensity = 0.42; S.add(fam.G);
   const key = new T.DirectionalLight('#fff6ea', 2.5), fill = new T.DirectionalLight('#cfe0ff', 0.5);
   key.position.set(-60, 95, 120); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
@@ -97,7 +102,7 @@ export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn
     draw(n, t) {
       const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
       const v = stateAt(scene, n, t), size = R.getSize(new T.Vector2()); if (size.x !== w || size.y !== h) R.setSize(w, h, false);
-      fam.draw(v, t); S.updateMatrixWorld(true); camera(v, w, h); R.render(S, cam); labels(scene.stages[n].show ?? [], w, h);
+      fam.draw(v, t); if (spin && !turned) fam.G.rotation.y = (performance.now() - began) / 1000 * 2 * Math.PI / TURN; S.updateMatrixWorld(true); camera(v, w, h); R.render(S, cam); labels(scene.stages[n].show ?? [], w, h);
     },
     home() { turned = false; onTurn(false); },
     close() {

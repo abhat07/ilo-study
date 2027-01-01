@@ -23,6 +23,8 @@ export interface Scene {
   /** label wording that replaces the family's own, e.g. p1: "UvrA". Must be words from the lesson. */
   names?: Record<string, string>;
   stages: Stage[];
+  /** turns slowly by itself: a model of what the step is about, not a diagram of what happens */
+  spin?: true;
 }
 
 /** The step's sentences, each shown on its own line. */

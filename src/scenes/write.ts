@@ -1,6 +1,6 @@
 /**
  * Choosing scenes for lessons on the write-ahead computer (subscription). It picks from the families in catalogue.ts, whose
- * parts and movements were checked by eye; it never draws. Most steps get a still or nothing: one animation a process. One request a lecture, one more to fix or drop what a second,
+ * parts and movements were checked by eye; it never draws. Steps about the same process share its animation; about.ts gives the rest a plain model. One request a lecture, one more to fix or drop what a second,
  * separate look says the step doesn't support. A step no family suits keeps the picture it had.
  */
 import { callJSON } from '../ai/client';
@@ -21,15 +21,15 @@ const VERDICTS = obj({ wrong: { type: 'array', items: obj({ step: int, why: str 
 interface Pair { key: string; value: string }
 interface Draft { step: number; family: string; start: Pair[]; names: Pair[]; stages: { say: string; set: Pair[]; show: string[] }[] }
 
-const families = Object.entries(CATALOGUE).map(([id, f]) =>
+const families = Object.entries(CATALOGUE).filter(([, f]) => !f.own).map(([id, f]) =>
   `## ${id}\n${f.use}\nStates:\n${Object.entries(f.keys).map(([k, x]) => `- ${k}: ${Array.isArray(x.is) ? x.is.map((o) => `"${o}"`).join(' | ') : `0 to ${x.is}`} (starts ${JSON.stringify(x.from ?? (Array.isArray(x.is) ? x.is[0] : 0))}). ${x.what}`).join('\n')}\nLabels (id: usual wording): ${Object.entries(f.labels).map(([k, l]) => `${k}: ${l}`).join('; ')}`).join('\n\n');
 
 export const SCENE_SYSTEM = `You choose diagrams for the steps of a university biology lesson. The student reads all of a step's text first, then looks at the picture, then presses Play if it moves. They told us that needless movement distracts them and that an unclear picture does more harm than none. You don't draw. You pick a family of ready-made parts and say which states it is in.
 
 For every step choose one of three:
-1. ONE ANIMATION, when the step describes a process with parts that act on each other (an enzyme cutting and filling DNA, a protein being recruited, a strand invading). It tells the whole process in order, in 1 to 6 stages, and plays once. Each process gets one animation in a lecture: put it on the step that tells it most fully.
+1. ONE ANIMATION, when the step describes a process with parts that act on each other (an enzyme cutting and filling DNA, a protein being recruited, a strand invading). It tells the whole process in order, in 1 to 6 stages, and plays once. Tell each process once, in full, on the step that describes it best. When another step is about the same process, give it that same animation again, word for word, rather than "none": the student would rather see it again than see nothing.
 2. A STILL PICTURE, when a structure, a result, a layout, a relationship or a comparison can be seen: one stage with an empty set, everything given in start. This student learns visually, so when a true, clear still can show what the step is about, give it rather than "none".
-3. family "none" (empty lists), when neither helps: history, names, lists, advice, symptoms, a repeat of a picture already given in another step, or when no family can show it truthfully. In most lectures a third to a half of the steps end up here, not more: look through every family before giving up on a step. Never fill a step with a picture that only stands beside the topic.
+3. family "none" (empty lists), when neither helps: history, names, lists, advice, symptoms, or when no family can show it truthfully. The app then shows a plain model of what the step is about, so don't choose a picture just to fill the space. In most lectures a third to a half of the steps end up here, not more: look through every family before giving up on a step. Never fill a step with a picture that only stands beside the topic.
 
 Before choosing, ask: what does this picture show that the words don't? What does each movement stand for? Would a still do as well? Could the student tell what is happening from the picture and caption with the text covered? If an animation has no good answer, use a still; if a still has none, "none".
 
@@ -64,8 +64,7 @@ export const SCENE_CHECK_SYSTEM = `You are the quality check on diagrams before 
 - with the text covered, the student could not tell from the picture and captions what is happening
 - it only stands beside the topic instead of showing what the step says
 - a movement stands for nothing in the text (ask for a still instead)
-- it is the same picture as another step in this list, with the same captions: keep the fullest and list the others
-Don't list a diagram for being simple, for showing only part of the step, or for showing what the words also say: seeing it is the point. A simplified diagram that is true and clear is good. For each one say in a sentence what is wrong, and how to put it right, or "use none" if no picture could. Return an empty list if all are good.
+Don't list a diagram for being the same as another step's (repeats are wanted where both steps are about that process), for being simple, for showing only part of the step, or for showing what the words also say: seeing it is the point. A simplified diagram that is true and clear is good. For each one say in a sentence what is wrong, and how to put it right, or "use none" if no picture could. Return an empty list if all are good.
 
 What each diagram's states mean:
 

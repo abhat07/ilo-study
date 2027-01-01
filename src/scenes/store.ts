@@ -26,6 +26,7 @@ export const readyScenes = async (lectureId: string) => ({ ...(await import('./r
 /** A hand-made choice that stands: no scene, or one made under today's rules. An older correction gives way to a newer scene. */
 export const final = (ready: Record<string, Scene | null>, text: string) => text in ready && (!ready[text] || ready[text]!.r === RULES);
 
+/** The step's own diagram, or null if it has none: show `about` then, a plain model of its subject. */
 export async function sceneFor(s: LearnSection, text: string): Promise<Scene | null> {
   const ready = await readyScenes(s.lectureId), made = (await scenesFor(s))[text];
   const scene = (final(ready, text) ? ready[text] : made?.r === RULES ? made : ready[text] ?? made) ?? null;

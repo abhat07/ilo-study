@@ -218,16 +218,18 @@ Each lecture is a **lesson path** (`src/learn/sections.ts`, `src/ui/Learn.tsx`),
    A step shows all its text at once, a sentence to a line. Beside it there may be a **diagram** (`src/scenes/`): a still
    picture, or one animation of a process. Nothing moves until you press Play; it runs once and stops, with a caption
    saying what is happening and a slider to go back and forth. Each process has one animation in a lecture, and many steps
-   have no diagram. DNA, proofreading and bar charts are flat drawings (`flat.ts`), because lifelike enzymes hid the part
+   have no diagram of their own. DNA, proofreading and bar charts are flat drawings (`flat.ts`), because lifelike enzymes hid the part
    that mattered. Other families are 3D; only those whose shape matters can be turned (`turn` in `catalogue.ts`). Bars are
    to scale and always still; other graphs move only when something changes them (`tidy` in `spec.ts`).
    Genetics L4 and L5 and AMB L5 were chosen by hand (`src/scenes/ready/`, with corrections in `fixes.json`). For other
    lectures the write-ahead computer chooses (`write.ts`), 3 lectures a module each run. Free checks (sound states, captions,
    bars that match the step's numbers) come first, then a second look that turns down anything false, unclear with the
-   text covered, needless or repeated. Scenes from before these rules (no `r: 3`) are replaced on the next runs and shown in the new
+   text covered, or needless. Steps about the same process share its animation. Scenes from before these rules (no `r: 3`) are replaced on the next runs and shown in the new
    player until then. Raise `CATALOGUE_V` by one when adding a family, so steps nothing suited are looked at again; raise
-   `RULES` when the rules change, so every chosen scene is. Photolyase is a measured structure (PDB 1TEZ). Without a scene, the
-   step shows the picture it had before. Review every stage on one page with `npm run dev` and `/art/scenes/sheet.html`.
+   `RULES` when the rules change, so every chosen scene is. Photolyase is a measured structure (PDB 1TEZ). A step
+   with no diagram shows a plain picture of what it is about, chosen free on the device from its words (`about.ts`): a
+   slowly turning model (`model.ts`; DNA polymerase I, Taq and photolyase are measured structures, made by
+   `art/scenes/molecules.py`; it stays still if the Mac is set to reduce motion) or a still. "Whole section" has the table. Review every stage on one page with `npm run dev` and `/art/scenes/sheet.html`.
    Where a model diagram from one of the section's questions fits a step (matched on the device by shared words,
    `stepDrawings` in `src/learn/buildUp.ts`), it takes that place and **Whole section** opens the growing one. Simpler
    wording, source material, step chat and earlier steps are behind short disclosures. Text and diagram sit side by

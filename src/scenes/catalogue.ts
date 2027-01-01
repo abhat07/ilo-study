@@ -10,15 +10,22 @@ export interface FamilyInfo {
   turn?: true;
   /** a result or a layout, not a process: always a still picture */
   still?: true;
+  /** chosen by about.ts from a step's words, never by the Mac */
+  own?: true;
   use: string; keys: Record<string, Key>; labels: Record<string, string> }
-export type FamilyId = 'dna' | 'polymerase' | 'photolyase' | 'gene' | 'chart' | 'cell' | 'chromatin' | 'alleles' | 'plasmid' | 'pcr' | 'lab' | 'family' | 'mrna' | 'population' | 'tree' | 'genome' | 'embryo' | 'delivery' | 'tissue' | 'construct' | 'splice' | 'cas9' | 'ribosome' | 'capture' | 'develop' | 'crop' | 'blood' | 'membrane';
+export type FamilyId = 'dna' | 'polymerase' | 'photolyase' | 'gene' | 'chart' | 'cell' | 'chromatin' | 'alleles' | 'plasmid' | 'pcr' | 'lab' | 'family' | 'mrna' | 'population' | 'tree' | 'genome' | 'embryo' | 'delivery' | 'tissue' | 'construct' | 'splice' | 'cas9' | 'ribosome' | 'capture' | 'develop' | 'crop' | 'blood' | 'membrane' | 'model';
 /** Raise this when a family or state is added, or the rules for giving up on a step ease: steps that nothing suited before are then looked at again. */
-export const CATALOGUE_V = 4;
+export const CATALOGUE_V = 5;
 
 const PLACE = ['off', 'middle', 'left', 'right', 'left end', 'right end', 'above'];
 const slot = (i: number): Key => ({ is: PLACE, what: `protein ${i} (give its name in names.p${i}): where it sits on the DNA (once the DNA is broken, the left and right ends are the broken ends); "off" is away from it; "above" is waiting beside it` });
 
 export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
+  model: {
+    turn: true, still: true, own: true, use: 'One thing on its own, turning slowly.',
+    keys: { kind: { is: ['dna', 'polymerase', 'taq', 'photolyase', 'phage', 'bacterium', 'plasmid', 'nucleosome', 'chromosome'], what: 'what it is' } },
+    labels: {},
+  },
   dna: {
     use: 'One stretch of DNA and the proteins that act on it: damage, repair, cutting, ligation, end trimming, strand opening, recombination with a sister chromatid. The top strand runs 5′ to 3′ from left to right. A strand whose name contains "new" is drawn orange.',
     keys: {
