@@ -79,7 +79,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       grow: { is: 1, what: 'the graph has been drawn in' },
       reading: { is: ['clear', 'messy start', 'overlapping', 'small second peak'], what: 'trace: how good the read is. Use the one the step describes' },
       spread: { is: 1, what: 'how wide the bell is' }, shift: { is: 1, what: 'how far the bell has moved to the right' },
-      steps: { is: 1, what: 'the bell is made of separate classes (1) or smooth (0)' }, tail: { is: 1, what: 'the far right of the bell is marked (above a threshold)' },
+      steps: { is: 1, what: 'the bell is made of separate classes (1) or smooth (0)' }, twogenes: { is: 1, what: 'bell: exactly the five classes two additive genes give, in proportions 1:4:6:4:1; shift 0.8 then makes the allele frequency 0.9' }, tail: { is: 1, what: 'the far right of the bell is marked (above a threshold)' },
     },
     labels: { a: 'first', b: 'second', c: 'third', d: 'fourth', x: 'across', y: 'up', top: 'most common', tail: 'above the threshold', line1: 'line 1', line2: 'line 2', peak: 'peak', threshold: 'threshold', mess: 'messy start' },
   },

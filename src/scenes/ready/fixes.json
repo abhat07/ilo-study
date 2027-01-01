@@ -270,5 +270,106 @@
     ]
    }
   ]
+ },
+ "Under additive gene action, each allele contributes a fixed number of units and the phenotype is the sum of the allele values. In the two-gene additive model, each capital-letter allele adds one unit, so the phenotype depends on how many capital letters a genotype carries, not on which gene each comes from. For n biallelic additive genes there are 2n + 1 phenotypic classes, so more genes give more classes.": {
+  "f": "chart",
+  "start": {
+   "kind": "bell",
+   "grow": 1
+  },
+  "names": {
+   "x": "number of capital letters"
+  },
+  "stages": [
+   {
+    "to": 2,
+    "set": {
+     "twogenes": 1
+    },
+    "show": [
+     "x"
+    ]
+   },
+   {
+    "to": 4,
+    "set": {
+     "twogenes": 0,
+     "steps": 0
+    },
+    "show": [
+     "x"
+    ]
+   }
+  ]
+ },
+ "With two genes and allele frequencies of 0.5, the phenotypic classes occur in the proportions 1:4:6:4:1, forming a graded spread of values. This pattern holds only when allele frequencies are equal. Additive genetic variance depends on allele frequencies, so it is not a fixed quantity: raising the frequency of the capital-letter alleles from 0.5 to 0.9 reduces VA.": {
+  "f": "chart",
+  "start": {
+   "kind": "bell",
+   "grow": 1,
+   "twogenes": 1
+  },
+  "names": {
+   "x": "phenotypic value"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {},
+    "show": [
+     "x"
+    ]
+   },
+   {
+    "to": 3,
+    "set": {
+     "shift": 0.8
+    },
+    "show": [
+     "x"
+    ]
+   }
+  ]
+ },
+ "Genome size is a key challenge, though it does not always correlate with the number of genes, so a large genome is not necessarily more complex. Very large genomes remain difficult for reasons including polyploidy, repetitive regions and sheer size. Wheat, composed of three different genomes, illustrates polyploidy. Regions with many repetitive sequences are very complicated to sequence, and this remains a current challenge even as technology improves.": {
+  "f": "genome",
+  "start": {
+   "copies": 1
+  },
+  "names": {
+   "first": "genome 1",
+   "second": "genome 3"
+  },
+  "stages": [
+   {
+    "to": 2,
+    "set": {
+     "copies": 1
+    },
+    "show": [
+     "strip"
+    ]
+   },
+   {
+    "to": 3,
+    "set": {
+     "copies": 3,
+     "differ": 1
+    },
+    "show": [
+     "first",
+     "second"
+    ]
+   },
+   {
+    "to": 5,
+    "set": {
+     "repeats": 1
+    },
+    "show": [
+     "repeat"
+    ]
+   }
+  ]
  }
 }
