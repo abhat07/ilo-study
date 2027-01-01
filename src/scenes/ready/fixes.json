@@ -1,0 +1,274 @@
+{
+ "A representative library contains all the genetic information of the organism, several times over. In practice this is rarely achieved.": {
+  "f": "genome",
+  "start": {},
+  "names": {
+   "reads": "inserts"
+  },
+  "stages": [
+   {
+    "to": 0,
+    "set": {
+     "reads": "long"
+    },
+    "show": [
+     "strip",
+     "reads"
+    ]
+   },
+   {
+    "to": 1,
+    "set": {
+     "reads": "short",
+     "gap": 1
+    },
+    "show": [
+     "gap"
+    ]
+   }
+  ]
+ },
+ "Coverage is the average insert size multiplied by the number of primary clones, divided by the genome size. It gives the average number of times each sequence is in the library. It does not mean every sequence is present that many times: because inserts are random, some sequences appear many times and others not at all.": {
+  "f": "genome",
+  "start": {},
+  "names": {
+   "reads": "inserts"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "reads": "long"
+    },
+    "show": [
+     "strip",
+     "reads"
+    ]
+   },
+   {
+    "to": 3,
+    "set": {
+     "reads": "short",
+     "gap": 1
+    },
+    "show": [
+     "gap",
+     "reads"
+    ]
+   }
+  ]
+ },
+ "A library's quality is judged by two parameters: the insert size (average or range) and the number of inserts in the primary library, counted before any amplification. A good primary library contains more than 10^6 individual phage. This count is the second quality parameter and sets how much of the genome is sampled.": null,
+ "Reverse transcriptase makes the first cDNA strand. It is the only enzyme that can do this, because it copies RNA into DNA, and there is no alternative enzyme for this step. It is primed by a synthetic oligo(dT) primer that anneals to the poly(A) tail of the mRNA. Because the primer binds the 3' end of the mRNA, cDNA is synthesised 5' to 3' and finishes at the 5' end of the mRNA.": {
+  "f": "mrna",
+  "start": {},
+  "names": {
+   "p1": "reverse transcriptase"
+  },
+  "stages": [
+   {
+    "to": 4,
+    "set": {
+     "p1": "tail"
+    },
+    "show": [
+     "p1",
+     "tail"
+    ]
+   },
+   {
+    "to": 5,
+    "set": {
+     "cdna": 1
+    },
+    "show": [
+     "cdna",
+     "cap"
+    ]
+   }
+  ]
+ },
+ "Run total RNA on a gel before going further. Sharp, distinct 28S and 18S rRNA bands show intact RNA; smudged bands show degradation. mRNA does not appear as a band on a total RNA gel, because its molecules vary widely in length and so form only a faint smear.": {
+  "f": "lab",
+  "start": {
+   "kind": "gel"
+  },
+  "names": {
+   "small": "18S rRNA",
+   "large": "28S rRNA",
+   "smear": "mRNA"
+  },
+  "stages": [
+   {
+    "to": 0,
+    "set": {},
+    "show": [
+     "wells",
+     "ladder"
+    ]
+   },
+   {
+    "to": 1,
+    "set": {
+     "sizes": "two bands",
+     "run": 1
+    },
+    "show": [
+     "small",
+     "large"
+    ]
+   },
+   {
+    "to": 2,
+    "set": {
+     "sizes": "two bands over a smear"
+    },
+    "show": [
+     "small",
+     "large",
+     "smear"
+    ]
+   }
+  ]
+ },
+ "The DNA is made single-stranded and labelled at its 5′ end with radioactive phosphorus. The label means every fragment can be seen on a gel.": {
+  "f": "dna",
+  "start": {},
+  "names": {
+   "phosphate": "radioactive phosphorus label",
+   "top": "one strand"
+  },
+  "stages": [
+   {
+    "to": 0,
+    "set": {
+     "open": 1
+    },
+    "show": [
+     "top"
+    ]
+   },
+   {
+    "to": 1,
+    "set": {
+     "phosphate": 1
+    },
+    "show": [
+     "phosphate"
+    ]
+   }
+  ]
+ },
+ "The first bases of a read are often messy. Do not place weight on this start; read the sequence from the clean region that follows.": {
+  "f": "chart",
+  "start": {
+   "kind": "trace",
+   "grow": 1
+  },
+  "names": {
+   "peak": "clean region"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "reading": "messy start"
+    },
+    "show": [
+     "mess",
+     "peak"
+    ]
+   }
+  ]
+ },
+ "Peaks lying on top of each other mean that more than one base signal is present, so the base call at that position is unreliable. A muddled region, with large amounts of signal beneath the peaks, cannot be assigned to a single sequence, and no sensible conclusion can be drawn. Such regions should be sequenced again rather than interpreted. Knowing when to repeat a read is an important skill.": {
+  "f": "chart",
+  "start": {
+   "kind": "trace",
+   "grow": 1
+  },
+  "names": {
+   "peak": "overlapping peaks"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "reading": "overlapping"
+    },
+    "show": [
+     "peak"
+    ]
+   },
+   {
+    "to": 3,
+    "set": {},
+    "show": [
+     "peak"
+    ]
+   },
+   {
+    "to": 5,
+    "set": {},
+    "show": [
+     "peak"
+    ]
+   }
+  ]
+ },
+ "A small peak beside a much taller one is usually acceptable. The tall peak still gives a clear call for the base at that position.": {
+  "f": "chart",
+  "start": {
+   "kind": "trace",
+   "grow": 1
+  },
+  "names": {
+   "peak": "small peak beside tall one"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "reading": "small second peak"
+    },
+    "show": [
+     "peak"
+    ]
+   }
+  ]
+ },
+ "Choosing a technology means balancing the accuracy needed against cost, budget and the resources available.": null,
+ "Capillary Sanger sequencing handles only a few fragments at a time. This limits its throughput for large projects.": null,
+ "In mammals, reprogramming occurs twice: during the formation of the gametes, and after zygote development at embryo preimplantation.": null,
+ "Bisulfite treatment converts unmethylated cytosine to uracil. Methylated cytosine is not converted and remains cytosine. PCR converts uracil to thymine, and sequencing then reads each position. Cytosines that remain C after treatment were therefore methylated. The readout assumes that all unmethylated cytosines are converted. If conversion is incomplete, unconverted unmethylated cytosines are read as C and appear methylated.": {
+  "f": "chart",
+  "start": {},
+  "names": {
+   "peak": "C = methylated"
+  },
+  "stages": [
+   {
+    "to": 1,
+    "set": {
+     "kind": "trace",
+     "grow": 1
+    },
+    "show": []
+   },
+   {
+    "to": 4,
+    "set": {},
+    "show": [
+     "peak"
+    ]
+   },
+   {
+    "to": 6,
+    "set": {},
+    "show": [
+     "peak"
+    ]
+   }
+  ]
+ }
+}

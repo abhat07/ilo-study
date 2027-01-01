@@ -36,6 +36,8 @@ Each step's text is cut into numbered clauses. A scene plays in 1 to 5 stages. E
 Rules:
 - Only show what this step says or takes for granted. Never show a mechanism, order, direction, cut or result that the text doesn't support. If the closest family would mislead, don't use it.
 - Aim for a scene on most steps: this student needs one. Look past the first idea. Comparisons, trade-offs, amounts, rates and costs ("more", "slower", "cheaper", "a larger share") are chart bars with the things compared as names and y as what is measured, heights showing only which is larger. A result seen on a gel or plate is the lab family. A method can be shown by the thing it acts on. A step about a consequence can show that consequence.
+- A chart compares one measurable thing between two or more named cases. Never chart factors to weigh up, two different measures side by side, or a single bar.
+- A label must be the name of the very part it points at: a primer is not its enzyme, and library inserts are not sequencing reads.
 - family "none" (empty lists) is right when a picture would add nothing or mislead: history, naming, a list of unrelated points, arithmetic.
 - Something should change in most scenes, in time with the text. Steps next to each other should not look identical: show what is new in each.
 - Two proteins never share a place on the DNA or RNA: move one off first. Take a protein off once its job is done. Close cuts (nick "none") when the text says they are sealed.
@@ -75,7 +77,9 @@ export function toScene(d: Draft, text: string): Scene | null {
     if (!bars.some((k) => Number(first[k] ?? start[k] ?? 0) > 0)) for (const k of bars) { const g = stages.find((x) => x.set[k] !== undefined); if (g && g !== stages[0]) { first[k] = g.set[k]; delete g.set[k]; } }
     start.grow = 1;
     for (const g of stages) delete g.set.grow;
-  }
+  } else if (f === 'chart' && stages.length && !start.grow) stages[0].set.grow ??= 1; // nor does any other graph
+  // the strands are only called damaged and intact when there is damage
+  if (f === 'dna' && ![start, ...stages.map((g) => g.set)].some((x) => x.lesion || x.lost)) { names.top ??= 'one strand'; names.bottom ??= 'other strand'; }
   return { f, start, names, stages };
 }
 

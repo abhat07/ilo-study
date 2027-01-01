@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { clauses, type Scene, sceneProblem, stageLength, stateAt } from '../src/scenes/spec';
 import { CATALOGUE } from '../src/scenes/catalogue';
-import { sceneKey } from '../src/scenes/store';
+import { readyScenes, sceneKey } from '../src/scenes/store';
 import { isSyncedGameKey } from '../src/sync/reset';
+import fixes from '../src/scenes/ready/fixes.json';
 import l4 from '../src/scenes/ready/genetics-l4.json';
 
 const text = 'UvrB recruits UvrC, which cuts the damaged strand on either side of the lesion. The gap is filled in about 30 nucleotides.';
@@ -27,6 +28,11 @@ describe('lesson scenes', () => {
   });
   it('every shipped L4 scene is sound', () => {
     for (const [t, s] of Object.entries(l4)) expect(sceneProblem(s, t), t).toBeNull();
+  });
+  it('every correction is sound, and one that removes a scene is kept as null', async () => {
+    for (const [text, scene] of Object.entries(fixes)) if (scene) expect(sceneProblem(scene, text), text).toBeNull();
+    const removed = Object.entries(fixes).find(([, x]) => !x)![0];
+    expect((await readyScenes('any'))[removed]).toBeNull();
   });
   it('a stage ends where the next one starts, with every change finished', () => {
     const end = stateAt(good, 0, stageLength(good.stages[0])), next = stateAt(good, 1, 0);

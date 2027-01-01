@@ -34,6 +34,9 @@ function renderer() {
   return shared = { R, env: new T.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture };
 }
 
+/** A bar that only rises in a later stage has no label yet: it would read as zero. */
+const barToCome = (s: Scene, n: number, id: string) => s.f === 'chart' && /^[abcd]$/.test(id) && !(id in (s.start ?? {})) && !s.stages.slice(0, n + 1).some((g) => id in (g.set ?? {}));
+
 export interface Player {
   /** draw stage n, `t` seconds in */
   draw: (n: number, t: number) => void;
@@ -89,7 +92,7 @@ export async function play(box: HTMLElement, scene: Scene, dark: boolean, onTurn
     draw(n, t) {
       const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
       const v = stateAt(scene, n, t), size = R.getSize(new T.Vector2()); if (size.x !== w || size.y !== h) R.setSize(w, h, false);
-      fam.draw(v, t); S.updateMatrixWorld(true); camera(v, w, h); R.render(S, cam); labels(scene.stages[n].show ?? [], w, h);
+      fam.draw(v, t); S.updateMatrixWorld(true); camera(v, w, h); R.render(S, cam); labels((scene.stages[n].show ?? []).filter((id) => !barToCome(scene, n, id)), w, h);
     },
     home() { turned = false; onTurn(false); },
     close() {

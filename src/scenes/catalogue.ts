@@ -77,10 +77,11 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       kind: { is: ['bars', 'bell', 'lines', 'curve', 'peak', 'trace'], what: 'bars (up to 4, for comparing amounts, costs, speeds or shares), a bell-shaped distribution, two straight lines, one curve that rises faster and faster, a peak along a chromosome above a threshold, or a sequencing trace of coloured peaks' },
       a: { is: 1, what: 'bar 1 height; or line 1 at the left' }, b: { is: 1, what: 'bar 2 height; or line 1 at the right' }, c: { is: 1, what: 'bar 3 height; or line 2 at the left' }, d: { is: 1, what: 'bar 4 height; or line 2 at the right' },
       grow: { is: 1, what: 'the graph has been drawn in' },
+      reading: { is: ['clear', 'messy start', 'overlapping', 'small second peak'], what: 'trace: how good the read is. Use the one the step describes' },
       spread: { is: 1, what: 'how wide the bell is' }, shift: { is: 1, what: 'how far the bell has moved to the right' },
       steps: { is: 1, what: 'the bell is made of separate classes (1) or smooth (0)' }, tail: { is: 1, what: 'the far right of the bell is marked (above a threshold)' },
     },
-    labels: { a: 'first', b: 'second', c: 'third', d: 'fourth', x: 'across', y: 'up', top: 'most common', tail: 'above the threshold', line1: 'line 1', line2: 'line 2', peak: 'peak', threshold: 'threshold' },
+    labels: { a: 'first', b: 'second', c: 'third', d: 'fourth', x: 'across', y: 'up', top: 'most common', tail: 'above the threshold', line1: 'line 1', line2: 'line 2', peak: 'peak', threshold: 'threshold', mess: 'messy start' },
   },
   cell: {
     use: 'What happens to cells and tissue: a cell with its nucleus and chromosomes, sunlight damage, mutations building up, division, a tumour, or cells dying and tissue thinning.',
@@ -152,7 +153,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
     keys: {
       kind: { is: ['gel', 'plate', 'tube'], what: 'which piece of lab ware' },
       run: { is: 1, what: 'gel: the DNA has run down the gel, small pieces furthest' },
-      sizes: { is: ['ladder and samples', 'one band', 'many bands', 'no band', 'smear'], what: 'gel: what the lanes show (the left lane is always size markers)' },
+      sizes: { is: ['ladder and samples', 'one band', 'many bands', 'no band', 'smear', 'two bands', 'two bands over a smear'], what: 'gel: what the lanes show (the left lane is always size markers). Two bands is total RNA: large is 28S, small is 18S' },
       transfer: { is: 1, what: 'gel or plate: a membrane has lifted a copy off' },
       probe: { is: 1, what: 'a labelled probe lights up only the matching band or spots; needs transfer' },
       grown: { is: 1, what: 'plate: colonies or plaques have grown' },
@@ -160,7 +161,7 @@ export const CATALOGUE: Record<FamilyId, FamilyInfo> = {
       few: { is: 1, what: 'plate: only a few survive (selection)' },
       hot: { is: 1, what: 'tube: heated' }, layers: { is: 1, what: 'tube: separated into two layers' }, dots: { is: 1, what: 'tube: molecules inside' },
     },
-    labels: { wells: 'wells', small: 'small pieces', large: 'large pieces', ladder: 'size markers', membrane: 'membrane', probe: 'probe signal', plate: 'agar plate', white: 'white colony', blue: 'blue colony', spot: 'colony', plaque: 'plaque', tube: 'tube', top: 'top layer', bottom: 'bottom layer', dots: 'molecules' },
+    labels: { wells: 'wells', small: 'small pieces', large: 'large pieces', smear: 'smear', ladder: 'size markers', membrane: 'membrane', probe: 'probe signal', plate: 'agar plate', white: 'white colony', blue: 'blue colony', spot: 'colony', plaque: 'plaque', tube: 'tube', top: 'top layer', bottom: 'bottom layer', dots: 'molecules' },
   },
   family: {
     use: 'Generations: two parents, their offspring and the next generation, for crosses, inheritance of a mark, additive alleles, mapping populations and selection.',

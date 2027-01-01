@@ -42,6 +42,11 @@ describe('choosing scenes on the Mac', () => {
     expect(s.start).toEqual({ grow: 1 });
   });
 
+  it('draws in a trace from the start, and never calls sound DNA damaged', () => {
+    expect(toScene({ step: 1, family: 'chart', start: [{ key: 'kind', value: 'trace' }], names: [], stages: [{ to: 0, set: [], show: ['peak'] }] }, 'Each peak is one base.')!.stages[0].set!.grow).toBe(1);
+    expect(toScene({ step: 1, family: 'dna', start: [], names: [], stages: [{ to: 0, set: [{ key: 'open', value: '1' }], show: ['top'] }] }, 'The strands part.')!.names!.top).toBe('one strand');
+  });
+
   it('takes the next lecture you will study, waits for later ones to be merged, and stops when all are done', async () => {
     const d = await db(), folded = { at: 1, sig: 's', folded: true as const };
     for (const n of [1, 2, 3, 4, 5, 6]) await d.put('lectures', { id: `L${n}`, moduleId: 'M', number: n, title: `T${n}`, iloIds: ['O'] } as any);
