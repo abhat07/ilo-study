@@ -72,8 +72,8 @@ describe('marking point check', () => {
   afterEach(() => setBackend(undefined as any));
 
   const pts = (...p: string[]) => p.map((point) => ({ point, marks: 1 }));
-  it('never counts the old "consider" line as asking for a point: the student no longer sees it', async () => {
-    await (await db()).put('items', item({ id: 'a', type: 'short', guide: 'Consider both.', rubric: pts('Cleaves X-gal', 'Must be a tetramer') }));
+  it('checks a question with an old "consider" line once more, without that line: the student no longer sees it', async () => {
+    await (await db()).put('items', item({ id: 'a', type: 'short', rubricChecked: true, guide: 'Consider both.', rubric: pts('Cleaves X-gal', 'Must be a tetramer') }));
     const sent: string[] = [];
     setBackend(async (c) => {
       sent.push(c.user);
@@ -82,6 +82,8 @@ describe('marking point check', () => {
     await auditRubrics('M');
     expect(sent).toHaveLength(2);
     expect(sent.join()).not.toContain('Consider both.');
+    expect((await (await db()).get('items', 'a'))!.guide).toBeUndefined();
+    expect(await auditRubrics('M')).toBeNull();
   });
 
   /** The first check suggests; the second answers for each suggested point. */

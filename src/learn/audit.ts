@@ -83,7 +83,7 @@ export const splitEvidence = (rubric: Item['rubric']): Item['rubric'] => rubric.
 /** Drop marking points a written question never asks for. Returns how many questions changed (null: none left to check). */
 export async function auditRubrics(moduleId: string): Promise<number | null> {
   const [items, wait] = await Promise.all([byModule('items', moduleId), waiting('rubric')]);
-  const todo = items.filter((i) => !wait.has(i.id) && i.status === 'active' && i.type === 'short' && !i.paper && i.rubric.length > 0 && !i.rubricChecked)
+  const todo = items.filter((i) => !wait.has(i.id) && i.status === 'active' && i.type === 'short' && !i.paper && i.rubric.length > 0 && (!i.rubricChecked || i.guide)) // one with an old "consider" line was checked as if that line were still shown: check it again
     .sort((a, b) => Number(b.seenCount > 0) - Number(a.seenCount > 0) || Number(!!a.sectionId) - Number(!!b.sectionId)).slice(0, AUDIT_BATCH)
     .map((i) => (i.evidence ? { ...i, rubric: splitEvidence(i.rubric) } : i));
   return todo.length ? eachHalf('rubric', 'Marking points not checked', todo, rubricBatch) : null;
@@ -112,6 +112,7 @@ async function rubricBatch(todo: Item[]): Promise<number> {
     const agreed = new Set((confirmed.questions ?? []).filter((c) => c.n === k + 1 && c.remove && !c.asked_by.trim()).map((c) => c.point));
     const drops = (suggested.get(k + 1) ?? []).filter((p) => agreed.has(p));
     const next: Item = { ...it, rubricChecked: true, editedAt: Date.now() };
+    delete next.guide; // checked without it, so it isn't checked again
     if (drops.length) {
       next.rubric = it.rubric.filter((_, p) => !drops.includes(p + 1));
       changed++;

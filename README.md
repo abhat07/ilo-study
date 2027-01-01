@@ -451,7 +451,7 @@ got right; and your prediction against the answer.
   computer picks the 2–6 key experiments of each lecture with a lesson (6 lectures per run, subscription) and each
   becomes a card tagged "🔬 evidence to cite", asked one way or the other: "What did <experiment> show, and how was
   it done?" or "What experimental evidence supports <idea>?". Its quote is checked against the lecture. The Mac run
-  then splits its marking points into one fact each and drops any the question doesn't ask for (`auditRubrics`).
+  then splits its marking points into one fact each and drops any the question doesn't ask for (`auditRubrics`). Older questions that had a "Consider…" line are checked once more without it.
 * **Review-only material:** fresh-data versions of questions you got right, second questions for missed steps
   (both `src/learn/variants.ts`), review groups (`groupPoints`), core-concept flags (`src/learn/core.ts`) and extra review questions.
   These are written ahead and used by ILO reviews while `REVIEWS_IN_ANKI` is false.
