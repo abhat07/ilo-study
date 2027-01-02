@@ -142,6 +142,9 @@ export async function mendRemarked(): Promise<number> {
   return n;
 }
 
+/** Do these questions hold the same schedule? (A synced card's date is text, a local one's a Date.) */
+export const sameSchedule = (ms: Item[]) => ms.every((m) => +new Date(m.card.due) === +new Date(ms[0].card.due) && m.card.reps === ms[0].card.reps);
+
 /** After a sync merge or a reset: a group whose questions disagree on the schedule gets one, rebuilt from all its answers. */
 export function sharePointCards(items: Item[], byItem: Map<string, Attempt[]>): Item[] {
   const groups = new Map<string, Item[]>();
@@ -149,11 +152,10 @@ export function sharePointCards(items: Item[], byItem: Map<string, Attempt[]>): 
   const fix = new Map<string, Item['card']>();
   for (const [k, members] of groups) {
     if (members.length < 2) continue;
-    const agree = (ms: Item[]) => ms.every((m) => String(m.card.due) === String(ms[0].card.due) && m.card.reps === ms[0].card.reps);
-    if (agree(members)) continue;
+    if (sameSchedule(members)) continue;
     // a question you haven't answered just takes the schedule the answered ones share: rebuilding it could move the date
     const seen = members.filter((m) => m.seenCount > 0);
-    fix.set(k, seen.length && agree(seen) ? seen[0].card : groupCard(members, byItem));
+    fix.set(k, seen.length && sameSchedule(seen) ? seen[0].card : groupCard(members, byItem));
   }
   return fix.size ? items.map((it) => { const g = groupOf(it); return g && fix.has(g) ? { ...it, card: fix.get(g)! } : it; }) : items;
 }

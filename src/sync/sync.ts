@@ -11,11 +11,12 @@
  */
 import { db, notifyChange, onDataChange } from '../db';
 import { isDemo } from '../mode';
-import type { SlideImage, SourceFile } from '../types';
+import type { Item, SlideImage, SourceFile } from '../types';
 import { ConflictError, GitHubRemote, RemoteAuthError, type Remote } from './remote';
 import { canonical, emptySnapshot, mergeSection, mergeSnapshots, moduleRank, newerMark, validateSnapshot, type Snapshot } from './merge';
 import { enforceReset, isSyncedGameKey, RESET_KEY } from './reset';
 import { REVIEWS_IN_ANKI } from '../anki';
+import { groupOf, sameSchedule } from '../learn/points';
 
 export const DATA_PATH = 'sync/data.json.gz';
 const K = { repo: 'ilo.syncRepo', token: 'ilo.syncToken', last: 'ilo.syncLast', error: 'ilo.syncError', device: 'ilo.deviceName', squashed: 'ilo.syncSquashed' };
@@ -145,7 +146,10 @@ export async function applySnapshot(m: Snapshot): Promise<number> {
     const cur = await tx.objectStore('chunks').get(c.id);
     if (!cur || c.updatedAt > cur.updatedAt) await put('chunks', c);
   }
+  const groups = new Map<string, Item[]>(); // the merged questions on each point
   for (const it of S.items) {
+    const g = groupOf(it);
+    if (g) groups.set(g, [...(groups.get(g) ?? []), it]);
     const cur = await tx.objectStore('items').get(it.id);
     if (!cur) { await put('items', it); continue; }
     const newer = (it.editedAt ?? 0) > (cur.editedAt ?? 0), more = it.seenCount > cur.seenCount, stricter = SEV[it.status] > SEV[cur.status];
@@ -154,6 +158,14 @@ export async function applySnapshot(m: Snapshot): Promise<number> {
     const older = (it.editedAt ?? 0) < (cur.editedAt ?? 0);
     const content = newer ? it : cur, sched = more ? it : cur, st = newer || (stricter && !older) ? it : cur;
     await put('items', { ...content, card: sched.card, seenCount: sched.seenCount, status: st.status, flagReason: st.flagReason ?? content.flagReason });
+  }
+  // Questions on one point share a schedule, so one not answered itself still takes the point's new date
+  // (unless the point was answered here while the sync was running: the next sync settles that).
+  for (const merged of groups.values()) {
+    if (merged.length < 2) continue;
+    const here = (await Promise.all(merged.map((it) => tx.objectStore('items').get(it.id)))) as Item[];
+    if (sameSchedule(here) || here.some((h, k) => h.seenCount !== merged[k].seenCount)) continue;
+    for (const [k, h] of here.entries()) if (!sameSchedule([h, merged[k]])) await put('items', { ...h, card: merged[k].card });
   }
   for (const a of S.attempts) {
     const cur = await tx.objectStore('attempts').get(a.id);

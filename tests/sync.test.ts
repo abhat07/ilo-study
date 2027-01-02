@@ -2,10 +2,12 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetDbForTests, db, ensureModules } from '../src/db';
-import { syncOnce } from '../src/sync/sync';
+import { applySnapshot, exportSnapshot, syncOnce } from '../src/sync/sync';
+import { mergeSnapshots } from '../src/sync/merge';
 import { ConflictError, MemoryRemote } from '../src/sync/remote';
 import { newCard, review } from '../src/engine/scheduler';
 import { applyRemark, disputeMark } from '../src/engine/session';
+import { pointCards } from '../src/learn/points';
 import type { Attempt, Ilo, Item, Module } from '../src/types';
 
 /** Each "device" is its own IndexedDB. */
@@ -196,6 +198,86 @@ describe('sync across devices', () => {
     expect(await count('attempts')).toBe(3);
     expect(phoneItem.seenCount).toBe(3);
     expect(new Date(phoneItem.card.due).getTime()).toBe(new Date(macItem.card.due).getTime());
+  });
+
+  describe('questions sharing one point', () => {
+    const DAY = 86_400_000;
+    /** Answer one question of the point the way the app does: every question in it gets the new schedule. */
+    async function reviewPoint(id: string, attemptId: string, at: number, score = 1) {
+      const d = await db();
+      const base = pointCards(await d.getAll('items')).get('g')!;
+      await d.put('items', { ...(await d.get('items', id))!, card: base });
+      await answer(id, attemptId, at, score);
+      const { card } = (await d.get('items', id))!;
+      for (const m of await d.getAll('items')) await d.put('items', { ...m, card });
+    }
+    const dues = async () => (await (await db()).getAll('items')).map((i) => +new Date(i.card.due));
+    const on = async (name: string) => { use(name); return syncOnce(remote, name); };
+    /** Three questions on one point, one answered on the Mac, both devices in step. */
+    async function start() {
+      use('mac');
+      await (await db()).put('modules', mod);
+      for (const id of ['q1', 'q2', 'q3']) await (await db()).put('items', { ...item(id), point: 'g' });
+      await reviewPoint('q1', 'a1', T0);
+      await on('mac');
+      await on('phone');
+    }
+
+    it('a review on one device moves every question of the point on the other, and then nothing is left to upload', async () => {
+      await start();
+      await reviewPoint('q2', 'a2', T0 + 2 * DAY);
+      const phone = await dues();
+      await on('phone');
+      await on('mac');
+      expect(await dues()).toEqual(phone);
+      expect((await on('phone')).pushed).toBe(false);
+      expect(await dues()).toEqual(phone);
+      expect((await on('mac')).pushed).toBe(false);
+    });
+
+    it('brings a point already out of step back to its newest schedule', async () => {
+      await start();
+      use('mac');
+      const old = (await (await db()).get('items', 'q1'))!.card;
+      use('phone');
+      await reviewPoint('q2', 'a2', T0 + 2 * DAY);
+      const phone = await dues();
+      await on('phone');
+      await on('mac');
+      const q1 = (await (await db()).get('items', 'q1'))!;
+      await (await db()).put('items', { ...q1, card: old });
+      await on('mac');
+      expect(await dues()).toEqual(phone);
+    });
+
+    it('reviews of one point on both devices offline end on one schedule everywhere', async () => {
+      await start();
+      await reviewPoint('q2', 'a2', T0 + 2 * DAY);
+      use('mac');
+      await reviewPoint('q3', 'a3', T0 + 3 * DAY, 0);
+      await on('phone');
+      await on('mac');
+      await on('phone');
+      const phone = await dues();
+      use('mac');
+      expect(new Set([...phone, ...(await dues())]).size).toBe(1);
+      expect((await (await db()).get('items', 'q1'))!.card.reps).toBe(3);
+    });
+
+    it('keeps the schedule of an answer given while the sync was running', async () => {
+      await start();
+      await reviewPoint('q2', 'a2', T0 + 2 * DAY);
+      const theirs = await exportSnapshot();
+      use('mac');
+      const merged = mergeSnapshots(await exportSnapshot(), theirs);
+      await reviewPoint('q1', 'a3', T0 + 3 * DAY);
+      const mine = (await (await db()).get('items', 'q1'))!.card;
+      await applySnapshot(merged);
+      expect((await (await db()).get('items', 'q1'))!.card).toEqual(mine);
+      await on('mac'); // the next sync settles the rest of the point
+      expect(new Set(await dues()).size).toBe(1);
+      expect((await (await db()).get('items', 'q1'))!.card.reps).toBe(3);
+    });
   });
 
   it('propagates an ILO deleted on another device', async () => {

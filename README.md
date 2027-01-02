@@ -89,7 +89,9 @@ if anything changed. If another device pushed in the meantime, it merges again.
 * Answers, sessions, spend, upload history and disputes are only ever added, so they are combined (union).
   An answer that was marked again keeps its newest mark on every device (`markedAt`).
 * If two devices answered the same question offline, its spaced-repetition schedule is rebuilt from the combined
-  answers. Replay has no random fuzz, so every device computes the same schedule.
+  answers. Replay has no random fuzz, so every device computes the same schedule. Questions on one point share a
+  schedule, so a review on one device moves all of them on the others, and a point out of step is corrected by the
+  next sync.
 * A module's ILO list is taken whole from the device that confirmed it most recently, so deletions propagate.
   Passages: the newest edit wins. Questions keep their strictest status (retired > flagged > active).
 * Duplicate questions generated for the same passage on two devices: the unanswered copies are retired.

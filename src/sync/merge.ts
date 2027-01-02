@@ -260,7 +260,9 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   }
   let items = unionBy(A.items, B.items, (i) => i.id, (x, y) => {
     // content from the newer edit (e.g. the write-ahead computer's fixes); answers and schedule from the side with more answers
-    const answered = y.seenCount > x.seenCount ? y : x;
+    // (same number: the later review, as answering one question moves the schedule of every question on its point)
+    const reviewed = (i: Item) => +new Date(i.card.last_review ?? 0);
+    const answered = (y.seenCount - x.seenCount || reviewed(y) - reviewed(x)) > 0 ? y : x;
     const base = { ...((y.editedAt ?? 0) > (x.editedAt ?? 0) ? y : x), card: answered.card, seenCount: answered.seenCount };
     // status: the newer edit's (so a repair or rewrite can bring a question back); the stricter one when neither is newer
     const status = (y.editedAt ?? 0) !== (x.editedAt ?? 0) ? ((y.editedAt ?? 0) > (x.editedAt ?? 0) ? y : x) : SEVERITY[y.status] > SEVERITY[x.status] ? y : x;
